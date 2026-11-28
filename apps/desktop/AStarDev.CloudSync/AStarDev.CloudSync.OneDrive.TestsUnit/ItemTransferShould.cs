@@ -9,9 +9,18 @@ public sealed class ItemTransferShould
 {
     private static readonly DateTimeOffset Modified = new(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
 
+    private static readonly TimeSpan Stall = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(50);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static HttpClient Client(FakeGraphHandler handler) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };
+    private static HttpClient Client(HttpMessageHandler handler) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };
+
+    private static HttpClient Client(HttpMessageHandler handler, TimeSpan timeout) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/"), Timeout = timeout };
+
+    private static HttpResponseMessage SessionOrAccepted(HttpRequestMessage request)
+        => request.RequestUri!.Host == "upload.test" ? FakeGraphHandler.Json("{}", HttpStatusCode.Accepted) : FakeGraphHandler.Json("""{ "uploadUrl": "https://upload.test/session-1" }""");
 
     [Fact]
     public async Task download_the_content_of_an_item()
@@ -19,7 +28,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("hello") });
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).DownloadAsync(new RemoteItemId("a 1"), Token);
+        var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a 1"), Token);
 
         await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
         (await new StreamReader(stream).ReadToEndAsync(Token)).ShouldBe("hello");
@@ -35,7 +44,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", status)));
 
-        var result = await new ItemTransfer(client, client).DownloadAsync(new RemoteItemId("a"), Token);
+        var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
 
         result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType(expected);
     }
@@ -45,7 +54,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => throw new HttpRequestException("dropped")));
 
-        var result = await new ItemTransfer(client, client).DownloadAsync(new RemoteItemId("a"), Token);
+        var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
 
         result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
@@ -59,7 +68,7 @@ public sealed class ItemTransferShould
         using var client = Client(handler);
         await using var content = new MemoryStream("abc"u8.ToArray());
 
-        var result = await new ItemTransfer(client, client).UploadAsync(new UploadRequest(new RelativePath("Docs/b c.txt"), content, Modified), Token);
+        var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("Docs/b c.txt"), content, Modified), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
         handler.Calls[0].Method.ShouldBe(HttpMethod.Put);
@@ -83,7 +92,7 @@ public sealed class ItemTransferShould
         var size = ItemTransfer.SimpleUploadLimit + 1;
         await using var content = new MemoryStream(new byte[size]);
 
-        var result = await new ItemTransfer(graph, uploads, chunkSize: 3 * 1024 * 1024).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
+        var result = await new ItemTransfer(graph, uploads, Stall, chunkSize: 3 * 1024 * 1024).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
         handler.Calls[0].Method.ShouldBe(HttpMethod.Post);
@@ -102,7 +111,7 @@ public sealed class ItemTransferShould
         const int chunkSize = 3 * 1024 * 1024;
         await using var content = new MemoryStream(new byte[chunkSize * 5 / 2]);
 
-        var result = await new ItemTransfer(client, client, chunkSize).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
+        var result = await new ItemTransfer(client, client, Stall, chunkSize).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
         handler.Calls.Skip(1).Select(call => call.ContentRange).ShouldBe(["bytes 0-3145727/7864320", "bytes 3145728-6291455/7864320", "bytes 6291456-7864319/7864320"]);
@@ -122,7 +131,7 @@ public sealed class ItemTransferShould
         });
         using var client = Client(handler);
         await using var content = new MemoryStream(new byte[ItemTransfer.SimpleUploadLimit + 1]);
-        var transfer = new ItemTransfer(client, client, 3 * 1024 * 1024);
+        var transfer = new ItemTransfer(client, client, Stall, 3 * 1024 * 1024);
 
         await Should.ThrowAsync<OperationCanceledException>(() => transfer.UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), cancellation.Token));
         handler.Calls.Count(call => call.Uri.Host == "upload.test").ShouldBe(1);
@@ -137,7 +146,7 @@ public sealed class ItemTransferShould
         using var client = Client(handler);
         await using var content = new MemoryStream(new byte[ItemTransfer.SimpleUploadLimit + 1]);
 
-        var result = await new ItemTransfer(client, client).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
+        var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
         result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
@@ -148,7 +157,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("{}"));
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).RenameAsync(new RemoteItemId("a1"), new RelativePath("Docs/Sub/new.txt"), Token);
+        var result = await new ItemTransfer(client, client, Stall).RenameAsync(new RemoteItemId("a1"), new RelativePath("Docs/Sub/new.txt"), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Patch);
@@ -163,7 +172,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("{}"));
         using var client = Client(handler);
 
-        await new ItemTransfer(client, client).RenameAsync(new RemoteItemId("a1"), new RelativePath("new.txt"), Token);
+        await new ItemTransfer(client, client, Stall).RenameAsync(new RemoteItemId("a1"), new RelativePath("new.txt"), Token);
 
         handler.Calls.Single().Body.ShouldContain("\"path\":\"/drive/root\"");
     }
@@ -174,7 +183,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).DeleteAsync(new RemoteItemId("a1"), Token);
+        var result = await new ItemTransfer(client, client, Stall).DeleteAsync(new RemoteItemId("a1"), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Delete);
@@ -186,7 +195,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", HttpStatusCode.NotFound)));
 
-        var result = await new ItemTransfer(client, client).DeleteAsync(new RemoteItemId("a1"), Token);
+        var result = await new ItemTransfer(client, client, Stall).DeleteAsync(new RemoteItemId("a1"), Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
     }
@@ -197,7 +206,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("""{ "id": "folder-1", "name": "Sub Dir", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {} }""", HttpStatusCode.Created));
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).CreateFolderAsync(new RelativePath("Docs/Sub Dir"), Token);
+        var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Docs/Sub Dir"), Token);
 
         result.Value.ShouldBeOfType<Ok<RemoteItemId>>().Value.ShouldBe(new RemoteItemId("folder-1"));
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Post);
@@ -212,7 +221,7 @@ public sealed class ItemTransferShould
         var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("""{ "id": "folder-1", "name": "Photos", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {} }""", HttpStatusCode.Created));
         using var client = Client(handler);
 
-        await new ItemTransfer(client, client).CreateFolderAsync(new RelativePath("Photos"), Token);
+        await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Photos"), Token);
 
         handler.Calls.Single().Uri.AbsolutePath.ShouldEndWith("me/drive/root/children");
     }
@@ -225,7 +234,7 @@ public sealed class ItemTransferShould
             : FakeGraphHandler.Json("""{ "id": "existing-1", "name": "Photos", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {} }"""));
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).CreateFolderAsync(new RelativePath("Photos"), Token);
+        var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Photos"), Token);
 
         result.Value.ShouldBeOfType<Ok<RemoteItemId>>().Value.ShouldBe(new RemoteItemId("existing-1"));
         handler.Calls[1].Method.ShouldBe(HttpMethod.Get);
@@ -240,7 +249,7 @@ public sealed class ItemTransferShould
             : FakeGraphHandler.Json("""{ "id": "file-1", "name": "Photos", "size": 3, "lastModifiedDateTime": "2026-01-01T00:00:00Z" }"""));
         using var client = Client(handler);
 
-        var result = await new ItemTransfer(client, client).CreateFolderAsync(new RelativePath("Photos"), Token);
+        var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Photos"), Token);
 
         result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
     }
@@ -250,7 +259,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", HttpStatusCode.NotFound)));
 
-        var result = await new ItemTransfer(client, client).CreateFolderAsync(new RelativePath("Missing/Photos"), Token);
+        var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Missing/Photos"), Token);
 
         result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
     }
@@ -259,7 +268,7 @@ public sealed class ItemTransferShould
     public async Task honour_cancellation()
     {
         using var client = Client(new FakeGraphHandler(_ => FakeGraphHandler.Json("{}")));
-        var transfer = new ItemTransfer(client, client);
+        var transfer = new ItemTransfer(client, client, Stall);
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
         await using var content = new MemoryStream();
@@ -269,5 +278,84 @@ public sealed class ItemTransferShould
         await Should.ThrowAsync<OperationCanceledException>(() => transfer.RenameAsync(new RemoteItemId("a"), new RelativePath("b"), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => transfer.DeleteAsync(new RemoteItemId("a"), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => transfer.CreateFolderAsync(new RelativePath("a"), cancelled.Token));
+    }
+
+    [Fact]
+    public async Task map_a_request_timeout_during_a_small_upload_to_a_transient_error()
+    {
+        using var client = Client(new HangingGraphHandler(_ => true, _ => FakeGraphHandler.Json("{}")), Short);
+        await using var content = new MemoryStream("abc"u8.ToArray());
+
+        var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("b.txt"), content, Modified), Token);
+
+        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+    }
+
+    [Fact]
+    public async Task map_a_timeout_waiting_for_download_headers_to_a_transient_error()
+    {
+        using var client = Client(new HangingGraphHandler(_ => true, _ => FakeGraphHandler.Json("{}")), Short);
+
+        var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
+
+        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+    }
+
+    [Fact]
+    public async Task propagate_caller_cancellation_while_waiting_for_a_response()
+    {
+        using var client = Client(new HangingGraphHandler(_ => true, _ => FakeGraphHandler.Json("{}")), Timeout.InfiniteTimeSpan);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.CancelAfter(Short);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), cancellation.Token));
+    }
+
+    [Fact]
+    public async Task fail_a_stalled_chunk_upload_as_transient_after_the_stall_timeout()
+    {
+        var handler = new HangingGraphHandler(request => request.RequestUri!.Host == "upload.test", SessionOrAccepted);
+        using var graph = Client(handler);
+        using var uploads = Client(handler, Timeout.InfiniteTimeSpan);
+        await using var content = new MemoryStream(new byte[ItemTransfer.SimpleUploadLimit + 1]);
+
+        var result = await new ItemTransfer(graph, uploads, Short).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
+
+        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+    }
+
+    [Fact]
+    public async Task propagate_caller_cancellation_during_a_stalled_chunk_upload()
+    {
+        var handler = new HangingGraphHandler(request => request.RequestUri!.Host == "upload.test", SessionOrAccepted);
+        using var graph = Client(handler);
+        using var uploads = Client(handler, Timeout.InfiniteTimeSpan);
+        await using var content = new MemoryStream(new byte[ItemTransfer.SimpleUploadLimit + 1]);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.CancelAfter(Short);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => new ItemTransfer(graph, uploads, Stall).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), cancellation.Token));
+    }
+
+    [Fact]
+    public async Task fail_a_stalled_download_stream_with_an_io_error_after_the_stall_timeout()
+    {
+        using var client = Client(new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) }));
+        var result = await new ItemTransfer(client, client, Short).DownloadAsync(new RemoteItemId("a"), Token);
+        await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
+
+        await Should.ThrowAsync<IOException>(() => stream.ReadAsync(new byte[16], Token).AsTask());
+    }
+
+    [Fact]
+    public async Task propagate_caller_cancellation_while_reading_a_stalled_download_stream()
+    {
+        using var client = Client(new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) }));
+        var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
+        await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.CancelAfter(Short);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => stream.ReadAsync(new byte[16], cancellation.Token).AsTask());
     }
 }
