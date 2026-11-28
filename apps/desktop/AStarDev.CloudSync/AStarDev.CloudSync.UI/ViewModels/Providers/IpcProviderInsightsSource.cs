@@ -24,12 +24,7 @@ internal sealed class IpcProviderInsightsSource(IpcProvidersSource source, ILoca
         return new ProviderInsights(HealthOf(figures), LastSync(figures), Storage(figures), Activity(figures));
     }
 
-    private static ProviderHealth HealthOf(ProviderInsightsView figures)
-    {
-        if (figures.Failed > 0) return ProviderHealth.Warning;
-
-        return figures.Running > 0 ? ProviderHealth.Syncing : ProviderHealth.Healthy;
-    }
+    private static ProviderHealth HealthOf(ProviderInsightsView figures) => figures.Failed > 0 ? ProviderHealth.Warning : ProviderHealth.Healthy;
 
     private string LastSync(ProviderInsightsView figures)
         => figures.LastSyncUtc is { } synced
