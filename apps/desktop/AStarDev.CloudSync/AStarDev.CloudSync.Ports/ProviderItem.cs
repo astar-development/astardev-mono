@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Ports;
 
@@ -8,4 +9,17 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="ItemType">File or folder.</param>
 /// <param name="Size">Content size in bytes.</param>
 /// <param name="ModifiedUtc">When the provider last recorded a change to the item, in UTC.</param>
-public sealed record ProviderItem(RemoteItemId RemoteItemId, RelativePath Path, ItemType ItemType, long Size, DateTimeOffset ModifiedUtc);
+/// <param name="ParentRemoteItemId">The provider's identity for the folder that holds the item now, so a deleted folder's contents can be found by id rather than by a path that may be stale. None when the provider did not say, as for the drive root.</param>
+public sealed record ProviderItem(RemoteItemId RemoteItemId, RelativePath Path, ItemType ItemType, long Size, DateTimeOffset ModifiedUtc, Option<RemoteItemId> ParentRemoteItemId)
+{
+    /// <summary>An item whose containing folder the provider did not report; it is never linked to a parent, so deleting a folder never removes it.</summary>
+    /// <param name="remoteItemId">The provider's stable identity for the item.</param>
+    /// <param name="path">Where the item sits now.</param>
+    /// <param name="itemType">File or folder.</param>
+    /// <param name="size">Content size in bytes.</param>
+    /// <param name="modifiedUtc">When the provider last recorded a change to the item, in UTC.</param>
+    public ProviderItem(RemoteItemId remoteItemId, RelativePath path, ItemType itemType, long size, DateTimeOffset modifiedUtc)
+        : this(remoteItemId, path, itemType, size, modifiedUtc, Option.None<RemoteItemId>())
+    {
+    }
+}

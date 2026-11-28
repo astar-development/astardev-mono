@@ -108,10 +108,22 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
 
     private static async Task UpsertItemsAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderItem> items, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
-        var known = await LoadKnownAsync(context, jobId, items.Select(item => item.RemoteItemId), cancellationToken).ConfigureAwait(false);
+        var known = await LoadKnownAsync(context, jobId, WithParents(items), cancellationToken).ConfigureAwait(false);
         var snapshots = await RemoteSnapshotsAsync(context, known, cancellationToken).ConfigureAwait(false);
 
         foreach (var item in items) Upsert(context, jobId, known, snapshots, item, observedUtc);
+        foreach (var item in items) Link(known, item);
+    }
+
+    private static IEnumerable<RemoteItemId> WithParents(IEnumerable<ProviderItem> items)
+        => items.SelectMany(item => item.ParentRemoteItemId.Match(parent => new[] { item.RemoteItemId, parent }, () => [item.RemoteItemId]));
+
+    /// <summary>Points the item's row at the row of the folder the provider reports it in, or at none when that folder is not indexed for the job, so a stale link never makes a later folder delete remove a moved item.</summary>
+    private static void Link(Dictionary<RemoteItemId, ItemEntity> known, ProviderItem item)
+    {
+        if (!known.TryGetValue(item.RemoteItemId, out var row)) return;
+
+        row.ParentItemId = item.ParentRemoteItemId is Some<RemoteItemId> parent && known.TryGetValue(parent.Value, out var folder) ? folder.Id : null;
     }
 
     private static Task<Dictionary<ItemId, ItemSnapshotEntity>> RemoteSnapshotsAsync(CloudSyncDbContext context, Dictionary<RemoteItemId, ItemEntity> known, CancellationToken cancellationToken)
@@ -136,7 +148,8 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
 
     private static async Task<HashSet<ItemId>> ApplyChangesAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderChange> changes, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
-        var known = await LoadKnownAsync(context, jobId, changes.Select(change => change.RemoteItemId), cancellationToken).ConfigureAwait(false);
+        var reported = changes.Where(change => change.Kind != ChangeKind.Deleted).Select(change => change.Item).OfType<ProviderItem>().ToList();
+        var known = await LoadKnownAsync(context, jobId, changes.Select(change => change.RemoteItemId).Concat(WithParents(reported)), cancellationToken).ConfigureAwait(false);
         var snapshots = await RemoteSnapshotsAsync(context, known, cancellationToken).ConfigureAwait(false);
         var doomed = new HashSet<ItemId>();
 
@@ -163,6 +176,8 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             }
         }
 
+        foreach (var item in reported) Link(known, item);
+
         return doomed;
     }
 
@@ -173,15 +188,24 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         if (snapshots.Remove(gone.Id, out var snapshot)) context.Entry(snapshot).State = EntityState.Detached;
     }
 
-    /// <summary>Deletes the items a delta page reported as deleted with set-based statements after the page's other writes.</summary>
-    /// <remarks>Children that still link to a deleted item are unlinked, not deleted, so the self-referencing restrict key cannot fail the page. Removing a deleted folder's children is tracked in #391.</remarks>
+    /// <summary>Deletes the items a delta page reported as deleted, and every row still linked below them, with set-based statements after the page's other writes.</summary>
+    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. Baselines are not touched, so the planner still decides each child's local delete or conflict. Links inside the set are cleared before the delete because the self-referencing restrict key is checked row by row.</remarks>
     private static async Task DeleteItemsAsync(CloudSyncDbContext context, HashSet<ItemId> doomed, CancellationToken cancellationToken)
     {
         if (doomed.Count == 0) return;
 
-        var ids = StoredIds(doomed);
-        await context.Database.ExecuteSqlAsync($"UPDATE Items SET ParentItemId = NULL WHERE ParentItemId IN (SELECT value FROM json_each({ids}))", cancellationToken).ConfigureAwait(false);
+        var descendants = await UnlinkDescendantsAsync(context, doomed, cancellationToken).ConfigureAwait(false);
+        var ids = StoredIds(doomed.Concat(descendants));
         await context.Database.ExecuteSqlAsync($"DELETE FROM Items WHERE Id IN (SELECT value FROM json_each({ids}))", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Clears the parent link of every row linked below the given rows, at any depth, and returns those rows.</summary>
+    private static async Task<List<ItemId>> UnlinkDescendantsAsync(CloudSyncDbContext context, HashSet<ItemId> roots, CancellationToken cancellationToken)
+    {
+        var ids = StoredIds(roots);
+        var unlinked = await context.Database.SqlQuery<string>($"WITH RECURSIVE subtree(Id) AS (SELECT value FROM json_each({ids}) UNION SELECT Items.Id FROM Items JOIN subtree ON Items.ParentItemId = subtree.Id) UPDATE Items SET ParentItemId = NULL WHERE ParentItemId IN (SELECT Id FROM subtree) RETURNING Id AS Value").ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return [.. unlinked.Select(text => new ItemId(Guid.Parse(text)))];
     }
 
     private static string StoredIds(IEnumerable<ItemId> ids) => JsonSerializer.Serialize(ids.Select(id => BulkSql.Text(id.Value)));

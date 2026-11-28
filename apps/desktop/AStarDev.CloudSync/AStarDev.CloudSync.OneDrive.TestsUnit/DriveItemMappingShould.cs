@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.OneDrive.TestsUnit;
 
@@ -28,5 +29,23 @@ public sealed class DriveItemMappingShould
             new ProviderItem(new RemoteItemId("d1"), new RelativePath("Docs"), ItemType.Folder, 99, DateTimeOffset.Parse("2026-02-03T04:05:06Z")),
             new ProviderItem(new RemoteItemId("f2"), new RelativePath("Docs/b.txt"), ItemType.File, 5, DateTimeOffset.Parse("2026-03-04T05:06:07Z"))
         ]);
+    }
+
+    [Fact]
+    public void carry_the_parent_id_graph_sends_and_none_when_it_sends_none()
+    {
+        const string json = """
+            {
+              "value": [
+                { "id": "f1", "name": "a.txt", "size": 1, "lastModifiedDateTime": "2026-01-02T03:04:05Z", "file": {}, "parentReference": { "id": "d1" } },
+                { "id": "root", "name": "root", "size": 0, "lastModifiedDateTime": "2026-01-02T03:04:05Z", "folder": {} }
+              ]
+            }
+            """;
+        var page = JsonSerializer.Deserialize<GraphChildrenPage>(json, GraphJson.Options)!;
+
+        var parents = page.Value!.Select(item => DriveItemMapping.ToProviderItem(item, item.Name).ParentRemoteItemId).ToList();
+
+        parents.ShouldBe([Option.Some(new RemoteItemId("d1")), Option.None<RemoteItemId>()]);
     }
 }

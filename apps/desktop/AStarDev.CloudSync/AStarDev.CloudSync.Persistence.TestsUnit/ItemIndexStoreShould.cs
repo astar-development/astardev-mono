@@ -78,7 +78,93 @@ public sealed class ItemIndexStoreShould
         second.Value.ShouldBeOfType<Ok<Unit>>();
     }
 
+    [Fact]
+    public async Task link_each_item_to_the_folder_graph_reports_as_its_parent_even_when_the_child_comes_first()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var items = new List<ProviderItem> { Reported("a", "Docs/a.txt", ItemType.File, "docs"), Reported("docs", "Docs", ItemType.Folder, "root"), Reported("loose", "loose.txt", ItemType.File) };
+
+        var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, items, CrawlCheckpoint.None, Stamp, Token);
+
+        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        (await ParentsAsync(host)).ShouldBe(new Dictionary<string, string> { ["a"] = "docs", ["docs"] = "", ["loose"] = "" });
+    }
+
+    [Fact]
+    public async Task link_a_row_stored_without_a_parent_when_a_later_enumeration_reports_its_parent()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        await AddItemsAsync(host, scope.SyncJobId, 1);
+
+        var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [Reported("file0", "folder0/file0.txt", ItemType.File, "folder0")], CrawlCheckpoint.None, Stamp, Token);
+
+        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        (await ParentsAsync(host))["file0"].ShouldBe("folder0");
+    }
+
+    [Fact]
+    public async Task forget_every_linked_descendant_of_a_deleted_folder_and_their_snapshots()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var store = host.Services.GetRequiredService<IItemIndexStore>();
+        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+
+        var applied = await store.ApplyDeltaPageAsync(scope, [Deleted("docs")], null, Stamp.AddHours(1), Token);
+
+        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        (await RemainingAsync(host)).ShouldBe(["other"]);
+        (await SnapshotCountAsync(host)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task keep_a_row_that_is_not_linked_to_the_deleted_folder_even_when_its_path_is_inside_it()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        await AddItemsAsync(host, scope.SyncJobId, 1);
+
+        var applied = await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(scope, [Deleted("folder0")], null, Stamp, Token);
+
+        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        (await RemainingAsync(host)).ShouldBe(["file0", "kept"]);
+    }
+
+    [Fact]
+    public async Task keep_a_child_moved_out_of_a_folder_deleted_in_the_same_page()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var store = host.Services.GetRequiredService<IItemIndexStore>();
+        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        var moved = Reported("b", "Other/b.txt", ItemType.File, "other");
+
+        var applied = await store.ApplyDeltaPageAsync(scope, [Deleted("docs"), new ProviderChange(ChangeKind.Modified, moved.RemoteItemId, moved)], null, Stamp.AddHours(1), Token);
+
+        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        (await RemainingAsync(host)).ShouldBe(["b", "other"]);
+        (await ParentsAsync(host))["b"].ShouldBe("other");
+    }
+
     private static ProviderChange Modified(string remoteId, string path) => new(ChangeKind.Modified, new RemoteItemId(remoteId), new ProviderItem(new RemoteItemId(remoteId), new RelativePath(path), ItemType.File, 99, Stamp));
+
+    private static ProviderItem Reported(string remoteId, string path, ItemType type) => new(new RemoteItemId(remoteId), new RelativePath(path), type, 1, Stamp);
+
+    private static ProviderItem Reported(string remoteId, string path, ItemType type, string parent) => Reported(remoteId, path, type) with { ParentRemoteItemId = Option.Some(new RemoteItemId(parent)) };
+
+    private static List<ProviderItem> Tree()
+        => [Reported("docs", "Docs", ItemType.Folder, "root"), Reported("a", "Docs/a.txt", ItemType.File, "docs"), Reported("sub", "Docs/sub", ItemType.Folder, "docs"), Reported("b", "Docs/sub/b.txt", ItemType.File, "sub"), Reported("other", "Other", ItemType.Folder, "root")];
+
+    private static async Task<Dictionary<string, string>> ParentsAsync(PersistenceTestHost host)
+    {
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        var rows = await context.Items.AsNoTracking().ToListAsync(Token);
+        var remoteIds = rows.ToDictionary(row => row.Id, row => row.RemoteItemId.Value);
+
+        return rows.OrderBy(row => row.RemoteItemId.Value, StringComparer.Ordinal).ToDictionary(row => row.RemoteItemId.Value, row => row.ParentItemId is { } parent ? remoteIds[parent] : "");
+    }
 
     private static ProviderChange Deleted(string remoteId) => new(ChangeKind.Deleted, new RemoteItemId(remoteId));
 

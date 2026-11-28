@@ -1,0 +1,11 @@
+{
+  "value": [
+    { "id": "FAKE!root", "name": "root", "size": 16, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "folder": { "childCount": 2 }, "root": {} },
+    { "id": "FAKE!101", "name": "Docs", "size": 15, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "folder": { "childCount": 2 }, "parentReference": { "id": "FAKE!root", "path": "/drive/root:" } },
+    { "id": "FAKE!102", "name": "a.txt", "size": 10, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "file": {}, "parentReference": { "id": "FAKE!101" } },
+    { "id": "FAKE!103", "name": "sub", "size": 5, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "folder": { "childCount": 1 }, "parentReference": { "id": "FAKE!101" } },
+    { "id": "FAKE!104", "name": "b.txt", "size": 5, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "file": {}, "parentReference": { "id": "FAKE!103" } },
+    { "id": "FAKE!105", "name": "keep.txt", "size": 1, "createdDateTime": "2026-11-22T00:00:00Z", "lastModifiedDateTime": "2026-11-22T00:00:00Z", "file": {}, "parentReference": { "id": "FAKE!root", "path": "/drive/root:" } }
+  ],
+  "@odata.deltaLink": "https://graph.test/v1.0/me/drive/root/delta?token=after-tree"
+}

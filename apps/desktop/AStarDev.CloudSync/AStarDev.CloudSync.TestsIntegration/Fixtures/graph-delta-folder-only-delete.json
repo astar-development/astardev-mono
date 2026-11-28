@@ -1,0 +1,6 @@
+{
+  "value": [
+    { "id": "FAKE!101", "createdDateTime": "0001-01-01T00:00:00Z", "lastModifiedDateTime": "0001-01-01T00:00:00Z", "deleted": { "state": "deleted" }, "folder": {}, "parentReference": { "id": "FAKE!root" }, "size": 0 }
+  ],
+  "@odata.deltaLink": "https://graph.test/v1.0/me/drive/root/delta?token=after-delete"
+}

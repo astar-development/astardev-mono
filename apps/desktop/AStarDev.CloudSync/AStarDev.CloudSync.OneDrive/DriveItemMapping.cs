@@ -1,9 +1,10 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.OneDrive;
 
-/// <summary>Turns Graph drive items into <see cref="ProviderItem"/> so no Graph type crosses the provider boundary.</summary>
+/// <summary>Turns Graph drive items into <see cref="ProviderItem"/> so no Graph type crosses the provider boundary. The parent is Graph's parent id when it sent one.</summary>
 internal static class DriveItemMapping
 {
     private const string RootMarker = "root:";
@@ -14,7 +15,8 @@ internal static class DriveItemMapping
         new RelativePath(RelativeTo(item.ParentReference?.Path, item.Name)),
         item.Folder is null ? ItemType.File : ItemType.Folder,
         item.Size,
-        item.LastModifiedDateTime);
+        item.LastModifiedDateTime,
+        ParentOf(item));
 
     /// <summary>Maps one drive item whose sync-root-relative path is already worked out.</summary>
     public static ProviderItem ToProviderItem(GraphDriveItem item, string path) => new(
@@ -22,7 +24,11 @@ internal static class DriveItemMapping
         new RelativePath(path),
         item.Folder is null ? ItemType.File : ItemType.Folder,
         item.Size,
-        item.LastModifiedDateTime);
+        item.LastModifiedDateTime,
+        ParentOf(item));
+
+    private static Option<RemoteItemId> ParentOf(GraphDriveItem item)
+        => Option.FromNullable(item.ParentReference?.Id).Map(id => new RemoteItemId(id));
 
     private static string RelativeTo(string? parentPath, string name)
     {
