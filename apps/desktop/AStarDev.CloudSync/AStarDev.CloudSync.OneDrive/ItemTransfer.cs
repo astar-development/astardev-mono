@@ -27,6 +27,9 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
     private const string FailOnExisting = "fail";
     private const string TimedOutMessage = "The request timed out or stopped moving data.";
 
+    /// <summary>How long a chunk upload or a download read may go with no bytes moved; fixed for the life of this instance, as given when it was created.</summary>
+    public TimeSpan StallTimeout => stallTimeout;
+
     /// <summary>Opens the content of one item.</summary>
     /// <returns>The content stream, which the caller disposes and whose asynchronous reads throw <see cref="IOException"/> when no bytes arrive within the stall timeout, or the <see cref="ProviderError"/> met; a timeout before the headers arrive is <see cref="Transient"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<Stream, ProviderError>> DownloadAsync(RemoteItemId itemId, CancellationToken cancellationToken)

@@ -13,6 +13,7 @@ public static class OneDriveServiceCollectionExtensions
     /// <summary>
     /// Registers <see cref="ICloudProvider"/> backed by OneDrive, with its settings from the <c>OneDrive</c> configuration section, the Secret Service token cache,
     /// and Graph clients per account, each sending only its own account's access token. Nothing contacts Microsoft until <see cref="ICloudProvider.ConnectAsync"/> runs.
+    /// A <c>OneDrive:StallTimeout</c> that is not positive, or longer than a timer can wait, makes the host fail to start with an <see cref="OptionsValidationException"/>.
     /// </summary>
     /// <param name="services">The collection to add the provider to.</param>
     /// <returns>The same collection, for chaining.</returns>
@@ -24,7 +25,8 @@ public static class OneDriveServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddOneDriveProvider(this IServiceCollection services)
     {
-        services.AddOptions<OneDriveSettings>().BindConfiguration(OneDriveSettings.ConfigurationSection);
+        services.AddOptions<OneDriveSettings>().BindConfiguration(OneDriveSettings.ConfigurationSection).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OneDriveSettings>, OneDriveSettingsValidator>());
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<OneDriveTelemetry>();
         services.AddSingleton<ITokenCacheStore>(_ => new SecretToolTokenCacheStore());
