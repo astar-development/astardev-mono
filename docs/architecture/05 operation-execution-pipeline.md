@@ -483,7 +483,7 @@ The limit is enforced inside the single claim statement, like the per-item lock,
 Every account with work makes visible progress at the same time; user trust beats raw throughput.
 
 - **Floor:** every account with pending or running operations gets at least one worker.
-- **Extra budget:** a shared pool of extra workers, the `scheduler.extra-operations` setting: 0, 1, 2, 4, 6 or 8, default 4. 0 means strictly one operation per account, so per-account limits above 1 have no effect.
+- **Extra budget:** a shared pool of extra workers, the `scheduler.extra-operations` setting: 0, 1, 2, 4, 6 or 8, default 4. 0 means strictly one operation per account, so per-account limits above 1 have no effect. The user sets it on Settings > Synchronisation; while it is 0 that section says per-account limits above 1 have no effect. The UI cannot reference Ports, so the allowed values are copied to `SetSetting.ExtraParallelOperationsAllowedValues` in IPC, and a test keeps the two lists equal.
 - **Per-account limit is the maximum:** an account never runs more than its own limit, whatever the budget.
 
 The scheduler runs `accounts with work + extra budget` workers. It recomputes that number every poll interval from the queue and the setting, starting workers when accounts gain work or the budget rises; a worker no longer needed stops once its current operation ends. Nothing needs a restart.

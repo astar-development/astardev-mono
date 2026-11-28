@@ -20,4 +20,7 @@ internal static class SettingKeys
 
     /// <summary>Days telemetry is kept, a whole number from 1.</summary>
     public const string TelemetryRetentionDays = "retention.telemetry-days";
+
+    /// <summary>How many operations may run on top of the one every account with work always gets, one of <c>SetSetting.ExtraParallelOperationsAllowedValues</c>.</summary>
+    public const string ExtraParallelOperations = "scheduler.extra-operations";
 }
