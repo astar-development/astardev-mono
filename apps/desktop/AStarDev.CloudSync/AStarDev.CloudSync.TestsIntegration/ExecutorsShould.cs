@@ -1,10 +1,13 @@
+using System.Net;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.FakeProvider;
+using AStarDev.CloudSync.OneDrive;
 using AStarDev.CloudSync.Persistence;
 using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AStarDev.CloudSync.TestsIntegration;
 
@@ -13,6 +16,8 @@ public sealed class ExecutorsShould : IDisposable
 {
     private static readonly DateTimeOffset Stamp = new(2026, 11, 22, 0, 0, 0, TimeSpan.Zero);
     private static readonly RemoteItemId Root = new("root");
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan TransferTimeout = TimeSpan.FromMilliseconds(200);
 
     private readonly string localRoot = Path.Combine(Path.GetTempPath(), $"cloudsync-executors-{Guid.NewGuid():N}");
 
@@ -94,6 +99,60 @@ public sealed class ExecutorsShould : IDisposable
         upload.ModifiedUtc.ShouldBe(modified);
         (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
         (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Path.ShouldBe(new RelativePath("notes/b.txt"));
+    }
+
+    [Fact]
+    public async Task retry_a_onedrive_download_whose_stream_stalls_and_finish_it_on_the_next_attempt()
+    {
+        var time = new ManualTimeProvider(Stamp.AddDays(1));
+        var graph = new QueuedGraphHandler()
+            .Then(HttpStatusCode.OK, new StreamContent(new StalledStream()))
+            .Then(HttpStatusCode.OK, new ByteArrayContent("hello"u8.ToArray()));
+        await using var host = CreateOneDriveHost(graph, time);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await PlanAsync(host, job);
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        await RunOnceAsync(scheduler, expectProcessed: true);
+        var afterStall = (await Operations(host)).ShouldHaveSingleItem();
+        time.Advance(RetryDelay);
+        await RunOnceAsync(scheduler, expectProcessed: true);
+
+        afterStall.Status.ShouldBe(OperationStatus.Pending);
+        afterStall.Attempts.ShouldBe(1);
+        afterStall.NextAttemptUtc.ShouldBe(Stamp.AddDays(1).Add(RetryDelay));
+        afterStall.LastError.ShouldNotBeNull().ShouldContain("No bytes arrived");
+        (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
+        (await File.ReadAllTextAsync(Path.Combine(localRoot, "a.txt"), Token)).ShouldBe("hello");
+        Directory.GetFiles(localRoot).Select(Path.GetFileName).ShouldBe(["a.txt"]);
+    }
+
+    [Fact]
+    public async Task retry_a_onedrive_upload_whose_request_times_out_and_finish_it_on_the_next_attempt()
+    {
+        var time = new ManualTimeProvider(Stamp.AddDays(1));
+        var graph = new QueuedGraphHandler()
+            .ThenHang()
+            .Then(HttpStatusCode.OK, """{ "id": "r9", "name": "b.txt", "size": 7, "lastModifiedDateTime": "2026-11-22T03:00:00Z" }""")
+            .Then(HttpStatusCode.OK);
+        await using var host = CreateOneDriveHost(graph, time);
+        var job = await SeedAsync(host);
+        await WriteLocalAsync(host, job, "b.txt", "payload", Stamp.AddHours(3));
+        await PlanAsync(host, job);
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        await RunOnceAsync(scheduler, expectProcessed: true);
+        var afterTimeout = (await Operations(host)).ShouldHaveSingleItem();
+        time.Advance(RetryDelay);
+        await RunOnceAsync(scheduler, expectProcessed: true);
+
+        afterTimeout.Status.ShouldBe(OperationStatus.Pending);
+        afterTimeout.Attempts.ShouldBe(1);
+        afterTimeout.NextAttemptUtc.ShouldBe(Stamp.AddDays(1).Add(RetryDelay));
+        afterTimeout.LastError.ShouldNotBeNull().ShouldContain("timed out");
+        (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
+        (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Path.ShouldBe(new RelativePath("b.txt"));
     }
 
     [Fact]
@@ -259,6 +318,27 @@ public sealed class ExecutorsShould : IDisposable
             services.AddSingleton<ICloudProvider>(provider);
             services.AddSyncEngine();
         });
+
+    private static DatabaseTestHost CreateOneDriveHost(QueuedGraphHandler graph, TimeProvider time)
+        => DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton(time);
+            services.AddOneDriveProvider();
+            services.RemoveAll<OneDriveAccounts>();
+            services.AddSingleton(provider => GraphAccounts(graph, provider.GetRequiredService<OneDriveTelemetry>()));
+            services.AddSyncEngine();
+            services.Configure<OperationSchedulerOptions>(options => options.RetryBaseDelay = RetryDelay);
+        });
+
+    private static OneDriveAccounts GraphAccounts(QueuedGraphHandler graph, OneDriveTelemetry telemetry)
+    {
+        var client = new HttpClient(graph) { BaseAddress = new Uri("https://graph.test/v1.0/"), Timeout = TransferTimeout };
+
+        return new OneDriveAccounts(holder => new AccountClients(holder, new RootEnumerator(client, telemetry), new ItemTransfer(client, client, TransferTimeout)));
+    }
+
+    private static async Task RunOnceAsync(OperationScheduler scheduler, bool expectProcessed)
+        => (await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>().Value.ShouldBe(expectProcessed);
 
     private async Task<SyncJobId> SeedAsync(DatabaseTestHost host)
     {

@@ -5,11 +5,25 @@ namespace AStarDev.CloudSync.TestsIntegration;
 
 internal sealed class QueuedGraphHandler : HttpMessageHandler
 {
-    private readonly Queue<HttpResponseMessage> responses = new();
+    private readonly Queue<Func<CancellationToken, Task<HttpResponseMessage>>> responses = new();
 
-    public QueuedGraphHandler Then(HttpStatusCode status, string json = "{}")
+    public QueuedGraphHandler Then(HttpStatusCode status, string json = "{}") => Then(status, new StringContent(json, Encoding.UTF8, "application/json"));
+
+    public QueuedGraphHandler Then(HttpStatusCode status, HttpContent content)
     {
-        responses.Enqueue(new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        responses.Enqueue(_ => Task.FromResult(new HttpResponseMessage(status) { Content = content }));
+
+        return this;
+    }
+
+    public QueuedGraphHandler ThenHang()
+    {
+        responses.Enqueue(async token =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
 
         return this;
     }
@@ -18,6 +32,6 @@ internal sealed class QueuedGraphHandler : HttpMessageHandler
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult(responses.Dequeue());
+        return responses.Dequeue()(cancellationToken);
     }
 }

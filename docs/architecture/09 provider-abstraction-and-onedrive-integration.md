@@ -287,7 +287,9 @@ A timeout is not cancellation. When a request times out, or an upload chunk or
 download read moves no bytes for `OneDrive:StallTimeout` (default 60 seconds),
 while the caller's token is not cancelled, the operation fails as `Transient`
 and retries. A stalled download read surfaces as an `IOException` from the
-content stream.
+content stream. `OneDrive:StallTimeout` must be greater than zero and no longer
+than a timer can wait (about 49.7 days); any other value stops the daemon at
+start with an options validation error.
 
 ---
 
