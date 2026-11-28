@@ -24,7 +24,7 @@ public sealed class QueueViewModelShould
         var queue = host.Screen<QueueViewModel>();
         var running = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Running", "a.txt", 1, Created);
 
-        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(2, 1, 4, 0, [running]);
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(2, 1, 4, 0, [running], []);
 
         queue.StatusCounts.Select(count => count.Text).ShouldBe(["Pending: 2", "Running: 1", "Completed: 4"]);
         queue.Rows.ShouldHaveSingleItem().Entry.Status.ShouldBe(OperationStatus.Running);
@@ -36,12 +36,28 @@ public sealed class QueueViewModelShould
         using var host = OperationScreensHost.Create();
         var queue = host.Screen<QueueViewModel>();
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
-        connection.Queue = new QueueView(1, 0, 0, 0, [new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "a.txt", 1, Created)]);
+        connection.Queue = new QueueView(1, 0, 0, 0, [new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "a.txt", 1, Created)], []);
 
-        connection.Queue = new QueueView(0, 0, 1, 1, []);
+        connection.Queue = new QueueView(0, 0, 1, 1, [], []);
 
         queue.StatusCounts.Select(count => count.Text).ShouldBe(["Completed: 1", "Failed: 1"]);
         queue.Rows.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void show_each_accounts_running_count_against_its_limit_beside_the_total_and_follow_changes()
+    {
+        using var host = OperationScreensHost.Create();
+        var queue = host.Screen<QueueViewModel>();
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        var work = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        connection.Queue = new QueueView(0, 3, 0, 0, [], [new AccountRunningView(work, "work@example.com", 2, 2), new AccountRunningView(home, "home@example.com", 1, 4)]);
+
+        connection.Queue = new QueueView(0, 1, 2, 0, [], [new AccountRunningView(work, "work@example.com", 0, 2), new AccountRunningView(home, "home@example.com", 1, 4)]);
+
+        queue.StatusCounts.Select(count => count.Text).ShouldBe(["Running: 1", "Completed: 2"]);
+        queue.AccountsRunning.ShouldBe(["work@example.com: 0 of 2 running", "home@example.com: 1 of 4 running"]);
     }
 
     [Fact]
@@ -50,6 +66,7 @@ public sealed class QueueViewModelShould
         using var host = OperationScreensHost.Create();
 
         host.Screen<QueueViewModel>().StatusCounts.ShouldBeEmpty();
+        host.Screen<QueueViewModel>().AccountsRunning.ShouldBeEmpty();
     }
 
     [Fact]

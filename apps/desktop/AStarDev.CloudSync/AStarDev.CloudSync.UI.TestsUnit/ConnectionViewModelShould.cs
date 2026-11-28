@@ -123,7 +123,7 @@ public sealed class ConnectionViewModelShould
     public async Task load_the_queue_on_connect_and_follow_changes()
     {
         var queued = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "a.txt", 12, DateTimeOffset.UnixEpoch);
-        var client = new FakeIpcClient([], available: true) { QueueReply = new Ok<QueueView>(new QueueView(1, 0, 0, 0, [queued])) };
+        var client = new FakeIpcClient([], available: true) { QueueReply = new Ok<QueueView>(new QueueView(1, 0, 0, 0, [queued], [])) };
         var viewModel = Create(client);
         var seen = new List<IEvent>();
         viewModel.EventReceived += seen.Add;
@@ -131,7 +131,7 @@ public sealed class ConnectionViewModelShould
 
         var run = viewModel.RunAsync(source.Token);
         await WaitForAsync(() => viewModel.Queue.Pending == 1);
-        var changed = new QueueChanged(new QueueView(0, 1, 1, 0, [queued with { Status = "Running" }]));
+        var changed = new QueueChanged(new QueueView(0, 1, 1, 0, [queued with { Status = "Running" }], []));
         client.Raise(changed);
         await source.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(() => run);

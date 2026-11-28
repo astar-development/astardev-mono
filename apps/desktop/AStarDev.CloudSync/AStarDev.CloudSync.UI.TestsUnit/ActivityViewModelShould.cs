@@ -79,7 +79,7 @@ public sealed class ActivityViewModelShould
         var older = Operation("Running", "DownloadFile", "Docs/report.docx", Queued.AddMinutes(-5));
         var newer = Operation("Pending", "UploadFile", "Photos/a.jpg", Queued);
 
-        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(1, 1, 0, 0, [older, newer]);
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(1, 1, 0, 0, [older, newer], []);
 
         activity.Rows.Select(row => row.Entry).ShouldBe([new OperationEntry(newer.OperationId.ToString(), "OneDrive", OperationType.Upload, OperationStatus.Pending, Queued, "Photos/a.jpg", 2048), new OperationEntry(older.OperationId.ToString(), "OneDrive", OperationType.Download, OperationStatus.Running, Queued.AddMinutes(-5), "Docs/report.docx", 2048)]);
         activity.Rows[0].Date.ShouldBe("20/11/2026");
@@ -93,9 +93,9 @@ public sealed class ActivityViewModelShould
         using var host = OperationScreensHost.Create();
         var activity = host.Screen<ActivityViewModel>();
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
-        connection.Queue = new QueueView(1, 0, 0, 0, [Operation("Pending", "UploadFile", "a.txt", Queued)]);
+        connection.Queue = new QueueView(1, 0, 0, 0, [Operation("Pending", "UploadFile", "a.txt", Queued)], []);
 
-        connection.Queue = new QueueView(0, 0, 1, 0, []);
+        connection.Queue = new QueueView(0, 0, 1, 0, [], []);
 
         activity.Rows.ShouldBeEmpty();
         activity.HasNoRows.ShouldBeTrue();
@@ -107,7 +107,7 @@ public sealed class ActivityViewModelShould
     {
         using var host = OperationScreensHost.Create();
         var activity = host.Screen<ActivityViewModel>();
-        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(3, 0, 0, 0, [Operation("Pending", "UploadFile", "a/one.txt", Queued), Operation("Pending", "DeleteLocal", "a/two.txt", Queued), Operation("Pending", "UploadFile", "b/three.txt", Queued)]);
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(3, 0, 0, 0, [Operation("Pending", "UploadFile", "a/one.txt", Queued), Operation("Pending", "DeleteLocal", "a/two.txt", Queued), Operation("Pending", "UploadFile", "b/three.txt", Queued)], []);
 
         activity.SelectedType = activity.TypeChoices.Single(choice => choice.Value == nameof(OperationType.Upload));
         activity.PathText = "A/";
@@ -121,7 +121,7 @@ public sealed class ActivityViewModelShould
         using var host = OperationScreensHost.Create();
         var activity = host.Screen<ActivityViewModel>();
         var target = Operation("Running", "RenameLocal", "x.txt", Queued);
-        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(0, 1, 0, 0, [target]);
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(0, 1, 0, 0, [target], []);
 
         activity.OnNavigatedTo(target.OperationId.ToString());
 

@@ -27,7 +27,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Result<HistoryView, IpcError> HistoryReply { get; set; } = new Ok<HistoryView>(new HistoryView([]));
 
-    public Result<QueueView, IpcError> QueueReply { get; set; } = new Ok<QueueView>(new QueueView(0, 0, 0, 0, []));
+    public Result<QueueView, IpcError> QueueReply { get; set; } = new Ok<QueueView>(new QueueView(0, 0, 0, 0, [], []));
 
     public Result<DeadLettersView, IpcError> DeadLettersReply { get; set; } = new Ok<DeadLettersView>(new DeadLettersView(0, []));
 
