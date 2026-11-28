@@ -36,8 +36,15 @@ internal sealed partial class ProviderCardViewModel(AccountView account, Provide
     /// <summary>Storage consumption line.</summary>
     public string StorageText => insights.StorageText;
 
-    /// <summary>Recent activity line.</summary>
+    /// <summary>Recent activity line. Carries no running count; <see cref="RunningText"/> is the card's only one.</summary>
     public string RecentActivityText => insights.RecentActivityText;
+
+    /// <summary>The account the card shows, so the screen can match the counts the daemon pushes to it.</summary>
+    public AccountView Account => account;
+
+    /// <summary>How many of the account's operations run now against its limit, as the daemon last pushed it with the queue. Empty until the screen sets it.</summary>
+    [ObservableProperty]
+    public partial string RunningText { get; set; } = string.Empty;
 
     /// <summary>True when the provider supports selective sync, so folders can be managed.</summary>
     public bool CanManage => descriptor.Capabilities.Contains(ProviderCapability.SelectiveSync);

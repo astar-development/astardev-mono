@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.UI.ViewModels;
 using AStarDev.CloudSync.UI.ViewModels.Providers;
 using AStarDev.CloudSync.UI.ViewModels.Screens;
 using AStarDev.FunctionalParadigm;
@@ -64,8 +65,8 @@ public sealed class ProvidersViewModelShould
         cards[1].LastSyncText.ShouldBe("Last sync: never");
         cards[0].StorageText.ShouldBe("Storage: 40 GB of 100 GB used");
         cards[1].StorageText.ShouldBe("Storage: unavailable");
-        cards[0].RecentActivityText.ShouldBe("Recent activity: 2 waiting, 1 running, 0 failed, 7 synced");
-        cards[1].RecentActivityText.ShouldBe("Recent activity: 0 waiting, 0 running, 3 failed, 0 synced");
+        cards[0].RecentActivityText.ShouldBe("Recent activity: 2 waiting, 0 failed, 7 synced");
+        cards[1].RecentActivityText.ShouldBe("Recent activity: 0 waiting, 3 failed, 0 synced");
         cards.Select(card => card.Health.Health).ShouldBe([ProviderHealth.Syncing, ProviderHealth.Warning]);
         cards[0].Capabilities.ShouldBe([ProviderCapability.SelectiveSync]);
     }
@@ -83,7 +84,24 @@ public sealed class ProvidersViewModelShould
         client.ProvidersReply = new Fail<IpcError>(new HandlerFailed("no"));
         screen.OnNavigatedTo(null);
 
-        screen.Cards.Single().RecentActivityText.ShouldBe("Recent activity: 4 waiting, 0 running, 0 failed, 0 synced");
+        screen.Cards.Single().RecentActivityText.ShouldBe("Recent activity: 4 waiting, 0 failed, 0 synced");
+    }
+
+    [Fact]
+    public async Task show_each_accounts_running_count_against_its_limit_and_follow_the_queue()
+    {
+        var ada = ProviderTestHost.Account("ada@example.com");
+        var grace = ProviderTestHost.Account("grace@example.com");
+        var client = ProviderTestHost.ClientWith(ada, grace);
+        var screen = ResolveFromComposition(client, out var host);
+        using var _ = host;
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        await screen.Accounts.RefreshAsync(Token);
+        screen.Cards.Select(card => card.RunningText).ShouldBe(["0 of 4 running", "0 of 4 running"]);
+
+        connection.Queue = new QueueView(0, 3, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 2, 2), new AccountRunningView(grace.Id, "grace@example.com", 1, 4)]);
+
+        screen.Cards.Select(card => card.RunningText).ShouldBe(["2 of 2 running", "1 of 4 running"]);
     }
 
     [Fact]

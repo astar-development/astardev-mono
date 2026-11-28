@@ -1,6 +1,7 @@
 {
   "Queue.Title": "Queue",
   "Queue.Glyph": "⏳",
+  "Queue.Account.Running": "{name}: {running} of {limit} running",
   "Queue.ConflictsNote": "Conflicts are resolved on the Conflicts screen, never from the queue.",
   "Queue.DeadLetters.Heading": "Needs your decision",
   "Queue.DeadLetters.More": "Show more",

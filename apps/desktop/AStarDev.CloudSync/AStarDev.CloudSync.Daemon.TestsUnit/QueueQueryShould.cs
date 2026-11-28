@@ -93,6 +93,26 @@ public sealed class QueueQueryShould
     }
 
     [Fact]
+    public async Task count_the_running_operations_of_each_account_against_its_limit()
+    {
+        var (host, busy, items) = await SeedAsync();
+        await using var _ = host;
+        await host.Services.GetRequiredService<IAccountStore>().UpdateConcurrencyAsync(busy.AccountId, 2, Token);
+        var quiet = await host.AddAccountAsync("quiet", AccountStatus.Connected, Token);
+        var idle = await host.AddAccountAsync("idle", AccountStatus.Connected, Token);
+        var quietJob = await host.AddJobAsync(quiet, "/tmp/cloudsync-queue-quiet", Token);
+        await host.AddJobAsync(idle, "/tmp/cloudsync-queue-idle", Token);
+        foreach (var item in items.Values) await AddAsync(host, busy, item, OperationType.UploadFile, OperationStatus.Pending, Stamp);
+        await host.AddOperationAsync(quietJob, OperationStatus.Pending, Token);
+        await host.Services.GetRequiredService<IOperationStore>().ClaimNextAsync(DateTimeOffset.UtcNow, 100, Token);
+
+        var queue = await QueryAsync(host);
+
+        queue.Running.ShouldBe(3);
+        queue.Accounts.ShouldBe([new AccountRunningView(busy.AccountId.Value, "id@example.com", 2, 2), new AccountRunningView(quiet.Id.Value, quiet.DisplayName, 1, 4), new AccountRunningView(idle.Id.Value, idle.DisplayName, 0, 4)], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task return_an_empty_queue_when_nothing_is_queued()
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());

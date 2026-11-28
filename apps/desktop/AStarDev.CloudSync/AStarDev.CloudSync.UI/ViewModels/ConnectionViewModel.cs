@@ -64,7 +64,7 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
     /// Empty until the first read succeeds; not cleared when the link drops, so a reconnect replaces it rather than flashing empty.
     /// </summary>
     [ObservableProperty]
-    public partial QueueView Queue { get; set; } = new(0, 0, 0, 0, []);
+    public partial QueueView Queue { get; set; } = new(0, 0, 0, 0, [], []);
 
     /// <summary>
     /// The pages of the conflicts that wait for the user loaded so far, deferred ones included, across every job: the first page of each job read once on each connect, then kept current by <see cref="ConflictDetected"/> and <see cref="ConflictResolved"/> events,

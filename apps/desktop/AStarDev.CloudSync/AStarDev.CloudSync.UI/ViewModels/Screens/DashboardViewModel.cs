@@ -37,6 +37,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         {
             if (args.PropertyName == nameof(ConnectionViewModel.State)) OnLinkChanged();
             if (args.PropertyName == nameof(ConnectionViewModel.ConflictsTotal)) OnPropertyChanged(nameof(ConflictsText));
+            if (args.PropertyName == nameof(ConnectionViewModel.Queue)) OnPropertyChanged(nameof(AccountsRunning));
         };
         connection.EventReceived += OnEvent;
         OnLinkChanged();
@@ -118,6 +119,9 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
     /// <summary>Operations executing now.</summary>
     public string RunningText => Count("Dashboard.Queue.Running", snapshot.Running);
+
+    /// <summary>Each account's running operations against its limit, from the queue the daemon pushes with <c>QueueChanged</c>, in the order the daemon reported the accounts; <see cref="RunningText"/> stays the total. Empty while <see cref="IsDisconnected"/>.</summary>
+    public IReadOnlyList<string> AccountsRunning => IsDisconnected ? [] : [.. connection.Queue.Accounts.Select(AccountRunningText)];
 
     /// <summary>Operations finished.</summary>
     public string CompletedText => Count("Dashboard.Queue.Completed", snapshot.Completed);
@@ -206,6 +210,9 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     private string Time(string key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value.Value is Some<DateTimeOffset> at ? culture.FormatTime(at.Value.ToLocalTime()) : localisation.Get("Dashboard.Time.None")));
 
     private string Count(string key, long value) => localisation.Format(key, ("count", value));
+
+    private string AccountRunningText(IPC.AccountRunningView account)
+        => localisation.Format("Dashboard.Queue.AccountRunning", ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
 
     private StatusIndicatorViewModel ProviderRow((string Name, SyncHealth Health) provider)
     {

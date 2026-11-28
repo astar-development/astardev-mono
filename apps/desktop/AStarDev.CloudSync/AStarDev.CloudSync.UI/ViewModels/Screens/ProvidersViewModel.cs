@@ -14,6 +14,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
 {
     private readonly ILocalisationService localisation;
     private readonly AccountsViewModel accounts;
+    private readonly ConnectionViewModel connection;
     private readonly Func<INavigationService> navigation;
     private readonly IProviderCatalogue catalogue;
     private readonly IProviderInsightsSource insights;
@@ -30,9 +31,11 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     /// <param name="launcher">Opens the help link of an error in the browser.</param>
     /// <param name="folders">The remote folder tree of the sync root step.</param>
     /// <param name="selection">The ticked folders and local folder of the sync root step.</param>
-    public ProvidersViewModel(ILocalisationService localisation, ConnectViewModel connect, AccountsViewModel accounts, Func<INavigationService> navigation, IProviderCatalogue catalogue, IProviderInsightsSource insights, IUriLauncher launcher, FolderTreeViewModel folders, ScopeSelectionViewModel selection)
+    /// <param name="connection">Holds the queue the daemon pushed; each card's running count follows it.</param>
+    public ProvidersViewModel(ILocalisationService localisation, ConnectViewModel connect, AccountsViewModel accounts, Func<INavigationService> navigation, IProviderCatalogue catalogue, IProviderInsightsSource insights, IUriLauncher launcher, FolderTreeViewModel folders, ScopeSelectionViewModel selection, ConnectionViewModel connection)
     {
         this.localisation = localisation;
+        this.connection = connection;
         this.accounts = accounts;
         this.navigation = navigation;
         this.catalogue = catalogue;
@@ -53,6 +56,10 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
         accounts.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(AccountsViewModel.ErrorMessage)) ShowError();
+        };
+        connection.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ConnectionViewModel.Queue)) ShowRunning();
         };
     }
 
@@ -147,7 +154,19 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
         var figures = insights.Describe(account);
         var health = account.State == AccountState.ReauthenticationRequired ? ProviderHealth.AuthenticationRequired : figures.Health;
 
-        return new ProviderCardViewModel(account, catalogue.Find(account.ProviderType), figures, ProviderHealthViewModel.For(health, localisation), this, localisation);
+        return new ProviderCardViewModel(account, catalogue.Find(account.ProviderType), figures, ProviderHealthViewModel.For(health, localisation), this, localisation) { RunningText = RunningTextOf(account) };
+    }
+
+    private void ShowRunning()
+    {
+        foreach (var card in Cards) card.RunningText = RunningTextOf(card.Account);
+    }
+
+    private string RunningTextOf(AccountView account)
+    {
+        var running = connection.Queue.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new AccountRunningView(account.Id, account.DisplayName, 0, account.MaxConcurrentOperations)]).First();
+
+        return localisation.Format("Providers.Card.Running", ("running", running.Running), ("limit", running.MaxConcurrentOperations));
     }
 
     private List<ProviderHealthCount> BuildSummary() => [.. Enum.GetValues<ProviderHealth>().Select(health => new ProviderHealthCount(ProviderHealthViewModel.For(health, localisation), Cards.Count(card => card.Health.Health == health)))];

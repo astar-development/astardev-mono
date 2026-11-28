@@ -15,7 +15,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     private readonly object gate = new();
     private Option<QueueView> published = Option.None<QueueView>();
 
-    /// <summary>Counts the operations in each status and lists the newest pending and running ones, at most <see cref="ApplicationConstants.QueueListLimit"/>, so one answer always fits an IPC frame however long the queue is.</summary>
+    /// <summary>Counts the operations in each status, counts each account's running operations against its limit, and lists the newest pending and running ones, at most <see cref="ApplicationConstants.QueueListLimit"/>, so one answer always fits an IPC frame however long the queue is.</summary>
     /// <returns>
     /// The queue, with dead-lettered operations counted as failed and an empty list when nothing waits or runs. An operation whose item or account the daemon no longer knows keeps an empty path or provider.
     /// <see cref="HandlerFailed"/> carries a store failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.
@@ -54,12 +54,19 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
         var providerOf = ((Ok<IReadOnlyDictionary<SyncJobId, string>>)providers.Value).Value;
         var stateOf = ((Ok<IReadOnlyDictionary<ItemId, CanonicalItemState>>)items.Value).Value;
 
+        var countsByJob = await operations.CountByJobAndStatusAsync(cancellationToken);
+        if (countsByJob.Value is Fail<StoreError> countsByJobFailure) return Failure(countsByJobFailure.Error);
+
+        var running = await lookup.RunningByAccountAsync(((Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>)countsByJob.Value).Value, cancellationToken);
+        if (running.Value is Fail<StoreError> runningFailure) return Failure(runningFailure.Error);
+
         return new Ok<QueueView>(new QueueView(
             Count(counts, OperationStatus.Pending),
             Count(counts, OperationStatus.Running),
             Count(counts, OperationStatus.Completed),
             Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
-            open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList()));
+            open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList(),
+            ((Ok<IReadOnlyList<AccountRunningView>>)running.Value).Value));
     }
 
     private bool HasChanged(QueueView queue)
@@ -75,7 +82,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     }
 
     private static bool Same(QueueView left, QueueView right)
-        => left with { Operations = [] } == right with { Operations = [] } && left.Operations.SequenceEqual(right.Operations);
+        => left with { Operations = [], Accounts = [] } == right with { Operations = [], Accounts = [] } && left.Operations.SequenceEqual(right.Operations) && left.Accounts.SequenceEqual(right.Accounts);
 
     private static int Count(IReadOnlyDictionary<OperationStatus, int> counts, OperationStatus status) => counts.GetValueOrDefault(status);
 

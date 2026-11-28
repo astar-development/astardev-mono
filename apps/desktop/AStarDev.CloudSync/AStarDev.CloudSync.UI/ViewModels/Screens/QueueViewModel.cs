@@ -48,6 +48,9 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     /// <summary>How many operations are in each status, as colour, icon and text, from the daemon's counts. Statuses with none are left out.</summary>
     public IReadOnlyList<StatusIndicatorViewModel> StatusCounts { get; private set; } = [];
 
+    /// <summary>Each account's running operations against its limit, in the order the daemon reported the accounts, so every account's progress shows beside the total in <see cref="StatusCounts"/>. Empty before the daemon has reported.</summary>
+    public IReadOnlyList<string> AccountsRunning { get; private set; } = [];
+
     /// <summary>Text pointing the user to the Conflicts screen, the only place conflicts are resolved.</summary>
     public string ConflictsNote { get; }
 
@@ -164,8 +167,13 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private void ShowCounts(QueueView queue)
     {
         StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get($"Operations.Status.{count.Item1}")}: {culture.FormatNumber(count.Item2)}"))];
+        AccountsRunning = [.. queue.Accounts.Select(AccountRunningText)];
         OnPropertyChanged(nameof(StatusCounts));
+        OnPropertyChanged(nameof(AccountsRunning));
     }
+
+    private string AccountRunningText(AccountRunningView account)
+        => localisation.Format("Queue.Account.Running", ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
 
     private void Rebuild()
     {

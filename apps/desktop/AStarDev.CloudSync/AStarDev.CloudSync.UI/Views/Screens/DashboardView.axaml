@@ -122,12 +122,24 @@
                     </Grid>
                     <Border Height="1" Background="{DynamicResource Border.Brush}" />
                     <Grid ColumnDefinitions="2*,1,*">
-                        <UniformGrid Rows="1" Columns="4" Margin="16">
-                            <TextBlock Text="{Binding PendingText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            <TextBlock Text="{Binding RunningText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            <TextBlock Text="{Binding CompletedText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            <TextBlock Text="{Binding FailedText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                        </UniformGrid>
+                        <StackPanel>
+                            <UniformGrid Rows="1" Columns="4" Margin="16">
+                                <TextBlock Text="{Binding PendingText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding RunningText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding CompletedText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding FailedText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                            </UniformGrid>
+                            <ItemsControl ItemsSource="{Binding AccountsRunning}" Margin="16,0,16,16">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <Border Grid.Column="1" Background="{DynamicResource Border.Brush}" />
                         <StackPanel Grid.Column="2" Margin="16" Spacing="4">
                             <TextBlock Text="{Binding AttentionHeading}" FontSize="12" Foreground="{DynamicResource Text.Secondary.Brush}" />
