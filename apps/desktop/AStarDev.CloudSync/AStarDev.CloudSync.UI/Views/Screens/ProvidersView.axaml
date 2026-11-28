@@ -114,6 +114,7 @@
                                 <TextBlock Text="{Binding AccountName}" />
                                 <TextBlock Text="{Binding LastSyncText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                                 <TextBlock Text="{Binding StorageText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                <TextBlock Text="{Binding RunningText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                                 <TextBlock Text="{Binding RecentActivityText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                                 <ItemsControl ItemsSource="{Binding CapabilityLabels}">
                                     <ItemsControl.ItemsPanel>

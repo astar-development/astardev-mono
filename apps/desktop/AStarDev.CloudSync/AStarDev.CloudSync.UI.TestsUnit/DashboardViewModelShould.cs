@@ -265,6 +265,38 @@ public sealed class DashboardViewModelShould
     }
 
     [Fact]
+    public void show_each_accounts_running_count_against_its_limit_beside_the_total_and_follow_the_queue()
+    {
+        var culture = new CultureService("en-GB");
+        var connection = Connected();
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        var work = Guid.NewGuid();
+        var home = Guid.NewGuid();
+        connection.Queue = new QueueView(0, 2, 0, 0, [], [new AccountRunningView(work, "work@example.com", 2, 2), new AccountRunningView(home, "home@example.com", 0, 4)]);
+        var changed = new List<string?>();
+        dashboard.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        connection.Queue = new QueueView(0, 2, 0, 0, [], [new AccountRunningView(work, "work@example.com", 1, 2), new AccountRunningView(home, "home@example.com", 1, 4)]);
+
+        changed.ShouldContain(nameof(DashboardViewModel.AccountsRunning));
+        dashboard.AccountsRunning.ShouldBe(["work@example.com: 1 of 2 running", "home@example.com: 1 of 4 running"]);
+        dashboard.RunningText.ShouldBe("Running : 8");
+    }
+
+    [Fact]
+    public void show_no_account_running_counts_while_the_daemon_link_is_down()
+    {
+        var culture = new CultureService("en-GB");
+        var connection = Connected();
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        connection.Queue = new QueueView(0, 1, 0, 0, [], [new AccountRunningView(Guid.NewGuid(), "work@example.com", 1, 2)]);
+
+        connection.State = ConnectionState.Disconnected;
+
+        dashboard.AccountsRunning.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task honour_cancellation_when_refreshing()
     {
         var culture = new CultureService("en-GB");

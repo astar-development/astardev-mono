@@ -44,6 +44,7 @@
   "Dashboard.Queue.Running": "Running : {count}",
   "Dashboard.Queue.Completed": "Completed : {count}",
   "Dashboard.Queue.Failed": "Failed : {count}",
+  "Dashboard.Queue.AccountRunning": "{name}: {running} of {limit} running",
   "Dashboard.Attention.Heading": "Attention required",
   "Dashboard.Attention.Conflicts": "Conflicts : {count}",
   "Dashboard.Attention.Errors": "Errors : {count}",
