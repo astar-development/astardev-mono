@@ -1,0 +1,189 @@
+using System.Net;
+using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.FakeProvider;
+using AStarDev.CloudSync.OneDrive;
+using AStarDev.CloudSync.Persistence;
+using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.SyncEngine;
+using AStarDev.FunctionalParadigm;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AStarDev.CloudSync.TestsIntegration;
+
+[Collection("Operation scheduler metrics")]
+public sealed class FolderDeleteShould : IDisposable
+{
+    private static readonly DateTimeOffset Stamp = new(2026, 11, 22, 0, 0, 0, TimeSpan.Zero);
+    private static readonly RemoteItemId Root = new("root");
+    private static readonly Dictionary<string, string> Files = new() { ["Docs/a.txt"] = "0123456789", ["Docs/sub/b.txt"] = "abcde", ["keep.txt"] = "k" };
+
+    private readonly string localRoot = Path.Combine(Path.GetTempPath(), $"cloudsync-folder-delete-{Guid.NewGuid():N}");
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(localRoot)) Directory.Delete(localRoot, recursive: true);
+    }
+
+    [Fact]
+    public async Task forget_the_child_rows_and_snapshots_of_a_folder_graph_reports_alone_but_keep_their_baselines()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        var baselines = await KnownIdsAsync(host, job);
+        var children = (await Items(host, job)).Where(item => item.Path.Value.StartsWith("Docs/", StringComparison.Ordinal)).Select(item => item.ItemId).ToList();
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+
+        (await RemoteIdsAsync(host)).ShouldBe(["FAKE!105"]);
+        (await SnapshotsOfAsync(host, children)).ShouldBe(0);
+        (await KnownIdsAsync(host, job)).ShouldBe(baselines, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task delete_the_unchanged_local_files_of_a_folder_graph_reports_alone_through_the_plan()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await RecordLocalAsync(host, job, Files.Keys);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        File.Exists(Path.Combine(localRoot, "Docs", "a.txt")).ShouldBeFalse();
+        File.Exists(Path.Combine(localRoot, "Docs", "sub", "b.txt")).ShouldBeFalse();
+        File.Exists(Path.Combine(localRoot, "keep.txt")).ShouldBeTrue();
+        (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Path.ShouldBe(new RelativePath("keep.txt"));
+    }
+
+    [Fact]
+    public async Task raise_a_conflict_instead_of_deleting_a_local_file_changed_inside_a_folder_deleted_remotely()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/sub/b.txt", "changed locally");
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await RecordLocalAsync(host, job, Files.Keys);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        File.Exists(Path.Combine(localRoot, "Docs", "a.txt")).ShouldBeFalse();
+        (await File.ReadAllTextAsync(Path.Combine(localRoot, "Docs", "sub", "b.txt"), Token)).ShouldBe("changed locally");
+        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem().Type.ShouldBe(ConflictType.KeepDelete);
+    }
+
+    private static DatabaseTestHost CreateHost()
+        => DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton<TimeProvider>(new InstantTimeProvider());
+            services.AddSingleton<ICloudProvider>(new FakeCloudProvider(10));
+            services.AddSyncEngine();
+        });
+
+    private static RootEnumerator Enumerator(OneDriveTelemetry telemetry)
+    {
+        var handler = new QueuedGraphHandler().Then(HttpStatusCode.OK, Fixture("graph-delta-folder-tree.json")).Then(HttpStatusCode.OK, Fixture("graph-delta-folder-only-delete.json"));
+
+        return new RootEnumerator(new HttpClient(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") }, telemetry);
+    }
+
+    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+
+    private async Task<SyncJobId> SeedAsync(DatabaseTestHost host)
+    {
+        Directory.CreateDirectory(localRoot);
+        var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
+        var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", localRoot, Root, BootstrapMode.Merge, true, Stamp, Stamp);
+        await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+
+        return job.Id;
+    }
+
+    private async Task SyncedTreeAsync(DatabaseTestHost host, SyncJobId job, RootEnumerator enumerator)
+    {
+        var page = (await enumerator.GetSnapshotAsync(Root, null, Token)).Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value;
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), page.Items, CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        foreach (var (path, content) in Files)
+            await WriteLocalAsync(path, content);
+
+        await RecordLocalAsync(host, job, Files.Keys);
+        foreach (var item in await Items(host, job))
+            await CommitKnownAsync(host, job, item.ItemId, new KnownSnapshot(item.Path, Files[item.Path.Value].Length, Stamp, null, null));
+    }
+
+    private static async Task ApplyFolderDeleteAsync(DatabaseTestHost host, SyncJobId job, RootEnumerator enumerator)
+    {
+        var page = (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/v1.0/me/drive/root/delta?token=after-tree"), null, Token)).Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+        page.Changes.ShouldHaveSingleItem().Kind.ShouldBe(ChangeKind.Deleted);
+        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), page.Changes, page.DeltaToken, Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
+    private async Task WriteLocalAsync(string path, string content)
+    {
+        var full = Path.Combine(localRoot, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        await File.WriteAllTextAsync(full, content, Token);
+        File.SetLastWriteTimeUtc(full, Stamp.UtcDateTime);
+    }
+
+    private async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, IEnumerable<string> paths)
+    {
+        var snapshots = paths.Select(path => new LocalSnapshot(new RelativePath(path), new FileInfo(Path.Combine(localRoot, path)).Length, Stamp, null, null)).ToList();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, snapshots, [], Stamp.AddHours(4), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
+    private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, KnownSnapshot known)
+    {
+        var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
+        var operation = new OperationId(Guid.NewGuid());
+        (await store.StageAsync(job, operation, item, known, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
+    private static async Task PlanAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>();
+
+    private static async Task RunAllAsync(DatabaseTestHost host)
+    {
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+        while ((await scheduler.RunOnceAsync(Token)).Value is Ok<bool> { Value: true }) { }
+    }
+
+    private static async Task<IReadOnlyList<StoredItem>> Items(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+
+    private static async Task<IReadOnlyList<KnownEntry>> KnownAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+
+    private static async Task<List<ItemId>> KnownIdsAsync(DatabaseTestHost host, SyncJobId job) => [.. (await KnownAsync(host, job)).Select(entry => entry.ItemId)];
+
+    private static async Task<List<string>> RemoteIdsAsync(DatabaseTestHost host)
+    {
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+
+        return [.. (await context.Items.Where(row => row.RemoteItemId != new RemoteItemId(string.Empty)).Select(row => row.RemoteItemId).ToListAsync(Token)).Select(id => id.Value).Order(StringComparer.Ordinal)];
+    }
+
+    private static async Task<int> SnapshotsOfAsync(DatabaseTestHost host, List<ItemId> items)
+    {
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+
+        return await context.ItemSnapshots.CountAsync(snapshot => items.Contains(snapshot.ItemId), Token);
+    }
+}

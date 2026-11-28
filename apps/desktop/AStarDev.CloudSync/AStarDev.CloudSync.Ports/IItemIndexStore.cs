@@ -17,7 +17,7 @@ public interface IItemIndexStore
 
     /// <summary>Stores one page of items and the checkpoint that goes with it, all or nothing.</summary>
     /// <param name="scope">The scope the items were listed under.</param>
-    /// <param name="items">The page. An item already stored for the job, found by its <see cref="ProviderItem.RemoteItemId"/>, is updated instead of added twice, so storing a page again is safe.</param>
+    /// <param name="items">The page. An item already stored for the job, found by its <see cref="ProviderItem.RemoteItemId"/>, is updated instead of added twice, so storing a page again is safe. Each item is linked to its reported parent when that parent is stored for the job, and unlinked otherwise.</param>
     /// <param name="checkpoint">The state to keep once the items are stored.</param>
     /// <param name="observedUtc">When the provider reported the items.</param>
     /// <param name="cancellationToken">Cancelling before the write completes stores neither the items nor the checkpoint.</param>
@@ -32,7 +32,7 @@ public interface IItemIndexStore
 
     /// <summary>Applies one page of remote changes to the stored items and snapshots, and keeps the scope's new delta token, all or nothing.</summary>
     /// <param name="scope">The scope the changes were reported for.</param>
-    /// <param name="changes">The page, applied in order. Created and modified items are added or updated by <see cref="ProviderChange.RemoteItemId"/> with a new remote snapshot; renamed items get their new path; deleted items are removed together with their snapshots and any items below them. A change for an unknown item is applied as far as it can be, so applying a page again is safe.</param>
+    /// <param name="changes">The page, applied in order. Created and modified items are added or updated by <see cref="ProviderChange.RemoteItemId"/> with a new remote snapshot; renamed items get their new path; deleted items are removed together with their snapshots and every item linked below them by its reported parent, never by path; baselines stay, so the planner decides each local delete or conflict. A change for an unknown item is applied as far as it can be, so applying a page again is safe.</param>
     /// <param name="newToken">The token to keep once the changes are stored; <see langword="null"/> for a page that is not the last, which leaves the stored token as it is.</param>
     /// <param name="observedUtc">When the provider reported the changes.</param>
     /// <param name="cancellationToken">Cancelling before the write completes stores neither the changes nor the token.</param>
