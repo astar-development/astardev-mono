@@ -73,6 +73,13 @@
                         <Slider Value="{Binding ConcurrencyPosition, Mode=TwoWay}" Minimum="0" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" IsEnabled="{Binding HasAccount}" Width="240" />
                         <TextBlock Text="{Binding ConcurrencyText}" VerticalAlignment="Center" />
                     </StackPanel>
+                    <TextBlock Text="{loc:Loc Settings.Synchronisation.ExtraOperations}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <TextBlock Text="{loc:Loc Settings.Synchronisation.ExtraOperationsNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Slider Value="{Binding ExtraOperationsPosition, Mode=TwoWay}" Minimum="0" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" Width="240" />
+                        <TextBlock Text="{Binding ExtraOperationsText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding AccountLimitsIgnoredText}" IsVisible="{Binding AreAccountLimitsIgnored}" Foreground="{DynamicResource Trust.Warning.Brush}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Selection.StatusMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsAppearance}">

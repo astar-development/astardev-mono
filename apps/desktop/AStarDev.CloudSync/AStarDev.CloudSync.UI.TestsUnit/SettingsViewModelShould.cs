@@ -336,6 +336,96 @@ public sealed class SettingsViewModelShould
     }
 
     [Fact]
+    public async Task load_the_extra_operations_from_the_daemon()
+    {
+        var (settings, _) = Create(WithSettings((SettingKeys.ExtraParallelOperations, "6")), new FakeThemeService(), new FakeNotificationService());
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.ExtraParallelOperations.ShouldBe(6);
+        settings.ExtraOperationsPosition.ShouldBe(4);
+        settings.ExtraOperationsText.ShouldBe("6 extra");
+    }
+
+    [Fact]
+    public async Task send_nothing_when_only_loading_the_extra_operations()
+    {
+        var client = WithSettings((SettingKeys.ExtraParallelOperations, "6"));
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        client.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task send_the_new_extra_operations_when_the_slider_moves()
+    {
+        var client = WithSettings((SettingKeys.ExtraParallelOperations, "4"));
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.ExtraOperationsPosition = 0;
+        await (settings.SendExtraOperationsCommand.ExecutionTask ?? Task.CompletedTask);
+
+        client.Sent.ShouldBe([new SetSetting(SettingKeys.ExtraParallelOperations, "0")]);
+        settings.ErrorMessage.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(1.4, 1)]
+    [InlineData(2.6, 4)]
+    [InlineData(9, 8)]
+    public void snap_the_slider_to_an_allowed_number_of_extra_operations(double position, int expected)
+    {
+        var (settings, _) = Create();
+
+        settings.ExtraOperationsPosition = position;
+
+        settings.ExtraParallelOperations.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task go_back_to_the_stored_extra_operations_and_show_why_when_the_daemon_refuses_them()
+    {
+        var client = WithSettings((SettingKeys.ExtraParallelOperations, "6"));
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
+
+        settings.ExtraOperationsPosition = 1;
+        await (settings.SendExtraOperationsCommand.ExecutionTask ?? Task.CompletedTask);
+
+        settings.ErrorMessage.ShouldBe("not allowed");
+        settings.ExtraParallelOperations.ShouldBe(6);
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_sending_the_extra_operations()
+    {
+        var (settings, _) = Create();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => settings.SendExtraOperationsAsync(cancelled.Token));
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("1", false)]
+    [InlineData("4", false)]
+    public async Task say_account_limits_above_one_have_no_effect_only_when_there_are_no_extra_operations(string extra, bool shown)
+    {
+        var (settings, _) = Create(WithSettings((SettingKeys.ExtraParallelOperations, extra)), new FakeThemeService(), new FakeNotificationService());
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.AreAccountLimitsIgnored.ShouldBe(shown);
+        settings.AccountLimitsIgnoredText.ShouldBe("With no extra operations, each account runs one operation at a time. Account limits above 1 have no effect until you allow extra operations.");
+    }
+
+    [Fact]
     public Task cancel_a_save()
     {
         var (settings, _) = Create();

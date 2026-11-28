@@ -37,7 +37,13 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private const int DefaultConcurrency = 4;
 
     private int storedConcurrency = DefaultConcurrency;
-    private double concurrencyPosition = PositionOf(DefaultConcurrency);
+    private double concurrencyPosition = PositionOf(SetAccountConcurrency.AllowedValues, DefaultConcurrency);
+
+    private readonly SemaphoreSlim sendingExtra = new(1, 1);
+    private const int DefaultExtraOperations = 4;
+
+    private int storedExtra = DefaultExtraOperations;
+    private double extraPosition = PositionOf(SetSetting.ExtraParallelOperationsAllowedValues, DefaultExtraOperations);
 
     /// <summary>The theme chosen, one of <see cref="Themes"/>. Dark until the daemon's value is loaded; applied by <see cref="SaveAsync"/>.</summary>
     [ObservableProperty]
@@ -166,6 +172,36 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     /// <summary>True once the shown account is known, so the slider can be moved.</summary>
     public bool HasAccount => ShownAccount() is not null;
 
+    /// <summary>The numbers of extra operations the slider offers, smallest first.</summary>
+    public IReadOnlyList<int> ExtraOperationsChoices => SetSetting.ExtraParallelOperationsAllowedValues;
+
+    /// <summary>
+    /// The extra operations slider's position: an index into <see cref="ExtraOperationsChoices"/>, rounded and clamped to one of them. Moving it sends the new number at once and the daemon uses it without a restart;
+    /// a refusal lands in <see cref="ErrorMessage"/> and the slider goes back to the stored number. Loading the settings moves it without sending anything.
+    /// </summary>
+    public double ExtraOperationsPosition
+    {
+        get => extraPosition;
+        set
+        {
+            if (!MoveExtra(value)) return;
+
+            SendExtraOperationsCommand.Execute(null);
+        }
+    }
+
+    /// <summary>How many operations, shared by all accounts, may run on top of the one every account with work always gets. 4 until the daemon's value is loaded.</summary>
+    public int ExtraParallelOperations => ExtraOperationsChoices[(int)extraPosition];
+
+    /// <summary>The extra operations slider's value in words, such as "4 extra".</summary>
+    public string ExtraOperationsText => localisation.Format("Settings.Synchronisation.ExtraOperationsValue", ("count", ExtraParallelOperations));
+
+    /// <summary>True while <see cref="ExtraParallelOperations"/> is 0, when every account runs one operation at a time whatever its own limit; the view then shows <see cref="AccountLimitsIgnoredText"/>.</summary>
+    public bool AreAccountLimitsIgnored => ExtraParallelOperations == 0;
+
+    /// <summary>Tells the user that account limits above 1 have no effect while there are no extra operations.</summary>
+    public string AccountLimitsIgnoredText => localisation.Get("Settings.Synchronisation.AccountLimitsIgnored");
+
     /// <summary>Reads every setting from the daemon, shows it and applies the theme and notification preferences. A failure keeps what is shown and lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     [RelayCommand]
@@ -273,15 +309,14 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private string Refused(string message)
     {
-        MoveConcurrency(PositionOf(storedConcurrency));
+        MoveConcurrency(PositionOf(ConcurrencyChoices, storedConcurrency));
 
         return message;
     }
 
     private bool MoveConcurrency(double position)
     {
-        var snapped = Math.Clamp(Math.Round(position), 0, ConcurrencyChoices.Count - 1);
-        if (!SetProperty(ref concurrencyPosition, snapped, nameof(ConcurrencyPosition))) return false;
+        if (!SetProperty(ref concurrencyPosition, Snapped(position, ConcurrencyChoices), nameof(ConcurrencyPosition))) return false;
 
         OnPropertyChanged(nameof(MaxConcurrentOperations));
         OnPropertyChanged(nameof(ConcurrencyText));
@@ -289,7 +324,89 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         return true;
     }
 
-    private static double PositionOf(int limit) => Math.Max(0, SetAccountConcurrency.AllowedValues.ToList().IndexOf(limit));
+    private static double PositionOf(IReadOnlyList<int> choices, int value) => Math.Max(0, choices.ToList().IndexOf(value));
+
+    private static double Snapped(double position, IReadOnlyList<int> choices) => Math.Clamp(Math.Round(position), 0, choices.Count - 1);
+
+    /// <summary>
+    /// Sends the number of extra operations on the slider, unless the daemon already holds it. Sends run one at a time and each sends the slider's latest value, so a quick drag ends on the value it stopped at.
+    /// A refusal or an unreachable daemon lands in <see cref="ErrorMessage"/> and moves the slider back to the stored number. Exposed to the view as <c>SendExtraOperationsCommand</c>, whose sends may overlap.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>; the daemon may still store the number.</param>
+    public async Task SendExtraOperationsAsync(CancellationToken cancellationToken)
+    {
+        await sendingExtra.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (ExtraParallelOperations == storedExtra) return;
+
+            var wanted = ExtraParallelOperations;
+            await using var client = createClient();
+
+            ErrorMessage = await SendExtraAsync(client, wanted, cancellationToken) switch
+            {
+                Ok<Unit> => StoredExtra(wanted),
+                Fail<ConnectFailure> fail => RefusedExtra(fail.Error.Message)
+            };
+        }
+        finally
+        {
+            sendingExtra.Release();
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SendExtraOperations() => SendExtraOperationsAsync(CancellationToken.None);
+
+    private async Task<Result<Unit, ConnectFailure>> SendExtraAsync(IIpcClient client, int wanted, CancellationToken cancellationToken)
+        => await client.ConnectAsync(cancellationToken) switch
+        {
+            Ok<Unit> => await SendExtraCommandAsync(client, wanted, cancellationToken),
+            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
+        };
+
+    private async Task<Result<Unit, ConnectFailure>> SendExtraCommandAsync(IIpcClient client, int wanted, CancellationToken cancellationToken)
+        => await client.SendAsync(new SetSetting(SettingKeys.ExtraParallelOperations, wanted.ToString(CultureInfo.InvariantCulture)), cancellationToken) switch
+        {
+            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
+            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, localisation.Get("Settings.Synchronisation.ExtraOperationsRejected"))),
+            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
+        };
+
+    private string? StoredExtra(int extra)
+    {
+        storedExtra = extra;
+
+        return null;
+    }
+
+    private string RefusedExtra(string message)
+    {
+        MoveExtra(PositionOf(ExtraOperationsChoices, storedExtra));
+
+        return message;
+    }
+
+    private void ShowStoredExtra(SettingsView view)
+    {
+        storedExtra = Extra(view, storedExtra);
+        MoveExtra(PositionOf(ExtraOperationsChoices, storedExtra));
+    }
+
+    private static int Extra(SettingsView view, int fallback)
+        => view.Values.TryGetValue(SettingKeys.ExtraParallelOperations, out var text) && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var extra) && SetSetting.ExtraParallelOperationsAllowedValues.Contains(extra) ? extra : fallback;
+
+    private bool MoveExtra(double position)
+    {
+        if (!SetProperty(ref extraPosition, Snapped(position, ExtraOperationsChoices), nameof(ExtraOperationsPosition))) return false;
+
+        OnPropertyChanged(nameof(ExtraParallelOperations));
+        OnPropertyChanged(nameof(ExtraOperationsText));
+        OnPropertyChanged(nameof(AreAccountLimitsIgnored));
+
+        return true;
+    }
 
     private AccountView? ShownAccount() => accounts.Accounts.FirstOrDefault(card => card.Account.Id == selection.AccountId)?.Account;
 
@@ -314,7 +431,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         if (ShownAccount() is { } account)
         {
             storedConcurrency = account.MaxConcurrentOperations;
-            MoveConcurrency(PositionOf(storedConcurrency));
+            MoveConcurrency(PositionOf(ConcurrencyChoices, storedConcurrency));
         }
 
         OnPropertyChanged(nameof(AccountName));
@@ -380,6 +497,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         AuditRetentionDays = Number(view, SettingKeys.AuditRetentionDays, AuditRetentionDays);
         TelemetryRetentionDays = Number(view, SettingKeys.TelemetryRetentionDays, TelemetryRetentionDays);
         saved = Current().ToDictionary(setting => setting.Name, setting => setting.Value);
+        ShowStoredExtra(view);
 
         return Apply();
     }

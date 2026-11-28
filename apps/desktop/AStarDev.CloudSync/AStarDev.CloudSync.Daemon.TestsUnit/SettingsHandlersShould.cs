@@ -21,6 +21,24 @@ public sealed class SettingsHandlersShould
         values[SettingNames.Theme].ShouldBe("Dark");
         values[SettingNames.AuditRetentionDays].ShouldBe("90");
         values[SettingNames.TelemetryRetentionDays].ShouldBe("7");
+        values[SettingNames.ExtraParallelOperations].ShouldBe("4");
+    }
+
+    [Fact]
+    public void offer_the_ui_the_same_extra_operations_values_the_daemon_accepts()
+        => SetSetting.ExtraParallelOperationsAllowedValues.ShouldBe(SettingNames.ExtraParallelOperationsAllowedValues);
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("8")]
+    public async Task accept_an_allowed_number_of_extra_operations(string extra)
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        await host.InitialiseDatabaseAsync(Token);
+
+        var result = await host.Services.GetRequiredService<SetSettingHandler>().HandleAsync(new SetSetting(SettingNames.ExtraParallelOperations, extra), Token);
+
+        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
@@ -39,6 +57,8 @@ public sealed class SettingsHandlersShould
     [Theory]
     [InlineData("colour", "red", "does not exist")]
     [InlineData(SettingNames.Theme, "Purple", "not allowed")]
+    [InlineData(SettingNames.ExtraParallelOperations, "3", "not allowed")]
+    [InlineData(SettingNames.ExtraParallelOperations, "16", "not allowed")]
     public async Task reject_a_setting_that_cannot_be_stored(string name, string value, string reason)
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
