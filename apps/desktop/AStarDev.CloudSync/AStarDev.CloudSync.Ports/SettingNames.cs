@@ -23,4 +23,13 @@ public static class SettingNames
 
     /// <summary>How many days completed operations are kept for the history, a whole number from 1. Defaults to <c>30</c>. Failed and dead-lettered operations are kept until dealt with.</summary>
     public const string OperationRetentionDays = "retention.operation-days";
+
+    /// <summary>
+    /// How many operations may run on top of the one every account with work always gets, shared out in turn to accounts whose own limit allows more. One of <see cref="ExtraParallelOperationsAllowedValues"/>. Defaults to <c>4</c>.
+    /// <c>0</c> runs strictly one operation per account, so account limits above one have no effect. A change applies without a restart.
+    /// </summary>
+    public const string ExtraParallelOperations = "scheduler.extra-operations";
+
+    /// <summary>The values <see cref="ExtraParallelOperations"/> accepts, smallest first.</summary>
+    public static IReadOnlyList<int> ExtraParallelOperationsAllowedValues { get; } = [0, 1, 2, 4, 6, 8];
 }

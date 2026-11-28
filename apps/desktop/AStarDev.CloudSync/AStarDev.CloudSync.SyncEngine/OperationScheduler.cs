@@ -1,3 +1,4 @@
+using System.Globalization;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.Observability;
@@ -8,17 +9,24 @@ using Microsoft.Extensions.Options;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary>Runs queued operations through <see cref="IOperationExecutor"/> on a configurable number of workers, retrying failures with exponential back-off and dead-lettering the ones that run out of attempts.</summary>
-public sealed class OperationScheduler(IOperationStore store, IOperationExecutor executor, IOptions<OperationSchedulerOptions> options, TimeProvider timeProvider, ILogger<OperationScheduler> logger) : IAsyncDisposable
+/// <summary>
+/// Runs queued operations through <see cref="IOperationExecutor"/>, retrying failures with exponential back-off and dead-lettering the ones that run out of attempts.
+/// It runs one worker for every account with pending or running operations plus the <see cref="SettingNames.ExtraParallelOperations"/> budget, and matches that number to the queue and the setting every poll interval, with no restart.
+/// A worker no longer needed stops once its current operation ends.
+/// </summary>
+public sealed class OperationScheduler(IOperationStore store, ISettingsStore settings, IOperationExecutor executor, IOptions<OperationSchedulerOptions> options, TimeProvider timeProvider, ILogger<OperationScheduler> logger) : IAsyncDisposable
 {
+    private const int DefaultExtraParallelOperations = 4;
     private readonly object gate = new();
     private readonly QueueMetrics metrics = new();
     private readonly HashSet<SyncJobId> held = [];
     private readonly Dictionary<OperationId, (SyncJobId Job, TaskCompletionSource Done)> executing = [];
+    private readonly Dictionary<int, Task> workers = [];
     private CancellationTokenSource? cancellation;
-    private Task[] workers = [];
+    private Task supervisor = Task.CompletedTask;
+    private int wanted;
 
-/// <summary>Starts the workers. Calling it again while running does nothing.</summary>
+/// <summary>Starts matching the workers to the work. Calling it again while running does nothing.</summary>
     public void Start()
     {
         lock (gate)
@@ -27,7 +35,7 @@ public sealed class OperationScheduler(IOperationStore store, IOperationExecutor
 
             var source = new CancellationTokenSource();
             cancellation = source;
-            workers = [.. Enumerable.Range(0, Math.Max(1, options.Value.WorkerCount)).Select(_ => Task.Run(() => WorkAsync(source.Token), CancellationToken.None))];
+            supervisor = Task.Run(() => SuperviseAsync(source), CancellationToken.None);
         }
     }
 
@@ -40,9 +48,10 @@ public sealed class OperationScheduler(IOperationStore store, IOperationExecutor
         lock (gate)
         {
             source = cancellation;
-            running = workers;
+            running = [supervisor, .. workers.Values];
             cancellation = null;
-            workers = [];
+            workers.Clear();
+            wanted = 0;
         }
 
         if (source is null) return;
@@ -103,9 +112,64 @@ public sealed class OperationScheduler(IOperationStore store, IOperationExecutor
         };
     }
 
-    private async Task WorkAsync(CancellationToken cancellationToken)
+    private async Task SuperviseAsync(CancellationTokenSource source)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        while (!source.IsCancellationRequested)
+        {
+            switch ((await WorkerTargetAsync(source.Token)).Value)
+            {
+                case Ok<int> target:
+                    Resize(target.Value, source);
+                    break;
+                case Fail<StoreError> fail:
+                    EngineLog.QueueUnavailable(logger, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+                    break;
+            }
+
+            await Task.Delay(options.Value.PollInterval, timeProvider, source.Token);
+        }
+    }
+
+    private async Task<Result<int, StoreError>> WorkerTargetAsync(CancellationToken cancellationToken)
+        => await store.CountByJobAndStatusAsync(cancellationToken) switch
+        {
+            Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>> counts => new Ok<int>(AccountsWithWork(counts.Value) + await ExtraParallelOperationsAsync(cancellationToken)),
+            Fail<StoreError> fail => fail
+        };
+
+    private static int AccountsWithWork(IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
+        => counts.Values.Count(byStatus => byStatus.GetValueOrDefault(OperationStatus.Pending) + byStatus.GetValueOrDefault(OperationStatus.Running) > 0);
+
+    private async Task<int> ExtraParallelOperationsAsync(CancellationToken cancellationToken)
+    {
+        var saved = await settings.GetAllAsync(cancellationToken);
+
+        return saved.Value is Ok<IReadOnlyDictionary<string, string>> ok ? ExtraOrDefault(ok.Value.GetValueOrDefault(SettingNames.ExtraParallelOperations, string.Empty)) : DefaultExtraParallelOperations;
+    }
+
+    private static int ExtraOrDefault(string value)
+        => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var extra) && SettingNames.ExtraParallelOperationsAllowedValues.Contains(extra) ? extra : DefaultExtraParallelOperations;
+
+    private void Resize(int target, CancellationTokenSource source)
+    {
+        lock (gate)
+        {
+            if (cancellation != source) return;
+
+            wanted = target;
+            foreach (var slot in Enumerable.Range(0, target).Where(slot => !workers.TryGetValue(slot, out var worker) || worker.IsCompleted))
+                workers[slot] = Task.Run(() => WorkAsync(slot, source.Token), CancellationToken.None);
+        }
+    }
+
+    private bool IsWanted(int slot)
+    {
+        lock (gate) return slot < wanted;
+    }
+
+    private async Task WorkAsync(int slot, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested && IsWanted(slot))
         {
             var outcome = await RunOnceAsync(cancellationToken);
             if (outcome.Value is Ok<bool> { Value: true }) continue;

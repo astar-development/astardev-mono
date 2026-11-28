@@ -17,7 +17,8 @@ internal static class SettingDefinitions
         [SettingNames.NotifyOnCompletion] = ("false", Booleans.Contains),
         [SettingNames.AuditRetentionDays] = ("90", IsPositiveWholeNumber),
         [SettingNames.TelemetryRetentionDays] = ("7", IsPositiveWholeNumber),
-        [SettingNames.OperationRetentionDays] = ("30", IsPositiveWholeNumber)
+        [SettingNames.OperationRetentionDays] = ("30", IsPositiveWholeNumber),
+        [SettingNames.ExtraParallelOperations] = ("4", IsExtraParallelOperations)
     };
 
     /// <summary>The default of every known setting, by name.</summary>
@@ -33,6 +34,8 @@ internal static class SettingDefinitions
     /// <param name="value">The value to check.</param>
     /// <returns><see langword="true"/> when the value is accepted for the setting.</returns>
     public static bool IsValid(string name, string value) => All[name].IsValid(value);
+
+    private static bool IsExtraParallelOperations(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var extra) && SettingNames.ExtraParallelOperationsAllowedValues.Contains(extra);
 
     private static bool IsPositiveWholeNumber(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var days) && days >= 1;
 }

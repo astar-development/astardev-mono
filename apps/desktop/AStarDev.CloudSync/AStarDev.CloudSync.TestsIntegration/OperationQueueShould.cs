@@ -85,6 +85,116 @@ public sealed class OperationQueueShould
     }
 
     [Fact]
+    public async Task claim_for_the_account_with_the_fewest_running_operations_first()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var crowded = await SeedJobAsync(host);
+        var quiet = await SeedJobAsync(host);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var crowdedFirst = NewOperation(crowded, new ItemId(Guid.NewGuid()), OperationPriority.Background, 0);
+        var crowdedSecond = NewOperation(crowded, new ItemId(Guid.NewGuid()), OperationPriority.Background, 1);
+        var crowdedThird = NewOperation(crowded, new ItemId(Guid.NewGuid()), OperationPriority.UserInitiated, 2);
+        var quietOnly = NewOperation(quiet, new ItemId(Guid.NewGuid()), OperationPriority.Background, 3);
+        await EnqueueAsync(store, crowdedFirst, crowdedSecond, crowdedThird, quietOnly);
+
+        var claimed = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 4, Token));
+
+        claimed.Select(operation => operation.Id).ShouldBe([crowdedThird.Id, quietOnly.Id, crowdedFirst.Id, crowdedSecond.Id]);
+    }
+
+    [Fact]
+    public async Task run_one_operation_for_each_account_when_there_is_no_extra_budget()
+    {
+        var executor = new BlockingOperationExecutor();
+        await using var host = SchedulerHost(TimeProvider.System, executor);
+        var jobs = new List<SyncJobId>();
+        foreach (var _ in Enumerable.Range(0, 10))
+            jobs.Add(await SeedJobWithOperationsAsync(host, 4, 3));
+        await SetExtraBudgetAsync(host, 0);
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        scheduler.Start();
+        var running = await SettledRunningAsync(host, 10);
+
+        jobs.ShouldAllBe(job => running.GetValueOrDefault(job) == 1);
+    }
+
+    [Fact]
+    public async Task share_the_extra_budget_across_accounts_in_turn()
+    {
+        var executor = new BlockingOperationExecutor();
+        await using var host = SchedulerHost(TimeProvider.System, executor);
+        var first = await SeedJobWithOperationsAsync(host, 8, 6);
+        var second = await SeedJobWithOperationsAsync(host, 8, 6);
+        await SetExtraBudgetAsync(host, 2);
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        scheduler.Start();
+        var running = await SettledRunningAsync(host, 4);
+
+        running.GetValueOrDefault(first).ShouldBe(2);
+        running.GetValueOrDefault(second).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task never_run_more_than_an_accounts_limit_whatever_the_extra_budget()
+    {
+        var executor = new BlockingOperationExecutor();
+        await using var host = SchedulerHost(TimeProvider.System, executor);
+        var capped = await SeedJobWithOperationsAsync(host, 1, 6);
+        var open = await SeedJobWithOperationsAsync(host, 8, 8);
+        await SetExtraBudgetAsync(host, 4);
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        scheduler.Start();
+        var running = await SettledRunningAsync(host, 6);
+
+        running.GetValueOrDefault(capped).ShouldBe(1);
+        running.GetValueOrDefault(open).ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task give_an_account_added_while_running_a_worker_without_a_restart()
+    {
+        var executor = new BlockingOperationExecutor();
+        await using var host = SchedulerHost(TimeProvider.System, executor);
+        var existing = await SeedJobWithOperationsAsync(host, 4, 3);
+        await SetExtraBudgetAsync(host, 0);
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        scheduler.Start();
+        await SettledRunningAsync(host, 1);
+        var added = await SeedJobWithOperationsAsync(host, 4, 3);
+        var running = await SettledRunningAsync(host, 2);
+
+        running.GetValueOrDefault(existing).ShouldBe(1);
+        running.GetValueOrDefault(added).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task apply_a_changed_extra_budget_without_a_restart()
+    {
+        var executor = new BlockingOperationExecutor();
+        await using var host = SchedulerHost(TimeProvider.System, executor);
+        var job = await SeedJobWithOperationsAsync(host, 8, 10);
+        await SetExtraBudgetAsync(host, 0);
+        await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        scheduler.Start();
+        var before = await SettledRunningAsync(host, 1);
+        await SetExtraBudgetAsync(host, 2);
+        var raised = await SettledRunningAsync(host, 3);
+        await SetExtraBudgetAsync(host, 0);
+        await Task.Delay(200, Token);
+        executor.Release();
+        var lowered = await SettledRunningAsync(host, 1);
+
+        before.GetValueOrDefault(job).ShouldBe(1);
+        raised.GetValueOrDefault(job).ShouldBe(3);
+        lowered.GetValueOrDefault(job).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task run_operations_for_different_items_together()
     {
         await using var host = DatabaseTestHost.Create();
@@ -472,12 +582,40 @@ public sealed class OperationQueueShould
             services.AddSyncEngine();
             services.Configure<OperationSchedulerOptions>(options =>
             {
-                options.WorkerCount = 2;
                 options.MaxAttempts = 3;
                 options.RetryBaseDelay = TimeSpan.FromSeconds(10);
                 options.PollInterval = TimeSpan.FromMilliseconds(10);
             });
         });
+
+    private static async Task<SyncJobId> SeedJobWithOperationsAsync(DatabaseTestHost host, int maxConcurrentOperations, int operations)
+    {
+        var job = await SeedJobAsync(host, maxConcurrentOperations);
+        await EnqueueAsync(host.Services.GetRequiredService<IOperationStore>(), [.. Enumerable.Range(0, operations).Select(rank => NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, rank))]);
+
+        return job;
+    }
+
+    private static async Task SetExtraBudgetAsync(DatabaseTestHost host, int extra)
+        => (await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.ExtraParallelOperations, extra.ToString(System.Globalization.CultureInfo.InvariantCulture), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+
+    private static async Task<IReadOnlyDictionary<SyncJobId, int>> SettledRunningAsync(DatabaseTestHost host, int total)
+    {
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        while ((await RunningByJobAsync(store, timeout.Token)).Values.Sum() != total) await Task.Delay(10, timeout.Token);
+        await Task.Delay(200, Token);
+
+        return await RunningByJobAsync(store, Token);
+    }
+
+    private static async Task<IReadOnlyDictionary<SyncJobId, int>> RunningByJobAsync(IOperationStore store, CancellationToken cancellationToken)
+    {
+        var counts = (await store.CountByJobAndStatusAsync(cancellationToken)).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>>().Value;
+
+        return counts.ToDictionary(pair => pair.Key, pair => pair.Value.GetValueOrDefault(OperationStatus.Running));
+    }
 
     private static async Task RunOnceAsync(OperationScheduler scheduler, bool expectProcessed)
         => (await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>().Value.ShouldBe(expectProcessed);

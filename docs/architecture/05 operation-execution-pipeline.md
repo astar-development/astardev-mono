@@ -478,7 +478,17 @@ Providers throttle per account (OneDrive answers HTTP 429 per account), so each 
 
 The limit is enforced inside the single claim statement, like the per-item lock, so concurrent workers cannot both take an account's last slot. The claim looks for each job's best candidate through the `(SyncJobId, Status, Priority, CreatedUtc)` index and skips accounts already at their limit, so an account at its limit costs no scan of its backlog.
 
-The scheduler's worker count is the total across accounts (default 8, the largest per-account limit). Two accounts both set to 8 share those 8 workers.
+### Fair Share Between Accounts
+
+Every account with work makes visible progress at the same time; user trust beats raw throughput.
+
+- **Floor:** every account with pending or running operations gets at least one worker.
+- **Extra budget:** a shared pool of extra workers, the `scheduler.extra-operations` setting: 0, 1, 2, 4, 6 or 8, default 4. 0 means strictly one operation per account, so per-account limits above 1 have no effect.
+- **Per-account limit is the maximum:** an account never runs more than its own limit, whatever the budget.
+
+The scheduler runs `accounts with work + extra budget` workers. It recomputes that number every poll interval from the queue and the setting, starting workers when accounts gain work or the budget rises; a worker no longer needed stops once its current operation ends. Nothing needs a restart.
+
+The claim hands out the workers fairly: among accounts below their limit it picks the one with the fewest running operations, then priority, then age. Extra workers therefore go to accounts in turn instead of one account taking them all; an account at its limit is skipped and the worker serves the next account.
 
 ---
 
