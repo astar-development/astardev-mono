@@ -90,7 +90,7 @@ public sealed class LoggingShould
             var client = new HttpClient(new BearerTokenHandler(holder) { InnerHandler = handler }) { BaseAddress = new Uri("https://graph.test/v1.0/") };
             clients.Add(client);
 
-            return new AccountClients(holder, new RootEnumerator(client, telemetry), new ItemTransfer(client, client));
+            return new AccountClients(holder, new RootEnumerator(client, telemetry), new ItemTransfer(client, client, TimeSpan.FromMinutes(1)));
         });
         if (token is not null) accounts.Set(AccountId, token);
         var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));

@@ -1,6 +1,7 @@
 using AStarDev.CloudSync.Ports;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace AStarDev.CloudSync.OneDrive;
 
@@ -27,15 +28,15 @@ public static class OneDriveServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<OneDriveTelemetry>();
         services.AddSingleton<ITokenCacheStore>(_ => new SecretToolTokenCacheStore());
-        services.AddSingleton(provider => CreateAccounts(provider.GetRequiredService<OneDriveTelemetry>()));
+        services.AddSingleton(provider => CreateAccounts(provider.GetRequiredService<OneDriveTelemetry>(), provider.GetRequiredService<IOptions<OneDriveSettings>>().Value.StallTimeout));
         services.AddSingleton<ReauthenticationMarker>();
         services.AddSingleton<ICloudProvider, OneDriveProvider>();
 
         return services;
     }
 
-    private static OneDriveAccounts CreateAccounts(OneDriveTelemetry telemetry)
-        => new(holder => new AccountClients(holder, new RootEnumerator(CreateGraphClient(holder), telemetry), new ItemTransfer(CreateGraphClient(holder), new HttpClient(new SocketsHttpHandler()) { Timeout = Timeout.InfiniteTimeSpan }, ItemTransfer.DefaultChunkSize, telemetry.Provider)));
+    private static OneDriveAccounts CreateAccounts(OneDriveTelemetry telemetry, TimeSpan stallTimeout)
+        => new(holder => new AccountClients(holder, new RootEnumerator(CreateGraphClient(holder), telemetry), new ItemTransfer(CreateGraphClient(holder), new HttpClient(new SocketsHttpHandler()) { Timeout = Timeout.InfiniteTimeSpan }, stallTimeout, ItemTransfer.DefaultChunkSize, telemetry.Provider)));
 
     private static HttpClient CreateGraphClient(AccessTokenHolder holder)
         => new(new BearerTokenHandler(holder) { InnerHandler = new SocketsHttpHandler() }) { BaseAddress = new Uri(GraphBaseAddress) };

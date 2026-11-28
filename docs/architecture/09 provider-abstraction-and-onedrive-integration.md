@@ -283,6 +283,12 @@ Cancellation is not a failure. If the caller cancels, the provider honours the
 `CancellationToken` and lets `OperationCanceledException` propagate. It is
 never converted into a `ProviderError`.
 
+A timeout is not cancellation. When a request times out, or an upload chunk or
+download read moves no bytes for `OneDrive:StallTimeout` (default 60 seconds),
+while the caller's token is not cancelled, the operation fails as `Transient`
+and retries. A stalled download read surfaces as an `IOException` from the
+content stream.
+
 ---
 
 ## OneDrive Provider Responsibilities

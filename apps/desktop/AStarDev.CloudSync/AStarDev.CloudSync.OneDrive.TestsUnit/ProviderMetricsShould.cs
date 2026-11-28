@@ -33,7 +33,7 @@ public sealed class ProviderMetricsShould
             ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("hello") }
             : FakeGraphHandler.Json("""{ "id": "created", "value": [] }"""));
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };
-        var transfer = new ItemTransfer(client, client, ItemTransfer.DefaultChunkSize, telemetry.Provider);
+        var transfer = new ItemTransfer(client, client, TimeSpan.FromMinutes(1), ItemTransfer.DefaultChunkSize, telemetry.Provider);
         var enumerator = new RootEnumerator(client, telemetry);
 
         var downloaded = await transfer.DownloadAsync(new RemoteItemId("a"), Token);
