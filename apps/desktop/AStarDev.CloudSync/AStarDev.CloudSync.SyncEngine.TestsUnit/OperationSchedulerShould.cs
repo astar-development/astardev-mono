@@ -12,7 +12,7 @@ public sealed class OperationSchedulerShould
     public async Task log_through_the_generated_messages()
     {
         var logger = new RecordingLogger<OperationScheduler>();
-        await using var scheduler = new OperationScheduler(new FailingOperationStore(), new NoOperationExecutor(), Options.Create(new OperationSchedulerOptions { PollInterval = TimeSpan.FromMinutes(1) }), TimeProvider.System, logger);
+        await using var scheduler = new OperationScheduler(new FailingOperationStore(), new DefaultSettingsStore(), new NoOperationExecutor(), Options.Create(new OperationSchedulerOptions { PollInterval = TimeSpan.FromMinutes(1) }), TimeProvider.System, logger);
 
         scheduler.Start();
         await WaitForAsync(logger, TestContext.Current.CancellationToken);
@@ -24,7 +24,7 @@ public sealed class OperationSchedulerShould
     public async Task include_the_error_code_when_logging_a_failure()
     {
         var logger = new RecordingLogger<OperationScheduler>();
-        await using var scheduler = new OperationScheduler(new FailingOperationStore(), new NoOperationExecutor(), Options.Create(new OperationSchedulerOptions { PollInterval = TimeSpan.FromMinutes(1) }), TimeProvider.System, logger);
+        await using var scheduler = new OperationScheduler(new FailingOperationStore(), new DefaultSettingsStore(), new NoOperationExecutor(), Options.Create(new OperationSchedulerOptions { PollInterval = TimeSpan.FromMinutes(1) }), TimeProvider.System, logger);
 
         scheduler.Start();
         await WaitForAsync(logger, TestContext.Current.CancellationToken);

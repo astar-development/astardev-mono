@@ -44,13 +44,15 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                                 WHERE candidate.SyncJobId = job.Id AND candidate.Status = 'Pending' AND candidate.NextAttemptUtc <= {due}
                                   AND NOT EXISTS (SELECT 1 FROM Operations AS running WHERE running.ItemId = candidate.ItemId AND running.Status = 'Running')
                                 ORDER BY candidate.Priority, candidate.CreatedUtc
-                                LIMIT 1) AS Id
+                                LIMIT 1) AS Id,
+                              (SELECT COUNT(*) FROM Operations AS busy JOIN SyncJobs AS busyJob ON busyJob.Id = busy.SyncJobId
+                               WHERE busy.Status = 'Running' AND busyJob.AccountId = job.AccountId) AS Running,
+                              account.MaxConcurrentOperations AS AccountLimit
                             FROM SyncJobs AS job
-                            JOIN Accounts AS account ON account.Id = job.AccountId
-                            WHERE (SELECT COUNT(*) FROM Operations AS busy JOIN SyncJobs AS busyJob ON busyJob.Id = busy.SyncJobId
-                                   WHERE busy.Status = 'Running' AND busyJob.AccountId = job.AccountId) < account.MaxConcurrentOperations) AS best
+                            JOIN Accounts AS account ON account.Id = job.AccountId) AS best
                         JOIN Operations AS chosen ON chosen.Id = best.Id
-                        ORDER BY chosen.Priority, chosen.CreatedUtc
+                        WHERE best.Running < best.AccountLimit
+                        ORDER BY best.Running, chosen.Priority, chosen.CreatedUtc
                         LIMIT 1)
                     RETURNING *
                     """).AsNoTracking().ToListAsync(token).ConfigureAwait(false);

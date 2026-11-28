@@ -23,7 +23,8 @@ public sealed class SettingsStoreShould
             [SettingNames.NotifyOnCompletion] = "false",
             [SettingNames.AuditRetentionDays] = "90",
             [SettingNames.TelemetryRetentionDays] = "7",
-            [SettingNames.OperationRetentionDays] = "30"
+            [SettingNames.OperationRetentionDays] = "30",
+            [SettingNames.ExtraParallelOperations] = "4"
         }, ignoreOrder: true);
     }
 
@@ -55,6 +56,22 @@ public sealed class SettingsStoreShould
         result.Value.ShouldBeOfType<Ok<Unit>>();
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("4")]
+    [InlineData("6")]
+    [InlineData("8")]
+    public async Task accept_every_allowed_extra_parallel_operations_value(string extra)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+
+        var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.ExtraParallelOperations, extra, Token);
+
+        result.Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
     [Fact]
     public async Task return_a_failure_for_an_unknown_setting()
     {
@@ -72,6 +89,9 @@ public sealed class SettingsStoreShould
     [InlineData(SettingNames.AuditRetentionDays, "-3")]
     [InlineData(SettingNames.TelemetryRetentionDays, "seven")]
     [InlineData(SettingNames.TelemetryRetentionDays, "")]
+    [InlineData(SettingNames.ExtraParallelOperations, "3")]
+    [InlineData(SettingNames.ExtraParallelOperations, "-1")]
+    [InlineData(SettingNames.ExtraParallelOperations, "16")]
     public async Task return_a_failure_for_a_value_the_setting_does_not_allow(string name, string value)
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
