@@ -10,7 +10,7 @@ namespace AStarDev.CloudSync.UI.ViewModels.Providers;
 /// <param name="account">What the daemon reported about the account.</param>
 /// <param name="descriptor">The provider's name and capabilities.</param>
 /// <param name="insights">The figures shown on the card.</param>
-/// <param name="health">The account's health, already decided by the screen.</param>
+/// <param name="health">The account's health when the card is built, already decided by the screen.</param>
 /// <param name="owner">The screen, which carries out the actions.</param>
 /// <param name="localisation">Supplies the capability and pause texts.</param>
 internal sealed partial class ProviderCardViewModel(AccountView account, ProviderDescriptor descriptor, ProviderInsights insights, ProviderHealthViewModel health, ProvidersViewModel owner, ILocalisationService localisation) : ViewModelBase
@@ -21,8 +21,10 @@ internal sealed partial class ProviderCardViewModel(AccountView account, Provide
     /// <summary>The provider's display name, from the metadata registry.</summary>
     public string ProviderName => descriptor.DisplayName;
 
-    /// <summary>The account's health, drawn as colour, icon and text.</summary>
-    public ProviderHealthViewModel Health => health;
+    /// <summary>The account's health, drawn as colour, icon and text. The screen replaces it whenever the daemon pushes the queue, so it agrees with <see cref="RunningText"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPause), nameof(CanReconnect))]
+    public partial ProviderHealthViewModel Health { get; set; } = health;
 
     /// <summary>The features the provider offers.</summary>
     public IReadOnlyList<ProviderCapability> Capabilities => descriptor.Capabilities;
@@ -53,7 +55,7 @@ internal sealed partial class ProviderCardViewModel(AccountView account, Provide
     public bool CanPause => descriptor.Capabilities.Contains(ProviderCapability.DeltaSync) && !CanReconnect;
 
     /// <summary>True when the provider refused the stored sign-in, so the card offers Reconnect.</summary>
-    public bool CanReconnect => health.Health == ProviderHealth.AuthenticationRequired;
+    public bool CanReconnect => Health.Health == ProviderHealth.AuthenticationRequired;
 
     /// <summary>Always true: any account can be removed.</summary>
     public bool CanRemove => true;

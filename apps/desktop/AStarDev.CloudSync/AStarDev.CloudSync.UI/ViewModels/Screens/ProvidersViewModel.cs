@@ -152,22 +152,41 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     private ProviderCardViewModel CreateCard(AccountView account)
     {
         var figures = insights.Describe(account);
-        var health = account.State == AccountState.ReauthenticationRequired ? ProviderHealth.AuthenticationRequired : figures.Health;
 
-        return new ProviderCardViewModel(account, catalogue.Find(account.ProviderType), figures, ProviderHealthViewModel.For(health, localisation), this, localisation) { RunningText = RunningTextOf(account) };
+        return new ProviderCardViewModel(account, catalogue.Find(account.ProviderType), figures, HealthOf(account), this, localisation) { RunningText = RunningTextOf(account) };
     }
 
     private void ShowRunning()
     {
-        foreach (var card in Cards) card.RunningText = RunningTextOf(card.Account);
+        foreach (var card in Cards)
+        {
+            card.RunningText = RunningTextOf(card.Account);
+            card.Health = HealthOf(card.Account);
+        }
+
+        HealthSummary = BuildSummary();
+    }
+
+    private ProviderHealthViewModel HealthOf(AccountView account) => ProviderHealthViewModel.For(HealthStateOf(account), localisation);
+
+    private ProviderHealth HealthStateOf(AccountView account)
+    {
+        if (account.State == AccountState.ReauthenticationRequired) return ProviderHealth.AuthenticationRequired;
+
+        var reported = insights.Describe(account).Health;
+
+        return reported == ProviderHealth.Healthy && RunningOf(account).Running > 0 ? ProviderHealth.Syncing : reported;
     }
 
     private string RunningTextOf(AccountView account)
     {
-        var running = connection.Queue.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new AccountRunningView(account.Id, account.DisplayName, 0, account.MaxConcurrentOperations)]).First();
+        var running = RunningOf(account);
 
         return localisation.Format("Providers.Card.Running", ("running", running.Running), ("limit", running.MaxConcurrentOperations));
     }
+
+    private AccountRunningView RunningOf(AccountView account)
+        => connection.Queue.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new AccountRunningView(account.Id, account.DisplayName, 0, account.MaxConcurrentOperations)]).First();
 
     private List<ProviderHealthCount> BuildSummary() => [.. Enum.GetValues<ProviderHealth>().Select(health => new ProviderHealthCount(ProviderHealthViewModel.For(health, localisation), Cards.Count(card => card.Health.Health == health)))];
 }

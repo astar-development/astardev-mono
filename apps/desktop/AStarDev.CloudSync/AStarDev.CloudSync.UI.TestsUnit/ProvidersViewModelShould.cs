@@ -67,7 +67,7 @@ public sealed class ProvidersViewModelShould
         cards[1].StorageText.ShouldBe("Storage: unavailable");
         cards[0].RecentActivityText.ShouldBe("Recent activity: 2 waiting, 0 failed, 7 synced");
         cards[1].RecentActivityText.ShouldBe("Recent activity: 0 waiting, 3 failed, 0 synced");
-        cards.Select(card => card.Health.Health).ShouldBe([ProviderHealth.Syncing, ProviderHealth.Warning]);
+        cards.Select(card => card.Health.Health).ShouldBe([ProviderHealth.Healthy, ProviderHealth.Warning]);
         cards[0].Capabilities.ShouldBe([ProviderCapability.SelectiveSync]);
     }
 
@@ -102,6 +102,45 @@ public sealed class ProvidersViewModelShould
         connection.Queue = new QueueView(0, 3, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 2, 2), new AccountRunningView(grace.Id, "grace@example.com", 1, 4)]);
 
         screen.Cards.Select(card => card.RunningText).ShouldBe(["2 of 2 running", "1 of 4 running"]);
+    }
+
+    [Fact]
+    public async Task show_syncing_while_the_queue_shows_the_account_running_and_healthy_once_it_stops()
+    {
+        var ada = ProviderTestHost.Account("ada@example.com");
+        var grace = ProviderTestHost.Account("grace@example.com");
+        var client = ProviderTestHost.ClientWith(ada, grace);
+        var screen = ResolveFromComposition(client, out var host);
+        using var _ = host;
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        await screen.Accounts.RefreshAsync(Token);
+
+        connection.Queue = new QueueView(0, 1, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 1, 4), new AccountRunningView(grace.Id, "grace@example.com", 0, 4)]);
+        var syncing = screen.Cards.Select(card => card.Health.Health).ToList();
+        var syncingCount = screen.HealthSummary.Single(item => item.Health.Health == ProviderHealth.Syncing).Count;
+        connection.Queue = new QueueView(0, 0, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 0, 4), new AccountRunningView(grace.Id, "grace@example.com", 0, 4)]);
+
+        syncing.ShouldBe([ProviderHealth.Syncing, ProviderHealth.Healthy]);
+        syncingCount.ShouldBe(1);
+        screen.Cards.Select(card => card.Health.Health).ShouldBe([ProviderHealth.Healthy, ProviderHealth.Healthy]);
+        screen.HealthSummary.Single(item => item.Health.Health == ProviderHealth.Syncing).Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task keep_warning_and_expired_sign_in_ahead_of_syncing_while_the_account_runs()
+    {
+        var ada = ProviderTestHost.Account("ada@example.com");
+        var grace = ProviderTestHost.Account("grace@example.com", state: AccountState.ReauthenticationRequired);
+        var client = ProviderTestHost.ClientWith(ada, grace);
+        client.ProvidersReply = new Ok<ProvidersView>(new ProvidersView([], [new ProviderInsightsView(ada.Id, null, null, null, 0, 0, 2)]));
+        var screen = ResolveFromComposition(client, out var host);
+        using var _ = host;
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        await screen.Accounts.RefreshAsync(Token);
+
+        connection.Queue = new QueueView(0, 2, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 1, 4), new AccountRunningView(grace.Id, "grace@example.com", 1, 4)]);
+
+        screen.Cards.Select(card => card.Health.Health).ShouldBe([ProviderHealth.Warning, ProviderHealth.AuthenticationRequired]);
     }
 
     [Fact]
