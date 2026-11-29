@@ -143,7 +143,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             context.Items.Add(existing);
         }
 
-        ItemSnapshotRows.Observe(context, snapshots, existing.Id, SnapshotSource.Remote, item.Size, item.ModifiedUtc, null, null, observedUtc);
+        ItemSnapshotRows.Observe(context, snapshots, existing, SnapshotSource.Remote, item.Size, item.ModifiedUtc, null, null, observedUtc);
     }
 
     private static async Task<HashSet<ItemId>> ApplyChangesAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderChange> changes, DateTimeOffset observedUtc, CancellationToken cancellationToken)
