@@ -148,7 +148,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public ScopeSelectionViewModel Selection => selection;
 
     /// <summary>The name of the account whose folders and job the Synchronisation section shows. Empty until that account and the account list are known.</summary>
-    public string AccountName => ShownAccount()?.DisplayName ?? string.Empty;
+    public string AccountName => ShownAccount().Match(account => account.DisplayName, () => string.Empty);
 
     /// <summary>The limits the concurrency slider offers, smallest first.</summary>
     public IReadOnlyList<int> ConcurrencyChoices => SetAccountConcurrency.AllowedValues;
@@ -175,7 +175,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public string ConcurrencyText => localisation.Format("Settings.Synchronisation.ConcurrencyValue", ("count", MaxConcurrentOperations));
 
     /// <summary>True once the shown account is known, so the slider can be moved.</summary>
-    public bool HasAccount => ShownAccount() is not null;
+    public bool HasAccount => ShownAccount().Value is Some<AccountView>;
 
     /// <summary>The numbers of extra operations the slider offers, smallest first.</summary>
     public IReadOnlyList<int> ExtraOperationsChoices => SetSetting.ExtraParallelOperationsAllowedValues;
@@ -214,11 +214,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         await using var client = createClient();
 
-        ErrorMessage = await FetchAsync(client, cancellationToken) switch
+        ErrorMessage = (await FetchAsync(client, cancellationToken) switch
         {
             Ok<SettingsView> ok => Show(ok.Value),
-            Fail<ConnectFailure> fail => fail.Error.Message
-        };
+            Fail<ConnectFailure> fail => Option.Some(fail.Error.Message)
+        }).ToNullable();
     }
 
     /// <summary>
@@ -231,11 +231,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         await using var client = createClient();
 
-        ErrorMessage = await SendChangesAsync(client, cancellationToken) switch
+        ErrorMessage = (await SendChangesAsync(client, cancellationToken) switch
         {
             Ok<Unit> => Apply(),
-            Fail<ConnectFailure> fail => fail.Error.Message
-        };
+            Fail<ConnectFailure> fail => Option.Some(fail.Error.Message)
+        }).ToNullable();
     }
 
     /// <inheritdoc/>
@@ -269,16 +269,16 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
         try
         {
-            if (ShownAccount() is not { } account || MaxConcurrentOperations == storedConcurrency) return;
+            if (ShownAccount().Value is not Some<AccountView> account || MaxConcurrentOperations == storedConcurrency) return;
 
             var wanted = MaxConcurrentOperations;
             await using var client = createClient();
 
-            ErrorMessage = await SendLimitAsync(client, account, wanted, cancellationToken) switch
+            ErrorMessage = (await SendLimitAsync(client, account.Value, wanted, cancellationToken) switch
             {
                 Ok<Unit> => Stored(wanted),
-                Fail<ConnectFailure> fail => Refused(fail.Error.Message)
-            };
+                Fail<ConnectFailure> fail => Option.Some(Refused(fail.Error.Message))
+            }).ToNullable();
         }
         finally
         {
@@ -304,12 +304,12 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
-    private string? Stored(int limit)
+    private Option<string> Stored(int limit)
     {
         storedConcurrency = limit;
         accounts.RefreshCommand.Execute(null);
 
-        return null;
+        return Option.None<string>();
     }
 
     private string Refused(string message)
@@ -349,11 +349,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             var wanted = ExtraParallelOperations;
             await using var client = createClient();
 
-            ErrorMessage = await SendExtraAsync(client, wanted, cancellationToken) switch
+            ErrorMessage = (await SendExtraAsync(client, wanted, cancellationToken) switch
             {
                 Ok<Unit> => StoredExtra(wanted),
-                Fail<ConnectFailure> fail => RefusedExtra(fail.Error.Message)
-            };
+                Fail<ConnectFailure> fail => Option.Some(RefusedExtra(fail.Error.Message))
+            }).ToNullable();
         }
         finally
         {
@@ -379,11 +379,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
-    private string? StoredExtra(int extra)
+    private Option<string> StoredExtra(int extra)
     {
         storedExtra = extra;
 
-        return null;
+        return Option.None<string>();
     }
 
     private string RefusedExtra(string message)
@@ -413,7 +413,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         return true;
     }
 
-    private AccountView? ShownAccount() => accounts.Accounts.FirstOrDefault(card => card.Account.Id == selection.AccountId)?.Account;
+    private Option<AccountView> ShownAccount() => Option.FromNullable(accounts.Accounts.FirstOrDefault(card => card.Account.Id == selection.AccountId)).Map(card => card.Account);
 
     private void WatchShownAccount()
     {
@@ -433,9 +433,9 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private void ShowStoredAccount()
     {
-        if (ShownAccount() is { } account)
+        if (ShownAccount().Value is Some<AccountView> account)
         {
-            storedConcurrency = account.MaxConcurrentOperations;
+            storedConcurrency = account.Value.MaxConcurrentOperations;
             MoveConcurrency(PositionOf(ConcurrencyChoices, storedConcurrency));
         }
 
@@ -495,7 +495,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
-    private string? Show(SettingsView view)
+    private Option<string> Show(SettingsView view)
     {
         Theme = Text(view, SettingKeys.Theme, Theme);
         NotifyOnConflict = Flag(view, SettingKeys.NotifyOnConflict, NotifyOnConflict);
@@ -525,11 +525,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private static decimal Number(SettingsView view, string name, decimal fallback) => view.Values.TryGetValue(name, out var text) && int.TryParse(text, out var value) ? value : fallback;
 
-    private string? Apply()
+    private Option<string> Apply()
     {
         notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
-        return themes.Apply(Theme).Value is Fail<ThemeError> ? localisation.Format("Settings.ThemeFailed", ("theme", Theme)) : null;
+        return themes.Apply(Theme).Value is Fail<ThemeError> ? Option.Some(localisation.Format("Settings.ThemeFailed", ("theme", Theme))) : Option.None<string>();
     }
 
     /// <summary>Asks the user to confirm stopping the daemon. Nothing is sent until <see cref="ConfirmDaemonRequestAsync"/>.</summary>
