@@ -12,10 +12,13 @@ permissions:
 env:
   DOTNET_VERSION: "11.0.x"
   SOLUTION_FILE: "AStarDev.slnx"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+  CRAWL_TESTS: "AStarDev.CloudSync.TestsIntegration.InitialCrawlShould"
+  DAEMON_TESTS: "AStarDev.CloudSync.Daemon.TestsIntegration*"
 
 jobs:
-  architecture:
-    name: Architecture Tests
+  build-and-unit-tests:
+    name: Build, Architecture and Unit Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -26,59 +29,35 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore
-        run: dotnet restore
-
-      - name: Run Architecture Tests
-        run: >
-          dotnet test
-          apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.TestsArchitecture/AStarDev.CloudSync.TestsArchitecture.csproj
-          --configuration Release
-          --verbosity normal
-
-  build:
-    name: Build
-    needs: architecture
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore
         run: dotnet restore
 
       - name: Build
-        run: >
-          dotnet build
-          --configuration Release
-          --no-restore
+        run: dotnet build --configuration Release --no-restore
 
-  unit-tests:
-    name: Unit Tests
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Run unit tests and collect coverage (XPlat)
-        run: |
-          dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --results-directory TestResults --coverage --coverage-output-format cobertura --filter-not-namespace "*Integration*" --filter-not-namespace "*Architecture*"
+      - name: Run architecture and unit tests
+        run: dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --no-build --filter-not-namespace "*Integration*"
 
   integration-tests:
-    name: Integration Tests
-    needs: unit-tests
+    name: Integration Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: initial crawl
+            args: --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.TestsIntegration/AStarDev.CloudSync.TestsIntegration.csproj --filter-class "${CRAWL_TESTS}"
+          - name: daemon
+            args: --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon.TestsIntegration/AStarDev.CloudSync.Daemon.TestsIntegration.csproj
+          - name: everything else
+            args: --solution AStarDev.slnx --filter-namespace "*Integration*" --filter-not-namespace "${DAEMON_TESTS}" --filter-not-class "${CRAWL_TESTS}"
 
     steps:
       - uses: actions/checkout@v5
@@ -88,5 +67,12 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Run Integration Tests
-        run: dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --results-directory TestResults --coverage --coverage-output-format cobertura --filter-namespace "*Integration*"
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Run integration tests
+        run: dotnet test ${{ matrix.args }} --configuration Release

@@ -22,8 +22,8 @@ public sealed class TelemetryLoggerProviderShould : IDisposable
         Directory.Delete(telemetryDirectory, recursive: true);
     }
 
-    private DaemonTestHost CreateHost(Action<IServiceCollection>? configureServices = null)
-        => DaemonTestHost.Create(configureServices: configureServices, configuration: new Dictionary<string, string?> { ["Telemetry:Database:Path"] = Path.Combine(telemetryDirectory, "telemetry.db") });
+    private DaemonTestHost CreateHost(Action<IServiceCollection>? configureServices = null, string storeEvery = "10")
+        => DaemonTestHost.Create(configureServices: configureServices, configuration: new Dictionary<string, string?> { ["Telemetry:Database:Path"] = Path.Combine(telemetryDirectory, "telemetry.db"), ["Telemetry:Sampling:StoreEvery"] = storeEvery });
 
     private static async Task StartWriterAsync(DaemonTestHost host)
     {
@@ -96,5 +96,20 @@ public sealed class TelemetryLoggerProviderShould : IDisposable
         stored.Message.ShouldNotContain("/");
         stored.Message.ShouldNotContain("@");
         stored.Message.ShouldBe("Synced <path> for <email> at <path>");
+    }
+
+    [Fact]
+    public async Task store_every_warning_but_only_every_nth_information_message()
+    {
+        await using var host = CreateHost(storeEvery: "3");
+        await StartWriterAsync(host);
+        var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(Category);
+
+        for (var index = 0; index < 7; index++) TelemetryTestLog.Synced(logger, "plan.txt", "owner");
+        for (var index = 0; index < 4; index++) TelemetryTestLog.Queued(logger, index);
+        var stored = (await WaitForLogsAsync(host, view => view.Entries.Count(entry => entry.Source == Category) >= 7)).Where(entry => entry.Source == Category).ToList();
+
+        stored.Count(entry => entry.Level == (int)LogLevel.Information).ShouldBe(3);
+        stored.Count(entry => entry.Level == (int)LogLevel.Warning).ShouldBe(4);
     }
 }

@@ -22,8 +22,8 @@ public sealed class TelemetrySpanListenerShould : IDisposable
         Directory.Delete(telemetryDirectory, recursive: true);
     }
 
-    private DaemonTestHost CreateHost(Action<IServiceCollection>? configureServices = null)
-        => DaemonTestHost.Create(configureServices: configureServices, configuration: new Dictionary<string, string?> { ["Telemetry:Database:Path"] = Path.Combine(telemetryDirectory, "telemetry.db") });
+    private DaemonTestHost CreateHost(Action<IServiceCollection>? configureServices = null, string storeEvery = "10")
+        => DaemonTestHost.Create(configureServices: configureServices, configuration: new Dictionary<string, string?> { ["Telemetry:Database:Path"] = Path.Combine(telemetryDirectory, "telemetry.db"), ["Telemetry:Sampling:StoreEvery"] = storeEvery });
 
     private static async Task StartAsync(DaemonTestHost host)
     {
@@ -102,5 +102,25 @@ public sealed class TelemetrySpanListenerShould : IDisposable
         var started = other.StartActivity("ef.query");
 
         started.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task store_every_failed_span_but_only_every_nth_other_span()
+    {
+        await using var host = CreateHost(storeEvery: "3");
+        await StartAsync(host);
+        using var source = new ActivitySource(SourceName);
+
+        for (var index = 0; index < 7; index++) source.StartActivity("work")!.Dispose();
+        for (var index = 0; index < 2; index++)
+        {
+            using var failed = source.StartActivity("work");
+            failed!.SetStatus(ActivityStatusCode.Error, "failed");
+        }
+
+        var stored = (await WaitForSpansAsync(host, view => view.Spans.Count(span => span.Name == "work") >= 5)).Where(span => span.Name == "work").ToList();
+
+        stored.Count(span => span.Failed).ShouldBe(2);
+        stored.Count(span => !span.Failed).ShouldBe(3);
     }
 }
