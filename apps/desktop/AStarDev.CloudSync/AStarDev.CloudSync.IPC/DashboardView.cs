@@ -5,7 +5,7 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Stage">The pipeline stage the daemon is in; <see langword="null"/> when no sync has run yet, so no stage is current and none is done.</param>
 /// <param name="LastReconciliation">When a job last finished indexing or applying changes; <see langword="null"/> before any has since the daemon started.</param>
 /// <param name="LastProviderPoll">When the provider last answered with progress since the daemon started; <see langword="null"/> before any.</param>
-/// <param name="LastQueueActivity">When the newest operation in the queue was created; <see langword="null"/> when the queue is empty.</param>
+/// <param name="LastQueueActivity">When an operation last completed, as seen by the daemon's queue poll; <see langword="null"/> when none has completed since the daemon started.</param>
 /// <param name="ItemsAnalysed">Items processed so far: indexed while any job is indexing, otherwise operations completed.</param>
 /// <param name="ItemsTotal">Items to process in all: the indexing total (<see langword="null"/> when any job's is unknown) while indexing, otherwise every operation queued so far.</param>
 /// <param name="ItemsPerSecond">Items per second: the crawl's, summed over the folders being crawled, while indexing, otherwise operations completed per second over the last minute; <see langword="null"/> when no rate is known yet.</param>

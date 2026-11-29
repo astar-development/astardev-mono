@@ -17,8 +17,8 @@ public sealed class DashboardViewModelShould
 
     private static readonly DateTimeOffset Moment = new(2026, 11, 21, 14, 32, 11, TimeSpan.Zero);
 
-    private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8) => new(
-        health, Option.Some(Moment), Option.Some(Moment), Option.Some(Moment), 183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), 4232, TimeSpan.FromMinutes(17),
+    private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232) => new(
+        health, Option.Some(Moment), Option.Some(Moment), Option.Some(Moment), 183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, TimeSpan.FromMinutes(17),
         [("OneDrive", SyncHealth.Healthy)], pending, running, 181223, 0, conflicts, errors, warnings, [(DashboardOperation.Download, "Documents/Design.md")], [DashboardEvent.QueueDrained], setup);
 
     private static LocalisationService RealLocalisation(CultureService culture)
@@ -67,6 +67,17 @@ public sealed class DashboardViewModelShould
         dashboard.WarningsText.ShouldContain("0");
         dashboard.AttentionHeading.ShouldNotBeNullOrWhiteSpace();
     }
+
+    [Theory]
+    [InlineData(nameof(SyncHealth.Critical), true)]
+    [InlineData(nameof(SyncHealth.AttentionRequired), false)]
+    [InlineData(nameof(SyncHealth.Healthy), false)]
+    public void offer_the_activity_link_beside_the_summary_only_when_sync_has_stopped(string health, bool expected)
+        => Create(Snapshot(Enum.Parse<SyncHealth>(health))).Dashboard.IsCritical.ShouldBe(expected);
+
+    [Fact]
+    public void show_a_throughput_below_one_item_a_second_instead_of_zero()
+        => Create(Snapshot(SyncHealth.Active, rate: 0.33)).Dashboard.ThroughputText.ShouldContain("0.3");
 
     [Fact]
     public void never_show_a_bare_synchronising_state()

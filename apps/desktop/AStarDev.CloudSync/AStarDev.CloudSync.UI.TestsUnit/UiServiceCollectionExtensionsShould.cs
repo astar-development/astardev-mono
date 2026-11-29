@@ -59,7 +59,7 @@ public sealed class UiServiceCollectionExtensionsShould
         var localisation = host.Services.GetRequiredService<ILocalisationService>();
 
         localisation.Language.ShouldBe("en-GB");
-        localisation.Get("Common.AppTitle").ShouldBe("AStarDev.CloudSync");
+        localisation.Get("Common.AppTitle").ShouldBe("AStar Cloud Sync");
         localisation.Get("Common.Missing").ShouldBe("!Common.Missing!");
     }
 

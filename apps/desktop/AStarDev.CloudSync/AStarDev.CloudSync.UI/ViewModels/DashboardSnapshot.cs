@@ -7,11 +7,11 @@ namespace AStarDev.CloudSync.UI.ViewModels;
 /// <param name="Health">Overall health for the Trust Status card.</param>
 /// <param name="LastReconciliation">When the last reconciliation succeeded; none before the first.</param>
 /// <param name="LastProviderPoll">When a provider was last polled.</param>
-/// <param name="LastQueueActivity">When the queue last did anything.</param>
+/// <param name="LastQueueActivity">When an operation last completed.</param>
 /// <param name="ItemsAnalysed">Items analysed so far.</param>
 /// <param name="ItemsTotal">Items to analyse in total; never below <paramref name="ItemsAnalysed"/> for a sensible display.</param>
 /// <param name="Stage">The pipeline stage running now; earlier stages show as done, later ones as pending. None before any sync has run: every stage is pending and none is current.</param>
-/// <param name="ItemsPerSecond">Current throughput.</param>
+/// <param name="ItemsPerSecond">Current throughput, kept fractional so a slow queue does not read as zero.</param>
 /// <param name="EstimatedRemaining">Estimated time left, shown in whole minutes.</param>
 /// <param name="Providers">Each connected provider with its health.</param>
 /// <param name="Pending">Queued operations not yet started.</param>
@@ -32,7 +32,7 @@ internal sealed record DashboardSnapshot(
     long ItemsAnalysed,
     long ItemsTotal,
     Option<ReconciliationStage> Stage,
-    long ItemsPerSecond,
+    double ItemsPerSecond,
     TimeSpan EstimatedRemaining,
     IReadOnlyList<(string Name, SyncHealth Health)> Providers,
     long Pending,
@@ -61,7 +61,7 @@ internal sealed record DashboardSnapshot(
             view.ItemsAnalysed,
             view.ItemsTotal ?? 0,
             Option.FromNullable(view.Stage).Map(StageOf),
-            (long)Math.Round(view.ItemsPerSecond ?? 0),
+            view.ItemsPerSecond ?? 0,
             view.EstimatedRemaining ?? TimeSpan.Zero,
             [.. view.Providers.Select(provider => (provider.Name, ProviderHealthOf(provider.Health)))],
             view.Pending,

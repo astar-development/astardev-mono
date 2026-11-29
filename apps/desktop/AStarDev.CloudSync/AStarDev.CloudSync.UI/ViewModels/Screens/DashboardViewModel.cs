@@ -75,13 +75,16 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Headline, summary, colour and icon of the Trust Status card.</summary>
     public SyncHealthPresentation Health => SyncHealthPresentation.For(snapshot.Health, localisation);
 
+    /// <summary>Whether sync has stopped. The view then offers <see cref="OpenActivityCommand"/> beside the Trust Status summary, which points the user at the activity view.</summary>
+    public bool IsCritical => snapshot.Health == SyncHealth.Critical;
+
     /// <summary>When the last reconciliation succeeded, as a labelled time.</summary>
     public string LastReconciliationText => Time("Dashboard.Trust.LastReconciliation", snapshot.LastReconciliation);
 
     /// <summary>When a provider was last polled, as a labelled time.</summary>
     public string LastProviderPollText => Time("Dashboard.Trust.LastProviderPoll", snapshot.LastProviderPoll);
 
-    /// <summary>When the queue last did anything, as a labelled time.</summary>
+    /// <summary>When an operation last completed, as a labelled time.</summary>
     public string LastQueueActivityText => Time("Dashboard.Trust.LastQueueActivity", snapshot.LastQueueActivity);
 
     /// <summary>Heading of the Sync Progress card.</summary>
@@ -96,8 +99,8 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>The pipeline stage running now, in words.</summary>
     public string PhaseText => localisation.Format("Dashboard.Progress.Phase", ("phase", snapshot.Stage.Value is Some<ReconciliationStage> stage ? localisation.Get($"Dashboard.Stage.{stage.Value}") : localisation.Get("Dashboard.Stage.None")));
 
-    /// <summary>Items per second.</summary>
-    public string ThroughputText => localisation.Format("Dashboard.Progress.Throughput", ("rate", snapshot.ItemsPerSecond));
+    /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
+    public string ThroughputText => localisation.Format("Dashboard.Progress.Throughput", ("rate", snapshot.ItemsPerSecond.ToString("N1", culture.Culture)));
 
     /// <summary>Estimated time left in whole minutes.</summary>
     public string EstimatedRemainingText => localisation.Format("Dashboard.Progress.Remaining", ("minutes", (long)snapshot.EstimatedRemaining.TotalMinutes));

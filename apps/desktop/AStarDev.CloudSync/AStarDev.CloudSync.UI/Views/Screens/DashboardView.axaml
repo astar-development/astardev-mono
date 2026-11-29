@@ -37,10 +37,11 @@
                             <TextBlock Classes="label" Text="{Binding AttentionHeading}" />
                         </StackPanel>
                     </Border>
-                    <Border Classes="tile" BorderThickness="0" DataContext="{Binding Health}" x:DataType="vm:SyncHealthPresentation">
+                    <Border Classes="tile" BorderThickness="0">
                         <StackPanel Spacing="2">
-                            <TextBlock Classes="stat" Text="{Binding Headline}" Foreground="{DynamicResource Accent.Brush}" TextWrapping="Wrap" />
-                            <TextBlock Classes="label" Text="{Binding Summary}" TextWrapping="Wrap" />
+                            <TextBlock Classes="stat" Text="{Binding Health.Headline}" Foreground="{DynamicResource Accent.Brush}" TextWrapping="Wrap" />
+                            <TextBlock Classes="label" Text="{Binding Health.Summary}" TextWrapping="Wrap" />
+                            <Button Classes="action" HorizontalAlignment="Left" Content="{Binding OpenActivityText}" Command="{Binding OpenActivityCommand}" IsVisible="{Binding IsCritical}" />
                         </StackPanel>
                     </Border>
                 </UniformGrid>
