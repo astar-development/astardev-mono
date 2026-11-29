@@ -29,7 +29,7 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
     }
 
     /// <inheritdoc/>
-    /// <remarks>Created, changed and deleted raise <see cref="Touched"/> for the path; renamed raises it for the old and the new path; the watcher's error event, which is how a full buffer is reported, raises <see cref="Overflowed"/>.</remarks>
+    /// <remarks>Created, changed and deleted raise <see cref="Touched"/> for the path; renamed raises it for the old and the new path; a download's temporary file (<see cref="PhysicalLocalFileStore.TemporarySuffix"/>) raises nothing, so a finished download is reported once, at its final path; the watcher's error event, which is how a full buffer is reported, raises <see cref="Overflowed"/>.</remarks>
     public Result<IDisposable, LocalObservationError> Watch(string root, Action<LocalFileEvent> onEvent)
         => Try.Run<IDisposable>(() => Start(root, onEvent)).ToResult(exception => ToFailure(root, exception));
 
@@ -52,7 +52,14 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
     }
 
     private LocalFile? Describe(string root, FileInfo file)
-        => file.Attributes.HasFlag(FileAttributes.ReparsePoint) ? null : new LocalFile(ToRelative(root, file.FullName), file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), identityReader.Read(file.FullName));
+        => file.Attributes.HasFlag(FileAttributes.ReparsePoint) || IsDownloadInProgress(file.FullName) ? null : new LocalFile(ToRelative(root, file.FullName), file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), identityReader.Read(file.FullName));
+
+    private static bool IsDownloadInProgress(string fullPath) => fullPath.EndsWith(PhysicalLocalFileStore.TemporarySuffix, StringComparison.Ordinal);
+
+    private static void Report(string root, string fullPath, Action<LocalFileEvent> onEvent)
+    {
+        if (!IsDownloadInProgress(fullPath)) onEvent(new Touched(ToRelative(root, fullPath)));
+    }
 
     private static RelativePath ToRelative(string root, string fullPath) => new(Path.GetRelativePath(root, fullPath).Replace(Path.DirectorySeparatorChar, '/'));
 
@@ -76,13 +83,13 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
             InternalBufferSize = WatcherBufferSize,
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size
         };
-        watcher.Created += (_, args) => onEvent(new Touched(ToRelative(root, args.FullPath)));
-        watcher.Changed += (_, args) => onEvent(new Touched(ToRelative(root, args.FullPath)));
-        watcher.Deleted += (_, args) => onEvent(new Touched(ToRelative(root, args.FullPath)));
+        watcher.Created += (_, args) => Report(root, args.FullPath, onEvent);
+        watcher.Changed += (_, args) => Report(root, args.FullPath, onEvent);
+        watcher.Deleted += (_, args) => Report(root, args.FullPath, onEvent);
         watcher.Renamed += (_, args) =>
         {
-            onEvent(new Touched(ToRelative(root, args.OldFullPath)));
-            onEvent(new Touched(ToRelative(root, args.FullPath)));
+            Report(root, args.OldFullPath, onEvent);
+            Report(root, args.FullPath, onEvent);
         };
         watcher.Error += (_, _) => onEvent(new Overflowed());
         watcher.EnableRaisingEvents = true;

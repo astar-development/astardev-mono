@@ -1,3 +1,4 @@
+using System.Buffers;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.Ports;
@@ -9,7 +10,10 @@ namespace AStarDev.CloudSync.SyncEngine;
 internal sealed class PhysicalLocalFileStore : ILocalFileStore
 {
     private const int BufferSize = 81920;
-    private const string TemporarySuffix = ".cloudsync-tmp";
+    private const int WriteBufferSize = 1024 * 1024;
+
+    /// <summary>The ending of the hidden file a download is written to before it is moved over its target, so the watcher and the scan can ignore it.</summary>
+    internal const string TemporarySuffix = ".cloudsync-tmp";
 
     /// <inheritdoc/>
     public bool Exists(string root, RelativePath path) => Resolve(root, path) is { } full && File.Exists(full);
@@ -57,7 +61,7 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         try
         {
             Result<Unit, ProviderError> copied;
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, useAsync: true))
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, useAsync: true))
                 copied = await CopyAsync(content, output, cancellationToken).ConfigureAwait(false);
 
             if (copied.Value is not Ok<Unit>) return copied;
@@ -75,20 +79,38 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
 
     private static async Task<Result<Unit, ProviderError>> CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
     {
-        var buffer = new byte[BufferSize];
+        var buffer = ArrayPool<byte>.Shared.Rent(WriteBufferSize);
+
+        try
+        {
+            return await FillAndWriteAsync(source, destination, buffer, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static async Task<Result<Unit, ProviderError>> FillAndWriteAsync(Stream source, Stream destination, byte[] buffer, CancellationToken cancellationToken)
+    {
+        var filled = 0;
 
         while (true)
         {
-            var read = await Try.RunAsync(token => source.ReadAsync(buffer, token).AsTask(), cancellationToken).ConfigureAwait(false);
+            var read = await Try.RunAsync(token => source.ReadAsync(buffer.AsMemory(filled), token).AsTask(), cancellationToken).ConfigureAwait(false);
 
             switch (read.ToResult(exception => (ProviderError)new Transient(exception.Message)))
             {
                 case Fail<ProviderError> fail:
                     return fail;
                 case Ok<int> { Value: 0 }:
+                    await destination.WriteAsync(buffer.AsMemory(0, filled), cancellationToken).ConfigureAwait(false);
                     return new Ok<Unit>(default);
                 case Ok<int> ok:
-                    await destination.WriteAsync(buffer.AsMemory(0, ok.Value), cancellationToken).ConfigureAwait(false);
+                    filled += ok.Value;
+                    if (filled < buffer.Length) break;
+                    await destination.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+                    filled = 0;
                     break;
             }
         }
