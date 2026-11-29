@@ -138,4 +138,47 @@ public static class ResultExtensions
         public async Task<TOut> MatchAsync<TOut>(Func<TResult, TOut> onOk, Func<TError, TOut> onFail)
             => (await resultTask.ConfigureAwait(false)).Match(onOk, onFail);
     }
+
+    extension<T>(IEnumerable<T> items)
+    {
+        /// <summary>Folds the items, in order, into one value through a step that can fail. The first <see cref="Fail{TError}" /> stops the fold: later items are not visited.</summary>
+        /// <param name="seed">The value before the first item; returned unchanged when there are no items.</param>
+        /// <param name="step">Combines the value so far with the next item into a new value. Return a new value rather than changing the one passed in.</param>
+        /// <example>
+        /// <code>
+        /// Result&lt;int, string&gt; total = lines.Fold(0, (sum, line) =&gt; Parse(line).Map(number =&gt; sum + number));
+        /// </code>
+        /// </example>
+        public Result<TAcc, TError> Fold<TAcc, TError>(TAcc seed, Func<TAcc, T, Result<TAcc, TError>> step)
+        {
+            Result<TAcc, TError> folded = new Ok<TAcc>(seed);
+            foreach (var item in items)
+            {
+                folded = folded.Bind(value => step(value, item));
+                if (folded.Value is Fail<TError>) break;
+            }
+
+            return folded;
+        }
+
+        /// <summary><c>Fold</c> with an asynchronous step, awaited one item at a time in order. The first <see cref="Fail{TError}" /> stops the fold: later steps never start.</summary>
+        /// <param name="seed">The value before the first item; returned unchanged when there are no items.</param>
+        /// <param name="step">Combines the value so far with the next item into a new value. Return a new value rather than changing the one passed in.</param>
+        /// <example>
+        /// <code>
+        /// var pages = await jobIds.FoldAsync(ImmutableDictionary&lt;Guid, Page&gt;.Empty, (found, id) =&gt; client.ReadAsync(id, cancellationToken).MapAsync(page =&gt; found.SetItem(id, page)));
+        /// </code>
+        /// </example>
+        public async Task<Result<TAcc, TError>> FoldAsync<TAcc, TError>(TAcc seed, Func<TAcc, T, Task<Result<TAcc, TError>>> step)
+        {
+            Result<TAcc, TError> folded = new Ok<TAcc>(seed);
+            foreach (var item in items)
+            {
+                folded = await folded.BindAsync(value => step(value, item)).ConfigureAwait(false);
+                if (folded.Value is Fail<TError>) break;
+            }
+
+            return folded;
+        }
+    }
 }

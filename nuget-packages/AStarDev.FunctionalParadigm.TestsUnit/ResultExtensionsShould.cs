@@ -171,4 +171,34 @@ public sealed class ResultExtensionsShould
             return Halve(value);
         }));
     }
+
+    [Fact]
+    public async Task fold_every_item_into_the_accumulated_value()
+        => (await new[] { 1, 2, 3 }.FoldAsync(10, (total, item) => Task.FromResult<Result<int, string>>(new Ok<int>(total + item)))).Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(16);
+
+    [Fact]
+    public async Task return_the_seed_when_folding_nothing()
+        => (await Array.Empty<int>().FoldAsync(10, (total, item) => Task.FromResult<Result<int, string>>(new Ok<int>(total + item)))).Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(10);
+
+    [Fact]
+    public async Task stop_folding_at_the_first_failure()
+    {
+        var seen = new List<int>();
+
+        var folded = await new[] { 1, 2, 3 }.FoldAsync(0, (total, item) =>
+        {
+            seen.Add(item);
+
+            return Task.FromResult<Result<int, string>>(item == 2 ? new Fail<string>("two") : new Ok<int>(total + item));
+        });
+
+        folded.Value.ShouldBeOfType<Fail<string>>().Error.ShouldBe("two");
+        seen.ShouldBe([1, 2]);
+    }
+
+    [Fact]
+    public void fold_synchronously_and_stop_at_the_first_failure()
+        => new[] { 1, 2, 3 }.Fold(0, AddBelowThree).Value.ShouldBeOfType<Fail<string>>().Error.ShouldBe("three");
+
+    private static Result<int, string> AddBelowThree(int total, int item) => item == 3 ? new Fail<string>("three") : new Ok<int>(total + item);
 }

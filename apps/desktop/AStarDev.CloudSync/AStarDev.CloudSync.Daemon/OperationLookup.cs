@@ -30,14 +30,10 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
     /// <param name="operations">The operations whose items to read.</param>
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The item states by item id, or the first store failure.</returns>
-    public async Task<Result<IReadOnlyDictionary<ItemId, CanonicalItemState>, StoreError>> ItemsAsync(IReadOnlyList<Operation> operations, CancellationToken cancellationToken)
-    {
-        Result<ImmutableDictionary<ItemId, CanonicalItemState>, StoreError> byItem = new Ok<ImmutableDictionary<ItemId, CanonicalItemState>>(ImmutableDictionary<ItemId, CanonicalItemState>.Empty);
-        foreach (var job in operations.GroupBy(operation => operation.SyncJobId))
-            byItem = await byItem.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, state)))));
-
-        return byItem.Map(found => (IReadOnlyDictionary<ItemId, CanonicalItemState>)found);
-    }
+    public Task<Result<IReadOnlyDictionary<ItemId, CanonicalItemState>, StoreError>> ItemsAsync(IReadOnlyList<Operation> operations, CancellationToken cancellationToken)
+        => operations.GroupBy(operation => operation.SyncJobId)
+            .FoldAsync(ImmutableDictionary<ItemId, CanonicalItemState>.Empty, (found, job) => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, state)))))
+            .MapAsync(found => (IReadOnlyDictionary<ItemId, CanonicalItemState>)found);
 
     /// <summary>The path of an item: remote, else local, else last known; empty when the daemon does not know the item.</summary>
     /// <param name="state">The item state, or <see langword="null"/> when unknown.</param>

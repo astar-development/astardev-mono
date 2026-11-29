@@ -21,12 +21,7 @@ internal static class ConflictListing
     public static Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> ListAsync(IIpcClient client, Func<Guid, int> skip, CancellationToken cancellationToken)
         => client.QueryAsync(new GetSyncJobs(), cancellationToken).BindAsync(jobs => PagesAsync(client, jobs.Jobs.Select(job => job.Id).ToList(), skip, cancellationToken));
 
-    private static async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
-    {
-        Result<ImmutableDictionary<Guid, ConflictsView>, IpcError> pages = new Ok<ImmutableDictionary<Guid, ConflictsView>>(ImmutableDictionary<Guid, ConflictsView>.Empty);
-        foreach (var jobId in jobIds)
-            pages = await pages.BindAsync(found => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => found.SetItem(jobId, listed)));
-
-        return pages.Map(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
-    }
+    private static Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
+        => jobIds.FoldAsync(ImmutableDictionary<Guid, ConflictsView>.Empty, (found, jobId) => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => found.SetItem(jobId, listed)))
+            .MapAsync(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
 }

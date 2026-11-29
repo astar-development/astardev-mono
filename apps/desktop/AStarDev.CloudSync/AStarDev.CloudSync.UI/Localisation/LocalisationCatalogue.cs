@@ -29,27 +29,22 @@ internal static class LocalisationCatalogue
     /// <summary>Merges the resources in order.</summary>
     /// <returns>The merged texts; <see cref="MalformedResource"/> for invalid JSON, <see cref="ForeignKey"/> for a key outside its feature, <see cref="DuplicateKey"/> for a key seen twice.</returns>
     public static Result<IReadOnlyDictionary<string, string>, LocalisationError> Merge(IEnumerable<LocalisationResource> resources)
-    {
-        var merged = resources.Aggregate(Merged(ImmutableDictionary<string, string>.Empty), (sofar, resource) => sofar.Bind(found => Parse(resource).Bind(texts => Added(found, resource.Feature, texts))));
-
-        return merged.Map(found => (IReadOnlyDictionary<string, string>)found);
-    }
+        => resources.Fold(ImmutableDictionary<string, string>.Empty, (found, resource) => Parse(resource).Bind(texts => Added(found, resource.Feature, texts)))
+            .Map(found => (IReadOnlyDictionary<string, string>)found);
 
     private static Result<IReadOnlyDictionary<string, string>, LocalisationError> Parse(LocalisationResource resource)
         => Try.Run<IReadOnlyDictionary<string, string>>(() => JsonSerializer.Deserialize<Dictionary<string, string>>(resource.Json) ?? [])
             .ToResult(exception => (LocalisationError)new MalformedResource(resource.Feature, exception.Message));
 
     private static Result<ImmutableDictionary<string, string>, LocalisationError> Added(ImmutableDictionary<string, string> merged, string feature, IReadOnlyDictionary<string, string> texts)
-        => texts.Aggregate(Merged(merged), (sofar, pair) => sofar.Bind(found => With(found, feature, pair.Key, pair.Value)));
+        => texts.Fold(merged, (found, pair) => With(found, feature, pair.Key, pair.Value));
 
     private static Result<ImmutableDictionary<string, string>, LocalisationError> With(ImmutableDictionary<string, string> merged, string feature, string key, string text)
     {
         if (!key.StartsWith($"{feature}.", StringComparison.Ordinal)) return new Fail<LocalisationError>(new ForeignKey(feature, key));
 
-        return merged.ContainsKey(key) ? new Fail<LocalisationError>(new DuplicateKey(key)) : Merged(merged.Add(key, text));
+        return merged.ContainsKey(key) ? new Fail<LocalisationError>(new DuplicateKey(key)) : new Ok<ImmutableDictionary<string, string>>(merged.Add(key, text));
     }
-
-    private static Result<ImmutableDictionary<string, string>, LocalisationError> Merged(ImmutableDictionary<string, string> merged) => new Ok<ImmutableDictionary<string, string>>(merged);
 
     private static string FeatureOf(string resourceName, string suffix)
     {

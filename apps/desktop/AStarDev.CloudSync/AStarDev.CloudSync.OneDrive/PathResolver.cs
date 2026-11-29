@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Json;
@@ -10,7 +9,8 @@ namespace AStarDev.CloudSync.OneDrive;
 
 /// <summary>
 /// Works out where each item of a Graph page sits in the drive from the parent ids and names Graph sends, because OneDrive Personal leaves the parent path out of delta responses.
-/// Folder paths are remembered between pages in a map capped at <see cref="MaxRememberedFolders"/>. The map is only a cache: a folder it does not hold is read from Graph and its own parents followed, so a restart or an eviction costs requests, never a wrong path.
+/// Folder paths are remembered between pages in an immutable map capped at <see cref="MaxRememberedFolders"/>; each resolve builds a new map and swaps it in once it succeeds, so concurrent resolves never see a half-written one and the last to finish wins.
+/// The map is only a cache: a folder it does not hold is read from Graph and its own parents followed, so a restart or an eviction costs requests, never a wrong path.
 /// </summary>
 /// <param name="client">Authorised client whose base address is the Graph root.</param>
 /// <param name="telemetry">Receives a span and a request count per parent fetched.</param>
@@ -20,103 +20,74 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     private const string DriveRootAlias = "root";
     private const int MaxRememberedFolders = 100_000;
 
-    private readonly ConcurrentDictionary<string, string> folders = new();
+    private ImmutableDictionary<string, string> folders = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>Resolves the drive-relative path of every live item below the sync root, so an item of a scope folder keeps the folder in its path.</summary>
     /// <param name="root">The sync root. Only items below it are returned; the drive root alias <c>root</c> admits every item.</param>
     /// <param name="items">One page of items in the order Graph sent them. A child may precede its parent, on this page or one not yet seen.</param>
     /// <param name="cancellationToken">Cancelling abandons the fetches and propagates as <see cref="OperationCanceledException"/>.</param>
-    /// <returns>The path from the drive root by item id. An item is left out when it is deleted, is the sync root itself, lies outside the sync root, or has a parent Graph no longer knows. Otherwise the <see cref="ProviderError"/> of the first parent fetch that failed.</returns>
+    /// <returns>The path from the drive root by item id. An item is left out when it is deleted, is the sync root itself, lies outside the sync root, or has a parent Graph no longer knows. Otherwise the <see cref="ProviderError"/> of the first parent fetch that failed, in which case the remembered folders stay as they were.</returns>
     public async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveAsync(RemoteItemId root, IReadOnlyList<GraphDriveItem> items, CancellationToken cancellationToken)
     {
         var live = items.Where(item => item.Deleted is null).ToList();
         var pageFolders = live.Where(item => item.Folder is not null).GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.Last());
-        var memo = new Dictionary<string, Option<string>>();
-        var before = pageFolders.Keys.Where(folders.ContainsKey).ToDictionary(id => id, id => folders[id]);
+        var start = new Lookup(ImmutableDictionary<string, Option<string>>.Empty, folders);
+        var before = pageFolders.Keys.Where(start.Folders.ContainsKey).ToDictionary(id => id, id => start.Folders[id]);
 
-        return await SettleFoldersAsync(pageFolders, memo, cancellationToken)
-            .BindAsync(_ => SettleMovedAsync(before, pageFolders, memo, cancellationToken))
-            .BindAsync(_ => RootPathAsync(root, pageFolders, memo, cancellationToken))
-            .BindAsync(rootPath => rootPath.Match(
-                path => ResolveBelowAsync(path, live, pageFolders, memo, cancellationToken),
-                () => Task.FromResult<Result<IReadOnlyDictionary<string, string>, ProviderError>>(new Ok<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>()))))
+        return await SettleFoldersAsync(pageFolders, start, cancellationToken)
+            .BindAsync(settled => Moved(before, settled) ? SettleFoldersAsync(pageFolders, Lookup.Empty, cancellationToken) : Task.FromResult<Result<Lookup, ProviderError>>(new Ok<Lookup>(settled)))
+            .BindAsync(settled => RootPathAsync(root, pageFolders, settled, cancellationToken))
+            .BindAsync(rooted => rooted.Path.Match(
+                path => ResolveBelowAsync(path, live, pageFolders, rooted.Lookup, cancellationToken),
+                () => Task.FromResult<Result<Resolved, ProviderError>>(new Ok<Resolved>(new Resolved(ImmutableDictionary<string, string>.Empty, rooted.Lookup)))))
+            .TapAsync(resolved => folders = resolved.Lookup.Folders)
+            .MapAsync(resolved => (IReadOnlyDictionary<string, string>)resolved.Paths)
             .ConfigureAwait(false);
     }
 
-    private Task<Result<Unit, ProviderError>> SettleMovedAsync(Dictionary<string, string> before, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
-    {
-        if (!before.Any(pair => memo[pair.Key].Match(path => path != pair.Value, () => true))) return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+    private static bool Moved(Dictionary<string, string> before, Lookup settled) => before.Any(pair => settled.Memo[pair.Key].Match(path => path != pair.Value, () => true));
 
-        folders.Clear();
+    private Task<Result<Located, ProviderError>> RootPathAsync(RemoteItemId root, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
+        => root.Value == DriveRootAlias ? Task.FromResult(Found(string.Empty, lookup)) : FolderPathAsync(root.Value, pageFolders, lookup, cancellationToken);
 
-        return SettleFoldersAsync(pageFolders, memo, cancellationToken);
-    }
-
-    private Task<Result<Option<string>, ProviderError>> RootPathAsync(RemoteItemId root, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
-        => root.Value == DriveRootAlias ? Task.FromResult(Found(string.Empty)) : FolderPathAsync(root.Value, pageFolders, memo, cancellationToken);
-
-    private async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
-    {
-        Result<ImmutableDictionary<string, string>, ProviderError> resolved = new Ok<ImmutableDictionary<string, string>>(ImmutableDictionary<string, string>.Empty);
-        foreach (var item in live)
-            resolved = await resolved.BindAsync(found => ItemPathAsync(item, pageFolders, memo, cancellationToken).MapAsync(path => WithPath(found, item.Id, rootPath, path))).ConfigureAwait(false);
-
-        return resolved.Map(found => (IReadOnlyDictionary<string, string>)found);
-    }
+    private Task<Result<Resolved, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
+        => live.FoldAsync(new Resolved(ImmutableDictionary<string, string>.Empty, lookup), (resolved, item) => ItemPathAsync(item, pageFolders, resolved.Lookup, cancellationToken).MapAsync(located => new Resolved(WithPath(resolved.Paths, item.Id, rootPath, located.Path), located.Lookup)));
 
     private static ImmutableDictionary<string, string> WithPath(ImmutableDictionary<string, string> resolved, string id, string rootPath, Option<string> path)
         => path.Value is Some<string> full && IsBelow(rootPath, full.Value) ? resolved.SetItem(id, full.Value) : resolved;
 
-    private async Task<Result<Unit, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+    private Task<Result<Lookup, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
+        => pageFolders.Keys.FoldAsync(lookup with { Memo = ImmutableDictionary<string, Option<string>>.Empty }, (current, id) => FolderPathAsync(id, pageFolders, current, cancellationToken).MapAsync(located => located.Lookup));
+
+    private async Task<Result<Located, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
     {
-        memo.Clear();
+        if (lookup.Memo.TryGetValue(id, out var known)) return new Ok<Located>(new Located(known, lookup));
+        if (pageFolders.TryGetValue(id, out var listed)) return await ItemPathAsync(listed, pageFolders, lookup, cancellationToken).MapAsync(located => Remembered(id, located)).ConfigureAwait(false);
+        if (lookup.Folders.TryGetValue(id, out var cached)) return Found(cached, lookup);
 
-        foreach (var id in pageFolders.Keys)
-            if (await FolderPathAsync(id, pageFolders, memo, cancellationToken).ConfigureAwait(false) is Fail<ProviderError> fail) return fail;
-
-        return new Ok<Unit>(default);
+        return await FetchAsync(id, cancellationToken)
+            .BindAsync(item => item.Match(found => ItemPathAsync(found, pageFolders, lookup, cancellationToken), () => Task.FromResult<Result<Located, ProviderError>>(new Ok<Located>(new Located(Option.None<string>(), lookup)))))
+            .MapAsync(located => Remembered(id, located))
+            .ConfigureAwait(false);
     }
 
-    private async Task<Result<Option<string>, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+    private async Task<Result<Located, ProviderError>> ItemPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
     {
-        if (memo.TryGetValue(id, out var known)) return new Ok<Option<string>>(known);
-        if (pageFolders.TryGetValue(id, out var listed)) return Remember(id, await ItemPathAsync(listed, pageFolders, memo, cancellationToken).ConfigureAwait(false), memo);
-        if (folders.TryGetValue(id, out var cached)) return Found(cached);
+        if (item.Folder is not null && item.ParentReference?.Id is null && item.ParentReference?.Path is null) return Found(string.Empty, lookup);
 
-        var fetched = await FetchAsync(id, cancellationToken).BindAsync(item => item.Match(found => ItemPathAsync(found, pageFolders, memo, cancellationToken), () => Task.FromResult(Absent()))).ConfigureAwait(false);
+        var parent = await ParentPathAsync(item, pageFolders, lookup, cancellationToken).ConfigureAwait(false);
 
-        return Remember(id, fetched, memo);
+        return parent.Map(located => located with { Path = located.Path.Map(path => path.Length == 0 ? item.Name : $"{path}/{item.Name}") });
     }
 
-    private async Task<Result<Option<string>, ProviderError>> ItemPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
-    {
-        if (item.Folder is not null && item.ParentReference?.Id is null && item.ParentReference?.Path is null) return Found(string.Empty);
-
-        var parent = await ParentPathAsync(item, pageFolders, memo, cancellationToken).ConfigureAwait(false);
-
-        return parent.Map(found => found.Map(path => path.Length == 0 ? item.Name : $"{path}/{item.Name}"));
-    }
-
-    private Task<Result<Option<string>, ProviderError>> ParentPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+    private Task<Result<Located, ProviderError>> ParentPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
         => Option.FromNullable(item.ParentReference?.Path).Bind(FromPath).Match(
-            fromPath => Task.FromResult(Found(fromPath)),
-            () => Option.FromNullable(item.ParentReference?.Id).Match(parentId => FolderPathAsync(parentId, pageFolders, memo, cancellationToken), () => Task.FromResult(Found(string.Empty))));
+            fromPath => Task.FromResult(Found(fromPath, lookup)),
+            () => Option.FromNullable(item.ParentReference?.Id).Match(parentId => FolderPathAsync(parentId, pageFolders, lookup, cancellationToken), () => Task.FromResult(Found(string.Empty, lookup))));
 
-    private Result<Option<string>, ProviderError> Remember(string id, Result<Option<string>, ProviderError> path, Dictionary<string, Option<string>> memo)
-        => path.Tap(found => Store(id, found, memo));
+    private static Located Remembered(string id, Located located) => located with { Lookup = located.Lookup.Remember(id, located.Path) };
 
-    private void Store(string id, Option<string> path, Dictionary<string, Option<string>> memo)
-    {
-        memo[id] = path;
-        if (path.Value is not Some<string> found) return;
-
-        if (folders.Count >= MaxRememberedFolders) folders.Clear();
-        folders[id] = found.Value;
-    }
-
-    private static Result<Option<string>, ProviderError> Found(string path) => new Ok<Option<string>>(Option.Some(path));
-
-    private static Result<Option<string>, ProviderError> Absent() => new Ok<Option<string>>(Option.None<string>());
+    private static Result<Located, ProviderError> Found(string path, Lookup lookup) => new Ok<Located>(new Located(Option.Some(path), lookup));
 
     private async Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
     {
@@ -151,4 +122,32 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 
     private static bool IsBelow(string rootPath, string full)
         => full.Length > 0 && (rootPath.Length == 0 || full.StartsWith($"{rootPath}/", StringComparison.Ordinal));
+
+    /// <summary>The folder paths one resolve has worked out so far: <paramref name="Memo"/> for this page, absent paths included, and <paramref name="Folders"/> to keep for later pages. Each step returns a new one.</summary>
+    /// <param name="Memo">The path of every folder settled on this page, or none when Graph no longer knows it.</param>
+    /// <param name="Folders">The remembered folder paths, capped at <see cref="MaxRememberedFolders"/>.</param>
+    private sealed record Lookup(ImmutableDictionary<string, Option<string>> Memo, ImmutableDictionary<string, string> Folders)
+    {
+        /// <summary>No folder settled and none remembered, used after a folder moved so no stale path survives.</summary>
+        public static Lookup Empty { get; } = new(ImmutableDictionary<string, Option<string>>.Empty, ImmutableDictionary<string, string>.Empty);
+
+        /// <summary>Settles a folder on this page and remembers a known path for later pages, starting the remembered map afresh once it is full.</summary>
+        /// <param name="id">The folder.</param>
+        /// <param name="path">Its path, or none when Graph no longer knows it; none is settled but not remembered.</param>
+        /// <returns>A new lookup; this one is unchanged.</returns>
+        public Lookup Remember(string id, Option<string> path)
+            => path.Value is Some<string> known
+                ? new Lookup(Memo.SetItem(id, path), (Folders.Count >= MaxRememberedFolders ? ImmutableDictionary<string, string>.Empty : Folders).SetItem(id, known.Value))
+                : this with { Memo = Memo.SetItem(id, path) };
+    }
+
+    /// <summary>A path worked out for one item, with the lookup as it stands after working it out.</summary>
+    /// <param name="Path">The path from the drive root, or none when a parent is gone.</param>
+    /// <param name="Lookup">The lookup after this step.</param>
+    private sealed record Located(Option<string> Path, Lookup Lookup);
+
+    /// <summary>The paths of the page's items found so far, with the lookup after finding them.</summary>
+    /// <param name="Paths">The path of each item below the sync root, by item id.</param>
+    /// <param name="Lookup">The lookup after this step.</param>
+    private sealed record Resolved(ImmutableDictionary<string, string> Paths, Lookup Lookup);
 }

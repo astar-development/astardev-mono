@@ -37,7 +37,7 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The candidates and their neighbours, empty when the job has none, or the <see cref="StoreError"/> of the first store read that failed. After a mass local delete this holds every deleted file.</returns>
     public static Task<Result<ItemRows, StoreError>> ReadCandidatesAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, CancellationToken cancellationToken)
-        => items.ListRenameCandidatesAsync(jobId, cancellationToken).BindAsync(candidates => ExpandAsync(items, known, jobId, new Reach(candidates.ToDictionary(row => row.ItemId), []), [], cancellationToken));
+        => items.ListRenameCandidatesAsync(jobId, cancellationToken).BindAsync(candidates => ExpandAsync(items, known, jobId, Reach.Open(candidates), [], cancellationToken));
 
     /// <summary>Reads the rows and baselines the states of several items depend on, starting from rename candidates already read by <see cref="ReadCandidatesAsync"/>.</summary>
     /// <param name="items">The store of file rows.</param>
@@ -50,23 +50,19 @@ internal static class ItemNeighbourhood
     public static Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemRows candidates, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
         => ExpandAsync(items, known, jobId, Reach.Closed(candidates), itemIds, cancellationToken);
 
-    private static async Task<Result<ItemRows, StoreError>> ExpandAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, Reach reach, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+    private static Task<Result<ItemRows, StoreError>> ExpandAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, Reach reach, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
     {
-        var rows = reach.Rows;
-        var baselines = reach.Baselines;
+        var rowIds = reach.BaselineIds.Concat(itemIds).Where(id => !reach.RowIds.Contains(id) && !reach.ReadRows.Contains(id)).Distinct().ToList();
+        var baselineIds = reach.RowIds.Concat(itemIds).Where(id => !reach.BaselineIds.Contains(id) && !reach.ReadBaselines.Contains(id)).Distinct().ToList();
+        var paths = reach.Rows.Select(row => row.Path).Concat(reach.Baselines.Select(entry => entry.Snapshot.Path)).Where(path => !reach.ReadPaths.Contains(path)).Distinct().ToList();
+        if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows>(new ItemRows(reach.Rows, reach.Baselines)));
 
-        while (true)
-        {
-            var rowIds = baselines.Keys.Concat(itemIds).Where(id => !rows.ContainsKey(id) && reach.ReadRows.Add(id)).ToList();
-            var baselineIds = rows.Keys.Concat(itemIds).Where(id => !baselines.ContainsKey(id) && reach.ReadBaselines.Add(id)).ToList();
-            var paths = rows.Values.Select(row => row.Path).Concat(baselines.Values.Select(entry => entry.Snapshot.Path)).Where(reach.ReadPaths.Add).ToList();
-            if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return new Ok<ItemRows>(new ItemRows([.. rows.Values], [.. baselines.Values]));
+        var asked = reach with { ReadRows = reach.ReadRows.Union(rowIds), ReadBaselines = reach.ReadBaselines.Union(baselineIds), ReadPaths = reach.ReadPaths.Union(paths) };
 
-            var absorbed = await ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
-                .BindAsync(found => ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
-                    .MapAsync(foundBaselines => Absorb(rows, baselines, found, foundBaselines))).ConfigureAwait(false);
-            if (absorbed.Value is Fail<StoreError> failure) return failure;
-        }
+        return ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
+            .BindAsync(found => ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
+                .MapAsync(foundBaselines => asked.With(found, foundBaselines)))
+            .BindAsync(grown => ExpandAsync(items, known, jobId, grown, itemIds, cancellationToken));
     }
 
     private static Task<Result<IReadOnlyList<T>, StoreError>> ReadIfAnyAsync<TKey, T>(IReadOnlyCollection<TKey> keys, Func<IReadOnlyCollection<TKey>, Task<Result<IReadOnlyList<T>, StoreError>>> read)
@@ -74,53 +70,48 @@ internal static class ItemNeighbourhood
 
     private static async Task<Result<IReadOnlyList<T>, StoreError>> ReadEachAsync<T>(IReadOnlyList<Func<Task<Result<IReadOnlyList<T>, StoreError>>>> reads)
     {
-        Result<ImmutableList<T>, StoreError> all = new Ok<ImmutableList<T>>(ImmutableList<T>.Empty);
-        foreach (var read in reads)
-            all = await all.BindAsync(found => read().MapAsync(outcome => found.AddRange(outcome))).ConfigureAwait(false);
+        var all = await reads.FoldAsync(ImmutableList<T>.Empty, (found, read) => read().MapAsync(outcome => found.AddRange(outcome))).ConfigureAwait(false);
 
         return all.Map(found => (IReadOnlyList<T>)found);
     }
 
-    private static Unit Absorb(Dictionary<ItemId, StoredItem> rows, Dictionary<ItemId, KnownEntry> baselines, IReadOnlyList<StoredItem> found, IReadOnlyList<KnownEntry> foundBaselines)
+    /// <summary>What an expansion has collected so far, in the order found, and which ids and paths it has already looked up. Each round makes a new one.</summary>
+    /// <param name="Rows">The rows found, first found first.</param>
+    /// <param name="RowIds">The items of <paramref name="Rows"/>.</param>
+    /// <param name="Baselines">The baselines found, first found first.</param>
+    /// <param name="BaselineIds">The items of <paramref name="Baselines"/>.</param>
+    /// <param name="ReadRows">The items whose row was already looked up, found or not.</param>
+    /// <param name="ReadBaselines">The items whose baseline was already looked up, found or not.</param>
+    /// <param name="ReadPaths">The paths whose rows and baselines were already read.</param>
+    private sealed record Reach(ImmutableList<StoredItem> Rows, ImmutableHashSet<ItemId> RowIds, ImmutableList<KnownEntry> Baselines, ImmutableHashSet<ItemId> BaselineIds, ImmutableHashSet<ItemId> ReadRows, ImmutableHashSet<ItemId> ReadBaselines, ImmutableHashSet<RelativePath> ReadPaths)
     {
-        foreach (var row in found)
-            rows.TryAdd(row.ItemId, row);
-        foreach (var entry in foundBaselines)
-            baselines.TryAdd(entry.ItemId, entry);
-
-        return default;
-    }
-
-    /// <summary>What an expansion has collected so far and which ids and paths it has already looked up.</summary>
-    private sealed class Reach(Dictionary<ItemId, StoredItem> rows, Dictionary<ItemId, KnownEntry> baselines)
-    {
-        /// <summary>The rows found, by item.</summary>
-        public Dictionary<ItemId, StoredItem> Rows { get; } = rows;
-
-        /// <summary>The baselines found, by item.</summary>
-        public Dictionary<ItemId, KnownEntry> Baselines { get; } = baselines;
-
-        /// <summary>The items whose row was already looked up, found or not.</summary>
-        public HashSet<ItemId> ReadRows { get; } = [];
-
-        /// <summary>The items whose baseline was already looked up, found or not.</summary>
-        public HashSet<ItemId> ReadBaselines { get; } = [];
-
-        /// <summary>The paths whose rows and baselines were already read.</summary>
-        public HashSet<RelativePath> ReadPaths { get; } = [];
+        /// <summary>Starts from rows whose ids and paths still have to be looked up, such as the rename candidates as listed.</summary>
+        /// <param name="rows">The rows to start from.</param>
+        /// <returns>A reach holding the rows that has read nothing yet.</returns>
+        public static Reach Open(IReadOnlyList<StoredItem> rows)
+            => new Reach(ImmutableList<StoredItem>.Empty, [], ImmutableList<KnownEntry>.Empty, [], [], [], []).With(rows, []);
 
         /// <summary>Starts from rows and baselines that already hold everything they depend on, so none of their ids or paths is read again.</summary>
         /// <param name="closed">A result of the expansion, such as the rename candidates.</param>
         /// <returns>A reach that only reads what new items add.</returns>
         public static Reach Closed(ItemRows closed)
         {
-            var reach = new Reach(closed.Items.ToDictionary(row => row.ItemId), closed.Known.ToDictionary(entry => entry.ItemId));
-            var ids = reach.Rows.Keys.Concat(reach.Baselines.Keys).ToList();
-            reach.ReadRows.UnionWith(ids);
-            reach.ReadBaselines.UnionWith(ids);
-            reach.ReadPaths.UnionWith(reach.Rows.Values.Select(row => row.Path).Concat(reach.Baselines.Values.Select(entry => entry.Snapshot.Path)));
+            var open = Open(closed.Items).With([], closed.Known);
+            var ids = open.RowIds.Union(open.BaselineIds);
 
-            return reach;
+            return open with { ReadRows = ids, ReadBaselines = ids, ReadPaths = [.. open.Rows.Select(row => row.Path).Concat(open.Baselines.Select(entry => entry.Snapshot.Path))] };
+        }
+
+        /// <summary>Adds the rows and baselines not held yet; the first one found for an item wins.</summary>
+        /// <param name="rows">Rows just read.</param>
+        /// <param name="baselines">Baselines just read.</param>
+        /// <returns>A new reach; this one is unchanged.</returns>
+        public Reach With(IReadOnlyList<StoredItem> rows, IReadOnlyList<KnownEntry> baselines)
+        {
+            var newRows = rows.Where(row => !RowIds.Contains(row.ItemId)).DistinctBy(row => row.ItemId).ToList();
+            var newBaselines = baselines.Where(entry => !BaselineIds.Contains(entry.ItemId)).DistinctBy(entry => entry.ItemId).ToList();
+
+            return this with { Rows = Rows.AddRange(newRows), RowIds = RowIds.Union(newRows.Select(row => row.ItemId)), Baselines = Baselines.AddRange(newBaselines), BaselineIds = BaselineIds.Union(newBaselines.Select(entry => entry.ItemId)) };
         }
     }
 }

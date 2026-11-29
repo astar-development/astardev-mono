@@ -23,8 +23,8 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
 
     private async Task<ProvidersView> ViewAsync(IReadOnlyList<Account> known, ILookup<AccountId, SyncJob> jobsByAccount, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts, IReadOnlyDictionary<SyncJobId, DateTimeOffset> lastSyncs, CancellationToken cancellationToken)
     {
-        var insights = new List<ProviderInsightsView>();
-        foreach (var account in known) insights.Add(InsightsOf(account, jobsByAccount[account.Id].Select(job => job.Id).ToHashSet(), counts, lastSyncs, await DriveAsync(account, cancellationToken)));
+        var drives = await Task.WhenAll(known.Select(account => DriveAsync(account, cancellationToken)));
+        var insights = known.Zip(drives, (account, drive) => InsightsOf(account, jobsByAccount[account.Id].Select(job => job.Id).ToHashSet(), counts, lastSyncs, drive)).ToList();
 
         return new ProvidersView([new ProviderView(ApplicationConstants.OneDriveProviderType, [.. provider.Features.SelectMany(CapabilitiesOf)])], insights);
     }

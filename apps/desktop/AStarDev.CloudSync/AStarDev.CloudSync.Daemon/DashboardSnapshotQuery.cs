@@ -62,14 +62,10 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     private Result<DashboardView, IpcError> ViewOf(Result<DashboardReads, IpcError> read)
         => read.Map(ok => ViewOf(ok.ProviderHealth, ok.Counts, ok.OpenConflicts, ok.Accounts, ok.Newest, ok.Running, ok.ScopeEntries, ok.Setup));
 
-    private async Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
-    {
-        Result<ImmutableDictionary<ItemId, string>, StoreError> paths = new Ok<ImmutableDictionary<ItemId, string>>(ImmutableDictionary<ItemId, string>.Empty);
-        foreach (var job in running.GroupBy(operation => operation.SyncJobId))
-            paths = await paths.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, PathOf(state))))));
-
-        return paths.Map(found => (IReadOnlyList<DashboardOperationView>)running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
-    }
+    private Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
+        => running.GroupBy(operation => operation.SyncJobId)
+            .FoldAsync(ImmutableDictionary<ItemId, string>.Empty, (found, job) => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, PathOf(state))))))
+            .MapAsync(found => (IReadOnlyList<DashboardOperationView>)running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
 
     private static string PathOf(CanonicalItemState state) => state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
 
