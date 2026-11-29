@@ -25,6 +25,8 @@ internal sealed class FailingOperationStore : IOperationStore
 
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<Result<int, StoreError>> RequeueRunningAsync(string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyDictionary<OperationStatus, int>, StoreError>> CountByStatusAsync(CancellationToken cancellationToken)
