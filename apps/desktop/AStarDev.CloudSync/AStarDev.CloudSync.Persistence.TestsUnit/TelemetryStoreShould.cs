@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace AStarDev.CloudSync.Persistence.TestsUnit;
 
@@ -47,6 +48,22 @@ public sealed class TelemetryStoreShould
 
         pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
         left.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([fresh]);
+    }
+
+    [Fact]
+    public async Task give_the_space_of_pruned_entries_back_to_the_disk()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<ITelemetryStore>();
+        var path = host.Services.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.Path;
+        var padding = new string('x', 4096);
+        await store.AppendAsync([.. Enumerable.Range(0, 2000).Select(index => new TelemetryEntry(TelemetryKind.Span, Noon.AddDays(-8), 0, "cloudsync.reconcile", padding))], Token);
+        var before = new FileInfo(path).Length;
+
+        var pruned = await store.PruneAsync(Noon.AddDays(-7), Token);
+
+        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(2000);
+        new FileInfo(path).Length.ShouldBeLessThan(before / 10);
     }
 
     [Fact]

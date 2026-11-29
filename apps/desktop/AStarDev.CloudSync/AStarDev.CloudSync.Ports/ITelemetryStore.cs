@@ -20,7 +20,7 @@ public interface ITelemetryStore
     /// <returns>Matches, newest first and at most <see cref="TelemetryQuery.Limit"/>, or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<TelemetryEntry>, StoreError>> QueryAsync(TelemetryQuery query, CancellationToken cancellationToken);
 
-    /// <summary>Deletes entries of every kind stamped before a cutoff.</summary>
+    /// <summary>Deletes entries of every kind stamped before a cutoff, then compacts the file so the freed space goes back to the disk. Nothing to delete leaves the file untouched.</summary>
     /// <param name="olderThan">Entries stamped strictly before this instant are deleted.</param>
     /// <param name="cancellationToken">Cancelling before the commit deletes nothing.</param>
     /// <returns>How many entries were deleted, or <see cref="StorageFailed"/>.</returns>

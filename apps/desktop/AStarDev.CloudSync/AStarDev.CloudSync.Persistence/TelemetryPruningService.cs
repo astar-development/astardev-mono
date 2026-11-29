@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Persistence;
 
-/// <summary>Deletes telemetry older than the <see cref="SettingNames.TelemetryRetentionDays"/> setting once an hour. The first run is one interval after start, so startup never waits on it.</summary>
+/// <summary>Deletes telemetry older than the <see cref="SettingNames.TelemetryRetentionDays"/> setting once an hour and compacts the file. The first run is one interval after start, so startup never waits on it.</summary>
 internal sealed class TelemetryPruningService(ITelemetryStore store, ISettingsStore settings, TimeProvider timeProvider, ILogger<TelemetryPruningService> logger) : BackgroundService
 {
     private const int DefaultRetentionDays = 7;

@@ -102,6 +102,7 @@ The Logs and Traces screens read `telemetry.db`, which keeps a sample so per-ite
 - Logs at Warning and above, and failed spans, are always stored.
 - Logs at Information and below, and other spans, are stored first and then every Nth time, counted per category and event id (logs) or per span name (spans).
 - N is `Telemetry:Sampling:StoreEvery` in the daemon's `appsettings.json` (default 10; 1 stores everything). A stored trace can miss some of its spans.
+- The hourly prune runs `VACUUM` and a WAL checkpoint after deleting anything, so the file shrinks back to the live data.
 
 ## Adding telemetry
 

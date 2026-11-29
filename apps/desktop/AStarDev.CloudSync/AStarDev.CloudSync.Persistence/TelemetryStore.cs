@@ -66,7 +66,10 @@ internal sealed class TelemetryStore(IDbContextFactory<TelemetryDbContext> conte
             await using var context = await OpenAsync(token).ConfigureAwait(false);
             var cutoff = olderThan.UtcTicks;
 
-            return await context.Entries.Where(entity => entity.TimestampTicks < cutoff).ExecuteDeleteAsync(token).ConfigureAwait(false);
+            var deleted = await context.Entries.Where(entity => entity.TimestampTicks < cutoff).ExecuteDeleteAsync(token).ConfigureAwait(false);
+            if (deleted > 0) await context.Database.ExecuteSqlRawAsync("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);", token).ConfigureAwait(false);
+
+            return deleted;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
