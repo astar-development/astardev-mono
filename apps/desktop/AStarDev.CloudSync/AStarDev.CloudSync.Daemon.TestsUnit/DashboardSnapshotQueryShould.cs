@@ -176,6 +176,27 @@ public sealed class DashboardSnapshotQueryShould
     }
 
     [Fact]
+    public async Task report_when_an_operation_last_completed_not_when_one_was_queued()
+    {
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var (host, job) = await HostWithJobAsync(clock: clock);
+        await using var _ = host;
+        var finished = await host.AddOperationAsync(job, OperationStatus.Running, Token);
+        var before = await SnapshotAsync(host);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await host.Services.GetRequiredService<IOperationStore>().CompleteAsync(finished.Id, Token);
+        var completedAt = clock.GetUtcNow();
+        await SnapshotAsync(host);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await host.AddOperationAsync(job, OperationStatus.Pending, Token);
+
+        var after = await SnapshotAsync(host);
+
+        before.LastQueueActivity.ShouldBeNull();
+        after.LastQueueActivity.ShouldBe(completedAt);
+    }
+
+    [Fact]
     public async Task publish_a_change_when_the_queue_moves()
     {
         var server = new RecordingIpcServer();

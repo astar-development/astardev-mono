@@ -120,7 +120,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             StageOf(activities, pending + executing, completed),
             reconciled,
             activities.Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max(),
-            queued,
+            LastCompleted(),
             done,
             total,
             rate,
@@ -149,6 +149,8 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
 
         return (activities.Sum(activity => activity.ItemsDone), activities.All(activity => activity.ItemsTotal is not null) ? activities.Sum(activity => activity.ItemsTotal!.Value) : null, rate, remaining);
     }
+
+    private DateTimeOffset? LastCompleted() => transferRate.LastCompletedUtc.Value is Some<DateTimeOffset> at ? at.Value : null;
 
     private static (double? Rate, TimeSpan? Remaining) CrawlEstimate(IReadOnlyList<ActivityView> activities)
     {
