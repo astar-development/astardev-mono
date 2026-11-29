@@ -24,14 +24,10 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var counts = await operations.CountByStatusAsync(cancellationToken);
-        if (counts.Value is Fail<StoreError> countsFailure) return Failure(countsFailure.Error);
-
-        return await operations.ListNewestAsync(Open, ApplicationConstants.QueueListLimit, cancellationToken) switch
-        {
-            Ok<IReadOnlyList<Operation>> ok => await DescribeAsync(((Ok<IReadOnlyDictionary<OperationStatus, int>>)counts.Value).Value, ok.Value, cancellationToken),
-            Fail<StoreError> fail => Failure(fail.Error)
-        };
+        return await operations.CountByStatusAsync(cancellationToken)
+            .BindAsync(counts => operations.ListNewestAsync(Open, ApplicationConstants.QueueListLimit, cancellationToken)
+                .BindAsync(open => DescribeAsync(counts, open, cancellationToken)))
+            .MapErrorAsync(Failure);
     }
 
     /// <summary>Publishes <see cref="QueueChanged"/> when the queue differs from the one published last. The first call always publishes. Reads nothing while no write was committed since the last read, since every value of the queue comes from the database.</summary>
@@ -43,31 +39,18 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
             Fail<IpcError> fail => fail
         };
 
-    private async Task<Result<QueueView, IpcError>> DescribeAsync(IReadOnlyDictionary<OperationStatus, int> counts, IReadOnlyList<Operation> open, CancellationToken cancellationToken)
-    {
-        var providers = await lookup.ProvidersAsync(cancellationToken);
-        if (providers.Value is Fail<StoreError> providersFailure) return Failure(providersFailure.Error);
-
-        var items = await lookup.ItemsAsync(open, cancellationToken);
-        if (items.Value is Fail<StoreError> itemsFailure) return Failure(itemsFailure.Error);
-
-        var providerOf = ((Ok<IReadOnlyDictionary<SyncJobId, string>>)providers.Value).Value;
-        var stateOf = ((Ok<IReadOnlyDictionary<ItemId, CanonicalItemState>>)items.Value).Value;
-
-        var countsByJob = await operations.CountByJobAndStatusAsync(cancellationToken);
-        if (countsByJob.Value is Fail<StoreError> countsByJobFailure) return Failure(countsByJobFailure.Error);
-
-        var running = await lookup.RunningByAccountAsync(((Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>)countsByJob.Value).Value, cancellationToken);
-        if (running.Value is Fail<StoreError> runningFailure) return Failure(runningFailure.Error);
-
-        return new Ok<QueueView>(new QueueView(
-            Count(counts, OperationStatus.Pending),
-            Count(counts, OperationStatus.Running),
-            Count(counts, OperationStatus.Completed),
-            Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
-            open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList(),
-            ((Ok<IReadOnlyList<AccountRunningView>>)running.Value).Value));
-    }
+    private Task<Result<QueueView, StoreError>> DescribeAsync(IReadOnlyDictionary<OperationStatus, int> counts, IReadOnlyList<Operation> open, CancellationToken cancellationToken)
+        => lookup.ProvidersAsync(cancellationToken)
+            .BindAsync(providerOf => lookup.ItemsAsync(open, cancellationToken)
+                .BindAsync(stateOf => operations.CountByJobAndStatusAsync(cancellationToken)
+                    .BindAsync(countsByJob => lookup.RunningByAccountAsync(countsByJob, cancellationToken))
+                    .MapAsync(running => new QueueView(
+                        Count(counts, OperationStatus.Pending),
+                        Count(counts, OperationStatus.Running),
+                        Count(counts, OperationStatus.Completed),
+                        Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
+                        open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList(),
+                        running))));
 
     private bool HasChanged(QueueView queue)
     {
@@ -89,5 +72,5 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     private static QueuedOperationView ViewOf(Operation operation, string provider, CanonicalItemState? state)
         => new(operation.Id.Value, provider, operation.Type.ToString(), operation.Status.ToString(), OperationLookup.PathOf(state), OperationLookup.SizeOf(state), operation.CreatedUtc);
 
-    private static Fail<IpcError> Failure(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "operation queue")));
+    private static IpcError Failure(StoreError error) => new HandlerFailed(StoreErrorMessages.Describe(error, "read", "operation queue"));
 }

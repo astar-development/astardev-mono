@@ -91,11 +91,11 @@ public sealed class OneDriveProviderShould
 
     private sealed class UnusedStore : ITokenCacheStore
     {
-        public Task<Result<byte[], ProviderError>> LoadAsync(CancellationToken cancellationToken)
+        public Task<Result<LoadedTokenCache, ProviderError>> LoadAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            return Task.FromResult<Result<byte[], ProviderError>>(new Ok<byte[]>([]));
+            return Task.FromResult<Result<LoadedTokenCache, ProviderError>>(new Ok<LoadedTokenCache>(new StoredTokenCache([])));
         }
 
         public Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)

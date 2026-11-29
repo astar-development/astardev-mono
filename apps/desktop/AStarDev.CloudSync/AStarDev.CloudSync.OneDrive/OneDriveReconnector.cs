@@ -9,11 +9,10 @@ internal sealed class OneDriveReconnector(ITokenCacheStore store, OneDriveAccoun
     /// <summary>Loads the stored cache, acquires a token silently and saves the cache MSAL refreshed.</summary>
     /// <returns>The account, or a <see cref="ProviderError"/>. Nothing is saved and no token is kept after a failure.</returns>
     public async Task<Result<ProviderAccount, ProviderError>> ReconnectAsync(string accountIdentifier, CancellationToken cancellationToken)
-        => await store.LoadAsync(cancellationToken).ConfigureAwait(false) switch
-        {
-            Ok<byte[]> ok => await AcquireAsync(ok.Value, accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
-        };
+        => await store.LoadAsync(cancellationToken)
+            .BindAsync(StoredTokenCaches.Required)
+            .BindAsync(cache => AcquireAsync(cache, accountIdentifier, cancellationToken))
+            .ConfigureAwait(false);
 
     private async Task<Result<ProviderAccount, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
     {

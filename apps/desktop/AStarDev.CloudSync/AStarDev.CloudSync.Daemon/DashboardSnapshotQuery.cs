@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
@@ -38,53 +39,35 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     private async Task<Result<DashboardReads, IpcError>> ReadAsync(CancellationToken cancellationToken)
     {
         var report = await health.CheckHealthAsync(registration => registration.Name == ApplicationConstants.ProviderHealthCheckName, cancellationToken);
-        var counts = await operations.CountByStatusAsync(cancellationToken);
-        if (counts.Value is Fail<StoreError> countsFailure) return Failure(countsFailure.Error, "operation queue");
 
-        var open = await conflicts.CountOpenAsync(cancellationToken);
-        if (open.Value is Fail<StoreError> openFailure) return Failure(openFailure.Error, "conflicts");
-
-        var accountList = await accounts.ListAsync(cancellationToken);
-        if (accountList.Value is Fail<StoreError> accountsFailure) return Failure(accountsFailure.Error, "accounts");
-
-        var setup = await SetupAsync(((Ok<IReadOnlyList<Account>>)accountList.Value).Value, cancellationToken);
-        if (setup.Value is Fail<StoreError> setupFailure) return Failure(setupFailure.Error, "folder selection");
-
-        var newest = await operations.ListNewestAsync(Enum.GetValues<OperationStatus>(), 1, cancellationToken);
-        if (newest.Value is Fail<StoreError> newestFailure) return Failure(newestFailure.Error, "operation queue");
-
-        var runningOperations = await operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken);
-        if (runningOperations.Value is Fail<StoreError> runningOperationsFailure) return Failure(runningOperationsFailure.Error, "operation queue");
-
-        var scopeEntries = await journal.ListAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), ScopeEvents, cancellationToken);
-        if (scopeEntries.Value is Fail<StoreError> journalFailure) return Failure(journalFailure.Error, "recent events");
-
-        var queue = ((Ok<IReadOnlyList<Operation>>)newest.Value).Value;
-        var running = await RunningAsync(((Ok<IReadOnlyList<Operation>>)runningOperations.Value).Value, cancellationToken);
-        if (running.Value is Fail<StoreError> runningFailure) return Failure(runningFailure.Error, "running operations");
-
-        return new Ok<DashboardReads>(new DashboardReads(report.Status, ((Ok<IReadOnlyDictionary<OperationStatus, int>>)counts.Value).Value, ((Ok<int>)open.Value).Value, ((Ok<IReadOnlyList<Account>>)accountList.Value).Value, queue, ((Ok<IReadOnlyList<DashboardOperationView>>)running.Value).Value, ((Ok<IReadOnlyList<JournalEntry>>)scopeEntries.Value).Value, ((Ok<DashboardSetup>)setup.Value).Value));
+        return await Read(operations.CountByStatusAsync(cancellationToken), "operation queue")
+            .BindAsync(counts => Read(conflicts.CountOpenAsync(cancellationToken), "conflicts")
+                .BindAsync(open => AccountsAsync(cancellationToken)
+                    .BindAsync(found => QueueAsync(cancellationToken)
+                        .MapAsync(queue => new DashboardReads(report.Status, counts, open, found.Accounts, queue.Newest, queue.Running, queue.ScopeEntries, found.Setup)))));
     }
 
-    private Result<DashboardView, IpcError> ViewOf(Result<DashboardReads, IpcError> read) => read switch
-    {
-        Ok<DashboardReads> ok => new Ok<DashboardView>(ViewOf(ok.Value.ProviderHealth, ok.Value.Counts, ok.Value.OpenConflicts, ok.Value.Accounts, ok.Value.Newest, ok.Value.Running, ok.Value.ScopeEntries, ok.Value.Setup)),
-        Fail<IpcError> fail => fail
-    };
+    private Task<Result<(IReadOnlyList<Account> Accounts, DashboardSetup Setup), IpcError>> AccountsAsync(CancellationToken cancellationToken)
+        => Read(accounts.ListAsync(cancellationToken), "accounts")
+            .BindAsync(accountList => Read(SetupAsync(accountList, cancellationToken), "folder selection")
+                .MapAsync(setup => (accountList, setup)));
 
-    private async Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
-    {
-        var paths = new Dictionary<ItemId, string>();
-        foreach (var job in running.GroupBy(operation => operation.SyncJobId))
-        {
-            var read = await states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken);
-            if (read.Value is Fail<StoreError> failure) return failure;
+    private Task<Result<(IReadOnlyList<Operation> Newest, IReadOnlyList<DashboardOperationView> Running, IReadOnlyList<JournalEntry> ScopeEntries), IpcError>> QueueAsync(CancellationToken cancellationToken)
+        => Read(operations.ListNewestAsync(Enum.GetValues<OperationStatus>(), 1, cancellationToken), "operation queue")
+            .BindAsync(newest => Read(operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken), "operation queue")
+                .BindAsync(runningOperations => Read(journal.ListAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), ScopeEvents, cancellationToken), "recent events")
+                    .BindAsync(scopeEntries => Read(RunningAsync(runningOperations, cancellationToken), "running operations")
+                        .MapAsync(running => (newest, running, scopeEntries)))));
 
-            foreach (var state in ((Ok<IReadOnlyList<CanonicalItemState>>)read.Value).Value) paths[state.ItemId] = state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
-        }
+    private Result<DashboardView, IpcError> ViewOf(Result<DashboardReads, IpcError> read)
+        => read.Map(ok => ViewOf(ok.ProviderHealth, ok.Counts, ok.OpenConflicts, ok.Accounts, ok.Newest, ok.Running, ok.ScopeEntries, ok.Setup));
 
-        return new Ok<IReadOnlyList<DashboardOperationView>>(running.Select(operation => new DashboardOperationView(operation.Type.ToString(), paths.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
-    }
+    private Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
+        => running.GroupBy(operation => operation.SyncJobId)
+            .FoldAsync(ImmutableDictionary<ItemId, string>.Empty, (found, job) => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, PathOf(state))))))
+            .MapAsync(found => (IReadOnlyList<DashboardOperationView>)running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
+
+    private static string PathOf(CanonicalItemState state) => state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
 
     private bool HasChanged(DashboardView dashboard)
     {
@@ -171,17 +154,14 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
         => accountList.Select(account => new DashboardProviderView(account.DisplayName, account.Status == AccountStatus.ReauthenticationRequired ? ProviderHealthState.Degraded : ProviderHealthState.Healthy)).ToList();
 
     private async Task<Result<DashboardSetup, StoreError>> SetupAsync(IReadOnlyList<Account> accountList, CancellationToken cancellationToken)
+        => accountList.Count == 0 ? new Ok<DashboardSetup>(DashboardSetup.NoAccount) : await jobs.ListAsync(cancellationToken).BindAsync(jobList => SetupOfAsync(jobList, cancellationToken));
+
+    private async Task<Result<DashboardSetup, StoreError>> SetupOfAsync(IReadOnlyList<SyncJob> jobList, CancellationToken cancellationToken)
     {
-        if (accountList.Count == 0) return new Ok<DashboardSetup>(DashboardSetup.NoAccount);
-
-        var jobList = await jobs.ListAsync(cancellationToken);
-        if (jobList.Value is Fail<StoreError> jobsFailure) return jobsFailure;
-
-        foreach (var job in ((Ok<IReadOnlyList<SyncJob>>)jobList.Value).Value)
+        foreach (var job in jobList)
         {
-            var selected = await scopes.ListAsync(job.Id, cancellationToken);
-            if (selected.Value is Fail<StoreError> scopesFailure) return scopesFailure;
-            if (((Ok<IReadOnlyList<SyncScope>>)selected.Value).Value.Count > 0) return new Ok<DashboardSetup>(DashboardSetup.Ready);
+            var selected = await scopes.ListAsync(job.Id, cancellationToken).MapAsync(found => found.Count > 0);
+            if (selected.Value is not Ok<bool> { Value: false }) return selected.Map(_ => DashboardSetup.Ready);
         }
 
         return new Ok<DashboardSetup>(DashboardSetup.NoFolders);
@@ -203,5 +183,8 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
         _ => ProviderHealthState.Unhealthy
     };
 
-    private static Fail<IpcError> Failure(StoreError error, string subject) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", subject)));
+    private static Task<Result<T, IpcError>> Read<T>(Task<Result<T, StoreError>> read, string subject)
+        => read.MapErrorAsync(error => Failure(error, subject));
+
+    private static IpcError Failure(StoreError error, string subject) => new HandlerFailed(StoreErrorMessages.Describe(error, "read", subject));
 }

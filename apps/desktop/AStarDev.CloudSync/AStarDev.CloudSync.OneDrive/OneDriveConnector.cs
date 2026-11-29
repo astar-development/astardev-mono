@@ -7,17 +7,18 @@ namespace AStarDev.CloudSync.OneDrive;
 internal sealed class OneDriveConnector(ITokenCacheStore store, OneDriveAccounts accounts, IBrowserSignIn signIn)
 {
     /// <summary>Loads the stored token cache, runs the browser sign-in with it, and saves the updated cache before returning the account.</summary>
-    /// <returns>The signed-in account, or a <see cref="ProviderError"/> when the keyring cannot be read or written or sign-in fails. Nothing is saved and no token is kept after a failed sign-in.</returns>
+    /// <returns>The signed-in account, or a <see cref="ProviderError"/> when the keyring cannot be read or written or sign-in fails. A corrupt stored cache is cleared and the sign-in starts from an empty one. Nothing is saved and no token is kept after a failed sign-in.</returns>
     public async Task<Result<ProviderAccount, ProviderError>> ConnectAsync(CancellationToken cancellationToken)
-    {
-        var loaded = await store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        => await store.LoadAsync(cancellationToken)
+            .BindAsync(loaded => UsableAsync(loaded, cancellationToken))
+            .BindAsync(cache => SignInAndSaveAsync(cache, cancellationToken))
+            .ConfigureAwait(false);
 
-        return loaded switch
-        {
-            Ok<byte[]> ok => await SignInAndSaveAsync(ok.Value, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
-        };
-    }
+    private Task<Result<byte[], ProviderError>> UsableAsync(LoadedTokenCache loaded, CancellationToken cancellationToken) => loaded switch
+    {
+        StoredTokenCache stored => Task.FromResult<Result<byte[], ProviderError>>(new Ok<byte[]>(stored.Cache)),
+        CorruptTokenCache => store.ClearAsync(cancellationToken).MapAsync(_ => Array.Empty<byte>())
+    };
 
     private async Task<Result<ProviderAccount, ProviderError>> SignInAndSaveAsync(byte[] cache, CancellationToken cancellationToken)
     {

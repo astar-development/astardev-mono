@@ -28,29 +28,17 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return await operations.ListNewestAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken) switch
-        {
-            Ok<IReadOnlyList<Operation>> ok => await DescribeAsync(query, limit, ok.Value.Where(operation => Keeps(query, operation)).ToList(), cancellationToken),
-            Fail<StoreError> fail => Failure(fail.Error)
-        };
+        return await operations.ListNewestAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
+            .BindAsync(newest => DescribeAsync(query, limit, newest.Where(operation => Keeps(query, operation)).ToList(), cancellationToken))
+            .MapErrorAsync(Failure);
     }
 
-    private async Task<Result<HistoryView, IpcError>> DescribeAsync(GetHistory query, int limit, IReadOnlyList<Operation> finished, CancellationToken cancellationToken)
-    {
-        if (finished.Count == 0) return new Ok<HistoryView>(new HistoryView([]));
-
-        var providers = await lookup.ProvidersAsync(cancellationToken);
-        if (providers.Value is Fail<StoreError> providersFailure) return Failure(providersFailure.Error);
-
-        var items = await lookup.ItemsAsync(finished, cancellationToken);
-        if (items.Value is Fail<StoreError> itemsFailure) return Failure(itemsFailure.Error);
-
-        var providerOf = ((Ok<IReadOnlyDictionary<SyncJobId, string>>)providers.Value).Value;
-        var stateOf = ((Ok<IReadOnlyDictionary<ItemId, CanonicalItemState>>)items.Value).Value;
-        var entries = finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit).ToList();
-
-        return new Ok<HistoryView>(new HistoryView(entries));
-    }
+    private async Task<Result<HistoryView, StoreError>> DescribeAsync(GetHistory query, int limit, IReadOnlyList<Operation> finished, CancellationToken cancellationToken)
+        => finished.Count == 0
+            ? new Ok<HistoryView>(new HistoryView([]))
+            : await lookup.ProvidersAsync(cancellationToken)
+                .BindAsync(providerOf => lookup.ItemsAsync(finished, cancellationToken)
+                    .MapAsync(stateOf => new HistoryView(finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit).ToList())));
 
     private static OperationStatus[] StatusesOf(GetHistory query)
         => Option.FromNullable(query.Status).Match(
@@ -78,5 +66,5 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
     private static HistoryEntryView EntryOf(Operation operation, string provider, CanonicalItemState? state)
         => new(operation.Id.Value, provider, operation.Type.ToString(), OutcomeOf(operation.Status), operation.CreatedUtc, OperationLookup.PathOf(state), OperationLookup.SizeOf(state));
 
-    private static Fail<IpcError> Failure(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "operation history")));
+    private static IpcError Failure(StoreError error) => new HandlerFailed(StoreErrorMessages.Describe(error, "read", "operation history"));
 }

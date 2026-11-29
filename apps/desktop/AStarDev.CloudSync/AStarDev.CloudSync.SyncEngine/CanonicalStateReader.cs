@@ -36,10 +36,5 @@ public sealed class CanonicalStateReader
         => Build(await items.ListAsync(jobId, itemIds, cancellationToken), await known.ListAsync(jobId, itemIds, cancellationToken));
 
     private static Result<IReadOnlyList<CanonicalItemState>, StoreError> Build(Result<IReadOnlyList<StoredItem>, StoreError> rows, Result<IReadOnlyList<KnownEntry>, StoreError> baselines)
-    {
-        if (rows.Value is Fail<StoreError> rowsFailure) return rowsFailure;
-        if (baselines.Value is Fail<StoreError> baselinesFailure) return baselinesFailure;
-
-        return new Ok<IReadOnlyList<CanonicalItemState>>(CanonicalStateBuilder.Build(((Ok<IReadOnlyList<StoredItem>>)rows.Value).Value, ((Ok<IReadOnlyList<KnownEntry>>)baselines.Value).Value));
-    }
+        => rows.Bind(found => baselines.Map(entries => CanonicalStateBuilder.Build(found, entries)));
 }

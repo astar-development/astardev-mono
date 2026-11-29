@@ -73,27 +73,19 @@ public sealed class SyncPlanner
         var reconcileStarted = timeProvider.GetTimestamp();
         using var span = WorkflowTelemetry.StartPlan(jobId);
         using var scope = CorrelationScope.Begin(logger, syncJobId: jobId.Value.ToString());
-        var outcome = await ThenAsync(jobStore.GetAsync(jobId, cancellationToken), job =>
-            ThenAsync(scopeStore.ListAsync(jobId, cancellationToken), scopes =>
-                ThenAsync(itemStore.ListIdsAsync(jobId, cancellationToken), rowIds =>
-                    ThenAsync(knownStore.ListIdsAsync(jobId, cancellationToken), knownIds =>
-                        ThenAsync(operationStore.CountByJobAndStatusAsync(cancellationToken), counts =>
-                            ThenAsync(operationStore.ListAsync(jobId, BusyStatuses, cancellationToken), busy =>
-                                ThenAsync(ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken), candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, counts), [.. rowIds.Union(knownIds)], candidates, scopes, BusyItems(busy), cancellationToken))))))));
+        var outcome = await jobStore.GetAsync(jobId, cancellationToken).BindAsync(job =>
+            scopeStore.ListAsync(jobId, cancellationToken).BindAsync(scopes =>
+                itemStore.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
+                    knownStore.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
+                        operationStore.CountByJobAndStatusAsync(cancellationToken).BindAsync(counts =>
+                            operationStore.ListAsync(jobId, BusyStatuses, cancellationToken).BindAsync(busy =>
+                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, counts), [.. rowIds.Union(knownIds)], candidates, scopes, BusyItems(busy), cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
-        if (outcome.Value is Fail<StoreError> failed) WorkflowTelemetry.Fail(span, failed.Error.Value?.GetType().Name ?? "unknown", "Planning stopped on a store error.");
 
-        if (outcome.Value is Ok<PlanSummary> ok) EngineLog.JobPlanned(logger, jobId.Value, ok.Value.Queued, ok.Value.Conflicts);
-
-        return outcome;
+        return outcome
+            .TapError(failed => WorkflowTelemetry.Fail(span, failed.Value?.GetType().Name ?? "unknown", "Planning stopped on a store error."))
+            .Tap(planned => EngineLog.JobPlanned(logger, jobId.Value, planned.Queued, planned.Conflicts));
     }
-
-    private static async Task<Result<TOut, StoreError>> ThenAsync<TIn, TOut>(Task<Result<TIn, StoreError>> pending, Func<TIn, Task<Result<TOut, StoreError>>> next)
-        => await pending switch
-        {
-            Ok<TIn> ok => await next(ok.Value),
-            Fail<StoreError> fail => fail
-        };
 
     private static List<CanonicalItemState> InScope(IReadOnlyList<CanonicalItemState> states, IReadOnlyList<SyncScope> scopes)
         => states.Where(state => PathOf(state) is { } path && ScopeCoverage.Covers(scopes, path)).ToList();
@@ -110,24 +102,9 @@ public sealed class SyncPlanner
 
     private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {
-        var total = new PlanSummary(0, 0);
-        Result<PlanSummary, StoreError> outcome = new Ok<PlanSummary>(total);
+        var outcome = await itemIds.Chunk(pageSize).FoldAsync(new PlanSummary(0, 0), (total, page) => PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken).MapAsync(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
 
-        foreach (var page in itemIds.Chunk(pageSize))
-        {
-            var saved = await PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken);
-            if (saved.Value is Fail<StoreError>)
-            {
-                outcome = saved;
-                break;
-            }
-
-            var summary = ((Ok<PlanSummary>)saved.Value).Value;
-            total = new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts);
-            outcome = new Ok<PlanSummary>(total);
-        }
-
-        if (total.Conflicts > 0) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
+        if (outcome.Match(total => total.Conflicts > 0, _ => true)) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
 
         return outcome;
     }

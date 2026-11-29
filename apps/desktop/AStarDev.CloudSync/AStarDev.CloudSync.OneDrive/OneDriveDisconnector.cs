@@ -9,11 +9,10 @@ internal sealed class OneDriveDisconnector(ITokenCacheStore store, OneDriveAccou
     /// <summary>Removes the account from the stored cache, clears the whole cache when no account remains, and forgets the account's access token.</summary>
     /// <returns>Success, also when the account was not stored, or a <see cref="ProviderError"/>. The token is kept after a failure.</returns>
     public async Task<Result<Unit, ProviderError>> DisconnectAsync(string accountIdentifier, CancellationToken cancellationToken)
-        => await store.LoadAsync(cancellationToken).ConfigureAwait(false) switch
-        {
-            Ok<byte[]> ok => await RemoveAsync(ok.Value, accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
-        };
+        => await store.LoadAsync(cancellationToken)
+            .BindAsync(StoredTokenCaches.Required)
+            .BindAsync(cache => RemoveAsync(cache, accountIdentifier, cancellationToken))
+            .ConfigureAwait(false);
 
     private async Task<Result<Unit, ProviderError>> RemoveAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
     {
