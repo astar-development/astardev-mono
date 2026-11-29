@@ -240,11 +240,11 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
 
     private async Task<Result<Unit, StoreError>> FailAsync(Operation operation, ProviderError error, CancellationToken cancellationToken)
     {
-        var retryAtUtc = RetryDelay(operation, error) is { } delay ? timeProvider.GetUtcNow() + delay : (DateTimeOffset?)null;
-        LogFailure(operation, error, retryAtUtc);
+        var retryAt = RetryDelay(operation, error).Map(delay => timeProvider.GetUtcNow() + delay);
+        LogFailure(operation, error, retryAt);
 
-        var failed = await store.FailAsync(operation.Id, error.Value?.ToString() ?? string.Empty, retryAtUtc, cancellationToken);
-        if (failed is Ok<Unit> && retryAtUtc is not null) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
+        var failed = await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
+        if (failed is Ok<Unit> && retryAt.Value is Some<DateTimeOffset>) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
 
         return failed;
     }
@@ -257,19 +257,19 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         return completed;
     }
 
-    private void LogFailure(Operation operation, ProviderError error, DateTimeOffset? retryAtUtc)
+    private void LogFailure(Operation operation, ProviderError error, Option<DateTimeOffset> retryAt)
     {
-        var reason = error.Value?.ToString() ?? string.Empty;
+        var reason = $"{error.Value}";
         var code = ErrorInfo.CodeOf(error.Value);
-        switch (error.Value, retryAtUtc)
+        switch (error.Value, retryAt.Value)
         {
-            case (RateLimited, { } at):
-                OperationLog.RateLimitEncountered(logger, operation.Attempts, at, code);
+            case (RateLimited, Some<DateTimeOffset> at):
+                OperationLog.RateLimitEncountered(logger, operation.Attempts, at.Value, code);
                 break;
-            case (_, { } at):
-                OperationLog.RetryScheduled(logger, operation.Attempts, at, reason, code);
+            case (_, Some<DateTimeOffset> at):
+                OperationLog.RetryScheduled(logger, operation.Attempts, at.Value, reason, code);
                 break;
-            case (AuthenticationFailed, null):
+            case (AuthenticationFailed, None<DateTimeOffset>):
                 OperationLog.AuthenticationExpired(logger, operation.Attempts, reason, code);
                 break;
             default:
@@ -278,15 +278,15 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         }
     }
 
-    private TimeSpan? RetryDelay(Operation operation, ProviderError error)
+    private Option<TimeSpan> RetryDelay(Operation operation, ProviderError error)
         => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts)
-            ? null
+            ? Option.None<TimeSpan>()
             : error switch
             {
-                RateLimited limited => limited.RetryAfter,
-                Transient => options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1),
-                AuthenticationFailed => null,
-                Permanent => null,
-                InvalidDeltaToken => null
+                RateLimited limited => Option.Some(limited.RetryAfter),
+                Transient => Option.Some(options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1)),
+                AuthenticationFailed => Option.None<TimeSpan>(),
+                Permanent => Option.None<TimeSpan>(),
+                InvalidDeltaToken => Option.None<TimeSpan>()
             };
 }
