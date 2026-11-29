@@ -30,43 +30,47 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     {
         var live = items.Where(item => item.Deleted is null).ToList();
         var pageFolders = live.Where(item => item.Folder is not null).GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.Last());
-        var memo = new Dictionary<string, string?>();
+        var memo = new Dictionary<string, Option<string>>();
         var before = pageFolders.Keys.Where(folders.ContainsKey).ToDictionary(id => id, id => folders[id]);
 
-        if (await SettleFoldersAsync(pageFolders, memo, cancellationToken).ConfigureAwait(false) is Fail<ProviderError> failed) return failed;
-
-        if (before.Any(pair => memo[pair.Key] != pair.Value))
-        {
-            folders.Clear();
-            if (await SettleFoldersAsync(pageFolders, memo, cancellationToken).ConfigureAwait(false) is Fail<ProviderError> failedAgain) return failedAgain;
-        }
-
-        Result<string?, ProviderError> rootPath = root.Value == DriveRootAlias ? new Ok<string?>(string.Empty) : await FolderPathAsync(root.Value, pageFolders, memo, cancellationToken).ConfigureAwait(false);
-
-        return rootPath switch
-        {
-            Fail<ProviderError> fail => fail,
-            Ok<string?> { Value: null } => new Ok<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>()),
-            Ok<string?> ok => await ResolveBelowAsync(ok.Value!, live, pageFolders, memo, cancellationToken).ConfigureAwait(false)
-        };
+        return await SettleFoldersAsync(pageFolders, memo, cancellationToken)
+            .BindAsync(_ => SettleMovedAsync(before, pageFolders, memo, cancellationToken))
+            .BindAsync(_ => RootPathAsync(root, pageFolders, memo, cancellationToken))
+            .BindAsync(rootPath => rootPath.Match(
+                path => ResolveBelowAsync(path, live, pageFolders, memo, cancellationToken),
+                () => Task.FromResult<Result<IReadOnlyDictionary<string, string>, ProviderError>>(new Ok<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>()))))
+            .ConfigureAwait(false);
     }
 
-    private async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, string?> memo, CancellationToken cancellationToken)
+    private Task<Result<Unit, ProviderError>> SettleMovedAsync(Dictionary<string, string> before, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {
-        var resolved = new Dictionary<string, string>();
+        if (!before.Any(pair => memo[pair.Key].Match(path => path != pair.Value, () => true))) return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
 
-        foreach (var item in live)
-        {
-            var path = await ItemPathAsync(item, pageFolders, memo, cancellationToken).ConfigureAwait(false);
+        folders.Clear();
 
-            if (path.Value is Fail<ProviderError> fail) return fail;
-            if (path.Value is Ok<string?> { Value: { } full } && IsBelow(rootPath, full)) resolved[item.Id] = full;
-        }
-
-        return new Ok<IReadOnlyDictionary<string, string>>(resolved);
+        return SettleFoldersAsync(pageFolders, memo, cancellationToken);
     }
 
-    private async Task<Result<Unit, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, string?> memo, CancellationToken cancellationToken)
+    private Task<Result<Option<string>, ProviderError>> RootPathAsync(RemoteItemId root, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+        => root.Value == DriveRootAlias ? Task.FromResult(Found(string.Empty)) : FolderPathAsync(root.Value, pageFolders, memo, cancellationToken);
+
+    private async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+    {
+        Result<Dictionary<string, string>, ProviderError> resolved = new Ok<Dictionary<string, string>>([]);
+        foreach (var item in live)
+            resolved = await resolved.BindAsync(found => ItemPathAsync(item, pageFolders, memo, cancellationToken).MapAsync(path => WithPath(found, item.Id, rootPath, path))).ConfigureAwait(false);
+
+        return resolved.Map(found => (IReadOnlyDictionary<string, string>)found);
+    }
+
+    private static Dictionary<string, string> WithPath(Dictionary<string, string> resolved, string id, string rootPath, Option<string> path)
+    {
+        if (path.Value is Some<string> full && IsBelow(rootPath, full.Value)) resolved[id] = full.Value;
+
+        return resolved;
+    }
+
+    private async Task<Result<Unit, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {
         memo.Clear();
 
@@ -76,82 +80,76 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         return new Ok<Unit>(default);
     }
 
-    private async Task<Result<string?, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, string?> memo, CancellationToken cancellationToken)
+    private async Task<Result<Option<string>, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {
-        if (memo.TryGetValue(id, out var known)) return new Ok<string?>(known);
+        if (memo.TryGetValue(id, out var known)) return new Ok<Option<string>>(known);
         if (pageFolders.TryGetValue(id, out var listed)) return Remember(id, await ItemPathAsync(listed, pageFolders, memo, cancellationToken).ConfigureAwait(false), memo);
-        if (folders.TryGetValue(id, out var cached)) return new Ok<string?>(cached);
+        if (folders.TryGetValue(id, out var cached)) return Found(cached);
 
-        return await FetchAsync(id, cancellationToken).ConfigureAwait(false) switch
-        {
-            Fail<ProviderError> fail => fail,
-            Ok<GraphDriveItem?> { Value: null } => Remember(id, new Ok<string?>(null), memo),
-            Ok<GraphDriveItem?> ok => Remember(id, await ItemPathAsync(ok.Value!, pageFolders, memo, cancellationToken).ConfigureAwait(false), memo)
-        };
+        var fetched = await FetchAsync(id, cancellationToken).BindAsync(item => item.Match(found => ItemPathAsync(found, pageFolders, memo, cancellationToken), () => Task.FromResult(Absent()))).ConfigureAwait(false);
+
+        return Remember(id, fetched, memo);
     }
 
-    private async Task<Result<string?, ProviderError>> ItemPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, string?> memo, CancellationToken cancellationToken)
+    private async Task<Result<Option<string>, ProviderError>> ItemPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {
-        if (item.Folder is not null && item.ParentReference?.Id is null && item.ParentReference?.Path is null) return new Ok<string?>(string.Empty);
+        if (item.Folder is not null && item.ParentReference?.Id is null && item.ParentReference?.Path is null) return Found(string.Empty);
 
-        Result<string?, ProviderError> parent = FromPath(item.ParentReference?.Path) is { } fromPath
-            ? new Ok<string?>(fromPath)
-            : item.ParentReference?.Id is { } parentId
-                ? await FolderPathAsync(parentId, pageFolders, memo, cancellationToken).ConfigureAwait(false)
-                : new Ok<string?>(string.Empty);
+        var parent = await ParentPathAsync(item, pageFolders, memo, cancellationToken).ConfigureAwait(false);
 
-        return parent switch
-        {
-            Fail<ProviderError> fail => fail,
-            Ok<string?> { Value: null } => new Ok<string?>(null),
-            Ok<string?> ok => new Ok<string?>(ok.Value!.Length == 0 ? item.Name : $"{ok.Value}/{item.Name}")
-        };
+        return parent.Map(found => found.Map(path => path.Length == 0 ? item.Name : $"{path}/{item.Name}"));
     }
 
-    private Result<string?, ProviderError> Remember(string id, Result<string?, ProviderError> path, Dictionary<string, string?> memo)
-    {
-        if (path.Value is not Ok<string?> ok) return path;
+    private Task<Result<Option<string>, ProviderError>> ParentPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
+        => Option.FromNullable(item.ParentReference?.Path).Bind(FromPath).Match(
+            fromPath => Task.FromResult(Found(fromPath)),
+            () => Option.FromNullable(item.ParentReference?.Id).Match(parentId => FolderPathAsync(parentId, pageFolders, memo, cancellationToken), () => Task.FromResult(Found(string.Empty))));
 
-        memo[id] = ok.Value;
-        if (ok.Value is null) return path;
+    private Result<Option<string>, ProviderError> Remember(string id, Result<Option<string>, ProviderError> path, Dictionary<string, Option<string>> memo)
+        => path.Tap(found => Store(id, found, memo));
+
+    private void Store(string id, Option<string> path, Dictionary<string, Option<string>> memo)
+    {
+        memo[id] = path;
+        if (path.Value is not Some<string> found) return;
 
         if (folders.Count >= MaxRememberedFolders) folders.Clear();
-        folders[id] = ok.Value;
-
-        return path;
+        folders[id] = found.Value;
     }
 
-    private async Task<Result<GraphDriveItem?, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
+    private static Result<Option<string>, ProviderError> Found(string path) => new Ok<Option<string>>(Option.Some(path));
+
+    private static Result<Option<string>, ProviderError> Absent() => new Ok<Option<string>>(Option.None<string>());
+
+    private async Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
     {
         using var span = telemetry.StartPage();
         telemetry.RecordRequest();
         var outcome = await Try.RunAsync(token => GetItemAsync(id, token), cancellationToken).ConfigureAwait(false);
-        Result<GraphDriveItem?, ProviderError> item = outcome switch
+        Result<Option<GraphDriveItem>, ProviderError> item = outcome switch
         {
-            Success<Result<GraphDriveItem?, ProviderError>> success => success.Value,
-            Failure<Result<GraphDriveItem?, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
+            Success<Result<Option<GraphDriveItem>, ProviderError>> success => success.Value,
+            Failure<Result<Option<GraphDriveItem>, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
         };
 
-        if (item.Value is Fail<ProviderError>) telemetry.RecordFailure();
-
-        return item;
+        return item.TapError(_ => telemetry.RecordFailure());
     }
 
-    private async Task<Result<GraphDriveItem?, ProviderError>> GetItemAsync(string id, CancellationToken cancellationToken)
+    private async Task<Result<Option<GraphDriveItem>, ProviderError>> GetItemAsync(string id, CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync($"me/drive/items/{Uri.EscapeDataString(id)}?$select=id,name,parentReference,folder", cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.NotFound) return new Ok<GraphDriveItem?>(null);
+        if (response.StatusCode == HttpStatusCode.NotFound) return new Ok<Option<GraphDriveItem>>(Option.None<GraphDriveItem>());
         if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
 
-        return new Ok<GraphDriveItem?>(await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false));
+        return new Ok<Option<GraphDriveItem>>(Option.FromNullable(await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false)));
     }
 
-    private static string? FromPath(string? parentPath)
+    private static Option<string> FromPath(string parentPath)
     {
-        var markerAt = parentPath?.IndexOf(RootMarker, StringComparison.Ordinal) ?? -1;
+        var markerAt = parentPath.IndexOf(RootMarker, StringComparison.Ordinal);
 
-        return markerAt < 0 ? null : parentPath![(markerAt + RootMarker.Length)..].Trim('/');
+        return markerAt < 0 ? Option.None<string>() : Option.Some(parentPath[(markerAt + RootMarker.Length)..].Trim('/'));
     }
 
     private static bool IsBelow(string rootPath, string full)
