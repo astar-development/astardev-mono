@@ -24,7 +24,7 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
 
     public bool Watching => handler is not null;
 
-    public void Put(string path, long size, DateTimeOffset modifiedUtc) => files[path] = new LocalFile(new RelativePath(path), size, modifiedUtc, null);
+    public void Put(string path, long size, DateTimeOffset modifiedUtc) => files[path] = new LocalFile(new RelativePath(path), size, modifiedUtc, Option.None<LocalIdentity>());
 
     public void Remove(string path) => files.Remove(path);
 

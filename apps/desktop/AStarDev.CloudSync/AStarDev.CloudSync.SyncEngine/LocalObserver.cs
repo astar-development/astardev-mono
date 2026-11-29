@@ -112,7 +112,7 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
     private async Task<List<LocalSnapshot>> FingerprintChangedAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
     {
-        var changed = disk.Where(file => !stored.TryGetValue(file.Path, out var last) || last.Size != file.Size || !ModifiedTimes.Same(last.ModifiedUtc, file.ModifiedUtc) || last.Identity != file.Identity).ToList();
+        var changed = disk.Where(file => !stored.TryGetValue(file.Path, out var last) || last.Size != file.Size || !ModifiedTimes.Same(last.ModifiedUtc, file.ModifiedUtc) || last.Identity != file.Identity.ToNullable()).ToList();
         var fingerprints = new Result<ContentFingerprint, LocalObservationError>[changed.Count];
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = Parallelism(options.Value), CancellationToken = cancellationToken };
         await Parallel.ForAsync(0, changed.Count, parallel, async (index, token) => fingerprints[index] = await fileSystem.FingerprintAsync(job.LocalRootPath, changed[index].Path, token));
@@ -124,7 +124,7 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
             switch (fingerprints[index])
             {
                 case Ok<ContentFingerprint> ok:
-                    present.Add(new LocalSnapshot(file.Path, file.Size, file.ModifiedUtc, file.Identity, ok.Value));
+                    present.Add(new LocalSnapshot(file.Path, file.Size, file.ModifiedUtc, file.Identity.ToNullable(), ok.Value));
                     break;
                 case Fail<LocalObservationError> fail:
                     SyncLog.TemporaryFileLock(logger, file.Path.Value, job.Id.Value, fail.Error.Value?.ToString() ?? string.Empty, ErrorInfo.CodeOf(fail.Error.Value));

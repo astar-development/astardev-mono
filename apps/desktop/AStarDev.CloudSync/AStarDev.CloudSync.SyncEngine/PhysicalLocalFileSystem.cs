@@ -3,7 +3,7 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary><see cref="ILocalFileSystem"/> over the real disk, watching with <see cref="FileSystemWatcher"/>. The filesystem identity comes from the <see cref="ILocalIdentityReader"/>, so <see cref="LocalFile.Identity"/> is null where the reader has none.</summary>
+/// <summary><see cref="ILocalFileSystem"/> over the real disk, watching with <see cref="FileSystemWatcher"/>. The filesystem identity comes from the <see cref="ILocalIdentityReader"/>, so <see cref="LocalFile.Identity"/> is none where the reader has none.</summary>
 internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReader) : ILocalFileSystem
 {
     private const int HashBufferSize = 81920;
@@ -36,23 +36,26 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
     private IReadOnlyList<LocalFile> List(string root, RelativePath subtree, CancellationToken cancellationToken)
     {
         var full = string.IsNullOrEmpty(subtree.Value) ? root : Path.Combine(root, subtree.Value);
-        if (File.Exists(full)) return Describe(root, new FileInfo(full)) is { } single ? [single] : [];
+        if (File.Exists(full)) return [.. Listable([new FileInfo(full)], root)];
         if (!Directory.Exists(full)) return [];
 
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
-        var files = new List<LocalFile>();
 
-        foreach (var file in new DirectoryInfo(full).EnumerateFiles("*", options))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (Describe(root, file) is { } described) files.Add(described);
-        }
-
-        return files;
+        return [.. Listable(new DirectoryInfo(full).EnumerateFiles("*", options).Select(file => Checked(file, cancellationToken)), root)];
     }
 
-    private LocalFile? Describe(string root, FileInfo file)
-        => file.Attributes.HasFlag(FileAttributes.ReparsePoint) || IsDownloadInProgress(file.FullName) ? null : new LocalFile(ToRelative(root, file.FullName), file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), identityReader.Read(file.FullName));
+    private IEnumerable<LocalFile> Listable(IEnumerable<FileInfo> files, string root)
+        => files.Where(file => !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && !IsDownloadInProgress(file.FullName)).Select(file => Describe(root, file));
+
+    private static FileInfo Checked(FileInfo file, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return file;
+    }
+
+    private LocalFile Describe(string root, FileInfo file)
+        => new(ToRelative(root, file.FullName), file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), identityReader.Read(file.FullName));
 
     private static bool IsDownloadInProgress(string fullPath) => fullPath.EndsWith(PhysicalLocalFileStore.TemporarySuffix, StringComparison.Ordinal);
 
