@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Json;
 using AStarDev.CloudSync.Domain;
@@ -56,19 +57,15 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 
     private async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {
-        Result<Dictionary<string, string>, ProviderError> resolved = new Ok<Dictionary<string, string>>([]);
+        Result<ImmutableDictionary<string, string>, ProviderError> resolved = new Ok<ImmutableDictionary<string, string>>(ImmutableDictionary<string, string>.Empty);
         foreach (var item in live)
             resolved = await resolved.BindAsync(found => ItemPathAsync(item, pageFolders, memo, cancellationToken).MapAsync(path => WithPath(found, item.Id, rootPath, path))).ConfigureAwait(false);
 
         return resolved.Map(found => (IReadOnlyDictionary<string, string>)found);
     }
 
-    private static Dictionary<string, string> WithPath(Dictionary<string, string> resolved, string id, string rootPath, Option<string> path)
-    {
-        if (path.Value is Some<string> full && IsBelow(rootPath, full.Value)) resolved[id] = full.Value;
-
-        return resolved;
-    }
+    private static ImmutableDictionary<string, string> WithPath(ImmutableDictionary<string, string> resolved, string id, string rootPath, Option<string> path)
+        => path.Value is Some<string> full && IsBelow(rootPath, full.Value) ? resolved.SetItem(id, full.Value) : resolved;
 
     private async Task<Result<Unit, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Dictionary<string, Option<string>> memo, CancellationToken cancellationToken)
     {

@@ -102,16 +102,15 @@ public sealed class SyncPlanner
 
     private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {
-        var total = new PlanSummary(0, 0);
-        Result<PlanSummary, StoreError> outcome = new Ok<PlanSummary>(total);
+        Result<PlanSummary, StoreError> outcome = new Ok<PlanSummary>(new PlanSummary(0, 0));
 
         foreach (var page in itemIds.Chunk(pageSize))
         {
-            outcome = await PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken).MapAsync(summary => total = new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts));
+            outcome = await outcome.BindAsync(total => PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken).MapAsync(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
             if (outcome.Value is Fail<StoreError>) break;
         }
 
-        if (total.Conflicts > 0) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
+        if (outcome.Match(total => total.Conflicts > 0, _ => true)) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
 
         return outcome;
     }

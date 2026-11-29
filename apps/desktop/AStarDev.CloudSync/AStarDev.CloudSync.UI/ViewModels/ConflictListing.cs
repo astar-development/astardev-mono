@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 
@@ -22,17 +23,10 @@ internal static class ConflictListing
 
     private static async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
     {
-        Result<Dictionary<Guid, ConflictsView>, IpcError> pages = new Ok<Dictionary<Guid, ConflictsView>>([]);
+        Result<ImmutableDictionary<Guid, ConflictsView>, IpcError> pages = new Ok<ImmutableDictionary<Guid, ConflictsView>>(ImmutableDictionary<Guid, ConflictsView>.Empty);
         foreach (var jobId in jobIds)
-            pages = await pages.BindAsync(found => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => WithPage(found, jobId, listed)));
+            pages = await pages.BindAsync(found => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => found.SetItem(jobId, listed)));
 
         return pages.Map(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
-    }
-
-    private static Dictionary<Guid, ConflictsView> WithPage(Dictionary<Guid, ConflictsView> pages, Guid jobId, ConflictsView page)
-    {
-        pages[jobId] = page;
-
-        return pages;
     }
 }

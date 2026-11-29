@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
@@ -73,18 +74,11 @@ internal static class ItemNeighbourhood
 
     private static async Task<Result<IReadOnlyList<T>, StoreError>> ReadEachAsync<T>(IReadOnlyList<Func<Task<Result<IReadOnlyList<T>, StoreError>>>> reads)
     {
-        Result<List<T>, StoreError> all = new Ok<List<T>>([]);
+        Result<ImmutableList<T>, StoreError> all = new Ok<ImmutableList<T>>(ImmutableList<T>.Empty);
         foreach (var read in reads)
-            all = await all.BindAsync(found => read().MapAsync(outcome => Appended(found, outcome))).ConfigureAwait(false);
+            all = await all.BindAsync(found => read().MapAsync(outcome => found.AddRange(outcome))).ConfigureAwait(false);
 
         return all.Map(found => (IReadOnlyList<T>)found);
-    }
-
-    private static List<T> Appended<T>(List<T> all, IReadOnlyList<T> more)
-    {
-        all.AddRange(more);
-
-        return all;
     }
 
     private static Unit Absorb(Dictionary<ItemId, StoredItem> rows, Dictionary<ItemId, KnownEntry> baselines, IReadOnlyList<StoredItem> found, IReadOnlyList<KnownEntry> foundBaselines)

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
@@ -63,20 +64,14 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
 
     private async Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
     {
-        Result<Dictionary<ItemId, string>, StoreError> paths = new Ok<Dictionary<ItemId, string>>(new());
+        Result<ImmutableDictionary<ItemId, string>, StoreError> paths = new Ok<ImmutableDictionary<ItemId, string>>(ImmutableDictionary<ItemId, string>.Empty);
         foreach (var job in running.GroupBy(operation => operation.SyncJobId))
-            paths = await paths.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => WithPaths(found, read)));
+            paths = await paths.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, PathOf(state))))));
 
         return paths.Map(found => (IReadOnlyList<DashboardOperationView>)running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
     }
 
-    private static Dictionary<ItemId, string> WithPaths(Dictionary<ItemId, string> paths, IReadOnlyList<CanonicalItemState> read)
-    {
-        foreach (var state in read)
-            paths[state.ItemId] = state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
-
-        return paths;
-    }
+    private static string PathOf(CanonicalItemState state) => state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
 
     private bool HasChanged(DashboardView dashboard)
     {

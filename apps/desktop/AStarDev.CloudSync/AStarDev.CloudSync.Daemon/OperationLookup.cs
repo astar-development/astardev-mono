@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
@@ -31,9 +32,9 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
     /// <returns>The item states by item id, or the first store failure.</returns>
     public async Task<Result<IReadOnlyDictionary<ItemId, CanonicalItemState>, StoreError>> ItemsAsync(IReadOnlyList<Operation> operations, CancellationToken cancellationToken)
     {
-        Result<Dictionary<ItemId, CanonicalItemState>, StoreError> byItem = new Ok<Dictionary<ItemId, CanonicalItemState>>(new());
+        Result<ImmutableDictionary<ItemId, CanonicalItemState>, StoreError> byItem = new Ok<ImmutableDictionary<ItemId, CanonicalItemState>>(ImmutableDictionary<ItemId, CanonicalItemState>.Empty);
         foreach (var job in operations.GroupBy(operation => operation.SyncJobId))
-            byItem = await byItem.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => WithStates(found, read)));
+            byItem = await byItem.BindAsync(found => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, state)))));
 
         return byItem.Map(found => (IReadOnlyDictionary<ItemId, CanonicalItemState>)found);
     }
@@ -48,14 +49,6 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
 
     private static IReadOnlyDictionary<SyncJobId, string> ProvidersOf(IReadOnlyList<SyncJob> allJobs, Dictionary<AccountId, string> typeOf)
         => allJobs.Where(job => typeOf.ContainsKey(job.AccountId)).ToDictionary(job => job.Id, job => typeOf[job.AccountId]);
-
-    private static Dictionary<ItemId, CanonicalItemState> WithStates(Dictionary<ItemId, CanonicalItemState> byItem, IReadOnlyList<CanonicalItemState> read)
-    {
-        foreach (var state in read)
-            byItem[state.ItemId] = state;
-
-        return byItem;
-    }
 
     private static int RunningOf(Account account, IReadOnlyList<SyncJob> jobList, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> countsByJob)
         => jobList.Where(job => job.AccountId == account.Id).Sum(job => countsByJob.TryGetValue(job.Id, out var counts) ? counts.GetValueOrDefault(OperationStatus.Running) : 0);
