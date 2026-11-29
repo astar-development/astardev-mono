@@ -114,6 +114,59 @@ public sealed class ItemStateStoreShould
     }
 
     [Fact]
+    public async Task list_only_the_files_at_the_given_paths()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var remote = await AddItemAsync(host, job.Id, ItemType.File, "remote-a", "a.txt", null, Remote(4, null, null, null));
+        var local = await AddItemAsync(host, job.Id, ItemType.File, string.Empty, "a.txt", Local(3, null, null), null);
+        await AddItemAsync(host, job.Id, ItemType.File, "remote-b", "b.txt", null, Remote(4, null, null, null));
+        await AddItemAsync(host, job.Id, ItemType.Folder, "remote-folder", "a.txt", null, Remote(0, null, null, null));
+
+        var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAtPathsAsync(job.Id, [new RelativePath("a.txt"), new RelativePath("c.txt")], Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([remote, local], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task list_as_rename_candidates_only_known_files_gone_locally_and_new_local_only_files()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var deletedKnown = await AddKnownItemAsync(host, job.Id, "remote-a", "a.txt", Local(ILocalObservationStore.DeletedSize, null, "2049:1"), Remote(4, null, null, null));
+        var unseenKnown = await AddKnownItemAsync(host, job.Id, "remote-b", "b.txt", null, Remote(4, null, null, null));
+        await AddKnownItemAsync(host, job.Id, "remote-c", "c.txt", Local(4, null, null), Remote(4, null, null, null));
+        var created = await AddItemAsync(host, job.Id, ItemType.File, string.Empty, "d.txt", Local(3, null, null), null);
+        await AddKnownItemAsync(host, job.Id, string.Empty, "e.txt", Local(3, null, null), null);
+        await AddItemAsync(host, job.Id, ItemType.File, "remote-f", "f.txt", null, Remote(4, null, null, null));
+        await AddItemAsync(host, job.Id, ItemType.File, string.Empty, "g.txt", Local(ILocalObservationStore.DeletedSize, null, null), null);
+
+        var listed = await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(job.Id, Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([deletedKnown, unseenKnown, created], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_given_paths()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IItemStateStore>().ListAtPathsAsync(new SyncJobId(Guid.NewGuid()), [new RelativePath("a.txt")], cancelled.Token));
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_listing_rename_candidates()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(new SyncJobId(Guid.NewGuid()), cancelled.Token));
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -151,6 +204,16 @@ public sealed class ItemStateStoreShould
 
     private static ItemSnapshotEntity Remote(long size, string? hash, string? etag, string? ctag)
         => new() { Size = size, ModifiedUtc = Stamp, Hash = hash, ETag = etag is null ? null : new ETag(etag), CTag = ctag, ObservedUtc = Stamp, SnapshotSource = SnapshotSource.Remote };
+
+    private static async Task<ItemId> AddKnownItemAsync(PersistenceTestHost host, SyncJobId jobId, string remoteId, string path, ItemSnapshotEntity? local, ItemSnapshotEntity? remote)
+    {
+        var id = await AddItemAsync(host, jobId, ItemType.File, remoteId, path, local, remote);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        context.KnownSnapshots.Add(KnownSnapshotEntity.From(jobId, id, new KnownSnapshot(new RelativePath(path), 4, Stamp, null, null)));
+        await context.SaveChangesAsync(Token);
+
+        return id;
+    }
 
     private static async Task<ItemId> AddItemAsync(PersistenceTestHost host, SyncJobId jobId, ItemType type, string remoteId, string path, ItemSnapshotEntity? local, ItemSnapshotEntity? remote)
     {

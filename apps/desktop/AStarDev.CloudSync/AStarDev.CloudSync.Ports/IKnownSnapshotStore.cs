@@ -22,6 +22,13 @@ public interface IKnownSnapshotStore
     /// <returns>One entry per requested item that has a baseline; empty when none or when <paramref name="itemIds"/> is empty; or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken);
 
+    /// <summary>Lists the baselines of a job whose path is any of the given paths, so the items that once lived at a path can be found without reading the whole job.</summary>
+    /// <param name="jobId">The job whose baselines to read.</param>
+    /// <param name="paths">The baseline paths to read. A path no baseline has is skipped.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>Every baseline at the paths; empty when none or when <paramref name="paths"/> is empty; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken);
+
     /// <summary>Records what the baseline of an item becomes once an operation succeeds. The baseline itself does not change yet.</summary>
     /// <param name="jobId">The job the operation belongs to.</param>
     /// <param name="operationId">The operation whose success applies the change. Staging again for the same operation replaces the earlier change.</param>

@@ -16,6 +16,10 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
         => ListWhereAsync(context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId && EF.Parameter(itemIds).Contains(row.ItemId)), cancellationToken);
 
+    /// <inheritdoc/>
+    public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken)
+        => ListWhereAsync(context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId && EF.Parameter(paths).Contains(row.Path)), cancellationToken);
+
     private async Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListWhereAsync(Func<CloudSyncDbContext, IQueryable<KnownSnapshotEntity>> baselines, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<IReadOnlyList<KnownEntry>>(async token =>

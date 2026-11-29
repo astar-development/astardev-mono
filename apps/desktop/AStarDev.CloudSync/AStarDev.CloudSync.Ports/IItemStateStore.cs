@@ -21,4 +21,20 @@ public interface IItemStateStore
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>One row per requested file found; empty when none or when <paramref name="itemIds"/> is empty; or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken);
+
+    /// <summary>Lists the files of a job stored at any of the given paths, each row exactly as the whole-job listing returns it. Several rows can share one path, such as a remote row and a local-only row.</summary>
+    /// <param name="jobId">The job whose items to read.</param>
+    /// <param name="paths">The paths to read. A path with no file of the job is skipped.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>Every file found at the paths; empty when none or when <paramref name="paths"/> is empty; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lists every file of a job that local rename detection may pair: a file with a baseline and no local copy on disk, and a file with no remote item, no baseline and a local copy on disk.
+    /// It is a superset of the pairs a reconcile considers, because a row's own neighbours can still give it a local side.
+    /// </summary>
+    /// <param name="jobId">The job whose items to read.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The candidate files, each row exactly as the whole-job listing returns it; empty when none; or <see cref="StorageFailed"/>. After a mass local delete this holds every deleted file.</returns>
+    Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListRenameCandidatesAsync(SyncJobId jobId, CancellationToken cancellationToken);
 }
