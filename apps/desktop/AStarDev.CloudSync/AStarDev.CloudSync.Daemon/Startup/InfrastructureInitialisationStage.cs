@@ -1,11 +1,12 @@
 using AStarDev.CloudSync.Classification;
+using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Daemon.Startup;
 
 /// <summary>Stage 2: telemetry, persistence, IPC and providers are registered. No synchronisation begins. Prepares the database: integrity check, then migrations, then the classification seed.</summary>
-internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser databaseInitialiser, IDatabaseState databaseState, IClassificationStartup classification) : IStartupStage
+internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser databaseInitialiser, IDatabaseState databaseState, IClassificationStartup classification, StartupProgress progress) : IStartupStage
 {
     /// <inheritdoc/>
     public string Name => ApplicationConstants.InfrastructureInitialisationStageName;
@@ -17,6 +18,7 @@ internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser dat
     /// </remarks>
     public async Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
     {
+        await progress.ReportAsync(StartupStep.PreparingDatabase, cancellationToken);
         var result = await databaseInitialiser.InitialiseAsync(cancellationToken);
 
         return result switch
@@ -28,7 +30,11 @@ internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser dat
 
     private async Task<Result<Unit, StartupError>> SeedClassificationAsync(CancellationToken cancellationToken)
     {
-        if (databaseState.Mode == DatabaseMode.Normal) await classification.RunAsync(cancellationToken);
+        if (databaseState.Mode == DatabaseMode.Normal)
+        {
+            await progress.ReportAsync(StartupStep.LoadingClassification, cancellationToken);
+            await classification.RunAsync(cancellationToken);
+        }
 
         return new Ok<Unit>(default);
     }

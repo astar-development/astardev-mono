@@ -56,6 +56,7 @@ internal static class UiServiceCollectionExtensions
             return () => UnixSocketIpc.CreateClient(socketPath);
         });
         services.AddSingleton(provider => new ConnectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), InitialRetryDelay, MaxRetryDelay, action => Dispatcher.UIThread.Post(action)));
+        services.AddSingleton(provider => new StartupMessagesViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<TimeProvider>(), action => Dispatcher.UIThread.Post(action)));
         services.AddSingleton<IDashboardSource>(provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()));
         services.AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()));
         services.AddSingleton<IProviderCatalogue, IpcProviderCatalogue>();
@@ -79,7 +80,7 @@ internal static class UiServiceCollectionExtensions
         services.AddSingleton<SettingsStartup>();
         services.AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()));
         services.AddSingleton(provider => new OnboardingViewModel(provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>(), provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<Func<INavigationService>>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<AccountsViewModel>(), provider.GetRequiredService<ConnectViewModel>(), provider.GetRequiredService<FolderTreeViewModel>(), provider.GetRequiredService<ScopeSelectionViewModel>()));
-        services.AddSingleton(provider => new MainViewModel(provider.GetRequiredService<INavigationService>(), provider.GetServices<IScreen>(), provider.GetRequiredService<StatusBarViewModel>(), provider.GetRequiredService<OnboardingViewModel>(), provider.GetRequiredService<ConnectionViewModel>()));
+        services.AddSingleton(provider => new MainViewModel(provider.GetRequiredService<INavigationService>(), provider.GetServices<IScreen>(), provider.GetRequiredService<StatusBarViewModel>(), provider.GetRequiredService<OnboardingViewModel>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<StartupMessagesViewModel>()));
         services.AddSingleton<TrayLifecycle>();
         services.AddSingleton<InAppNotificationPresenter>();
         services.AddSingleton<IDesktopNotifier, NotifySendNotifier>();

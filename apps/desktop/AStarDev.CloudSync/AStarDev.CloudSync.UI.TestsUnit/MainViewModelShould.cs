@@ -31,7 +31,7 @@ public sealed class MainViewModelShould
     }
 
     [Fact]
-    public void show_the_starting_up_screen_until_the_daemon_has_connected()
+    public void show_the_starting_up_screen_until_the_daemon_has_connected_and_the_last_message_was_held()
     {
         using var host = CreateHost();
         var main = host.Services.GetRequiredService<MainViewModel>();
@@ -39,7 +39,10 @@ public sealed class MainViewModelShould
         main.IsStartupFailed.ShouldBeFalse();
 
         host.Services.GetRequiredService<ConnectionViewModel>().HasConnected = true;
+        var startingWhileHeld = main.IsStarting;
+        host.Services.GetRequiredService<StartupMessagesViewModel>().IsHolding = false;
 
+        startingWhileHeld.ShouldBeTrue();
         main.IsStarting.ShouldBeFalse();
     }
 

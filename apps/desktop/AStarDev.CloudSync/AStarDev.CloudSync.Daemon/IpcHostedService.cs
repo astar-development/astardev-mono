@@ -1,25 +1,19 @@
 using AStarDev.CloudSync.Daemon.Startup;
 using AStarDev.CloudSync.IPC;
-using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>Serves the IPC contract. Registered after <see cref="StartupHostedService"/>, so it only listens once every recovery stage has finished.</summary>
-internal sealed class IpcHostedService(IIpcServer server, ConnectAccountHandler connectAccount, DisconnectAccountHandler disconnectAccount, AccountsQuery accounts, RootSummaryQuery rootSummary, DriveInfoQuery driveInfo, RemoteFoldersQuery remoteFolders, CreateSyncJobHandler createSyncJob, AddSyncScopeHandler addSyncScope, AddLocalFolderScopeHandler addLocalFolderScope, RemoveSyncScopeHandler removeSyncScope, SyncJobsQuery syncJobs, SyncScopesQuery syncScopes, StartSyncHandler startSync, StopSyncHandler stopSync, StopDaemonHandler stopDaemon, ActivitiesQuery activities, ConflictsQuery conflicts, DeadLettersQuery deadLetters, RetryOperationHandler retryOperation, IgnoreOperationHandler ignoreOperation, ResolveConflictHandler resolveConflict, SettingsQuery settings, SetSettingHandler setSetting, SetAccountConcurrencyHandler setAccountConcurrency, SyncStatusQuery syncStatus, DashboardSnapshotQuery dashboard, HistoryQuery history, QueueQuery queue, LogsQuery logs, TracesQuery traces, DiagnosticsQuery diagnostics, MetricsQuery metrics, ProvidersQuery providers, AuditQuery audit, ExportQuery export, TermsQuery terms, TermFilesQuery termFiles, SuggestionsQuery suggestions, StartReclassifyHandler startReclassify, ReclassifyStatusQuery reclassifyStatus, ClassificationCommands classification, TimeProvider timeProvider, ILogger<IpcHostedService> logger) : IHostedService
+/// <summary>Serves the IPC contract. Registered after <see cref="StartupHostedService"/>: <see cref="StatusChannelStage"/> already listens, answering only <see cref="GetDaemonStatus"/>; every other handler is mapped here, once every recovery stage has finished.</summary>
+internal sealed class IpcHostedService(IIpcServer server, ConnectAccountHandler connectAccount, DisconnectAccountHandler disconnectAccount, AccountsQuery accounts, RootSummaryQuery rootSummary, DriveInfoQuery driveInfo, RemoteFoldersQuery remoteFolders, CreateSyncJobHandler createSyncJob, AddSyncScopeHandler addSyncScope, AddLocalFolderScopeHandler addLocalFolderScope, RemoveSyncScopeHandler removeSyncScope, SyncJobsQuery syncJobs, SyncScopesQuery syncScopes, StartSyncHandler startSync, StopSyncHandler stopSync, StopDaemonHandler stopDaemon, ActivitiesQuery activities, ConflictsQuery conflicts, DeadLettersQuery deadLetters, RetryOperationHandler retryOperation, IgnoreOperationHandler ignoreOperation, ResolveConflictHandler resolveConflict, SettingsQuery settings, SetSettingHandler setSetting, SetAccountConcurrencyHandler setAccountConcurrency, SyncStatusQuery syncStatus, DashboardSnapshotQuery dashboard, HistoryQuery history, QueueQuery queue, LogsQuery logs, TracesQuery traces, DiagnosticsQuery diagnostics, MetricsQuery metrics, ProvidersQuery providers, AuditQuery audit, ExportQuery export, TermsQuery terms, TermFilesQuery termFiles, SuggestionsQuery suggestions, StartReclassifyHandler startReclassify, ReclassifyStatusQuery reclassifyStatus, ClassificationCommands classification, StartupProgress progress) : IHostedService
 {
+    /// <inheritdoc/>
+    /// <remarks>Maps every request handler, then reports the daemon <see cref="DaemonState.Running"/> to subscribed UIs.</remarks>
     public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (await ListenAsync(cancellationToken) is Fail<StartupError> fail) throw new StartupFailedException(fail.Error);
-    }
-
-    internal async Task<Result<Unit, StartupError>> ListenAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var status = new DaemonStatusView(DaemonState.Running, ApplicationConstants.DaemonVersion, timeProvider.GetUtcNow());
-        server.MapQuery((GetDaemonStatus _, CancellationToken _) => AnswerStatus(status));
+        await progress.ReportAsync(StartupStep.AcceptingConnections, cancellationToken);
         server.MapCommand<ConnectAccount>(connectAccount.HandleAsync);
         server.MapCommand<DisconnectAccount>(disconnectAccount.HandleAsync);
         server.MapQuery<GetAccounts, AccountsView>(accounts.HandleAsync);
@@ -70,19 +64,7 @@ internal sealed class IpcHostedService(IIpcServer server, ConnectAccountHandler 
         server.MapCommand<CreateTerm>(classification.CreateTermAsync);
         server.MapCommand<UpdateTerm>(classification.UpdateTermAsync);
         server.MapCommand<DeleteTerm>(classification.DeleteTermAsync);
-
-        return await server.StartAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<StartupError>(IpcStartupErrors.From(fail.Error))
-        };
-    }
-
-    private Task<Result<DaemonStatusView, IpcError>> AnswerStatus(DaemonStatusView status)
-    {
-        DaemonLog.AnsweringDaemonStatus(logger, nameof(GetDaemonStatus), status.State);
-
-        return Task.FromResult<Result<DaemonStatusView, IpcError>>(new Ok<DaemonStatusView>(status));
+        await progress.ReadyAsync(cancellationToken);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken) => _ = await server.StopAsync(cancellationToken);

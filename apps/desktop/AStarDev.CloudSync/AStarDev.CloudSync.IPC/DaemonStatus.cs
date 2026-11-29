@@ -7,14 +7,19 @@ public enum DaemonState
     Running,
 
     /// <summary>Shutdown has begun.</summary>
-    Stopping
+    Stopping,
+
+    /// <summary>Startup is still running: only <see cref="GetDaemonStatus"/> is answered, every other request fails with <see cref="HandlerFailed"/>. <see cref="DaemonStatusView.Step"/> says what is being done.</summary>
+    Starting
 }
 
 /// <summary>Projection of the daemon state. Plain values only: IPC never exposes domain models.</summary>
 /// <param name="State">What the daemon is doing now.</param>
 /// <param name="Version">The daemon's version text, for display and support.</param>
 /// <param name="StartedAt">When the daemon started, so the UI can show uptime.</param>
-public sealed record DaemonStatusView(DaemonState State, string Version, DateTimeOffset StartedAt);
+/// <param name="Step">What startup is doing while <paramref name="State"/> is <see cref="DaemonState.Starting"/>; <see cref="StartupStep.Ready"/> once it has finished.</param>
+/// <param name="Detail">The account or sync job name the step works on, or <see langword="null"/> when the step is not about one.</param>
+public sealed record DaemonStatusView(DaemonState State, string Version, DateTimeOffset StartedAt, StartupStep Step = StartupStep.Ready, string? Detail = null);
 
 /// <summary>Asks for the current <see cref="DaemonStatusView"/>. Needs no parameters.</summary>
 /// <example>

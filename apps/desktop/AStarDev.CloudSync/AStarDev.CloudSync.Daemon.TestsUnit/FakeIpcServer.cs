@@ -5,7 +5,19 @@ namespace AStarDev.CloudSync.Daemon.TestsUnit;
 
 internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = null) : IIpcServer
 {
+    private readonly Dictionary<Type, Delegate> queries = [];
+
     public bool Stopped { get; private set; }
+
+    public List<IEvent> Published { get; } = [];
+
+    public bool Answers<TQuery>() => queries.ContainsKey(typeof(TQuery));
+
+    public Task<Result<TResult, IpcError>> QueryAsync<TQuery, TResult>(TQuery query, CancellationToken cancellationToken)
+        where TQuery : IQuery<TResult>
+        => queries.TryGetValue(typeof(TQuery), out var handler)
+            ? ((Func<TQuery, CancellationToken, Task<Result<TResult, IpcError>>>)handler)(query, cancellationToken)
+            : Task.FromResult<Result<TResult, IpcError>>(new Fail<IpcError>(new HandlerFailed($"No handler is mapped for '{typeof(TQuery).Name}'.")));
 
     public void MapCommand<TCommand>(Func<TCommand, CancellationToken, Task<Result<CommandResult, IpcError>>> handler)
         where TCommand : ICommand
@@ -14,8 +26,7 @@ internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = n
 
     public void MapQuery<TQuery, TResult>(Func<TQuery, CancellationToken, Task<Result<TResult, IpcError>>> handler)
         where TQuery : IQuery<TResult>
-    {
-    }
+        => queries[typeof(TQuery)] = handler;
 
     public Task<Result<Unit, IpcError>> StartAsync(CancellationToken cancellationToken)
     {
@@ -27,7 +38,11 @@ internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = n
 
     public Task<Result<Unit, IpcError>> PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)
         where TEvent : IEvent
-        => Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+    {
+        Published.Add(@event);
+
+        return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+    }
 
     public Task<Result<Unit, IpcError>> StopAsync(CancellationToken cancellationToken)
     {

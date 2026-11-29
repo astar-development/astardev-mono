@@ -428,10 +428,14 @@ public sealed record ConflictResolved(
 ### Daemon Start
 
 ```text
-Start IPC Server
+Start IPC Server (GetDaemonStatus only, state Starting)
       ↓
-Accept Connections
+Report Each StartupStep As DaemonStatusChanged
+      ↓
+Map Every Handler, Report Running
 ```
+
+While the state is `Starting`, `DaemonStatusView.Step` names the startup step and `Detail` the account or sync job it works on. Every request other than `GetDaemonStatus` fails with `HandlerFailed`. See doc 14.
 
 ---
 
@@ -439,6 +443,8 @@ Accept Connections
 
 ```text
 Connect
+      ↓
+GetDaemonStatus (Starting: subscribe, show each step, wait for Running)
       ↓
 Query Initial State
       ↓

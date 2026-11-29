@@ -27,6 +27,7 @@ public sealed class DaemonServiceCollectionExtensionsShould
         host.Services.GetServices<IStartupStage>().Select(stage => stage.Name).ShouldBe(
         [
             "Process start",
+            "Open status channel",
             "Infrastructure initialisation",
             "State recovery",
             "Queue recovery",
@@ -83,7 +84,7 @@ public sealed class DaemonServiceCollectionExtensionsShould
     }
 
     [Fact]
-    public async Task start_the_ipc_server_only_after_the_startup_sequence()
+    public async Task map_the_ipc_handlers_only_after_the_startup_sequence()
     {
         await using var host = DaemonTestHost.Create();
 
@@ -128,7 +129,7 @@ public sealed class DaemonServiceCollectionExtensionsShould
         (await client.QueryAsync(new GetDaemonStatus(), Token)).Value.ShouldBeOfType<Ok<DaemonStatusView>>();
         await host.StopAsync(Token);
 
-        logs.Entries.ShouldContain(entry => entry.Category == typeof(IpcHostedService).FullName && entry.Message.Contains("GetDaemonStatus") && entry.TraceId == testRoot!.TraceId);
+        logs.Entries.ShouldContain(entry => entry.Category == typeof(StatusChannelStage).FullName && entry.Message.Contains("GetDaemonStatus") && entry.TraceId == testRoot!.TraceId);
     }
 
     [Fact]

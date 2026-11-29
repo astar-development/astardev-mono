@@ -16,15 +16,18 @@ public sealed class MainViewModel : ViewModelBase
     /// <param name="statusBar">The permanent status bar.</param>
     /// <param name="onboarding">The first-run flow, drawn over the window while it is active.</param>
     /// <param name="connection">The daemon link; the starting up screen covers the window until it has connected once.</param>
-    internal MainViewModel(INavigationService navigation, IEnumerable<IScreen> screens, StatusBarViewModel statusBar, OnboardingViewModel onboarding, ConnectionViewModel connection)
+    /// <param name="startup">The startup step messages; the starting up screen also stays until the last one has been held long enough to read.</param>
+    internal MainViewModel(INavigationService navigation, IEnumerable<IScreen> screens, StatusBarViewModel statusBar, OnboardingViewModel onboarding, ConnectionViewModel connection, StartupMessagesViewModel startup)
     {
         this.connection = connection;
+        Startup = startup;
         connection.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is not (nameof(ConnectionViewModel.HasConnected) or nameof(ConnectionViewModel.StartupTimedOut))) return;
-            OnPropertyChanged(nameof(IsStarting));
-            OnPropertyChanged(nameof(IsStartupWaiting));
-            OnPropertyChanged(nameof(IsStartupFailed));
+            if (args.PropertyName is nameof(ConnectionViewModel.HasConnected) or nameof(ConnectionViewModel.StartupTimedOut)) RaiseStarting();
+        };
+        startup.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(StartupMessagesViewModel.IsHolding)) RaiseStarting();
         };
         this.navigation = navigation;
         StatusBar = statusBar;
@@ -67,12 +70,21 @@ public sealed class MainViewModel : ViewModelBase
 
     internal OnboardingViewModel Onboarding { get; }
 
-    /// <summary>True until the first successful connect to the daemon; the window shows the starting up screen instead of the dashboard.</summary>
-    public bool IsStarting => !connection.HasConnected;
+    internal StartupMessagesViewModel Startup { get; }
+
+    /// <summary>True until the first connect to a daemon that has finished starting and the last startup message has been held; the window shows the starting up screen instead of the dashboard.</summary>
+    public bool IsStarting => !connection.HasConnected || Startup.IsHolding;
 
     /// <summary>True while <see cref="IsStarting"/> and the startup timeout has not yet passed.</summary>
     public bool IsStartupWaiting => IsStarting && !connection.StartupTimedOut;
 
     /// <summary>True while <see cref="IsStarting"/> and the startup timeout has passed, so the screen says the daemon cannot be reached.</summary>
     public bool IsStartupFailed => IsStarting && connection.StartupTimedOut;
+
+    private void RaiseStarting()
+    {
+        OnPropertyChanged(nameof(IsStarting));
+        OnPropertyChanged(nameof(IsStartupWaiting));
+        OnPropertyChanged(nameof(IsStartupFailed));
+    }
 }

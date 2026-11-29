@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Daemon.Startup;
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
@@ -93,6 +94,18 @@ public sealed class StateRecoveryShould
         await cancelled.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => Stage(host).ExecuteAsync(cancelled.Token));
+    }
+
+    [Fact]
+    public async Task report_each_account_it_signs_in_to()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        await host.AddAccountAsync("acct-1", AccountStatus.Connected, Token);
+
+        await Stage(host).ExecuteAsync(Token);
+
+        var status = host.Services.GetRequiredService<StartupProgress>().Current;
+        (status.Step, status.Detail).ShouldBe((StartupStep.SigningIn, "acct-1@example.com"));
     }
 
     private static IStartupStage Stage(DaemonTestHost host) => host.Services.GetServices<IStartupStage>().OfType<StateRecoveryStage>().Single();

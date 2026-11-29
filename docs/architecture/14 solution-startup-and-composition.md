@@ -85,6 +85,8 @@ The lock lives beside the IPC socket and is held until the host stops. A second 
 
 Failure here is fatal.
 
+Once the lock is held, the status channel opens (`StatusChannelStage`): the IPC server starts listening but answers only `GetDaemonStatus`, with state `Starting` and the current `StartupStep`. Every other request fails with `HandlerFailed` until stage 6. Each later stage reports its steps through `StartupProgress`, which pushes `DaemonStatusChanged` to subscribed clients, so the UI can show what startup is doing. The channel cannot open earlier: before the lock is held, a second daemon could take over the running daemon's socket. A server that cannot listen is fatal.
+
 ---
 
 ### Stage 2 - Infrastructure Initialisation
@@ -147,12 +149,14 @@ Delta Processing
 ### Stage 6 - Accept Connections
 
 ```text
-Start IPC Server
+Map Every IPC Handler
         ↓
-Accept UI Connections
+Report Running
+        ↓
+Answer UI Requests
 ```
 
-Daemon is now ready.
+The server already listens (stage 1). `IpcHostedService` maps every other handler, then reports `Running`, so a client sees the full contract only after recovery. Daemon is now ready.
 
 ---
 

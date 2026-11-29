@@ -25,7 +25,7 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
     [NotifyPropertyChangedFor(nameof(StatusText))]
     public partial ConnectionState State { get; set; } = ConnectionState.Disconnected;
 
-    /// <summary>True from the first successful connect and never reset, so a later lost link does not bring back the starting up screen.</summary>
+    /// <summary>True from the first connect to a daemon that has finished starting, and never reset, so a later lost link does not bring back the starting up screen.</summary>
     [ObservableProperty]
     public partial bool HasConnected { get; set; }
 
@@ -131,11 +131,16 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
 
     private async Task<Result<Unit, IpcError>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
     {
-        client.OnEvent<DaemonStatusChanged>(changed => postToUi(() =>
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.OnEvent<DaemonStatusChanged>(changed =>
         {
-            EventReceived?.Invoke(changed);
-            DaemonStatus = changed.Status;
-        }));
+            if (changed.Status.State != DaemonState.Starting) running.TrySetResult();
+            postToUi(() =>
+            {
+                EventReceived?.Invoke(changed);
+                DaemonStatus = changed.Status;
+            });
+        });
         client.OnEvent<SyncStatusChanged>(changed => postToUi(() =>
         {
             EventReceived?.Invoke(changed);
@@ -173,21 +178,57 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
 
         return await client.QueryAsync(new GetDaemonStatus(), cancellationToken) switch
         {
+            Ok<DaemonStatusView> { Value.State: DaemonState.Starting } status => await FollowStartupAsync(client, status.Value, running.Task, cancellationToken),
             Ok<DaemonStatusView> status => await SubscribeAsync(client, status.Value, cancellationToken),
             Fail<IpcError> failed => failed
         };
     }
 
+    private async Task<Result<Unit, IpcError>> FollowStartupAsync(IIpcClient client, DaemonStatusView status, Task running, CancellationToken cancellationToken)
+    {
+        postToUi(() => DaemonStatus = status);
+        if (await client.SubscribeAsync(cancellationToken) is Fail<IpcError> failed) return failed;
+
+        return await client.QueryAsync(new GetDaemonStatus(), cancellationToken) switch
+        {
+            Ok<DaemonStatusView> { Value.State: DaemonState.Starting } => await WaitForRunningAsync(client, running, cancellationToken),
+            Ok<DaemonStatusView> current => await ShowAndLoadAsync(client, current.Value, cancellationToken),
+            Fail<IpcError> fail => fail
+        };
+    }
+
+    private async Task<Result<Unit, IpcError>> WaitForRunningAsync(IIpcClient client, Task running, CancellationToken cancellationToken)
+    {
+        if (await Task.WhenAny(running, client.Disconnected).WaitAsync(cancellationToken) != running) return new Fail<IpcError>(new ConnectionLost(ApplicationConstants.LostWhileStartingText));
+
+        await LoadAsync(client, cancellationToken);
+
+        return new Ok<Unit>(default);
+    }
+
+    private async Task<Result<Unit, IpcError>> ShowAndLoadAsync(IIpcClient client, DaemonStatusView status, CancellationToken cancellationToken)
+    {
+        postToUi(() => DaemonStatus = status);
+        await LoadAsync(client, cancellationToken);
+
+        return new Ok<Unit>(default);
+    }
+
     private async Task<Result<Unit, IpcError>> SubscribeAsync(IIpcClient client, DaemonStatusView status, CancellationToken cancellationToken)
     {
         postToUi(() => DaemonStatus = status);
+        await LoadAsync(client, cancellationToken);
+
+        return await client.SubscribeAsync(cancellationToken);
+    }
+
+    private async Task LoadAsync(IIpcClient client, CancellationToken cancellationToken)
+    {
         if (await client.QueryAsync(new GetSyncStatus(), cancellationToken) is Ok<SyncStatusView> syncStatus) postToUi(() => SyncStatus = Option.Some(syncStatus.Value));
         if (await client.QueryAsync(new GetActivities(), cancellationToken) is Ok<ActivitiesView> activities) postToUi(() => Replace(activities.Value.Activities));
         if (await client.QueryAsync(new GetDeadLetters(), cancellationToken) is Ok<DeadLettersView> deadLetters) postToUi(() => ReplaceDeadLetters(deadLetters.Value));
         if (await client.QueryAsync(new GetQueue(), cancellationToken) is Ok<QueueView> queue) postToUi(() => Queue = queue.Value);
         if (await ConflictListing.ListAsync(client, cancellationToken) is Ok<IReadOnlyDictionary<Guid, ConflictsView>> conflicts) postToUi(() => ReplaceConflicts(conflicts.Value));
-
-        return await client.SubscribeAsync(cancellationToken);
     }
 
     private void Upsert(ActivityView activity)
