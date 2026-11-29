@@ -14,29 +14,19 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
     /// Lists the registered provider and one set of figures per account. The provider holds one sign-in, so its quota is shown for every account that does not need to sign in again.
     /// </summary>
     /// <returns>The providers and the figures, or <see cref="HandlerFailed"/> carrying the first store failure worded for the user. A quota that cannot be read is logged and leaves the storage figures empty. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
-    public async Task<Result<ProvidersView, IpcError>> HandleAsync(GetProviders query, CancellationToken cancellationToken)
+    public Task<Result<ProvidersView, IpcError>> HandleAsync(GetProviders query, CancellationToken cancellationToken)
+        => Read(accounts.ListAsync(cancellationToken), "accounts")
+            .BindAsync(known => Read(jobs.ListAsync(cancellationToken), "sync jobs")
+                .BindAsync(jobList => Read(operations.CountByJobAndStatusAsync(cancellationToken), "operation queue")
+                    .BindAsync(counts => Read(states.ListLastSyncAsync(cancellationToken), "last syncs")
+                        .MapAsync(lastSyncs => ViewAsync(known, jobList.ToLookup(job => job.AccountId), counts, lastSyncs, cancellationToken)))));
+
+    private async Task<ProvidersView> ViewAsync(IReadOnlyList<Account> known, ILookup<AccountId, SyncJob> jobsByAccount, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts, IReadOnlyDictionary<SyncJobId, DateTimeOffset> lastSyncs, CancellationToken cancellationToken)
     {
-        var accountList = await accounts.ListAsync(cancellationToken);
-        if (accountList.Value is Fail<StoreError> accountsFailure) return Failure(accountsFailure.Error, "accounts");
-
-        var jobList = await jobs.ListAsync(cancellationToken);
-        if (jobList.Value is Fail<StoreError> jobsFailure) return Failure(jobsFailure.Error, "sync jobs");
-
-        var queue = await operations.CountByJobAndStatusAsync(cancellationToken);
-        if (queue.Value is Fail<StoreError> queueFailure) return Failure(queueFailure.Error, "operation queue");
-
-        var synced = await states.ListLastSyncAsync(cancellationToken);
-        if (synced.Value is Fail<StoreError> syncedFailure) return Failure(syncedFailure.Error, "last syncs");
-
-        var known = ((Ok<IReadOnlyList<Account>>)accountList.Value).Value;
-        var jobsByAccount = ((Ok<IReadOnlyList<SyncJob>>)jobList.Value).Value.ToLookup(job => job.AccountId);
-        var counts = ((Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>)queue.Value).Value;
-        var lastSyncs = ((Ok<IReadOnlyDictionary<SyncJobId, DateTimeOffset>>)synced.Value).Value;
-
         var insights = new List<ProviderInsightsView>();
         foreach (var account in known) insights.Add(InsightsOf(account, jobsByAccount[account.Id].Select(job => job.Id).ToHashSet(), counts, lastSyncs, await DriveAsync(account, cancellationToken)));
 
-        return new Ok<ProvidersView>(new ProvidersView([new ProviderView(ApplicationConstants.OneDriveProviderType, [.. provider.Features.SelectMany(CapabilitiesOf)])], insights));
+        return new ProvidersView([new ProviderView(ApplicationConstants.OneDriveProviderType, [.. provider.Features.SelectMany(CapabilitiesOf)])], insights);
     }
 
     private async Task<Option<ProviderDriveInfo>> DriveAsync(Account account, CancellationToken cancellationToken)
@@ -46,7 +36,7 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
         var info = await provider.GetDriveInfoAsync(account.AccountIdentifier, cancellationToken);
         if (info.Value is Fail<ProviderError> failure) DaemonLog.DriveInfoUnavailable(logger, ProviderErrorMessages.Describe(failure.Error), ErrorInfo.CodeOf(failure.Error.Value));
 
-        return info.Value is Ok<ProviderDriveInfo> ok ? Option.Some(ok.Value) : Option.None<ProviderDriveInfo>();
+        return info.Match(Option.Some, _ => Option.None<ProviderDriveInfo>());
     }
 
     private static ProviderInsightsView InsightsOf(Account account, HashSet<SyncJobId> accountJobs, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts, IReadOnlyDictionary<SyncJobId, DateTimeOffset> lastSyncs, Option<ProviderDriveInfo> drive)
@@ -68,5 +58,8 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
 
     private static IEnumerable<ProviderCapability> CapabilitiesOf(ProviderFeature feature) => Enum.TryParse<ProviderCapability>(feature.ToString(), out var capability) ? [capability] : [];
 
-    private static Fail<IpcError> Failure(StoreError error, string subject) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", subject)));
+    private static Task<Result<T, IpcError>> Read<T>(Task<Result<T, StoreError>> read, string subject)
+        => read.MapErrorAsync(error => Failure(error, subject));
+
+    private static IpcError Failure(StoreError error, string subject) => new HandlerFailed(StoreErrorMessages.Describe(error, "read", subject));
 }
