@@ -19,7 +19,7 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux()) return new Fail<DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
 
-        var run = await Try.RunAsync(token => RunAsync(StartInfo(notification), ClickTimeout, token), cancellationToken);
+        var run = await RunAsync(StartInfo(notification), ClickTimeout, cancellationToken);
 
         return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)) switch
         {
@@ -43,14 +43,26 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
 
     private static string UrgencyOf(NotificationCategory category) => category is NotificationCategory.Error or NotificationCategory.Critical ? "critical" : "normal";
 
-    /// <summary>Runs the process and waits for it to exit, killing it when it outlives <paramref name="timeout"/> or the caller cancels.</summary>
+    /// <summary>Runs the process and waits for it to exit, killing it when it outlives <paramref name="timeout"/> or the caller cancels. A process that cannot start is a failure, never a throw.</summary>
     /// <param name="start">The process to run, with standard output redirected.</param>
     /// <param name="timeout">How long the process may run before it is killed. A notification nobody clicks or dismisses never exits on its own.</param>
     /// <param name="cancellationToken">Cancels the wait and kills the process.</param>
-    /// <returns>The exit code and standard output, or exit code 0 with empty output when the process was killed at the timeout, which reads as not clicked. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
-    internal static async Task<(int ExitCode, string Output)> RunAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <returns>The exit code and standard output, or exit code 0 with empty output when the process was killed at the timeout, which reads as not clicked; a failure carrying the exception when the process cannot start. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    internal static Task<Exceptional<(int ExitCode, string Output)>> RunAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        using var process = Process.Start(start) ?? throw new InvalidOperationException($"{Program} did not start.").WithHelpLink(UiErrorCodes.NotifierDidNotStart);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Try.Run(() => Process.Start(start))
+            .Bind(Started)
+            .BindAsync(process => Try.RunAsync(token => ExchangeAsync(process, timeout, token), cancellationToken));
+    }
+
+    private static Exceptional<Process> Started(Process? started)
+        => Option.FromNullable(started).Match(process => Exceptional.Success(process), () => Exceptional.Failure<Process>(new InvalidOperationException($"{Program} did not start.").WithHelpLink(UiErrorCodes.NotifierDidNotStart)));
+
+    private static async Task<(int ExitCode, string Output)> ExchangeAsync(Process started, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var process = started;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);

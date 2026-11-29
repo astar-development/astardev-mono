@@ -161,7 +161,7 @@ public sealed class DesktopNotificationShould
 
         var result = await NotifySendNotifier.RunAsync(start, TimeSpan.FromMilliseconds(200), Token);
 
-        result.ShouldBe((0, string.Empty));
+        result.Value.ShouldBeOfType<Success<(int ExitCode, string Output)>>().Value.ShouldBe((0, string.Empty));
         clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
     }
 
