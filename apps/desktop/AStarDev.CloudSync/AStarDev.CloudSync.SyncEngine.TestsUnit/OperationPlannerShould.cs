@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 using static AStarDev.CloudSync.SyncEngine.TestsUnit.ReconcilerStates;
 
 namespace AStarDev.CloudSync.SyncEngine.TestsUnit;
@@ -17,7 +18,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(State(null, null, Remote("/a.txt", 7, "e9")), new Resolved([SyncDecisionType.CreateLocal]));
 
         plan.Operations.ShouldBe([new PlannedOperation(OperationType.DownloadFile, OperationPriority.Background)]);
-        plan.Known.ShouldBe(new KnownSnapshot(new RelativePath("/a.txt"), 7, Stamp, new ETag("e9"), null));
+        plan.Known.ToNullable().ShouldBe(new KnownSnapshot(new RelativePath("/a.txt"), 7, Stamp, new ETag("e9"), null));
     }
 
     [Fact]
@@ -26,7 +27,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(State(Known(), Local(size: 99, fingerprint: LocalFingerprint), Remote()), new Resolved([SyncDecisionType.UpdateRemote]));
 
         plan.Operations.ShouldBe([new PlannedOperation(OperationType.UploadFile, OperationPriority.Background)]);
-        plan.Known.ShouldBe(new KnownSnapshot(new RelativePath(KnownPath), 99, Stamp, null, LocalFingerprint));
+        plan.Known.ToNullable().ShouldBe(new KnownSnapshot(new RelativePath(KnownPath), 99, Stamp, null, LocalFingerprint));
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(State(Known(), null, Remote()), new Resolved([SyncDecisionType.DeleteRemote]));
 
         plan.Operations.ShouldBe([new PlannedOperation(OperationType.DeleteRemote, OperationPriority.Background)]);
-        plan.Known.ShouldBeNull();
+        plan.Known.Value.ShouldBeOfType<None<KnownSnapshot>>();
     }
 
     [Fact]
@@ -44,7 +45,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(State(Known(), Local(DefaultLocalRename), Remote()), new Resolved([SyncDecisionType.RenameRemote]));
 
         plan.Operations.ShouldBe([new PlannedOperation(OperationType.RenameRemote, OperationPriority.Interactive)]);
-        plan.Known.ShouldBe(Known() with { Path = new RelativePath(DefaultLocalRename) });
+        plan.Known.ToNullable().ShouldBe(Known() with { Path = new RelativePath(DefaultLocalRename) });
     }
 
     [Fact]
@@ -55,7 +56,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(state, new Resolved([SyncDecisionType.Merge]));
 
         plan.Operations.Select(operation => operation.Type).ShouldBe([OperationType.RenameRemote, OperationType.DownloadFile]);
-        plan.Known.ShouldBe(new KnownSnapshot(new RelativePath(DefaultLocalRename), 50, Stamp, new ETag("e2"), null));
+        plan.Known.ToNullable().ShouldBe(new KnownSnapshot(new RelativePath(DefaultLocalRename), 50, Stamp, new ETag("e2"), null));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(state, new Resolved([SyncDecisionType.Merge]));
 
         plan.Operations.Select(operation => operation.Type).ShouldBe([OperationType.RenameLocal, OperationType.UploadFile]);
-        plan.Known.ShouldBe(new KnownSnapshot(new RelativePath(DefaultRemoteRename), 50, Stamp, null, LocalFingerprint));
+        plan.Known.ToNullable().ShouldBe(new KnownSnapshot(new RelativePath(DefaultRemoteRename), 50, Stamp, null, LocalFingerprint));
     }
 
     [Fact]

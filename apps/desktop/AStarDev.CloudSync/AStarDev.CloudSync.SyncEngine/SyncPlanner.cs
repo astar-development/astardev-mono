@@ -88,9 +88,9 @@ public sealed class SyncPlanner
     }
 
     private static List<CanonicalItemState> InScope(IReadOnlyList<CanonicalItemState> states, IReadOnlyList<SyncScope> scopes)
-        => states.Where(state => PathOf(state) is { } path && ScopeCoverage.Covers(scopes, path)).ToList();
+        => states.Where(state => PathOf(state).Match(path => ScopeCoverage.Covers(scopes, path), () => false)).ToList();
 
-    private static RelativePath? PathOf(CanonicalItemState state) => state.Remote?.Path ?? state.Local?.Path ?? state.Known?.Path;
+    private static Option<RelativePath> PathOf(CanonicalItemState state) => Option.FromNullable(state.Remote?.Path ?? state.Local?.Path ?? state.Known?.Path);
 
     internal static HashSet<ItemId> BusyItems(IReadOnlyList<Operation> existing)
         => existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId).ToHashSet();
@@ -142,7 +142,7 @@ public sealed class SyncPlanner
             switch (Decide(mode, state))
             {
                 case Resolved resolved:
-                    work.AddRange(WorkFor(jobId, state, resolved, busy, null));
+                    work.AddRange(WorkFor(jobId, state, resolved, busy, Option.None<OperationPriority>()));
                     break;
                 case Conflicted when busy.Contains(state.ItemId):
                     break;
@@ -164,10 +164,10 @@ public sealed class SyncPlanner
         return mode != BootstrapMode.Merge && state.Known is null ? BootstrapResolver.Resolve(mode, state) : reconciler.Reconcile(state);
     }
 
-    internal async Task<Result<PlanSummary, StoreError>> QueueAsync(SyncJobId jobId, CanonicalItemState state, Resolved decision, HashSet<ItemId> busy, OperationPriority? priority, CancellationToken cancellationToken)
+    internal async Task<Result<PlanSummary, StoreError>> QueueAsync(SyncJobId jobId, CanonicalItemState state, Resolved decision, HashSet<ItemId> busy, Option<OperationPriority> priority, CancellationToken cancellationToken)
         => await SaveAsync(new PlanBatch(jobId, [], WorkFor(jobId, state, decision, busy, priority), []), cancellationToken);
 
-    private IReadOnlyList<PlannedWork> WorkFor(SyncJobId jobId, CanonicalItemState state, Resolved decision, HashSet<ItemId> busy, OperationPriority? priority)
+    private IReadOnlyList<PlannedWork> WorkFor(SyncJobId jobId, CanonicalItemState state, Resolved decision, HashSet<ItemId> busy, Option<OperationPriority> priority)
     {
         var plan = OperationPlanner.Plan(state, decision);
         if (plan.Operations.Count == 0 || busy.Contains(state.ItemId)) return [];
@@ -175,12 +175,12 @@ public sealed class SyncPlanner
         using var planning = WorkflowTelemetry.StartOperationPlan(jobId, state.ItemId);
         var now = timeProvider.GetUtcNow();
         var operations = plan.Operations
-            .Select((planned, index) => new Operation(new OperationId(Guid.NewGuid()), jobId, state.ItemId, planned.Type, priority ?? planned.Priority, OperationStatus.Pending, 0, now, null, now.AddTicks(index), planning?.Id))
+            .Select((planned, index) => new Operation(new OperationId(Guid.NewGuid()), jobId, state.ItemId, planned.Type, priority.GetValueOrDefault(planned.Priority), OperationStatus.Pending, 0, now, null, now.AddTicks(index), planning?.Id))
             .ToList();
         foreach (var operation in operations) WorkflowTelemetry.StartPublish(operation)?.Dispose();
         busy.Add(state.ItemId);
 
-        return [new PlannedWork(operations, plan.Known)];
+        return [new PlannedWork(operations, plan.Known.ToNullable())];
     }
 
     private PlannedConflict ConflictFor(SyncJobId jobId, CanonicalItemState state, Conflicted decision)
