@@ -25,6 +25,41 @@ public sealed class KnownSnapshotStoreShould
     }
 
     [Fact]
+    public async Task list_the_ids_of_the_job_baselines()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var first = await CommitAsync(host, job, "a.txt");
+        var second = await CommitAsync(host, job, "b.txt");
+
+        var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListIdsAsync(job, Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBe([first.ItemId, second.ItemId], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task list_no_ids_for_a_job_without_baselines()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        await CommitAsync(host, job, "a.txt");
+
+        var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListIdsAsync(new SyncJobId(Guid.NewGuid()), Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_listing_ids()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IKnownSnapshotStore>().ListIdsAsync(new SyncJobId(Guid.NewGuid()), cancelled.Token));
+    }
+
+    [Fact]
     public async Task list_only_the_baselines_of_the_requested_items()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

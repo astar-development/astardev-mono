@@ -62,6 +62,26 @@ public sealed class ItemNeighbourhoodShould
         await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), new SyncJobId(Guid.NewGuid()), new ItemId(Guid.NewGuid()), cancelled.Token));
     }
 
+    [Fact]
+    public async Task honour_cancellation_when_reading_the_rename_candidates()
+    {
+        await using var host = DatabaseTestHost.Create();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadCandidatesAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), new SyncJobId(Guid.NewGuid()), cancelled.Token));
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_reading_several_items()
+    {
+        await using var host = DatabaseTestHost.Create();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), new SyncJobId(Guid.NewGuid()), new ItemRows([], []), [new ItemId(Guid.NewGuid())], cancelled.Token));
+    }
+
     private static async Task<CanonicalItemState?> TargetedStateAsync(DatabaseTestHost host, SyncJobId job, ItemId itemId)
     {
         var read = await ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), job, itemId, Token);

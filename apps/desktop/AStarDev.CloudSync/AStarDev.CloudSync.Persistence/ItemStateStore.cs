@@ -15,6 +15,19 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
         => ListWhereAsync(context => context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File), cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<Result<IReadOnlyList<ItemId>, StoreError>> ListIdsAsync(SyncJobId jobId, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<IReadOnlyList<ItemId>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return await context.Items.AsNoTracking().Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File).Select(row => row.Id).ToListAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(exception => (StoreError)new StorageFailed(exception.Message));
+    }
+
+    /// <inheritdoc/>
     public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
         => ListWhereAsync(context => context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File && EF.Parameter(itemIds).Contains(row.Id)), cancellationToken);
 

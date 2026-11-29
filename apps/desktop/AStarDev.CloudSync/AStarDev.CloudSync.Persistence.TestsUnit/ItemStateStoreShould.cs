@@ -89,6 +89,31 @@ public sealed class ItemStateStoreShould
     }
 
     [Fact]
+    public async Task list_only_the_ids_of_the_job_files()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var other = await AddOtherJobAsync(host);
+        var file = await AddItemAsync(host, job.Id, ItemType.File, "remote-a", "a.txt", null, Remote(4, null, null, null));
+        await AddItemAsync(host, job.Id, ItemType.Folder, "remote-folder", "Docs", null, Remote(0, null, null, null));
+        await AddItemAsync(host, other.Id, ItemType.File, "remote-b", "b.txt", null, Remote(4, null, null, null));
+
+        var listed = await host.Services.GetRequiredService<IItemStateStore>().ListIdsAsync(job.Id, Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBe([file]);
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_listing_ids()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IItemStateStore>().ListIdsAsync(new SyncJobId(Guid.NewGuid()), cancelled.Token));
+    }
+
+    [Fact]
     public async Task list_only_the_requested_files_when_given_item_ids()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
