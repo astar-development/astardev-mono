@@ -92,6 +92,14 @@
                     <CheckBox Content="{loc:Loc Settings.Notifications.Conflicts}" IsChecked="{Binding NotifyOnConflict, Mode=TwoWay}" />
                     <CheckBox Content="{loc:Loc Settings.Notifications.Errors}" IsChecked="{Binding NotifyOnError, Mode=TwoWay}" />
                     <CheckBox Content="{loc:Loc Settings.Notifications.Completion}" IsChecked="{Binding NotifyOnCompletion, Mode=TwoWay}" />
+                    <TextBlock Text="{loc:Loc Settings.Notifications.FolderScanned}" Margin="0,8,0,0" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding FolderScannedAccounts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="screens:FolderScannedAccountViewModel">
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsAdvanced}">
                     <TextBlock Text="{Binding AdvancedHeading}" FontSize="18" FontWeight="SemiBold" />

@@ -28,6 +28,8 @@
   "Notifications.InitialCrawlComplete.NextStep": "Syncing continues in the background.",
   "Notifications.SyncScopeComplete.Title": "Folder scanned",
   "Notifications.SyncScopeComplete.Message": "A selected folder has been fully listed.",
+  "Notifications.SyncScopeComplete.Named": "{folder} in {account} has been fully listed.",
+  "Notifications.SyncScopeComplete.WholeDrive": "The whole drive",
   "Notifications.SyncScopeComplete.NextStep": "Open Activity to follow the rest.",
   "Notifications.UserActionRequired.Title": "Action needed",
   "Notifications.UserActionRequired.Message": "A sync job stopped on an error and needs to be started again.",

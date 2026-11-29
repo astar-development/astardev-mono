@@ -258,7 +258,7 @@ Published to every subscriber.
 ```text
 AccountConnected, AccountDisconnected
 ConflictDetected, ConflictResolved
-CrawlProgressChanged (phase, items done and total)
+CrawlProgressChanged (phase, items done and total; the finishing report also names account and folder)
 ActivityChanged
 DaemonStatusChanged
 SyncStatusChanged   (published only when the status differs from the last one)

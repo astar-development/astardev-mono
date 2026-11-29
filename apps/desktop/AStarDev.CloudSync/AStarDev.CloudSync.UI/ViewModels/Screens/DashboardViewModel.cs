@@ -102,8 +102,8 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
     public string ThroughputText => localisation.Format("Dashboard.Progress.Throughput", ("rate", snapshot.ItemsPerSecond.ToString("N1", culture.Culture)));
 
-    /// <summary>Estimated time left in whole minutes.</summary>
-    public string EstimatedRemainingText => localisation.Format("Dashboard.Progress.Remaining", ("minutes", (long)snapshot.EstimatedRemaining.TotalMinutes));
+    /// <summary>Estimated time left: whole minutes under an hour, then hours and minutes, then from a day days and hours. A part that is zero is left out.</summary>
+    public string EstimatedRemainingText => localisation.Format("Dashboard.Progress.Remaining", ("time", Duration((long)snapshot.EstimatedRemaining.TotalMinutes)));
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
     public IReadOnlyList<PipelineStageRow> Stages => Enum.GetValues<ReconciliationStage>().Select(StageRow).ToList();
@@ -238,4 +238,15 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
         return new PipelineStageRow(localisation.Get($"Dashboard.Stage.{stage}"), localisation.Get($"Dashboard.StageState.{state}"), stage == current);
     }
+
+    private string Duration(long minutes) => minutes switch
+    {
+        < 60 => Count(minutes, "Minute"),
+        < 1440 => WithRemainder(Count(minutes / 60, "Hour"), minutes % 60, "Minute"),
+        _ => WithRemainder(Count(minutes / 1440, "Day"), minutes % 1440 / 60, "Hour")
+    };
+
+    private string WithRemainder(string whole, long remainder, string unit) => remainder == 0 ? whole : $"{whole} {Count(remainder, unit)}";
+
+    private string Count(long count, string unit) => localisation.Format($"Dashboard.Duration.{unit}{(count == 1 ? string.Empty : "s")}", ("count", count.ToString("N0", culture.Culture)));
 }

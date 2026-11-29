@@ -21,6 +21,7 @@ public sealed class SettingsStoreShould
             [SettingNames.NotifyOnConflict] = "true",
             [SettingNames.NotifyOnError] = "true",
             [SettingNames.NotifyOnCompletion] = "false",
+            [SettingNames.FolderScannedMutedAccounts] = "",
             [SettingNames.AuditRetentionDays] = "90",
             [SettingNames.TelemetryRetentionDays] = "7",
             [SettingNames.OperationRetentionDays] = "30",
@@ -72,6 +73,19 @@ public sealed class SettingsStoreShould
         result.Value.ShouldBeOfType<Ok<Unit>>();
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("0f8fad5b-d9cb-469f-a165-70867728950e")]
+    [InlineData("0f8fad5b-d9cb-469f-a165-70867728950e,7c9e6679-7425-40de-944b-e07fc1f90ae7")]
+    public async Task accept_an_empty_or_comma_separated_list_of_muted_account_ids(string accounts)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+
+        var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.FolderScannedMutedAccounts, accounts, Token);
+
+        result.Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
     [Fact]
     public async Task return_a_failure_for_an_unknown_setting()
     {
@@ -92,6 +106,8 @@ public sealed class SettingsStoreShould
     [InlineData(SettingNames.ExtraParallelOperations, "3")]
     [InlineData(SettingNames.ExtraParallelOperations, "-1")]
     [InlineData(SettingNames.ExtraParallelOperations, "16")]
+    [InlineData(SettingNames.FolderScannedMutedAccounts, "not-an-id")]
+    [InlineData(SettingNames.FolderScannedMutedAccounts, "0f8fad5b-d9cb-469f-a165-70867728950e,")]
     public async Task return_a_failure_for_a_value_the_setting_does_not_allow(string name, string value)
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

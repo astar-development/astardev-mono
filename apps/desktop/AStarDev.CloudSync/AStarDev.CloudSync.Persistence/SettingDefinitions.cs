@@ -15,6 +15,7 @@ internal static class SettingDefinitions
         [SettingNames.NotifyOnConflict] = ("true", Booleans.Contains),
         [SettingNames.NotifyOnError] = ("true", Booleans.Contains),
         [SettingNames.NotifyOnCompletion] = ("false", Booleans.Contains),
+        [SettingNames.FolderScannedMutedAccounts] = ("", IsAccountIdList),
         [SettingNames.AuditRetentionDays] = ("90", IsPositiveWholeNumber),
         [SettingNames.TelemetryRetentionDays] = ("7", IsPositiveWholeNumber),
         [SettingNames.OperationRetentionDays] = ("30", IsPositiveWholeNumber),
@@ -36,6 +37,8 @@ internal static class SettingDefinitions
     public static bool IsValid(string name, string value) => All[name].IsValid(value);
 
     private static bool IsExtraParallelOperations(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var extra) && SettingNames.ExtraParallelOperationsAllowedValues.Contains(extra);
+
+    private static bool IsAccountIdList(string value) => value.Length == 0 || value.Split(',').All(id => Guid.TryParse(id, out _));
 
     private static bool IsPositiveWholeNumber(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var days) && days >= 1;
 }

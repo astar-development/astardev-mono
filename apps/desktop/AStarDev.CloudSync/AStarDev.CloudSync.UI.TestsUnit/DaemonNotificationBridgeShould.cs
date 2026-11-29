@@ -39,8 +39,9 @@ public sealed class DaemonNotificationBridgeShould
         private readonly CancellationTokenSource source;
         private readonly Task run;
 
-        private Rig(FakeIpcClient client, ConnectionViewModel connection, AccountsViewModel accounts, RecordingPresenter presenter, CancellationTokenSource source)
+        private Rig(FakeIpcClient client, ConnectionViewModel connection, AccountsViewModel accounts, RecordingPresenter presenter, NotificationService notifications, CancellationTokenSource source)
         {
+            Notifications = notifications;
             Client = client;
             Connection = connection;
             Accounts = accounts;
@@ -57,6 +58,8 @@ public sealed class DaemonNotificationBridgeShould
 
         public RecordingPresenter Presenter { get; }
 
+        public NotificationService Notifications { get; }
+
         public static async Task<Rig> StartAsync(FakeIpcClient client)
         {
             var shell = new FakeShell();
@@ -67,9 +70,9 @@ public sealed class DaemonNotificationBridgeShould
             var service = new NotificationService(presenter, new TrayLifecycle(shell, navigation, shell), localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
             var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
             var accounts = new AccountsViewModel(() => client);
-            _ = new DaemonNotificationBridge(connection, accounts, service);
+            _ = new DaemonNotificationBridge(connection, accounts, service, localisation);
             var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
-            var rig = new Rig(client, connection, accounts, presenter, source);
+            var rig = new Rig(client, connection, accounts, presenter, service, source);
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
             while (connection.State != ConnectionState.Connected && DateTime.UtcNow < deadline) await Task.Delay(5, Token);
             await Task.Delay(50, Token);
@@ -113,6 +116,48 @@ public sealed class DaemonNotificationBridgeShould
         client.Raise(new CrawlProgressChanged(job, "root-1", 900, true));
 
         rig.Presenter.Presented.Single().Title.ShouldBe("Folder scanned");
+    }
+
+    [Fact]
+    public async Task name_the_account_and_folder_of_a_completed_scope()
+    {
+        var account = Guid.NewGuid();
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
+        await using var rig = await Rig.StartAsync(client);
+        await rig.Accounts.RefreshAsync(Token);
+
+        client.Raise(new CrawlProgressChanged(Guid.NewGuid(), "root-1", 900, true, AccountId: account, FolderPath: "Pictures/Photos"));
+
+        rig.Presenter.Presented.Single().Message.ShouldBe("Pictures/Photos in ada@example.com has been fully listed.");
+    }
+
+    [Fact]
+    public async Task name_a_scope_that_covers_the_whole_drive_as_the_whole_drive()
+    {
+        var account = Guid.NewGuid();
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
+        await using var rig = await Rig.StartAsync(client);
+        await rig.Accounts.RefreshAsync(Token);
+
+        client.Raise(new CrawlProgressChanged(Guid.NewGuid(), "root", 900, true, AccountId: account, FolderPath: ""));
+
+        rig.Presenter.Presented.Single().Message.ShouldBe("The whole drive in ada@example.com has been fully listed.");
+    }
+
+    [Fact]
+    public async Task stay_quiet_and_not_count_completed_scopes_of_a_muted_account()
+    {
+        var muted = Guid.NewGuid();
+        var client = new FakeIpcClient([], available: true);
+        await using var rig = await Rig.StartAsync(client);
+        rig.Notifications.Preferences = NotificationPreferences.Default with { FolderScannedMuted = new HashSet<Guid> { muted } };
+        var job = Guid.NewGuid();
+
+        client.Raise(new CrawlProgressChanged(job, "muted-1", 900, true, AccountId: muted, FolderPath: "Docs"));
+        foreach (var root in Enumerable.Range(1, 11))
+            client.Raise(new CrawlProgressChanged(job, $"root-{root}", 900, true, AccountId: Guid.NewGuid(), FolderPath: "Docs"));
+
+        rig.Presenter.Presented.Select(notification => notification.Key).ShouldBe(["SyncScopeComplete:root-1", "SyncScopeComplete:root-11"]);
     }
 
     [Fact]

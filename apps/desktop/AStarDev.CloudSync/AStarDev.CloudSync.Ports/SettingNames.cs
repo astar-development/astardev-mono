@@ -15,6 +15,9 @@ public static class SettingNames
     /// <summary>Whether a finished sync raises a notification: <c>true</c> or <c>false</c>. Defaults to <c>false</c>.</summary>
     public const string NotifyOnCompletion = "notifications.completion";
 
+    /// <summary>The accounts whose "folder scanned" notifications are turned off, as account ids separated by commas. Defaults to empty, so every account notifies.</summary>
+    public const string FolderScannedMutedAccounts = "notifications.folder-scanned-muted-accounts";
+
     /// <summary>How many days audit entries are kept, a whole number from 1. Defaults to <c>90</c>.</summary>
     public const string AuditRetentionDays = "retention.audit-days";
 
