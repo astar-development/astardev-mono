@@ -10,7 +10,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
 {
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken)
-        => ListWhereAsync(context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId), cancellationToken);
+        => ListWhereAsync(jobId, context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId), cancellationToken);
 
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<ItemId>, StoreError>> ListIdsAsync(SyncJobId jobId, CancellationToken cancellationToken)
@@ -27,24 +27,28 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
-        => ListWhereAsync(context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId && EF.Parameter(itemIds).Contains(row.ItemId)), cancellationToken);
+        => ListWhereAsync(jobId, context => WithIds(context, itemIds), cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken)
-        => ListWhereAsync(context => AtPaths(context, jobId, paths), cancellationToken);
+        => ListWhereAsync(jobId, context => AtPaths(context, jobId, paths), cancellationToken);
+
+    /// <summary>The baselines of any of the given items, of every job, filtered in SQL. It leaves the job out of the filter so SQLite looks each item up by primary key instead of reading every baseline of the job; the caller keeps only the baselines of its job.</summary>
+    internal static IQueryable<KnownSnapshotEntity> WithIds(CloudSyncDbContext context, IReadOnlyCollection<ItemId> itemIds)
+        => context.KnownSnapshots.AsNoTracking().Where(row => EF.Parameter(itemIds).Contains(row.ItemId));
 
     /// <summary>The baselines of a job at any of the given paths, filtered in SQL. The paths are one JSON parameter, so any number fits, and the <c>(SyncJobId, Path)</c> index serves each one.</summary>
     internal static IQueryable<KnownSnapshotEntity> AtPaths(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyCollection<RelativePath> paths)
         => context.KnownSnapshots.AsNoTracking().Where(row => row.SyncJobId == jobId && EF.Parameter(paths).Contains(row.Path));
 
-    private async Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListWhereAsync(Func<CloudSyncDbContext, IQueryable<KnownSnapshotEntity>> baselines, CancellationToken cancellationToken)
+    private async Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListWhereAsync(SyncJobId jobId, Func<CloudSyncDbContext, IQueryable<KnownSnapshotEntity>> baselines, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<IReadOnlyList<KnownEntry>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await baselines(context).AsNoTracking().ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => new KnownEntry(row.ItemId, row.ToSnapshot())).ToList();
+            return rows.Where(row => row.SyncJobId == jobId).Select(row => new KnownEntry(row.ItemId, row.ToSnapshot())).ToList();
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

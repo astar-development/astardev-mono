@@ -1,3 +1,4 @@
+using System.Data.Common;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
@@ -211,7 +212,47 @@ public sealed class ItemStateStoreShould
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IItemStateStore>().ListAsync(new SyncJobId(Guid.NewGuid()), [new ItemId(Guid.NewGuid())], cancelled.Token));
     }
 
-    private static async Task<SyncJob> AddOtherJobAsync(PersistenceTestHost host)
+    [Fact]
+    public async Task leave_out_requested_files_of_other_jobs()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var other = await AddOtherJobAsync(host);
+        var wanted = await AddItemAsync(host, job.Id, ItemType.File, "remote-a", "a.txt", null, Remote(4, null, null, null));
+        var foreign = await AddItemAsync(host, other.Id, ItemType.File, "remote-b", "b.txt", null, Remote(4, null, null, null));
+
+        var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, [wanted, foreign], Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([wanted]);
+    }
+
+    [Fact]
+    public async Task find_requested_files_and_their_snapshots_through_primary_keys()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = ItemStateStore.WithSnapshots(context, ItemStateStore.WithIds(context, [new ItemId(Guid.NewGuid())])).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldContain(detail => detail.StartsWith("SEARCH i USING INDEX sqlite_autoindex_Items_1 (Id=?)"));
+        plan.Count(detail => detail.Contains("USING INDEX IX_ItemSnapshots_ItemId_SnapshotSource (ItemId=? AND SnapshotSource=?)")).ShouldBe(2);
+        plan.ShouldNotContain(detail => detail.Contains("SyncJobId"));
+    }
+
+    private static async Task<List<string>> QueryPlanAsync(DbCommand command)
+    {
+        var plan = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        while (await reader.ReadAsync(Token))
+            plan.Add(reader.GetString(3));
+
+        return plan;
+    }
+
+    internal static async Task<SyncJob> AddOtherJobAsync(PersistenceTestHost host)
     {
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
         await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token);

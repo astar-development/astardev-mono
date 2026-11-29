@@ -112,6 +112,35 @@ public sealed class KnownSnapshotStoreShould
     }
 
     [Fact]
+    public async Task leave_out_requested_baselines_of_other_jobs()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var other = (await ItemStateStoreShould.AddOtherJobAsync(host)).Id;
+        var wanted = await CommitAsync(host, job, "a.txt");
+        var foreign = await CommitAsync(host, other, "b.txt");
+
+        var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, [wanted.ItemId, foreign.ItemId], Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+    }
+
+    [Fact]
+    public async Task find_requested_baselines_through_the_primary_key()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = KnownSnapshotStore.WithIds(context, [new ItemId(Guid.NewGuid())]).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldContain(detail => detail.StartsWith("SEARCH k USING INDEX sqlite_autoindex_KnownSnapshots_1 (ItemId=?)"));
+        plan.ShouldNotContain(detail => detail.Contains("SyncJobId"));
+    }
+
+    [Fact]
     public async Task honour_cancellation_when_given_paths()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
