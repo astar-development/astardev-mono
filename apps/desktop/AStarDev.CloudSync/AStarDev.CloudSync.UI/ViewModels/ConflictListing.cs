@@ -17,21 +17,22 @@ internal static class ConflictListing
     /// <param name="skip">How many of a job's conflicts are already shown, so its next page starts after them.</param>
     /// <param name="cancellationToken">Cancelling abandons the reads and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>One page of each job's open and deferred conflicts, oldest first, keyed by job id with the job's total, empty when there are no jobs; or the first failure.</returns>
-    public static async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> ListAsync(IIpcClient client, Func<Guid, int> skip, CancellationToken cancellationToken)
+    public static Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> ListAsync(IIpcClient client, Func<Guid, int> skip, CancellationToken cancellationToken)
+        => client.QueryAsync(new GetSyncJobs(), cancellationToken).BindAsync(jobs => PagesAsync(client, jobs.Jobs.Select(job => job.Id).ToList(), skip, cancellationToken));
+
+    private static async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
     {
-        var jobs = await client.QueryAsync(new GetSyncJobs(), cancellationToken);
-        if (jobs.Value is Fail<IpcError> jobsFailure) return jobsFailure;
+        Result<Dictionary<Guid, ConflictsView>, IpcError> pages = new Ok<Dictionary<Guid, ConflictsView>>([]);
+        foreach (var jobId in jobIds)
+            pages = await pages.BindAsync(found => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => WithPage(found, jobId, listed)));
 
-        var pages = new Dictionary<Guid, ConflictsView>();
+        return pages.Map(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
+    }
 
-        foreach (var job in ((Ok<SyncJobsView>)jobs.Value).Value.Jobs)
-        {
-            var listed = await client.QueryAsync(new GetConflicts(job.Id, skip(job.Id)), cancellationToken);
-            if (listed.Value is Fail<IpcError> failure) return failure;
+    private static Dictionary<Guid, ConflictsView> WithPage(Dictionary<Guid, ConflictsView> pages, Guid jobId, ConflictsView page)
+    {
+        pages[jobId] = page;
 
-            pages[job.Id] = ((Ok<ConflictsView>)listed.Value).Value;
-        }
-
-        return new Ok<IReadOnlyDictionary<Guid, ConflictsView>>(pages);
+        return pages;
     }
 }

@@ -29,21 +29,26 @@ internal static class LocalisationCatalogue
     /// <returns>The merged texts; <see cref="MalformedResource"/> for invalid JSON, <see cref="ForeignKey"/> for a key outside its feature, <see cref="DuplicateKey"/> for a key seen twice.</returns>
     public static Result<IReadOnlyDictionary<string, string>, LocalisationError> Merge(IEnumerable<LocalisationResource> resources)
     {
-        var merged = new Dictionary<string, string>();
+        Result<Dictionary<string, string>, LocalisationError> merged = new Ok<Dictionary<string, string>>([]);
         foreach (var resource in resources)
-        {
-            var parsed = Try.Run(() => JsonSerializer.Deserialize<Dictionary<string, string>>(resource.Json) ?? [])
-                .ToResult(exception => (LocalisationError)new MalformedResource(resource.Feature, exception.Message));
-            if (parsed.Value is not Ok<Dictionary<string, string>> ok) return new Fail<LocalisationError>(((Fail<LocalisationError>)parsed.Value!).Error);
+            merged = merged.Bind(found => Parse(resource).Bind(texts => Added(found, resource.Feature, texts)));
 
-            foreach (var (key, text) in ok.Value)
-            {
-                if (!key.StartsWith($"{resource.Feature}.", StringComparison.Ordinal)) return new Fail<LocalisationError>(new ForeignKey(resource.Feature, key));
-                if (!merged.TryAdd(key, text)) return new Fail<LocalisationError>(new DuplicateKey(key));
-            }
+        return merged.Map(found => (IReadOnlyDictionary<string, string>)found);
+    }
+
+    private static Result<Dictionary<string, string>, LocalisationError> Parse(LocalisationResource resource)
+        => Try.Run(() => JsonSerializer.Deserialize<Dictionary<string, string>>(resource.Json) ?? [])
+            .ToResult(exception => (LocalisationError)new MalformedResource(resource.Feature, exception.Message));
+
+    private static Result<Dictionary<string, string>, LocalisationError> Added(Dictionary<string, string> merged, string feature, Dictionary<string, string> texts)
+    {
+        foreach (var (key, text) in texts)
+        {
+            if (!key.StartsWith($"{feature}.", StringComparison.Ordinal)) return new Fail<LocalisationError>(new ForeignKey(feature, key));
+            if (!merged.TryAdd(key, text)) return new Fail<LocalisationError>(new DuplicateKey(key));
         }
 
-        return new Ok<IReadOnlyDictionary<string, string>>(merged);
+        return new Ok<Dictionary<string, string>>(merged);
     }
 
     private static string FeatureOf(string resourceName, string suffix)

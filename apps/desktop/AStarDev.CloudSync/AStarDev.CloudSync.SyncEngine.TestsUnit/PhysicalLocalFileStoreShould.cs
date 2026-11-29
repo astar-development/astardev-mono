@@ -94,12 +94,16 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
     }
 
     [Fact]
-    public void set_the_help_link_on_a_path_that_escapes_the_root()
-    {
-        var thrown = Should.Throw<UnauthorizedAccessException>(() => PhysicalLocalFileStore.Inside(root, new RelativePath("../escape.txt")));
+    public void name_the_help_link_in_the_failure_for_a_path_that_escapes_the_root()
+        => store.Delete(root, new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>().Message.ShouldContain(ErrorLinks.Root + "CS-SYNC-0012");
 
-        thrown.HelpLink.ShouldBe(ErrorLinks.Root + "CS-SYNC-0012");
-    }
+    [Fact]
+    public void refuse_to_open_a_path_that_leaves_the_root()
+        => store.OpenRead(root, new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+
+    [Fact]
+    public void refuse_to_move_a_file_to_a_path_that_leaves_the_root()
+        => store.Move(root, new RelativePath("a.txt"), new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
 
     [Fact]
     public void report_a_locked_file_as_a_permanent_failure()

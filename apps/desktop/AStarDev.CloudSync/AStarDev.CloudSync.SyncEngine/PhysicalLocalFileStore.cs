@@ -16,41 +16,43 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
     internal const string TemporarySuffix = ".cloudsync-tmp";
 
     /// <inheritdoc/>
-    public bool Exists(string root, RelativePath path) => Resolve(root, path) is { } full && File.Exists(full);
+    public bool Exists(string root, RelativePath path) => Resolve(root, path).Match(File.Exists, () => false);
 
     /// <inheritdoc/>
     public Result<Stream, ProviderError> OpenRead(string root, RelativePath path)
-        => Try.Run<Stream>(() => new FileStream(Inside(root, path), FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, useAsync: true)).ToResult(ToFailure);
+        => Inside(root, path).Bind(full => Try.Run<Stream>(() => new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, useAsync: true)).ToResult(ToFailure));
 
     /// <inheritdoc/>
-    public async Task<Result<Unit, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
-    {
-        var outcome = await Try.RunAsync(token => ReplaceAsync(Inside(root, path), content, modifiedUtc, token), cancellationToken).ConfigureAwait(false);
-
-        return outcome.ToResult(ToFailure) switch
-        {
-            Ok<Result<Unit, ProviderError>> ok => ok.Value,
-            Fail<ProviderError> fail => fail
-        };
-    }
+    public Task<Result<Unit, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+        => Inside(root, path).BindAsync(target => WriteInsideAsync(target, content, modifiedUtc, cancellationToken));
 
     /// <inheritdoc/>
     public Result<Unit, ProviderError> Move(string root, RelativePath from, RelativePath to)
-        => Try.Run(() => MoveFile(Inside(root, from), Inside(root, to))).ToResult(ToFailure);
+        => Inside(root, from).Bind(source => Inside(root, to).Bind(target => Try.Run(() => MoveFile(source, target)).ToResult(ToFailure)));
 
     /// <inheritdoc/>
     public Result<Unit, ProviderError> Delete(string root, RelativePath path)
-        => Try.Run(() => DeleteFile(Inside(root, path))).ToResult(ToFailure);
+        => Inside(root, path).Bind(full => Try.Run(() => DeleteFile(full)).ToResult(ToFailure));
 
-    private static string? Resolve(string root, RelativePath path)
+    private static Option<string> Resolve(string root, RelativePath path)
     {
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         var full = Path.GetFullPath(Path.Combine(fullRoot, path.Value));
 
-        return full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? full : null;
+        return full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? Option.Some(full) : Option.None<string>();
     }
 
-    internal static string Inside(string root, RelativePath path) => Resolve(root, path) ?? throw new UnauthorizedAccessException($"'{path.Value}' is outside the sync root.").WithHelpLink(SyncEngineErrorCodes.PathOutsideRoot);
+    private static Result<string, ProviderError> Inside(string root, RelativePath path)
+        => Resolve(root, path).Match(
+            Result<string, ProviderError> (full) => new Ok<string>(full),
+            () => new Fail<ProviderError>(new Permanent($"'{path.Value}' is outside the sync root. See {ErrorLinks.For(SyncEngineErrorCodes.PathOutsideRoot)}")));
+
+    private static async Task<Result<Unit, ProviderError>> WriteInsideAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync(token => ReplaceAsync(target, content, modifiedUtc, token), cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToFailure).Bind(written => written);
+    }
 
     private static async Task<Result<Unit, ProviderError>> ReplaceAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
