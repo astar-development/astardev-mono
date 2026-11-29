@@ -100,14 +100,14 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
 
         return new DashboardView(
             ProviderHealthOf(providerHealth),
-            StageOf(activities, pending + executing, completed),
+            StageOf(activities, pending + executing, completed).ToNullable(),
             reconciled,
             activities.Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max(),
-            LastCompleted(),
+            transferRate.LastCompletedUtc.ToNullable(),
             done,
-            total,
-            rate,
-            remaining,
+            total.ToNullable(),
+            rate.ToNullable(),
+            remaining.ToNullable(),
             providers,
             pending,
             executing,
@@ -121,26 +121,27 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             setup);
     }
 
-    private (long Done, long? Total, double? Rate, TimeSpan? Remaining) ProgressOf(IReadOnlyList<ActivityView> activities, IReadOnlyDictionary<OperationStatus, int> counts)
+    private (long Done, Option<long> Total, Option<double> Rate, Option<TimeSpan> Remaining) ProgressOf(IReadOnlyList<ActivityView> activities, IReadOnlyDictionary<OperationStatus, int> counts)
     {
         var completed = counts.GetValueOrDefault(OperationStatus.Completed);
-        var all = completed + counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed) + counts.GetValueOrDefault(OperationStatus.DeadLetter);
+        long all = completed + counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed) + counts.GetValueOrDefault(OperationStatus.DeadLetter);
         var perSecond = transferRate.Record(completed);
-        if (!activities.Any(activity => activity.State == ActivityState.InitialIndexing)) return (completed, all, perSecond, perSecond is { } speed && all > completed ? TimeSpan.FromSeconds((all - completed) / speed) : null);
+        if (!activities.Any(activity => activity.State == ActivityState.InitialIndexing)) return (completed, Option.Some(all), perSecond, perSecond.Bind(speed => all > completed ? Option.Some(TimeSpan.FromSeconds((all - completed) / speed)) : Option.None<TimeSpan>()));
 
         var (rate, remaining) = CrawlEstimate(activities);
 
-        return (activities.Sum(activity => activity.ItemsDone), activities.All(activity => activity.ItemsTotal is not null) ? activities.Sum(activity => activity.ItemsTotal!.Value) : null, rate, remaining);
+        return (activities.Sum(activity => activity.ItemsDone), TotalOf(activities), rate, remaining);
     }
 
-    private DateTimeOffset? LastCompleted() => transferRate.LastCompletedUtc.Value is Some<DateTimeOffset> at ? at.Value : null;
+    private static Option<long> TotalOf(IReadOnlyList<ActivityView> activities)
+        => activities.All(activity => activity.ItemsTotal is not null) ? Option.Some(activities.Sum(activity => activity.ItemsTotal.GetValueOrDefault())) : Option.None<long>();
 
-    private static (double? Rate, TimeSpan? Remaining) CrawlEstimate(IReadOnlyList<ActivityView> activities)
+    private static (Option<double> Rate, Option<TimeSpan> Remaining) CrawlEstimate(IReadOnlyList<ActivityView> activities)
     {
-        var rates = activities.Where(activity => activity.ItemsPerSecond is not null).Select(activity => activity.ItemsPerSecond!.Value).ToList();
-        var remaining = activities.Where(activity => activity.EtaSeconds is not null).Select(activity => (int?)activity.EtaSeconds!.Value).Max();
+        var rates = activities.Select(activity => activity.ItemsPerSecond).OfType<double>().ToList();
+        var remaining = activities.Select(activity => activity.EtaSeconds).OfType<int>().ToList();
 
-        return (rates.Count == 0 ? null : rates.Sum(), remaining is { } seconds ? TimeSpan.FromSeconds(seconds) : null);
+        return (rates.Count == 0 ? Option.None<double>() : Option.Some(rates.Sum()), remaining.Count == 0 ? Option.None<TimeSpan>() : Option.Some(TimeSpan.FromSeconds(remaining.Max())));
     }
 
     private static IReadOnlyList<string> EventsOf(DateTimeOffset? reconciled, DateTimeOffset? drained, DateTimeOffset? scopeUpdated)
@@ -167,13 +168,13 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
         return new Ok<DashboardSetup>(DashboardSetup.NoFolders);
     }
 
-    private static DashboardStage? StageOf(IReadOnlyList<ActivityView> activities, int queued, int completed)
+    private static Option<DashboardStage> StageOf(IReadOnlyList<ActivityView> activities, int queued, int completed)
     {
-        if (activities.Any(activity => activity.State == ActivityState.InitialIndexing)) return DashboardStage.EnumerateRemoteState;
-        if (queued > 0) return DashboardStage.ExecuteQueue;
-        if (activities.Any(activity => activity.State == ActivityState.Working)) return DashboardStage.AnalyseChanges;
+        if (activities.Any(activity => activity.State == ActivityState.InitialIndexing)) return Option.Some(DashboardStage.EnumerateRemoteState);
+        if (queued > 0) return Option.Some(DashboardStage.ExecuteQueue);
+        if (activities.Any(activity => activity.State == ActivityState.Working)) return Option.Some(DashboardStage.AnalyseChanges);
 
-        return completed > 0 || activities.Any(activity => activity.State == ActivityState.Healthy) ? DashboardStage.ExecuteQueue : null;
+        return completed > 0 || activities.Any(activity => activity.State == ActivityState.Healthy) ? Option.Some(DashboardStage.ExecuteQueue) : Option.None<DashboardStage>();
     }
 
     private static ProviderHealthState ProviderHealthOf(HealthStatus health) => health switch

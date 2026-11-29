@@ -23,8 +23,8 @@ internal sealed class TransferRate(TimeProvider timeProvider)
 
     /// <summary>Records how many operations have completed now and reports the rate since the oldest sample inside the window.</summary>
     /// <param name="completed">Operations completed so far.</param>
-    /// <returns>Completions per second, or <see langword="null"/> when nothing completed since the oldest sample or no time has passed, which is the first call. Safe to call from any thread.</returns>
-    public double? Record(int completed)
+    /// <returns>Completions per second, or none when nothing completed since the oldest sample or no time has passed, which is the first call. Safe to call from any thread.</returns>
+    public Option<double> Record(int completed)
     {
         var now = timeProvider.GetUtcNow();
         lock (gate)
@@ -36,7 +36,7 @@ internal sealed class TransferRate(TimeProvider timeProvider)
             var oldest = samples.Peek();
             var seconds = (now - oldest.At).TotalSeconds;
 
-            return seconds > 0 && completed > oldest.Completed ? (completed - oldest.Completed) / seconds : null;
+            return seconds > 0 && completed > oldest.Completed ? Option.Some((completed - oldest.Completed) / seconds) : Option.None<double>();
         }
     }
 }
