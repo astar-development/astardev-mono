@@ -12,7 +12,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 {
     /// <inheritdoc/>
     /// <remarks>
-    /// Rebuilds the item's canonical state, as the planner saw it, and acts on it. A store that cannot be read is <see cref="Transient"/>.
+    /// Rebuilds the item's canonical state, as the planner saw it, from only the rows that can change it (see <see cref="ItemNeighbourhood"/>), and acts on it. A store that cannot be read is <see cref="Transient"/>.
     /// A local file that is locked, access-denied or outside the root is <see cref="Permanent"/>, so the operation dead-letters at once.
     /// A download, upload or rename whose item has vanished is <see cref="Permanent"/>; a delete whose item has vanished is success, so every operation is safe to repeat.
     /// A remote delete is refused as <see cref="Permanent"/>, so it dead-letters for the user to decide, when the file is on disk at its remote, baseline or local path: nothing is deleted from the provider while a local copy exists.
@@ -42,16 +42,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     private static Result<Unit, ProviderError> Done() => new Ok<Unit>(default);
 
     private async Task<Result<Unit, ProviderError>> ReadItemsAsync(Operation operation, JobTarget target, CancellationToken cancellationToken)
-        => await itemStore.ListAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
+        => await ItemNeighbourhood.ReadAsync(itemStore, knownStore, operation.SyncJobId, operation.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<IReadOnlyList<StoredItem>> rows => await ReadKnownAsync(operation, target, rows.Value, cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => Unreadable(fail.Error)
-        };
-
-    private async Task<Result<Unit, ProviderError>> ReadKnownAsync(Operation operation, JobTarget target, IReadOnlyList<StoredItem> rows, CancellationToken cancellationToken)
-        => await knownStore.ListAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
-        {
-            Ok<IReadOnlyList<KnownEntry>> known => await RunAsync(operation, target, CanonicalStateBuilder.Build(rows, known.Value).FirstOrDefault(state => state.ItemId == operation.ItemId), cancellationToken).ConfigureAwait(false),
+            Ok<ItemRows> rows => await RunAsync(operation, target, CanonicalStateBuilder.Build(rows.Value.Items, rows.Value.Known).FirstOrDefault(state => state.ItemId == operation.ItemId), cancellationToken).ConfigureAwait(false),
             Fail<StoreError> fail => Unreadable(fail.Error)
         };
 

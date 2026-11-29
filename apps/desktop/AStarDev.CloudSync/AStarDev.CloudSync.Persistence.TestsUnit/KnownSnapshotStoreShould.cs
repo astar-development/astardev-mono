@@ -47,6 +47,29 @@ public sealed class KnownSnapshotStoreShould
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(new SyncJobId(Guid.NewGuid()), [new ItemId(Guid.NewGuid())], cancelled.Token));
     }
 
+    [Fact]
+    public async Task list_only_the_baselines_at_the_given_paths()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var wanted = await CommitAsync(host, job, "a.txt");
+        await CommitAsync(host, job, "b.txt");
+
+        var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAtPathsAsync(job, [new RelativePath("a.txt"), new RelativePath("c.txt")], Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_given_paths()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IKnownSnapshotStore>().ListAtPathsAsync(new SyncJobId(Guid.NewGuid()), [new RelativePath("a.txt")], cancelled.Token));
+    }
+
     private static async Task<KnownEntry> CommitAsync(PersistenceTestHost host, SyncJobId job, string path)
     {
         var entry = new KnownEntry(new ItemId(Guid.NewGuid()), new KnownSnapshot(new RelativePath(path), 10, Stamp, null, null));

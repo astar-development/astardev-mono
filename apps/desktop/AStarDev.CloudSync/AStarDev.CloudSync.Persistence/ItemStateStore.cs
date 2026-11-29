@@ -8,6 +8,8 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>SQLite implementation of <see cref="IItemStateStore"/>. It reads each file with its one snapshot per side in a single query: the item left-joined to its <c>Local</c> and its <c>Remote</c> snapshot.</summary>
 internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IItemStateStore
 {
+    private static readonly RemoteItemId Unlinked = new(string.Empty);
+
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken)
         => ListWhereAsync(context => context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File), cancellationToken);
@@ -15,6 +17,24 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
         => ListWhereAsync(context => context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File && EF.Parameter(itemIds).Contains(row.Id)), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken)
+        => ListWhereAsync(context => context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File && EF.Parameter(paths).Contains(row.LocalPath)), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListRenameCandidatesAsync(SyncJobId jobId, CancellationToken cancellationToken)
+        => ListWhereAsync(context => RenameCandidates(context, jobId), cancellationToken);
+
+    private static IQueryable<ItemEntity> RenameCandidates(CloudSyncDbContext context, SyncJobId jobId)
+    {
+        var known = context.KnownSnapshots;
+        var onDisk = Side(context, SnapshotSource.Local).Where(snapshot => snapshot.Size != ILocalObservationStore.DeletedSize);
+
+        return context.Items
+            .Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File)
+            .Where(row => known.Any(baseline => baseline.ItemId == row.Id) ? !onDisk.Any(snapshot => snapshot.ItemId == row.Id) : row.RemoteItemId == Unlinked && onDisk.Any(snapshot => snapshot.ItemId == row.Id));
+    }
 
     private async Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListWhereAsync(Func<CloudSyncDbContext, IQueryable<ItemEntity>> files, CancellationToken cancellationToken)
     {
