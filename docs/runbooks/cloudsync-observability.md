@@ -95,6 +95,14 @@ Every log message is a `[LoggerMessage]` method in its module's block of event i
 `cloudsync.provider.request`, `cloudsync.snapshot.commit`, `cloudsync.delta.process`, `cloudsync.delta.page`, `cloudsync.conflict.resolve`, `persistence.save`,
 `OneDrive.GetChildrenPage`, and one span per IPC message named `<kind> <message type>` (for example `query GetDaemonStatus`).
 
+## What reaches telemetry.db
+
+The Logs and Traces screens read `telemetry.db`, which keeps a sample so per-item spans cannot fill the disk. OTLP export is not sampled.
+
+- Logs at Warning and above, and failed spans, are always stored.
+- Logs at Information and below, and other spans, are stored first and then every Nth time, counted per category and event id (logs) or per span name (spans).
+- N is `Telemetry:Sampling:StoreEvery` in the daemon's `appsettings.json` (default 10; 1 stores everything). A stored trace can miss some of its spans.
+
 ## Adding telemetry
 
 Add the instrument or span name to `TelemetryContract.cs` in `AStarDev.CloudSync.TestsIntegration`, make `TelemetryRun` drive it, and update this runbook.

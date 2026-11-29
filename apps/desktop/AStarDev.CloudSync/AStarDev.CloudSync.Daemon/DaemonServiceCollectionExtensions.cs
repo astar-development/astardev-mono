@@ -34,6 +34,8 @@ internal static class DaemonServiceCollectionExtensions
         services.AddHealthChecks(); // checks are added by the slices that own database, provider, queue and IPC
         services.AddCloudSyncPersistence();
         services.AddClassification();
+        services.AddOptions<TelemetrySamplingOptions>().BindConfiguration(ApplicationConstants.TelemetrySamplingConfigurationSection);
+        services.AddSingleton<TelemetrySampler>();
         services.AddSingleton<ILoggerProvider, TelemetryLoggerProvider>();
         services.AddHostedService<TelemetrySpanListener>();
         services.AddSingleton<TelemetryMetricSampler>();

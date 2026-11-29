@@ -7,6 +7,8 @@ internal static class ApplicationConstants
 
     public static string IpcConfigurationSection => "Ipc";
 
+    public static string TelemetrySamplingConfigurationSection => "Telemetry:Sampling";
+
     public static string XdgRuntimeDirEnvironmentVariable => "XDG_RUNTIME_DIR";
 
     public static string SocketDirectoryName => "astardev-cloudsync";
