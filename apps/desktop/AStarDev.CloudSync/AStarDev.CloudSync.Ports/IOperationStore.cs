@@ -66,6 +66,13 @@ public interface IOperationStore
     /// <returns>The operations in claim order (priority, then age), or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(CancellationToken cancellationToken);
 
+    /// <summary>Lists the operations of one job in the given statuses, so the planner reads only the work that can still hold an item instead of every operation ever stored.</summary>
+    /// <param name="jobId">The job whose operations to list. A job with none, or one that is not stored, lists nothing.</param>
+    /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The matching operations in claim order (priority, then age); empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
+    Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken);
+
     /// <summary>Lists the newest operations in the given statuses, so a view of the queue or the history reads only the rows it shows instead of every operation ever stored.</summary>
     /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
     /// <param name="take">The most operations to return. Zero or less returns none.</param>

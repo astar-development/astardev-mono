@@ -88,6 +88,27 @@ public sealed class OperationStoreShould
     }
 
     [Fact]
+    public async Task list_only_the_operations_of_the_job_in_the_asked_statuses()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var otherAccount = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(otherAccount, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        var otherJob = SyncJobStoreShould.NewJob(otherAccount.Id, BootstrapMode.Merge);
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(otherJob, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var pending = NewOperation(job, OperationStatus.Pending, Start);
+        var deadLetter = NewOperation(job, OperationStatus.DeadLetter, Start.AddMinutes(1));
+        var completed = NewOperation(job, OperationStatus.Completed, Start.AddMinutes(2));
+        var otherPending = NewOperation(otherJob.Id, OperationStatus.Pending, Start.AddMinutes(3));
+        await EnqueueAsync(store, pending, deadLetter, completed, otherPending);
+
+        var listed = await store.ListAsync(job, [OperationStatus.Pending, OperationStatus.DeadLetter], Token);
+
+        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([pending.Id, deadLetter.Id], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task count_the_operations_of_each_job_by_status()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -148,6 +169,7 @@ public sealed class OperationStoreShould
         await cancelled.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => store.ListNewestAsync([OperationStatus.Pending], 1, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => store.ListAsync(new SyncJobId(Guid.NewGuid()), [OperationStatus.Pending], cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.CountByJobAndStatusAsync(cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.PruneCompletedAsync(Start, cancelled.Token));
     }
