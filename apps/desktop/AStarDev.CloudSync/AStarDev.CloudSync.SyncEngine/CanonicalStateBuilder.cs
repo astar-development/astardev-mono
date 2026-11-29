@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
@@ -23,9 +24,8 @@ internal static class CanonicalStateBuilder
 
         foreach (var localOnly in items.Where(item => !HasRemoteId(item) && (item.Local is not null || baselines.ContainsKey(item.ItemId))))
         {
-            var target = FindTarget(anchored, orphans, baselines, localOnly.Path);
-            if (target is null) standalone.Add(new Logical(localOnly.ItemId, localOnly.Path, localOnly.Local, null, localOnly.LocalObserved));
-            else Join(target, localOnly, baselines);
+            if (FindTarget(anchored, orphans, baselines, localOnly.Path).Value is Some<Logical> target) Join(target.Value, localOnly, baselines);
+            else standalone.Add(new Logical(localOnly.ItemId, localOnly.Path, localOnly.Local, null, localOnly.LocalObserved));
         }
 
         var logical = anchored.Concat(orphans).Concat(standalone).ToList();
@@ -36,10 +36,10 @@ internal static class CanonicalStateBuilder
 
     private static bool HasRemoteId(StoredItem item) => item.RemoteItemId.Value.Length > 0;
 
-    private static Logical? FindTarget(List<Logical> anchored, List<Logical> orphans, Dictionary<ItemId, KnownSnapshot> baselines, RelativePath path)
-        => anchored.FirstOrDefault(item => item.Path == path)
+    private static Option<Logical> FindTarget(List<Logical> anchored, List<Logical> orphans, Dictionary<ItemId, KnownSnapshot> baselines, RelativePath path)
+        => Option.FromNullable(anchored.FirstOrDefault(item => item.Path == path)
             ?? anchored.FirstOrDefault(item => baselines.TryGetValue(item.Id, out var baseline) && baseline.Path == path)
-            ?? orphans.FirstOrDefault(item => item.Path == path);
+            ?? orphans.FirstOrDefault(item => item.Path == path));
 
     private static void Join(Logical target, StoredItem localOnly, Dictionary<ItemId, KnownSnapshot> baselines)
     {

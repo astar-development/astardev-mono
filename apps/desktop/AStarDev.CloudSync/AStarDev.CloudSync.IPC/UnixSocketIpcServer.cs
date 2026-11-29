@@ -248,27 +248,20 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
 
     private async Task<Result<object, IpcError>> ObserveAsync(Connection connection, RequestEnvelope request, CancellationToken stopping)
     {
-        var (kind, type) = request switch
-        {
-            CommandEnvelope command => (ApplicationConstants.CommandKind, command.Type),
-            QueryEnvelope query => (ApplicationConstants.QueryKind, query.Type),
-            SubscribeEnvelope => (ApplicationConstants.SubscribeKind, ApplicationConstants.SubscribeMessageType),
-            _ => (request.GetType().Name, request.GetType().Name)
-        };
+        var (kind, type) = request.Match(
+            command => (ApplicationConstants.CommandKind, command.Type),
+            query => (ApplicationConstants.QueryKind, query.Type),
+            _ => (ApplicationConstants.SubscribeKind, ApplicationConstants.SubscribeMessageType));
 
         using var activity = IpcTelemetry.StartServerRequest(kind, type, request);
         var started = Stopwatch.GetTimestamp();
-        Result<object, IpcError> outcome = request switch
-        {
-            CommandEnvelope command => await InvokeAsync(commands, command.Type, command.Payload, stopping),
-            QueryEnvelope query => await InvokeAsync(queries, query.Type, query.Payload, stopping),
-            SubscribeEnvelope => Subscribe(connection),
-            _ => new Fail<IpcError>(new MalformedFrame($"Unknown request '{request.GetType().Name}'."))
-        };
+        var outcome = await request.Match(
+            command => InvokeAsync(commands, command.Type, command.Payload, stopping),
+            query => InvokeAsync(queries, query.Type, query.Payload, stopping),
+            _ => Task.FromResult(Subscribe(connection)));
         IpcTelemetry.CompleteRequest(activity, ApplicationConstants.ServerSide, kind, type, started, outcome);
-        if (outcome is Fail<IpcError> failed) IpcLog.RequestFailed(log, ApplicationConstants.ServerSide, kind, type, failed.Error.Describe(), failed.Error.Info().Code);
 
-        return outcome;
+        return outcome.TapError(error => IpcLog.RequestFailed(log, ApplicationConstants.ServerSide, kind, type, error.Describe(), error.Info().Code));
     }
 
     private static async Task<Result<object, IpcError>> InvokeAsync(ConcurrentDictionary<string, Handler> handlers, string type, object payload, CancellationToken stopping)

@@ -52,7 +52,7 @@ internal sealed class InitialCrawler(ICloudProvider provider, IJobAccounts accou
         var succeeded = await index.GetCheckpointAsync(scope, cancellationToken) switch
         {
             Ok<CrawlCheckpoint> ok => ok.Value.Completed || await CrawlPagesAsync(scope, ok.Value, throttle, cancellationToken),
-            Fail<StoreError> fail => Failed(scope, fail.Error.ToString()!, ErrorInfo.CodeOf(fail.Error.Value))
+            Fail<StoreError> fail => Failed(scope, Reason(fail.Error.Value), ErrorInfo.CodeOf(fail.Error.Value))
         };
         SyncEngineTelemetry.RecordDuration(timeProvider.GetElapsedTime(started));
         if (!succeeded) await progress.ReportAsync(new CrawlProgress(scope.SyncJobId, scope.RemoteRootId, 0, false, Failed: true), cancellationToken);
@@ -64,7 +64,7 @@ internal sealed class InitialCrawler(ICloudProvider provider, IJobAccounts accou
         => await accounts.AccountIdentifierAsync(scope.SyncJobId, cancellationToken) switch
         {
             Ok<string> account => await CrawlAccountPagesAsync(account.Value, scope, start, throttle, cancellationToken),
-            Fail<StoreError> fail => Failed(scope, fail.Error.ToString()!, ErrorInfo.CodeOf(fail.Error.Value))
+            Fail<StoreError> fail => Failed(scope, Reason(fail.Error.Value), ErrorInfo.CodeOf(fail.Error.Value))
         };
 
     private async Task<bool> CrawlAccountPagesAsync(string account, SyncScope scope, CrawlCheckpoint start, CrawlProgressThrottle throttle, CancellationToken cancellationToken)
@@ -84,10 +84,10 @@ internal sealed class InitialCrawler(ICloudProvider provider, IJobAccounts accou
     private async Task<Result<CrawlCheckpoint, CrawlFailure>> CrawlPageAsync(string account, SyncScope scope, CrawlCheckpoint current, CrawlProgressThrottle throttle, CancellationToken cancellationToken)
     {
         using var span = SyncEngineTelemetry.StartPage();
-        Result<CrawlCheckpoint, CrawlFailure> stored = await FetchPageAsync(account, scope, current, cancellationToken) switch
+        Result<CrawlCheckpoint, CrawlFailure> stored = await FetchPageAsync(account, scope, current, 1, cancellationToken) switch
         {
             Ok<ProviderSnapshotPage> ok => await StorePageAsync(scope, current, ok.Value, throttle, cancellationToken),
-            Fail<ProviderError> fail => new Fail<CrawlFailure>(new CrawlFailure(fail.Error.Value.ToString()!, ErrorInfo.CodeOf(fail.Error.Value)))
+            Fail<ProviderError> fail => new Fail<CrawlFailure>(new CrawlFailure(Reason(fail.Error.Value), ErrorInfo.CodeOf(fail.Error.Value)))
         };
 
         if (stored is Fail<CrawlFailure> failed) Failed(scope, failed.Error.Reason, failed.Error.Code);
@@ -110,29 +110,28 @@ internal sealed class InitialCrawler(ICloudProvider provider, IJobAccounts accou
 
     private static CrawlProgress Measured(SyncScope scope, CrawlCheckpoint checkpoint, long? total) => new(scope.SyncJobId, scope.RemoteRootId, checkpoint.ItemsIndexed, checkpoint.Completed, total);
 
-    private async Task<Result<ProviderSnapshotPage, ProviderError>> FetchPageAsync(string account, SyncScope scope, CrawlCheckpoint current, CancellationToken cancellationToken)
+    private async Task<Result<ProviderSnapshotPage, ProviderError>> FetchPageAsync(string account, SyncScope scope, CrawlCheckpoint current, int attempt, CancellationToken cancellationToken)
     {
-        var root = scope.RemoteRootId;
+        var page = await provider.GetSnapshotAsync(account, scope.RemoteRootId, current.ResumeToken, cancellationToken);
+        if (page is not Fail<ProviderError> fail || attempt == ApplicationConstants.MaxPageAttempts || RetryDelay(fail.Error, attempt).Value is not Some<TimeSpan> delay) return page;
 
-        for (var attempt = 1; ; attempt++)
-        {
-            var page = await provider.GetSnapshotAsync(account, root, current.ResumeToken, cancellationToken);
-            if (page is not Fail<ProviderError> fail || attempt == ApplicationConstants.MaxPageAttempts || RetryDelay(fail.Error, attempt) is not { } delay) return page;
+        EngineLog.ListingRetrying(logger, scope.RemoteRootId.Value, delay.Value, attempt, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+        await progress.ReportAsync(new CrawlProgress(scope.SyncJobId, scope.RemoteRootId, current.ItemsIndexed, false, RetryIn: delay.Value), cancellationToken);
+        await Task.Delay(delay.Value, timeProvider, cancellationToken);
 
-            EngineLog.ListingRetrying(logger, root.Value, delay, attempt, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
-            await progress.ReportAsync(new CrawlProgress(scope.SyncJobId, root, current.ItemsIndexed, false, RetryIn: delay), cancellationToken);
-            await Task.Delay(delay, timeProvider, cancellationToken);
-        }
+        return await FetchPageAsync(account, scope, current, attempt + 1, cancellationToken);
     }
 
-    private static TimeSpan? RetryDelay(ProviderError error, int attempt) => error switch
+    private static Option<TimeSpan> RetryDelay(ProviderError error, int attempt) => error switch
     {
-        RateLimited limited => limited.RetryAfter,
-        Transient => ApplicationConstants.RetryBaseDelay * Math.Pow(2, attempt - 1),
-        AuthenticationFailed => null,
-        Permanent => null,
-        InvalidDeltaToken => null
+        RateLimited limited => Option.Some(limited.RetryAfter),
+        Transient => Option.Some(ApplicationConstants.RetryBaseDelay * Math.Pow(2, attempt - 1)),
+        AuthenticationFailed => Option.None<TimeSpan>(),
+        Permanent => Option.None<TimeSpan>(),
+        InvalidDeltaToken => Option.None<TimeSpan>()
     };
+
+    private static string Reason(object? error) => $"{error}";
 
     private bool Failed(SyncScope scope, string reason, ErrorCode errorCode)
     {

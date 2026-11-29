@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using AStarDev.FunctionalParadigm;
 
@@ -8,8 +9,8 @@ namespace AStarDev.CloudSync.Classification;
 /// <param name="resourcePrefix">The manifest resource name prefix of the list files.</param>
 internal sealed class EmbeddedWordLists(Assembly assembly, string resourcePrefix) : IKnownWordList, IFirstNameList
 {
-    private readonly Lazy<HashSet<string>> knownWords = new(() => Load(assembly, resourcePrefix + "common-words.txt"), LazyThreadSafetyMode.ExecutionAndPublication);
-    private readonly Lazy<HashSet<string>> firstNames = new(() => Load(assembly, resourcePrefix + "first-names.txt"), LazyThreadSafetyMode.ExecutionAndPublication);
+    private readonly Lazy<Option<ImmutableHashSet<string>>> knownWords = new(() => Load(assembly, resourcePrefix + "common-words.txt"), LazyThreadSafetyMode.ExecutionAndPublication);
+    private readonly Lazy<Option<ImmutableHashSet<string>>> firstNames = new(() => Load(assembly, resourcePrefix + "first-names.txt"), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <inheritdoc />
     bool IKnownWordList.Contains(string word) => Lookup(knownWords, word);
@@ -17,16 +18,18 @@ internal sealed class EmbeddedWordLists(Assembly assembly, string resourcePrefix
     /// <inheritdoc />
     bool IFirstNameList.Contains(string word) => Lookup(firstNames, word);
 
-    private static bool Lookup(Lazy<HashSet<string>> list, string word)
+    private static bool Lookup(Lazy<Option<ImmutableHashSet<string>>> list, string word)
     {
         var tokens = ClassificationTokeniser.Tokenise(word);
 
-        return tokens.Count == 1 && Try.Run(() => list.Value).Match(entries => entries.Contains(tokens[0]), _ => false);
+        return tokens.Count == 1 && list.Value.Match(entries => entries.Contains(tokens[0]), () => false);
     }
 
-    private static HashSet<string> Load(Assembly source, string resourceName)
+    private static Option<ImmutableHashSet<string>> Load(Assembly source, string resourceName)
+        => Option.FromNullable(source.GetManifestResourceStream(resourceName)).Bind(stream => Try.Run(() => Read(stream)).Match(Option.Some, _ => Option.None<ImmutableHashSet<string>>()));
+
+    private static ImmutableHashSet<string> Read(Stream stream)
     {
-        using var stream = source.GetManifestResourceStream(resourceName) ?? throw new InvalidOperationException("List file missing.");
         using var reader = new StreamReader(stream);
 
         return [.. reader.ReadToEnd().Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#').SelectMany(line => ClassificationTokeniser.Tokenise(line))];

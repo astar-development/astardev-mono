@@ -10,22 +10,16 @@ internal sealed class ClassificationTermEditor(ITermStore terms) : IClassificati
 {
     /// <inheritdoc />
     public async Task<Result<Term, ClassificationError>> UpdateAsync(TermId id, string text, CategoryId categoryId, bool ignored, CancellationToken cancellationToken)
-    {
-        if (ClassificationText.NormaliseTerm(text) is not Some<string> normalised) return new Fail<ClassificationError>(new InvalidTermText(text));
+        => await ClassificationText.NormaliseTerm(text).Match(
+            normalised => terms.ListAsync(cancellationToken).MapErrorAsync(_ => Unreadable())
+                .BindAsync(all => Edited(all, id, normalised, categoryId, ignored))
+                .BindAsync(edited => terms.UpdateAsync(edited, cancellationToken).MapAsync(_ => edited)),
+            () => Task.FromResult<Result<Term, ClassificationError>>(new Fail<ClassificationError>(new InvalidTermText(text)))).ConfigureAwait(false);
 
-        var stored = await terms.ListAsync(cancellationToken).ConfigureAwait(false);
-        if (stored.Value is not Ok<IReadOnlyList<Term>> all) return new Fail<ClassificationError>(new StorageFailed("The terms could not be read"));
+    private static Result<Term, ClassificationError> Edited(IReadOnlyList<Term> all, TermId id, string normalised, CategoryId categoryId, bool ignored)
+        => Option.FromNullable(all.FirstOrDefault(term => term.Id == id)).Match(
+            Result<Term, ClassificationError> (existing) => new Ok<Term>(existing with { Text = normalised, CategoryId = categoryId, Status = ignored ? TermStatus.Ignored : TermStatus.Active, Source = existing.Text == normalised && existing.CategoryId == categoryId ? existing.Source : TermSource.User }),
+            () => new Fail<ClassificationError>(new TermNotFound(id)));
 
-        var existing = all.Value.FirstOrDefault(term => term.Id == id);
-        if (existing is null) return new Fail<ClassificationError>(new TermNotFound(id));
-
-        var edited = existing with { Text = normalised.Value, CategoryId = categoryId, Status = ignored ? TermStatus.Ignored : TermStatus.Active, Source = existing.Text == normalised.Value && existing.CategoryId == categoryId ? existing.Source : TermSource.User };
-        var written = await terms.UpdateAsync(edited, cancellationToken).ConfigureAwait(false);
-
-        return written.Value switch
-        {
-            Fail<ClassificationError> failure => failure,
-            _ => new Ok<Term>(edited)
-        };
-    }
+    private static ClassificationError Unreadable() => new StorageFailed("The terms could not be read");
 }

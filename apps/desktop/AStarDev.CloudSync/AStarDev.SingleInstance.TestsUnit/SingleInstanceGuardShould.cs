@@ -25,13 +25,13 @@ public sealed class SingleInstanceGuardShould : IDisposable
     {
         var claim = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        await using var primary = claim.ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = claim.Value.ShouldBeOfType<Primary>().Instance;
     }
 
     [Fact]
     public async Task hand_off_a_second_launch_and_ask_the_running_instance_to_show_itself()
     {
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
         int activations = 0;
         primary.ActivationRequested += (_, _) => Interlocked.Increment(ref activations);
 
@@ -44,12 +44,12 @@ public sealed class SingleInstanceGuardShould : IDisposable
     [Fact]
     public async Task return_primary_for_the_next_launch_after_the_running_instance_is_disposed()
     {
-        var first = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        var first = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
         await first.DisposeAsync();
 
         var next = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        await using var primary = next.ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = next.Value.ShouldBeOfType<Primary>().Instance;
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     {
         data.Folder.Create();
         await data.Folder.FileSystem.File.WriteAllTextAsync(data.SocketPath, "stale", CancellationToken);
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
@@ -94,21 +94,21 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task return_primary_for_two_users_with_different_data_folders()
     {
         using var otherUser = new TemporaryDataFolder();
-        await using var first = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var first = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
 
         var second = await Guard.ClaimAsync(otherUser.Options(), CancellationToken);
 
-        await using var secondPrimary = second.ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var secondPrimary = second.Value.ShouldBeOfType<Primary>().Instance;
     }
 
     [Fact]
     public async Task return_primary_for_exactly_one_of_many_racing_launches()
     {
         var claims = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(() => Guard.ClaimAsync(data.Options(TimeSpan.FromSeconds(2)), CancellationToken), CancellationToken)));
-        var primaries = claims.OfType<InstanceClaim.Primary>().ToList();
+        var primaries = claims.Select(claim => claim.Value).OfType<Primary>().ToList();
 
         primaries.Count.ShouldBe(1);
-        claims.Where(claim => claim is not InstanceClaim.Primary).ShouldAllBe(claim => claim is InstanceClaim.HandedOff || claim is InstanceClaim.NotAnswered);
+        claims.Select(claim => claim.Value).Where(value => value is not Primary).ShouldAllBe(value => value is HandedOff || value is NotAnswered);
         await primaries[0].Instance.DisposeAsync();
     }
 
@@ -153,7 +153,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task restrict_the_socket_of_the_running_instance_to_its_owner()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix permissions only.");
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
 
         File.GetUnixFileMode(data.SocketPath).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
@@ -163,7 +163,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task create_a_new_data_folder_for_its_owner_only()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix permissions only.");
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
 
         File.GetUnixFileMode(data.Folder.FullName).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
@@ -196,14 +196,14 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var claim = await Guard.ClaimAsync(options, CancellationToken);
 
-        await using var primary = claim.ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = claim.Value.ShouldBeOfType<Primary>().Instance;
         logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning);
     }
 
     [Fact]
     public async Task not_activate_the_running_instance_for_a_request_other_than_show_and_keep_answering()
     {
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
         int activations = 0;
         primary.ActivationRequested += (_, _) => Interlocked.Increment(ref activations);
         using (var stranger = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
@@ -220,7 +220,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     [Fact]
     public async Task hand_off_a_second_launch_even_when_an_activation_handler_throws()
     {
-        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
         primary.ActivationRequested += (_, _) => throw new InvalidOperationException("The window is gone.");
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
@@ -254,7 +254,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task keep_a_data_folder_path_that_holds_personal_data_out_of_the_logs()
     {
         using var personal = new TemporaryDataFolder("jane.doe@example.com");
-        await using var primary = (await Guard.ClaimAsync(personal.Options(), CancellationToken)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await Guard.ClaimAsync(personal.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
         _ = await Guard.ClaimAsync(personal.Options(), CancellationToken);
 
         logger.Entries.ShouldNotBeEmpty();

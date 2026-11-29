@@ -11,28 +11,16 @@ internal sealed partial class UnixLocalIdentityReader : ILocalIdentityReader
 
     /// <inheritdoc/>
     /// <remarks>The identity text is <c>device:inode</c> in decimal, so equal text means the same device and inode.</remarks>
-    public LocalIdentity? Read(string fullPath)
-    {
-        if (!IsSupported()) return null;
-
-        return Try.Run(() => ReadStat(fullPath)) switch
-        {
-            Success<LocalIdentity?> success => success.Value,
-            Failure<LocalIdentity?> => null
-        };
-    }
+    public Option<LocalIdentity> Read(string fullPath)
+        => IsSupported() ? Try.Run(() => ReadStat(fullPath)).Match(identity => identity, _ => Option.None<LocalIdentity>()) : Option.None<LocalIdentity>();
 
     private static bool IsSupported() => OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.Arm64;
 
-    private static LocalIdentity? ReadStat(string fullPath)
+    private static Option<LocalIdentity> ReadStat(string fullPath)
     {
         var buffer = new byte[StatBufferSize];
-        if (Stat(fullPath, buffer) != 0) return null;
 
-        var device = BitConverter.ToUInt64(buffer, 0);
-        var inode = BitConverter.ToUInt64(buffer, sizeof(ulong));
-
-        return new LocalIdentity($"{device}:{inode}");
+        return Stat(fullPath, buffer) == 0 ? Option.Some(new LocalIdentity($"{BitConverter.ToUInt64(buffer, 0)}:{BitConverter.ToUInt64(buffer, sizeof(ulong))}")) : Option.None<LocalIdentity>();
     }
 
     [LibraryImport("libc", EntryPoint = "stat", StringMarshalling = StringMarshalling.Utf8)]

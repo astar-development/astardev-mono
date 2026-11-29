@@ -48,4 +48,16 @@ public static class OptionExtensions
         /// <param name="fallback">Used only for a <see cref="None{T}" />. Evaluated eagerly; it is not a lazy default.</param>
         public T GetValueOrDefault(T fallback) => option.Match(value => value, () => fallback);
     }
+
+    extension<T>(Option<T> option) where T : class
+    {
+        /// <summary>Converts back to a nullable reference, for the one place an absent value has to leave the application as <c>null</c>: a public API, a wire field or a record that cannot reference this library.</summary>
+        /// <returns>The value for a <see cref="Some{T}" />, <c>null</c> for a <see cref="None{T}" />.</returns>
+        /// <example>
+        /// <code>
+        /// var snapshot = new LocalSnapshot(path, size, modifiedUtc, identity.ToNullable(), fingerprint);
+        /// </code>
+        /// </example>
+        public T? ToNullable() => option.Value is Some<T> some ? some.Value : null;
+    }
 }

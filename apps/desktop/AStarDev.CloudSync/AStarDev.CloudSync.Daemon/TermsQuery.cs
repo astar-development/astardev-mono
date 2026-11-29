@@ -12,23 +12,15 @@ internal sealed class TermsQuery(ICategoryStore categories, ITermStore terms, IF
 
     /// <summary>Reads the categories, the terms and how many files each term has, and returns the requested page.</summary>
     /// <returns>Every category and the requested page of the terms that match the filter, with how many match in all; a negative <see cref="GetClassificationTerms.Skip"/> counts as zero and a <see cref="GetClassificationTerms.Take"/> outside 1 to 500 is brought into that range. Or <see cref="HandlerFailed"/> carrying the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
-    public async Task<Result<ClassificationTermsView, IpcError>> HandleAsync(GetClassificationTerms query, CancellationToken cancellationToken)
-    {
-        var storedCategories = await categories.ListAsync(cancellationToken);
-        var storedTerms = await terms.ListAsync(cancellationToken);
-        var counts = await links.GetFileCountsAsync(cancellationToken);
+    public Task<Result<ClassificationTermsView, IpcError>> HandleAsync(GetClassificationTerms query, CancellationToken cancellationToken)
+        => Read(categories.ListAsync(cancellationToken))
+            .BindAsync(categoryList => Read(terms.ListAsync(cancellationToken))
+                .BindAsync(termList => Read(links.GetFileCountsAsync(cancellationToken))
+                    .MapAsync(countList => View(query, categoryList, termList, countList))));
 
-        return (storedCategories, storedTerms, counts) switch
-        {
-            (Ok<IReadOnlyList<Category>> categoryList, Ok<IReadOnlyList<Term>> termList, Ok<IReadOnlyDictionary<TermId, int>> countList) => new Ok<ClassificationTermsView>(View(query, categoryList.Value, termList.Value, countList.Value)),
-            (Fail<ClassificationError> fail, _, _) => Failed(fail.Error),
-            (_, Fail<ClassificationError> fail, _) => Failed(fail.Error),
-            (_, _, Fail<ClassificationError> fail) => Failed(fail.Error),
-            _ => Failed(new StorageFailed("The vocabulary could not be read"))
-        };
-    }
+    private static Task<Result<T, IpcError>> Read<T>(Task<Result<T, ClassificationError>> read) => read.MapErrorAsync(Failed);
 
-    private static Fail<IpcError> Failed(ClassificationError error) => new(new HandlerFailed(ClassificationErrorMessages.Describe(error, "read", "classification terms")));
+    private static IpcError Failed(ClassificationError error) => new HandlerFailed(ClassificationErrorMessages.Describe(error, "read", "classification terms"));
 
     private static ClassificationTermsView View(GetClassificationTerms query, IReadOnlyList<Category> categories, IReadOnlyList<Term> terms, IReadOnlyDictionary<TermId, int> counts)
     {

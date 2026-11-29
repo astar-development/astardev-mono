@@ -108,7 +108,7 @@ public sealed class ConflictResolver
 
     private Task<Result<Unit, ResolutionError>> ResolveLoadedAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)
         => CopyIfNeededAsync(conflict, choice, context, cancellationToken)
-            .BindAsync(copy => Read(planner.QueueAsync(conflict.SyncJobId, context.State, ResolutionPlanner.Plan(conflict.Type, context.State, choice), [], OperationPriority.UserInitiated, cancellationToken))
+            .BindAsync(copy => Read(planner.QueueAsync(conflict.SyncJobId, context.State, ResolutionPlanner.Plan(conflict.Type, context.State, choice), [], Option.Some(OperationPriority.UserInitiated), cancellationToken))
                 .BindAsync(_ => Read(conflictStore.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken)))
                 .BindAsync(_ => FinishAsync(conflict, choice, copy, cancellationToken)));
 

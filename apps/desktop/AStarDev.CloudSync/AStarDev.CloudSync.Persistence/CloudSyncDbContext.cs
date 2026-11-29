@@ -1,5 +1,7 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AStarDev.CloudSync.Persistence;
 
@@ -214,7 +216,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         {
             foreach (var property in entityType.ClrType.GetProperties())
             {
-                if (StronglyTypedIdConverters.TryGet(property.PropertyType, out var converter)) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter);
+                if (StronglyTypedIdConverters.Find(property.PropertyType).Value is Some<ValueConverter> converter) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter.Value);
             }
         }
     }

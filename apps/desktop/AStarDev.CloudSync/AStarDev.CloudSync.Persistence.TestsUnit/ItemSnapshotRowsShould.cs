@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,11 +20,11 @@ public sealed class ItemSnapshotRowsShould
         var item = new ItemEntity { Id = new ItemId(Guid.NewGuid()) };
         var snapshots = new Dictionary<ItemId, ItemSnapshotEntity>();
 
-        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, 3, Stamp, null, null, Stamp);
+        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, Observed(3));
         var seen = item.IsOnDisk;
-        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, ILocalObservationStore.DeletedSize, Stamp, null, null, Stamp);
+        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, Observed(ILocalObservationStore.DeletedSize));
         var deleted = item.IsOnDisk;
-        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, 3, Stamp, null, null, Stamp);
+        ItemSnapshotRows.Observe(context, snapshots, item, SnapshotSource.Local, Observed(3));
 
         seen.ShouldBeTrue();
         deleted.ShouldBeFalse();
@@ -37,8 +38,10 @@ public sealed class ItemSnapshotRowsShould
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         var item = new ItemEntity { Id = new ItemId(Guid.NewGuid()), IsOnDisk = true };
 
-        ItemSnapshotRows.Observe(context, [], item, SnapshotSource.Remote, ILocalObservationStore.DeletedSize, Stamp, null, null, Stamp);
+        ItemSnapshotRows.Observe(context, [], item, SnapshotSource.Remote, Observed(ILocalObservationStore.DeletedSize));
 
         item.IsOnDisk.ShouldBeTrue();
     }
+
+    private static SnapshotObservation Observed(long size) => new(size, Stamp, Option.None<string>(), Option.None<string>(), Stamp);
 }

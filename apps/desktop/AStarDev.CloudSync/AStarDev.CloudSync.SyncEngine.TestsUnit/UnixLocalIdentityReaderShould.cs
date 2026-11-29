@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine.TestsUnit;
 
@@ -20,7 +21,7 @@ public sealed class UnixLocalIdentityReaderShould : IDisposable
         var moved = Path.Combine(root, "b.txt");
         File.Move(original, moved);
 
-        before.ShouldNotBeNull();
+        before.Value.ShouldBeOfType<Some<LocalIdentity>>();
         reader.Read(moved).ShouldBe(before);
     }
 
@@ -39,5 +40,5 @@ public sealed class UnixLocalIdentityReaderShould : IDisposable
 
     [Fact]
     public void return_no_identity_for_a_missing_file()
-        => new UnixLocalIdentityReader().Read(Path.Combine(root, "missing.txt")).ShouldBeNull();
+        => new UnixLocalIdentityReader().Read(Path.Combine(root, "missing.txt")).Value.ShouldBeOfType<None<LocalIdentity>>();
 }

@@ -71,7 +71,7 @@ public partial class App : Application
 
     private Unit StartRunningInstance(IHost host, IClassicDesktopStyleApplicationLifetime desktop, InstanceClaim claim, CancellationToken cancellationToken)
     {
-        if (claim is not InstanceClaim.Primary primary)
+        if (claim is not Primary primary)
             return default;
 
         host.Services.GetRequiredService<InstanceHold>().Keep(primary.Instance);

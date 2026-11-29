@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.CloudSync.Persistence;
@@ -12,9 +13,10 @@ internal static class ItemSnapshotRows
         => context.ItemSnapshots.Where(row => row.SnapshotSource == source && EF.Parameter(itemIds).Contains(row.ItemId)).ToDictionaryAsync(row => row.ItemId, cancellationToken);
 
     /// <summary>Records an observation of <paramref name="item"/>: adds its row when none exists, otherwise overwrites the row only when size, modified time, hash or identity differ, so <see cref="ItemSnapshotEntity.ObservedUtc"/> is when the item was last seen to change. A <c>Local</c> observation also sets <see cref="ItemEntity.IsOnDisk"/>, which is written nowhere else, so the flag always matches the <c>Local</c> snapshot.</summary>
-    public static void Observe(CloudSyncDbContext context, Dictionary<ItemId, ItemSnapshotEntity> snapshots, ItemEntity item, SnapshotSource source, long size, DateTimeOffset modifiedUtc, string? hash, string? identity, DateTimeOffset observedUtc)
+    /// <remarks>The rows are EF-tracked entities, so they are updated in place for the change tracker to write.</remarks>
+    public static void Observe(CloudSyncDbContext context, Dictionary<ItemId, ItemSnapshotEntity> snapshots, ItemEntity item, SnapshotSource source, SnapshotObservation observation)
     {
-        if (source == SnapshotSource.Local) item.IsOnDisk = size != ILocalObservationStore.DeletedSize;
+        if (source == SnapshotSource.Local) item.IsOnDisk = observation.Size != ILocalObservationStore.DeletedSize;
 
         if (!snapshots.TryGetValue(item.Id, out var row))
         {
@@ -22,15 +24,15 @@ internal static class ItemSnapshotRows
             snapshots[item.Id] = row;
             context.ItemSnapshots.Add(row);
         }
-        else if (IsUnchanged(row, size, modifiedUtc, hash, identity)) return;
+        else if (IsUnchanged(row, observation)) return;
 
-        row.Size = size;
-        row.ModifiedUtc = modifiedUtc;
-        row.Hash = hash;
-        row.LocalIdentity = identity;
-        row.ObservedUtc = observedUtc;
+        row.Size = observation.Size;
+        row.ModifiedUtc = observation.ModifiedUtc;
+        row.Hash = observation.Hash.ToNullable();
+        row.LocalIdentity = observation.Identity.ToNullable();
+        row.ObservedUtc = observation.ObservedUtc;
     }
 
-    private static bool IsUnchanged(ItemSnapshotEntity row, long size, DateTimeOffset modifiedUtc, string? hash, string? identity)
-        => row.Size == size && row.ModifiedUtc == modifiedUtc && row.Hash == hash && row.LocalIdentity == identity;
+    private static bool IsUnchanged(ItemSnapshotEntity row, SnapshotObservation observation)
+        => row.Size == observation.Size && row.ModifiedUtc == observation.ModifiedUtc && row.Hash == observation.Hash.ToNullable() && row.LocalIdentity == observation.Identity.ToNullable();
 }

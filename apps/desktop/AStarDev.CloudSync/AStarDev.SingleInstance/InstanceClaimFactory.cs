@@ -4,14 +4,14 @@ namespace AStarDev.SingleInstance;
 internal static class InstanceClaimFactory
 {
     /// <summary>Creates the primary case.</summary>
-    public static InstanceClaim CreatePrimary(PrimaryInstance instance) => new InstanceClaim.Primary(instance);
+    public static InstanceClaim CreatePrimary(PrimaryInstance instance) => new Primary(instance);
 
     /// <summary>Creates the handed-off case.</summary>
-    public static InstanceClaim CreateHandedOff() => new InstanceClaim.HandedOff();
+    public static InstanceClaim CreateHandedOff() => new HandedOff();
 
     /// <summary>Creates the not-answered case.</summary>
-    public static InstanceClaim CreateNotAnswered() => new InstanceClaim.NotAnswered();
+    public static InstanceClaim CreateNotAnswered() => new NotAnswered();
 
     /// <summary>Creates the lock-unavailable case.</summary>
-    public static InstanceClaim CreateLockUnavailable() => new InstanceClaim.LockUnavailable();
+    public static InstanceClaim CreateLockUnavailable() => new LockUnavailable();
 }

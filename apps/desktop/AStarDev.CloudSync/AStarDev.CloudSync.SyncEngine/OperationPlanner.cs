@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
@@ -27,13 +28,12 @@ internal static class OperationPlanner
     public static ItemPlan Plan(CanonicalItemState state, Resolved decision)
     {
         var steps = decision.Steps.SelectMany(step => Expand(state, step)).ToList();
-        var operations = steps.Select(ToOperation).OfType<PlannedOperation>().ToList();
+        var operations = steps.Where(Operations.ContainsKey).Select(step => Operations[step]).ToList();
         if (operations.Count == 0) return ItemPlan.Nothing;
 
-        var isDelete = steps.Any(step => step is SyncDecisionType.DeleteLocal or SyncDecisionType.DeleteRemote);
-        var target = isDelete ? null : BaselineAfter(state, steps);
-
-        return !isDelete && target is null ? ItemPlan.Nothing : new ItemPlan(operations, target);
+        return steps.Any(step => step is SyncDecisionType.DeleteLocal or SyncDecisionType.DeleteRemote)
+            ? new ItemPlan(operations, Option.None<KnownSnapshot>())
+            : BaselineAfter(state, steps).Match(target => new ItemPlan(operations, Option.Some(target)), () => ItemPlan.Nothing);
     }
 
     private static IEnumerable<SyncDecisionType> Expand(CanonicalItemState state, SyncDecisionType step)
@@ -45,9 +45,7 @@ internal static class OperationPlanner
             : [SyncDecisionType.RenameLocal, SyncDecisionType.UpdateRemote];
     }
 
-    private static PlannedOperation? ToOperation(SyncDecisionType step) => Operations.GetValueOrDefault(step);
-
-    private static KnownSnapshot? BaselineAfter(CanonicalItemState state, IReadOnlyList<SyncDecisionType> steps)
+    private static Option<KnownSnapshot> BaselineAfter(CanonicalItemState state, IReadOnlyList<SyncDecisionType> steps)
     {
         var fromRemote = steps.Any(step => step is SyncDecisionType.CreateLocal or SyncDecisionType.UpdateLocal);
         var fromLocal = steps.Any(step => step is SyncDecisionType.CreateRemote or SyncDecisionType.UpdateRemote);
@@ -55,11 +53,15 @@ internal static class OperationPlanner
             : steps.Contains(SyncDecisionType.RenameLocal) ? state.Remote?.Path
             : fromRemote ? state.Remote?.Path
             : state.Local?.Path ?? state.Known?.Path;
-        if (path is not { } target) return null;
 
-        if (fromRemote && state.Remote is { } remote) return new KnownSnapshot(target, remote.Size, remote.ModifiedUtc, remote.ETag.Value.Length > 0 ? remote.ETag : null, remote.Fingerprint);
-        if (fromLocal && state.Local is { } local) return new KnownSnapshot(target, local.Size, local.ModifiedUtc, null, local.Fingerprint);
+        return Option.FromNullable(path).Bind(target => SnapshotAt(state, target, fromRemote, fromLocal));
+    }
 
-        return state.Known is { } known ? known with { Path = target } : null;
+    private static Option<KnownSnapshot> SnapshotAt(CanonicalItemState state, RelativePath target, bool fromRemote, bool fromLocal)
+    {
+        if (fromRemote && state.Remote is { } remote) return Option.Some(new KnownSnapshot(target, remote.Size, remote.ModifiedUtc, remote.ETag.Value.Length > 0 ? remote.ETag : null, remote.Fingerprint));
+        if (fromLocal && state.Local is { } local) return Option.Some(new KnownSnapshot(target, local.Size, local.ModifiedUtc, null, local.Fingerprint));
+
+        return Option.FromNullable(state.Known).Map(known => known with { Path = target });
     }
 }

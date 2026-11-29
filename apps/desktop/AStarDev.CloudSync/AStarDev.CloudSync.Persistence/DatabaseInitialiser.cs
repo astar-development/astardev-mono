@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Runtime.CompilerServices;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -17,48 +19,69 @@ internal sealed class DatabaseInitialiser(IOptions<DatabaseOptions> options, IDb
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var folder = Try.Run(() => Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(options.Value.Path))!));
-        if (folder.Value is Failure<DirectoryInfo> folderFailure) return new Fail<DatabaseError>(new DatabaseUnavailable(folderFailure.Exception.Message));
+        return await FolderOf(options.Value.Path)
+            .Bind(folder => Try.Run(() => Directory.CreateDirectory(folder)).ToResult(Unavailable))
+            .BindAsync(_ => CheckAsync(cancellationToken))
+            .ConfigureAwait(false);
+    }
 
+    private static Result<string, DatabaseError> FolderOf(string path)
+        => Option.FromNullable(Path.GetDirectoryName(Path.GetFullPath(path))).Match(
+            Result<string, DatabaseError> (folder) => new Ok<string>(folder),
+            () => new Fail<DatabaseError>(new DatabaseUnavailable($"'{path}' has no folder to hold the database.")));
+
+    private async Task<Result<Unit, DatabaseError>> CheckAsync(CancellationToken cancellationToken)
+    {
         var integrity = await Try.RunAsync(CheckIntegrityAsync, cancellationToken).ConfigureAwait(false);
 
-        switch (integrity.Value)
-        {
-            case Failure<string?> failure when IsCorruption(failure.Exception):
-                return EnterRecovery(failure.Exception.Message);
-            case Failure<string?> failure:
-                return new Fail<DatabaseError>(new DatabaseUnavailable(failure.Exception.Message));
-            case Success<string?> { Value: { } problem }:
-                return EnterRecovery(problem);
-        }
-
-        var migration = await Try.RunAsync(MigrateAsync, cancellationToken).ConfigureAwait(false);
-        if (migration.Value is Failure<Unit> migrationFailure) return new Fail<DatabaseError>(new MigrationFailed(migrationFailure.Exception.Message));
-
-        state.MarkNormal();
-        PersistenceLog.DatabaseReady(logger, Path.GetFileName(options.Value.Path));
-
-        return new Ok<Unit>(default);
+        return await integrity.Match(
+            findings => findings.Match(problem => Task.FromResult(EnterRecovery(problem)), () => MigrateAsync(cancellationToken)),
+            exception => Task.FromResult(Unreadable(exception))).ConfigureAwait(false);
     }
+
+    private Result<Unit, DatabaseError> Unreadable(Exception exception)
+        => IsCorruption(exception) ? EnterRecovery(exception.Message) : new Fail<DatabaseError>(Unavailable(exception));
+
+    private static DatabaseError Unavailable(Exception exception) => new DatabaseUnavailable(exception.Message);
+
+    private static DatabaseError NotMigrated(Exception exception) => new MigrationFailed(exception.Message);
 
     private static bool IsCorruption(Exception exception)
         => exception is SqliteException { SqliteErrorCode: SqliteCorrupt or SqliteNotADatabase };
 
-    private async Task<string?> CheckIntegrityAsync(CancellationToken cancellationToken)
+    private async Task<Option<string>> CheckIntegrityAsync(CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var connection = context.Database.GetDbConnection();
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA integrity_check";
-        var findings = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) findings.Add(reader.GetString(0));
+        var findings = await RowsOf(reader, cancellationToken).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        return findings is ["ok"] ? null : string.Join("; ", findings);
+        return findings is ["ok"] ? Option.None<string>() : Option.Some(string.Join("; ", findings));
     }
 
-    private async Task<Unit> MigrateAsync(CancellationToken cancellationToken)
+    private static async IAsyncEnumerable<string> RowsOf(DbDataReader reader, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            yield return reader.GetString(0);
+    }
+
+    private async Task<Result<Unit, DatabaseError>> MigrateAsync(CancellationToken cancellationToken)
+    {
+        var migration = await Try.RunAsync(ApplyMigrationsAsync, cancellationToken).ConfigureAwait(false);
+
+        return migration.ToResult(NotMigrated).Tap(_ => Ready());
+    }
+
+    private void Ready()
+    {
+        state.MarkNormal();
+        PersistenceLog.DatabaseReady(logger, Path.GetFileName(options.Value.Path));
+    }
+
+    private async Task<Unit> ApplyMigrationsAsync(CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);

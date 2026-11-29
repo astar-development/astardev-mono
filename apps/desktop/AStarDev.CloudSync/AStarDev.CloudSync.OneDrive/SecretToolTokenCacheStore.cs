@@ -22,7 +22,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
         var text = new StringBuilder();
         for (var index = 0; ; index++)
         {
-            var run = await RunAsync(["lookup", .. ChunkAttributes(index)], null, cancellationToken).ConfigureAwait(false);
+            var run = await RunAsync(["lookup", .. ChunkAttributes(index)], string.Empty, cancellationToken).ConfigureAwait(false);
 
             switch (run.ToResult(AuthenticationErrors.From))
             {
@@ -60,7 +60,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     /// <remarks>Exit code 1 with nothing on stderr means there was no entry, which counts as cleared.</remarks>
     public async Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
     {
-        var run = await RunAsync(["clear", .. Attributes], null, cancellationToken).ConfigureAwait(false);
+        var run = await RunAsync(["clear", .. Attributes], string.Empty, cancellationToken).ConfigureAwait(false);
 
         return run.ToResult(AuthenticationErrors.From) switch
         {
@@ -75,36 +75,41 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     private static LoadedTokenCache Decode(string text)
         => Try.Run(() => Convert.FromBase64String(text.Trim())).Match(LoadedTokenCache (cache) => new StoredTokenCache(cache), exception => new CorruptTokenCache(exception.Message));
 
-    /// <summary>Returns the started process, or throws <see cref="InvalidOperationException"/> carrying a help link when the operating system started nothing.</summary>
+    /// <summary>The started process, or a failure carrying an <see cref="InvalidOperationException"/> with a help link when the operating system started nothing.</summary>
     /// <param name="started">The result of <see cref="Process.Start(ProcessStartInfo)"/>, which is <c>null</c> when no process was started.</param>
-    /// <param name="executable">The tool name used in the exception message.</param>
-    internal static Process Started(Process? started, string executable)
-        => started ?? throw new InvalidOperationException($"{executable} did not start.").WithHelpLink(OneDriveErrorCodes.SecretToolDidNotStart);
+    /// <param name="executable">The tool name used in the failure message.</param>
+    internal static Exceptional<Process> Started(Process? started, string executable)
+        => Option.FromNullable(started).Match(process => Exceptional.Success(process), () => Exceptional.Failure<Process>(new InvalidOperationException($"{executable} did not start.").WithHelpLink(OneDriveErrorCodes.SecretToolDidNotStart)));
 
-    private Task<Exceptional<ToolRun>> RunAsync(string[] arguments, string? stdin, CancellationToken cancellationToken)
-        => Try.RunAsync(async token =>
-        {
-            var info = new ProcessStartInfo(executable)
-            {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            foreach (var argument in arguments)
-            {
-                info.ArgumentList.Add(argument);
-            }
+    private Task<Exceptional<ToolRun>> RunAsync(string[] arguments, string stdin, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
-            using var process = Started(Process.Start(info), executable);
-            using var killOnCancel = token.Register(() => process.Kill());
-            await process.StandardInput.WriteAsync(stdin ?? string.Empty).ConfigureAwait(false);
-            process.StandardInput.Close();
-            var stdout = process.StandardOutput.ReadToEndAsync(token);
-            var stderr = process.StandardError.ReadToEndAsync(token);
-            await process.WaitForExitAsync(token).ConfigureAwait(false);
+        return Try.Run(() => Process.Start(StartInfo(arguments)))
+            .Bind(started => Started(started, executable))
+            .BindAsync(process => Try.RunAsync(token => ExchangeAsync(process, stdin, token), cancellationToken));
+    }
 
-            return new ToolRun(process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
-        }, cancellationToken);
+    private ProcessStartInfo StartInfo(string[] arguments)
+    {
+        var info = new ProcessStartInfo(executable) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+
+        return info;
+    }
+
+    private static async Task<ToolRun> ExchangeAsync(Process started, string stdin, CancellationToken cancellationToken)
+    {
+        using var process = started;
+        using var killOnCancel = cancellationToken.Register(() => process.Kill());
+        await process.StandardInput.WriteAsync(stdin).ConfigureAwait(false);
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+
+        return new ToolRun(process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
+    }
 
     private sealed record ToolRun(int ExitCode, string StdOut, string StdErr);
 }

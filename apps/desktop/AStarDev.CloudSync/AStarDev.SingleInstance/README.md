@@ -12,13 +12,13 @@ var claim = await guard.ClaimAsync(options, cancellationToken);
 
 switch (claim)
 {
-    case InstanceClaim.Primary primary:
+    case Primary primary:
         primary.Instance.ActivationRequested += (_, _) => BringWindowForward();
         break;
-    case InstanceClaim.HandedOff or InstanceClaim.NotAnswered:
+    case HandedOff or NotAnswered:
         Shutdown(0);
         break;
-    case InstanceClaim.LockUnavailable:
+    case LockUnavailable:
         Shutdown(1);
         break;
 }

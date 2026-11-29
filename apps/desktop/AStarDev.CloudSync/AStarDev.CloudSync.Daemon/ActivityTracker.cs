@@ -109,12 +109,12 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
         public ActivityView ToView(SyncJobId id)
         {
             var done = scopes.Values.Sum(scope => scope.Items);
-            long? total = scopes.Values.All(scope => scope.Total is not null) ? scopes.Values.Sum(scope => scope.Total!.Value) : null;
+            var total = scopes.Values.All(scope => scope.Total is not null) ? Option.Some(scopes.Values.Sum(scope => scope.Total.GetValueOrDefault())) : Option.None<long>();
             var state = retryIn is not null ? ActivityState.Waiting : scopes.Values.Any(scope => scope.Working) ? ActivityState.Working : scopes.Values.All(scope => scope.Completed) ? ActivityState.Healthy : ActivityState.InitialIndexing;
 
-            var rate = state is ActivityState.InitialIndexing or ActivityState.Working ? ItemsPerSecond() : null;
+            var rate = state is ActivityState.InitialIndexing or ActivityState.Working ? ItemsPerSecond() : Option.None<double>();
 
-            return new ActivityView(id.Value, Name, state, done, total, Percent(done, total), EtaSeconds(done, total, rate), started, updated ?? started, retryIn is { } wait ? (int)Math.Ceiling(wait.TotalSeconds) : null, AnyFailed, rate, SignInRequired && AnyFailed);
+            return new ActivityView(id.Value, Name, state, done, total.ToNullable(), Percent(done, total).ToNullable(), EtaSeconds(done, total, rate).ToNullable(), started, updated ?? started, retryIn is { } wait ? (int)Math.Ceiling(wait.TotalSeconds) : null, AnyFailed, rate.ToNullable(), SignInRequired && AnyFailed);
         }
 
         private void Sample(DateTimeOffset now)
@@ -123,20 +123,22 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
             while (samples.Count > 2 && now - samples.Peek().At > RateWindow) samples.Dequeue();
         }
 
-        private double? ItemsPerSecond()
+        private Option<double> ItemsPerSecond()
         {
-            if (samples.Count < 2) return null;
+            if (samples.Count < 2) return Option.None<double>();
 
             var first = samples.Peek();
             var last = samples.Last();
             var seconds = (last.At - first.At).TotalSeconds;
 
-            return seconds > 0 ? (last.Counted - first.Counted) / seconds : null;
+            return seconds > 0 ? Option.Some((last.Counted - first.Counted) / seconds) : Option.None<double>();
         }
 
-        private static double? Percent(long done, long? total) => total is > 0 ? Math.Min(100d, Math.Round(100d * done / total.Value, 1)) : null;
+        private static Option<double> Percent(long done, Option<long> total)
+            => total.Bind(all => all > 0 ? Option.Some(Math.Min(100d, Math.Round(100d * done / all, 1))) : Option.None<double>());
 
-        private static int? EtaSeconds(long done, long? total, double? rate) => total is { } all && rate is > 0 ? (int)Math.Ceiling(Math.Max(0, all - done) / rate.Value) : null;
+        private static Option<int> EtaSeconds(long done, Option<long> total, Option<double> rate)
+            => total.Bind(all => rate.Bind(speed => speed > 0 ? Option.Some((int)Math.Ceiling(Math.Max(0, all - done) / speed)) : Option.None<int>()));
     }
 
     private sealed class ScopeState(long baseline, DateTimeOffset firstSeen)

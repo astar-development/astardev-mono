@@ -13,10 +13,10 @@ namespace AStarDev.CloudSync.UI.ViewModels;
 /// <param name="picker">Asks the user for a local folder when Browse is pressed.</param>
 public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClient, IFolderPicker picker) : ViewModelBase
 {
-    private Guid? accountId;
+    private Option<Guid> accountId = Option.None<Guid>();
     private string localRoot = string.Empty;
     private SyncBootstrapMode bootstrapMode = SyncBootstrapMode.Merge;
-    private SyncJobView? job;
+    private Option<SyncJobView> job = Option.None<SyncJobView>();
     private string? statusMessage;
     private bool isLoading;
     private bool isBusy;
@@ -27,13 +27,13 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// </summary>
     public Guid? AccountId
     {
-        get => accountId;
+        get => accountId.ToNullable();
         set
         {
-            if (accountId == value) return;
+            if (accountId.ToNullable() == value) return;
 
-            accountId = value;
-            job = null;
+            accountId = Option.FromNullable(value);
+            job = Option.None<SyncJobView>();
             localRoot = string.Empty;
             bootstrapMode = SyncBootstrapMode.Merge;
             SelectedFolderIds.Clear();
@@ -61,7 +61,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     public IReadOnlyList<SyncBootstrapMode> BootstrapModes { get; } = [SyncBootstrapMode.Download, SyncBootstrapMode.Upload, SyncBootstrapMode.Merge];
 
     /// <summary>True once the daemon holds a sync job for <see cref="AccountId"/>. An account has one, so the form is then read-only.</summary>
-    public bool HasJob => job is not null;
+    public bool HasJob => job.Value is Some<SyncJobView>;
 
     /// <summary>The local folder the job syncs to, typed or picked. After a job exists it shows the job's folder.</summary>
     public string LocalRoot
@@ -81,10 +81,10 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     }
 
     /// <summary>One line describing the stored job, empty while there is none.</summary>
-    public string JobSummary => job is null ? string.Empty : string.Format(ApplicationConstants.JobSummaryFormat, job.LocalRootPath, job.BootstrapMode);
+    public string JobSummary => job.Match(stored => string.Format(ApplicationConstants.JobSummaryFormat, stored.LocalRootPath, stored.BootstrapMode), () => string.Empty);
 
     /// <summary>True when no job exists yet, a local folder is given, at least one folder is ticked and no request is running.</summary>
-    public bool CanCreateJob => job is null && !isBusy && !string.IsNullOrWhiteSpace(localRoot) && SelectedFolderIds.Count > 0;
+    public bool CanCreateJob => !HasJob && !isBusy && !string.IsNullOrWhiteSpace(localRoot) && SelectedFolderIds.Count > 0;
 
     /// <summary>Why the last request failed, worded for the user. <see langword="null"/> after a request that worked.</summary>
     public string? StatusMessage
@@ -125,7 +125,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         if (selected) SelectedFolderIds.Add(folderId);
         else SelectedFolderIds.Remove(folderId);
         OnPropertyChanged(nameof(CanCreateJob));
-        if (job is not null) ApplyCommand.Execute(new ScopeChange(folderId, selected));
+        if (HasJob) ApplyCommand.Execute(new ScopeChange(folderId, selected));
     }
 
     /// <summary>Asks the user for a local folder and puts it in <see cref="LocalRoot"/>. A dismissed dialog leaves <see cref="LocalRoot"/> as it was. Also exposed to the view as <c>BrowseCommand</c>.</summary>
@@ -133,8 +133,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     [RelayCommand]
     public async Task BrowseAsync(CancellationToken cancellationToken)
     {
-        var chosen = await picker.PickFolderAsync(cancellationToken);
-        if (chosen is not null) LocalRoot = chosen;
+        if (Option.FromNullable(await picker.PickFolderAsync(cancellationToken)).Value is Some<string> chosen) LocalRoot = chosen.Value;
     }
 
     /// <summary>
@@ -198,8 +197,8 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             })
             {
                 case Ok<CreatedJob> ok:
-                    Show(new StoredSelection(ok.Value.Job, [.. SelectedFolderIds], []));
-                    StatusMessage = ok.Value.ScopeFailure;
+                    Show(new StoredSelection(Option.Some(ok.Value.Job), [.. SelectedFolderIds], []));
+                    StatusMessage = ok.Value.ScopeFailure.ToNullable();
                     break;
                 case Fail<ConnectFailure> fail:
                     StatusMessage = fail.Error.Message;
@@ -220,13 +219,13 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
     public async Task ApplyAsync(ScopeChange change, CancellationToken cancellationToken)
     {
-        if (job is not { } current) return;
+        if (job.Value is not Some<SyncJobView> current) return;
 
         await using var client = createClient();
 
         if (await ConnectAsync(client, cancellationToken) switch
         {
-            Ok<Unit> => await SendScopeChangeAsync(client, current, change, cancellationToken),
+            Ok<Unit> => await SendScopeChangeAsync(client, current.Value, change, cancellationToken),
             Fail<ConnectFailure> fail => fail
         } is Fail<ConnectFailure> failure)
         {
@@ -246,14 +245,14 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>; the daemon may still finish the request.</param>
     public async Task AddUnsyncedFolderAsync(string folderName, CancellationToken cancellationToken)
     {
-        if (job is not { } current) return;
+        if (job.Value is not Some<SyncJobView> current) return;
 
         StatusMessage = null;
         await using var client = createClient();
 
         var sent = await ConnectAsync(client, cancellationToken) switch
         {
-            Ok<Unit> => AnswerOf(await client.SendAsync(new AddLocalFolderScope(current.Id, folderName), cancellationToken)),
+            Ok<Unit> => AnswerOf(await client.SendAsync(new AddLocalFolderScope(current.Value.Id, folderName), cancellationToken)),
             Fail<ConnectFailure> fail => fail
         };
 
@@ -274,25 +273,25 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     private async Task<Result<StoredSelection, ConnectFailure>> LoadAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetSyncJobs(), cancellationToken) switch
         {
-            Ok<SyncJobsView> ok when JobOfAccount(ok.Value) is { } stored => await LoadScopesAsync(client, stored, cancellationToken),
-            Ok<SyncJobsView> => new Ok<StoredSelection>(new StoredSelection(null, [], [])),
+            Ok<SyncJobsView> ok => await JobOfAccount(ok.Value).Match(stored => LoadScopesAsync(client, stored, cancellationToken), () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection>(new StoredSelection(Option.None<SyncJobView>(), [], [])))),
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
     private static async Task<Result<StoredSelection, ConnectFailure>> LoadScopesAsync(IIpcClient client, SyncJobView stored, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken) switch
         {
-            Ok<SyncScopesView> ok => new Ok<StoredSelection>(new StoredSelection(stored, [.. ok.Value.Scopes.Select(scope => scope.RemoteRootId)], ok.Value.UnsyncedFolders)),
+            Ok<SyncScopesView> ok => new Ok<StoredSelection>(new StoredSelection(Option.Some(stored), [.. ok.Value.Scopes.Select(scope => scope.RemoteRootId)], ok.Value.UnsyncedFolders)),
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
-    private SyncJobView? JobOfAccount(SyncJobsView view) => accountId is { } chosen ? view.Jobs.FirstOrDefault(stored => stored.AccountId == chosen) : view.Jobs.FirstOrDefault();
+    private Option<SyncJobView> JobOfAccount(SyncJobsView view) => Option.FromNullable(accountId.Match(chosen => view.Jobs.FirstOrDefault(stored => stored.AccountId == chosen), () => view.Jobs.FirstOrDefault()));
+
+    private Option<AccountView> AccountOf(AccountsView view) => Option.FromNullable(accountId.Match(chosen => view.Accounts.FirstOrDefault(account => account.Id == chosen), () => view.Accounts.FirstOrDefault()));
 
     private async Task<Result<CreatedJob, ConnectFailure>> CreateAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetAccounts(), cancellationToken) switch
         {
-            Ok<AccountsView> ok when (accountId is { } chosen ? ok.Value.Accounts.FirstOrDefault(account => account.Id == chosen) : ok.Value.Accounts.FirstOrDefault()) is { } account => await SendCreateAsync(client, account, cancellationToken),
-            Ok<AccountsView> => new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)),
+            Ok<AccountsView> ok => await AccountOf(ok.Value).Match(account => SendCreateAsync(client, account, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))),
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
@@ -307,19 +306,15 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     private async Task<Result<CreatedJob, ConnectFailure>> FindJobAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetSyncJobs(), cancellationToken) switch
         {
-            Ok<SyncJobsView> ok when ok.Value.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id) is { } created => await AddScopesAsync(client, created, cancellationToken),
-            Ok<SyncJobsView> => new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)),
+            Ok<SyncJobsView> ok => await Option.FromNullable(ok.Value.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))),
             Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
         };
 
     private async Task<Result<CreatedJob, ConnectFailure>> AddScopesAsync(IIpcClient client, SyncJobView created, CancellationToken cancellationToken)
     {
-        foreach (var folderId in SelectedFolderIds.ToList())
-        {
-            if (await SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken) is Fail<ConnectFailure> failure) return new Ok<CreatedJob>(new CreatedJob(created, failure.Error.Message));
-        }
+        var sent = await SelectedFolderIds.ToList().FoldAsync(default(Unit), (_, folderId) => SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken));
 
-        return new Ok<CreatedJob>(new CreatedJob(created, null));
+        return new Ok<CreatedJob>(new CreatedJob(created, sent.Match(_ => Option.None<string>(), failure => Option.Some(failure.Message))));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> SendScopeChangeAsync(IIpcClient client, SyncJobView target, ScopeChange change, CancellationToken cancellationToken)
@@ -336,12 +331,12 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     private void Show(StoredSelection stored)
     {
         job = stored.Job;
-        if (stored.Job is not null)
+        if (stored.Job.Value is Some<SyncJobView> found)
         {
-            accountId = stored.Job.AccountId;
+            accountId = Option.Some(found.Value.AccountId);
             OnPropertyChanged(nameof(AccountId));
-            LocalRoot = stored.Job.LocalRootPath;
-            BootstrapMode = stored.Job.BootstrapMode;
+            LocalRoot = found.Value.LocalRootPath;
+            BootstrapMode = found.Value.BootstrapMode;
             SelectedFolderIds.Clear();
             foreach (var folderId in stored.FolderIds) SelectedFolderIds.Add(folderId);
             UnsyncedFolders.Clear();
@@ -354,7 +349,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         OnPropertyChanged(nameof(CanCreateJob));
     }
 
-    private sealed record StoredSelection(SyncJobView? Job, IReadOnlyList<string> FolderIds, IReadOnlyList<string> UnsyncedFolders);
+    private sealed record StoredSelection(Option<SyncJobView> Job, IReadOnlyList<string> FolderIds, IReadOnlyList<string> UnsyncedFolders);
 
-    private sealed record CreatedJob(SyncJobView Job, string? ScopeFailure);
+    private sealed record CreatedJob(SyncJobView Job, Option<string> ScopeFailure);
 }

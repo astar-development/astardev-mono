@@ -21,6 +21,18 @@ public sealed class OptionShould
     public void convert_a_value_type_with_a_value_to_some() => Option.FromNullable<int>(7).Value.ShouldBeOfType<Some<int>>().Value.ShouldBe(7);
 
     [Fact]
+    public void convert_some_to_its_reference_at_an_edge() => Option.Some("a").ToNullable().ShouldBe("a");
+
+    [Fact]
+    public void convert_some_value_type_to_its_value_at_an_edge() => Option.Some(7).ToNullable().ShouldBe(7);
+
+    [Fact]
+    public void convert_none_value_type_to_null_at_an_edge() => Option.None<int>().ToNullable().ShouldBeNull();
+
+    [Fact]
+    public void convert_none_to_null_at_an_edge() => Option.None<string>().ToNullable().ShouldBeNull();
+
+    [Fact]
     public void match_the_some_handler_for_some() => Option.Some(3).Match(value => $"got {value}", () => "nothing").ShouldBe("got 3");
 
     [Fact]

@@ -31,16 +31,36 @@ internal abstract record TracedEnvelope : Envelope
 }
 
 /// <summary>Client request, answered by a <see cref="ResponseEnvelope"/> or an <see cref="ErrorEnvelope"/> with the same id.</summary>
-internal abstract record RequestEnvelope(long Id) : TracedEnvelope;
+/// <remarks>It stays a record hierarchy rather than a union because the JSON <c>kind</c> discriminator needs the cases to derive from <see cref="Envelope"/>; <see cref="Match{TOut}"/> makes handling every case a compile-time requirement instead.</remarks>
+internal abstract record RequestEnvelope(long Id) : TracedEnvelope
+{
+    /// <summary>Collapses the request to one value by its case. Exactly one handler runs, and a new case cannot compile until every caller handles it.</summary>
+    /// <param name="onCommand">Runs for a <see cref="CommandEnvelope"/>.</param>
+    /// <param name="onQuery">Runs for a <see cref="QueryEnvelope"/>.</param>
+    /// <param name="onSubscribe">Runs for a <see cref="SubscribeEnvelope"/>.</param>
+    public abstract TOut Match<TOut>(Func<CommandEnvelope, TOut> onCommand, Func<QueryEnvelope, TOut> onQuery, Func<SubscribeEnvelope, TOut> onSubscribe);
+}
 
 /// <summary>Carries an <see cref="ICommand"/>. <paramref name="Type"/> is the command's type name, which picks the server handler.</summary>
-internal sealed record CommandEnvelope(long Id, string Type, [property: JsonRequired, JsonConverter(typeof(PayloadJsonConverter))] object Payload) : RequestEnvelope(Id);
+internal sealed record CommandEnvelope(long Id, string Type, [property: JsonRequired, JsonConverter(typeof(PayloadJsonConverter))] object Payload) : RequestEnvelope(Id)
+{
+    /// <inheritdoc/>
+    public override TOut Match<TOut>(Func<CommandEnvelope, TOut> onCommand, Func<QueryEnvelope, TOut> onQuery, Func<SubscribeEnvelope, TOut> onSubscribe) => onCommand(this);
+}
 
 /// <summary>Carries an <see cref="IQuery{TResult}"/>. <paramref name="Type"/> is the query's type name, which picks the server handler.</summary>
-internal sealed record QueryEnvelope(long Id, string Type, [property: JsonRequired, JsonConverter(typeof(PayloadJsonConverter))] object Payload) : RequestEnvelope(Id);
+internal sealed record QueryEnvelope(long Id, string Type, [property: JsonRequired, JsonConverter(typeof(PayloadJsonConverter))] object Payload) : RequestEnvelope(Id)
+{
+    /// <inheritdoc/>
+    public override TOut Match<TOut>(Func<CommandEnvelope, TOut> onCommand, Func<QueryEnvelope, TOut> onQuery, Func<SubscribeEnvelope, TOut> onSubscribe) => onQuery(this);
+}
 
 /// <summary>Asks the server to push every later <see cref="EventEnvelope"/> to this connection. Carries no payload.</summary>
-internal sealed record SubscribeEnvelope(long Id) : RequestEnvelope(Id);
+internal sealed record SubscribeEnvelope(long Id) : RequestEnvelope(Id)
+{
+    /// <inheritdoc/>
+    public override TOut Match<TOut>(Func<CommandEnvelope, TOut> onCommand, Func<QueryEnvelope, TOut> onQuery, Func<SubscribeEnvelope, TOut> onSubscribe) => onSubscribe(this);
+}
 
 /// <summary>Successful answer to the request with the same <paramref name="Id"/>. <paramref name="Payload"/> is the handler's result.</summary>
 internal sealed record ResponseEnvelope(long Id, [property: JsonRequired, JsonConverter(typeof(PayloadJsonConverter))] object Payload) : Envelope;
@@ -70,8 +90,9 @@ internal static class IpcJson
 
     /// <summary>Reads a payload as <typeparamref name="T"/>. A received payload is a <see cref="JsonElement"/>; any other value is first serialised by its runtime type. A JSON <c>null</c> payload is a <see cref="MalformedFrame"/>, never a <see langword="null"/> value.</summary>
     public static Result<T, IpcError> FromElement<T>(object payload)
-        => Try.Run(() => Element(payload).Deserialize<T>(Options) ?? throw new JsonException($"Expected a {typeof(T).Name} but the payload was null.").WithHelpLink(IpcErrorCodes.MalformedFrame))
-            .ToResult(IpcErrors.AsMalformed);
+        => Try.Run(() => Element(payload).Deserialize<T>(Options))
+            .ToResult(IpcErrors.AsMalformed)
+            .Bind(value => Present(value, $"Expected a {typeof(T).Name} but the payload was null."));
 
     /// <summary>Produces the bytes of one frame payload, with the <c>kind</c> discriminator that <see cref="Decode"/> needs. The envelope's payload is serialised once, straight into the frame.</summary>
     public static Result<byte[], IpcError> Encode(Envelope envelope)
@@ -80,8 +101,12 @@ internal static class IpcJson
 
     /// <summary>Rebuilds the right <see cref="Envelope"/> subtype from its <c>kind</c> discriminator, leaving any payload as a <see cref="JsonElement"/>. JSON <c>null</c>, an unknown kind or a missing payload is a <see cref="MalformedFrame"/>.</summary>
     public static Result<Envelope, IpcError> Decode(byte[] bytes)
-        => Try.Run(() => JsonSerializer.Deserialize<Envelope>(bytes, Options) ?? throw new JsonException("The frame holds JSON null instead of an envelope.").WithHelpLink(IpcErrorCodes.MalformedFrame))
-            .ToResult(IpcErrors.AsMalformed);
+        => Try.Run(() => JsonSerializer.Deserialize<Envelope>(bytes, Options))
+            .ToResult(IpcErrors.AsMalformed)
+            .Bind(envelope => Present(envelope, "The frame holds JSON null instead of an envelope."));
+
+    private static Result<T, IpcError> Present<T>(T? value, string reason)
+        => value is { } present ? new Ok<T>(present) : new Fail<IpcError>(new MalformedFrame($"{reason} See {ErrorLinks.For(IpcErrorCodes.MalformedFrame)}"));
 
     private static JsonElement Element(object payload) => payload is JsonElement element ? element : JsonSerializer.SerializeToElement(payload, payload.GetType(), Options);
 }

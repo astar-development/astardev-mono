@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
@@ -7,6 +8,6 @@ internal interface ILocalIdentityReader
 {
     /// <summary>Reads the identity of a file.</summary>
     /// <param name="fullPath">Absolute path of the file.</param>
-    /// <returns>The identity, or null when the platform has none, the file vanished or it cannot be read. Never throws; null means rename detection falls back to the content fingerprint.</returns>
-    LocalIdentity? Read(string fullPath);
+    /// <returns>The identity, or none when the platform has none, the file vanished or it cannot be read. Never throws; none means rename detection falls back to the content fingerprint.</returns>
+    Option<LocalIdentity> Read(string fullPath);
 }
