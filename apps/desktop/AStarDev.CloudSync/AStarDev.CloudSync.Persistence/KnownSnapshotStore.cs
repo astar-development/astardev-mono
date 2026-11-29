@@ -31,7 +31,11 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken)
-        => ListWhereAsync(context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId && EF.Parameter(paths).Contains(row.Path)), cancellationToken);
+        => ListWhereAsync(context => AtPaths(context, jobId, paths), cancellationToken);
+
+    /// <summary>The baselines of a job at any of the given paths, filtered in SQL. The paths are one JSON parameter, so any number fits, and the <c>(SyncJobId, Path)</c> index serves each one.</summary>
+    internal static IQueryable<KnownSnapshotEntity> AtPaths(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyCollection<RelativePath> paths)
+        => context.KnownSnapshots.AsNoTracking().Where(row => row.SyncJobId == jobId && EF.Parameter(paths).Contains(row.Path));
 
     private async Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListWhereAsync(Func<CloudSyncDbContext, IQueryable<KnownSnapshotEntity>> baselines, CancellationToken cancellationToken)
     {

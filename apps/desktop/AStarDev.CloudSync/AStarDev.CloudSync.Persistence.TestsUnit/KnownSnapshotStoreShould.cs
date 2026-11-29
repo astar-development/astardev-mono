@@ -1,6 +1,8 @@
+using System.Data.Common;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.CloudSync.Persistence.TestsUnit;
@@ -96,6 +98,20 @@ public sealed class KnownSnapshotStoreShould
     }
 
     [Fact]
+    public async Task find_baselines_at_paths_through_the_job_and_path_index()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = KnownSnapshotStore.AtPaths(context, new SyncJobId(Guid.NewGuid()), [new RelativePath("a.txt")]).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldContain("SEARCH k USING INDEX IX_KnownSnapshots_SyncJobId_Path (SyncJobId=? AND Path=?)");
+    }
+
+    [Fact]
     public async Task honour_cancellation_when_given_paths()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -103,6 +119,16 @@ public sealed class KnownSnapshotStoreShould
         await cancelled.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IKnownSnapshotStore>().ListAtPathsAsync(new SyncJobId(Guid.NewGuid()), [new RelativePath("a.txt")], cancelled.Token));
+    }
+
+    private static async Task<List<string>> QueryPlanAsync(DbCommand command)
+    {
+        var plan = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        while (await reader.ReadAsync(Token))
+            plan.Add(reader.GetString(3));
+
+        return plan;
     }
 
     private static async Task<KnownEntry> CommitAsync(PersistenceTestHost host, SyncJobId job, string path)
