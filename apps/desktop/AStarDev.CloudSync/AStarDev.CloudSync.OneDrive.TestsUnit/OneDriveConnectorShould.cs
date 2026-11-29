@@ -56,6 +56,20 @@ public sealed class OneDriveConnectorShould
     }
 
     [Fact]
+    public async Task clear_a_corrupt_cache_and_sign_in_from_an_empty_one()
+    {
+        var store = new FakeStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) };
+        var signIn = new FakeSignIn(() => new SignInOutcome(Account, [9], "token"));
+        var connector = new OneDriveConnector(store, TestAccounts.Create(), signIn);
+
+        var result = await connector.ConnectAsync(TestContext.Current.CancellationToken);
+
+        result.Value.ShouldBeOfType<Ok<ProviderAccount>>();
+        store.Cleared.ShouldBeTrue();
+        signIn.Cache.ShouldBe([]);
+    }
+
+    [Fact]
     public async Task map_a_msal_failure_to_authentication_failed()
     {
         var connector = new OneDriveConnector(new FakeStore(), TestAccounts.Create(), new FakeSignIn(() => throw new MsalServiceException("x", "denied")));
@@ -77,14 +91,20 @@ public sealed class OneDriveConnectorShould
 
     private sealed class FakeStore : ITokenCacheStore
     {
-        public Result<byte[], ProviderError> LoadResult { get; init; } = new Ok<byte[]>([]);
+        public Result<LoadedTokenCache, ProviderError> LoadResult { get; init; } = new Ok<LoadedTokenCache>(new StoredTokenCache([]));
 
         public byte[]? Saved { get; private set; }
 
-        public Task<Result<byte[], ProviderError>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(LoadResult);
+        public Task<Result<LoadedTokenCache, ProviderError>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(LoadResult);
+
+        public bool Cleared { get; private set; }
 
         public Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
-            => Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        {
+            Cleared = true;
+
+            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        }
 
         public Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
         {
@@ -98,9 +118,12 @@ public sealed class OneDriveConnectorShould
     {
         public int Calls { get; private set; }
 
+        public byte[]? Cache { get; private set; }
+
         public Task<SignInOutcome> SignInAsync(byte[] cache, CancellationToken cancellationToken)
         {
             Calls++;
+            Cache = cache;
 
             return Task.FromResult(outcome());
         }

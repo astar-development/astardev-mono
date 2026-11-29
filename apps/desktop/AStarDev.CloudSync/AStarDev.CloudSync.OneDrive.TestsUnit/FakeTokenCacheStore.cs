@@ -7,15 +7,15 @@ internal sealed class FakeTokenCacheStore : ITokenCacheStore
 {
     public byte[] Cache { get; set; } = [];
 
-    public Result<byte[], ProviderError>? LoadResult { get; init; }
+    public Result<LoadedTokenCache, ProviderError>? LoadResult { get; init; }
 
     public Result<Unit, ProviderError>? ClearResult { get; init; }
 
-    public Task<Result<byte[], ProviderError>> LoadAsync(CancellationToken cancellationToken)
+    public Task<Result<LoadedTokenCache, ProviderError>> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult(LoadResult ?? new Ok<byte[]>(Cache));
+        return Task.FromResult(LoadResult ?? new Ok<LoadedTokenCache>(new StoredTokenCache(Cache)));
     }
 
     public Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)

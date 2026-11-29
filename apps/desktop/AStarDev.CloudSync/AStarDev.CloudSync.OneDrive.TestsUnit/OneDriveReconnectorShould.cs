@@ -64,6 +64,18 @@ public sealed class OneDriveReconnectorShould
     }
 
     [Fact]
+    public async Task ask_for_a_fresh_sign_in_when_the_cache_is_corrupt()
+    {
+        var signIn = new FakeSilentSignIn(() => new SignInOutcome(Account, [], "token"));
+        var reconnector = new OneDriveReconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) }, TestAccounts.Create(), signIn);
+
+        var result = await reconnector.ReconnectAsync("id", Token);
+
+        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        signIn.Requested.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         var reconnector = new OneDriveReconnector(new FakeTokenCacheStore(), TestAccounts.Create(), new FakeSilentSignIn(() => new SignInOutcome(Account, [], "token")));

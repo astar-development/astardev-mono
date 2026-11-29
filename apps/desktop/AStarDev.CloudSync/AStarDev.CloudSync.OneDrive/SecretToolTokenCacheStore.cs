@@ -16,8 +16,8 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     private static readonly string[] Attributes = ["service", "astardev-cloudsync", "account", "onedrive"];
 
     /// <inheritdoc/>
-    /// <remarks>The cache is read from chunk entries 0, 1, 2 and so on until one is missing. No chunk 0, including an old unchunked entry, means nothing stored, so it only costs one fresh sign-in. Text that is not valid base64 is treated as nothing stored too.</remarks>
-    public async Task<Result<byte[], ProviderError>> LoadAsync(CancellationToken cancellationToken)
+    /// <remarks>The cache is read from chunk entries 0, 1, 2 and so on until one is missing. No chunk 0, including an old unchunked entry, means nothing stored, so it only costs one fresh sign-in. Text that is not valid base64 is <see cref="CorruptTokenCache"/>.</remarks>
+    public async Task<Result<LoadedTokenCache, ProviderError>> LoadAsync(CancellationToken cancellationToken)
     {
         var text = new StringBuilder();
         for (var index = 0; ; index++)
@@ -30,15 +30,15 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
                     text.Append(ok.Value.StdOut.Trim());
                     continue;
                 case Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } }:
-                    return Decode(text.ToString());
-                default:
+                    return new Ok<LoadedTokenCache>(Decode(text.ToString()));
+                case Ok<ToolRun> or Fail<ProviderError>:
                     return new Fail<ProviderError>(new AuthenticationFailed(Unavailable));
             }
         }
     }
 
     /// <inheritdoc/>
-    /// <remarks>Every earlier entry is cleared first, then the base64 text is stored in chunks small enough for one Secret Service entry. A failure part way leaves an incomplete cache that the next load rejects as corrupt.</remarks>
+    /// <remarks>Every earlier entry is cleared first, then the base64 text is stored in chunks small enough for one Secret Service entry. A failure part way leaves an incomplete cache that the next load reports as <see cref="CorruptTokenCache"/>.</remarks>
     public async Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
     {
         var cleared = await ClearAsync(cancellationToken).ConfigureAwait(false);
@@ -66,18 +66,14 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
         {
             Ok<ToolRun> { Value.ExitCode: 0 } => new Ok<Unit>(default),
             Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } } => new Ok<Unit>(default),
-            _ => new Fail<ProviderError>(new AuthenticationFailed(Unavailable))
+            Ok<ToolRun> or Fail<ProviderError> => new Fail<ProviderError>(new AuthenticationFailed(Unavailable))
         };
     }
 
     private static string[] ChunkAttributes(int index) => [.. Attributes, "chunk", index.ToString(System.Globalization.CultureInfo.InvariantCulture)];
 
-    private static Result<byte[], ProviderError> Decode(string text)
-        => Try.Run(() => Convert.FromBase64String(text.Trim())).ToResult(AuthenticationErrors.From) switch
-        {
-            Ok<byte[]> ok => ok,
-            Fail<ProviderError> => new Ok<byte[]>([])
-        };
+    private static LoadedTokenCache Decode(string text)
+        => Try.Run(() => Convert.FromBase64String(text.Trim())).Match(LoadedTokenCache (cache) => new StoredTokenCache(cache), exception => new CorruptTokenCache(exception.Message));
 
     /// <summary>Returns the started process, or throws <see cref="InvalidOperationException"/> carrying a help link when the operating system started nothing.</summary>
     /// <param name="started">The result of <see cref="Process.Start(ProcessStartInfo)"/>, which is <c>null</c> when no process was started.</param>

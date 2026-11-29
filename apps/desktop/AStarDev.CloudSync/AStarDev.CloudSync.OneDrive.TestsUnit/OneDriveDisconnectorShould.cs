@@ -56,6 +56,19 @@ public sealed class OneDriveDisconnectorShould
     }
 
     [Fact]
+    public async Task fail_and_keep_the_token_when_the_cache_is_corrupt()
+    {
+        var accounts = TestAccounts.Create();
+        accounts.Set("one", "token");
+        var disconnector = new OneDriveDisconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) }, accounts, new FakeSignOut(new RemainingCache([], false)));
+
+        var result = await disconnector.DisconnectAsync("one", Token);
+
+        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        accounts.For("one").Holder.Current.ShouldBe("token");
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         var disconnector = new OneDriveDisconnector(new FakeTokenCacheStore(), TestAccounts.Create(), new FakeSignOut(new RemainingCache([], false)));

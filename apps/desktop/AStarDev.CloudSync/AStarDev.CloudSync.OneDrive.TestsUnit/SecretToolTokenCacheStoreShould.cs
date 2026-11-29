@@ -58,7 +58,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
         saved.Value.ShouldBeOfType<Ok<Unit>>();
-        loaded.Value.ShouldBeOfType<Ok<byte[]>>().Value.ShouldBe(cache);
+        StoredCache(loaded).ShouldBe(cache);
         Directory.GetFiles(Vault).Length.ShouldBeGreaterThan(1);
     }
 
@@ -70,7 +70,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
         await store.SaveAsync([1, 2, 3], TestContext.Current.CancellationToken);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Ok<byte[]>>().Value.ShouldBe([1, 2, 3]);
+        StoredCache(loaded).ShouldBe([1, 2, 3]);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
         await store.SaveAsync(smaller, TestContext.Current.CancellationToken);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Ok<byte[]>>().Value.ShouldBe(smaller);
+        StoredCache(loaded).ShouldBe(smaller);
         Directory.GetFiles(Vault).Length.ShouldBe(1);
     }
 
@@ -95,7 +95,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
 
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Ok<byte[]>>().Value.ShouldBeEmpty();
+        StoredCache(loaded).ShouldBeEmpty();
     }
 
     [Fact]
@@ -110,13 +110,24 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
     }
 
     [Fact]
+    public async Task report_a_stored_cache_that_is_not_base64_as_corrupt()
+    {
+        File.WriteAllText(Path.Combine(Vault, "chunk-0"), "not base64!");
+        var store = new SecretToolTokenCacheStore(Executable);
+
+        var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
+
+        loaded.Value.ShouldBeOfType<Ok<LoadedTokenCache>>().Value.Value.ShouldBeOfType<CorruptTokenCache>();
+    }
+
+    [Fact]
     public async Task return_nothing_stored_when_the_keyring_has_no_entry()
     {
         var store = new SecretToolTokenCacheStore(Executable);
 
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Ok<byte[]>>().Value.ShouldBeEmpty();
+        StoredCache(loaded).ShouldBeEmpty();
     }
 
     [Fact]
@@ -158,4 +169,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
 
         return bytes;
     }
+
+    private static byte[] StoredCache(Result<LoadedTokenCache, ProviderError> loaded)
+        => loaded.Value.ShouldBeOfType<Ok<LoadedTokenCache>>().Value.Value.ShouldBeOfType<StoredTokenCache>().Cache;
 }
