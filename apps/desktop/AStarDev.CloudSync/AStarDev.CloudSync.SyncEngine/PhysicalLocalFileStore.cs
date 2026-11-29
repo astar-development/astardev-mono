@@ -28,7 +28,7 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
 
     /// <inheritdoc/>
     public Result<Unit, ProviderError> Move(string root, RelativePath from, RelativePath to)
-        => Inside(root, from).Bind(source => Inside(root, to).Bind(target => Try.Run(() => MoveFile(source, target)).ToResult(ToFailure)));
+        => Inside(root, from).Bind(source => Inside(root, to).Bind(target => FolderOf(target).Bind(folder => Try.Run(() => MoveFile(source, target, folder)).ToResult(ToFailure))));
 
     /// <inheritdoc/>
     public Result<Unit, ProviderError> Delete(string root, RelativePath path)
@@ -47,16 +47,16 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
             Result<string, ProviderError> (full) => new Ok<string>(full),
             () => new Fail<ProviderError>(new Permanent($"'{path.Value}' is outside the sync root. See {ErrorLinks.For(SyncEngineErrorCodes.PathOutsideRoot)}")));
 
-    private static async Task<Result<Unit, ProviderError>> WriteInsideAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
-    {
-        var outcome = await Try.RunAsync(token => ReplaceAsync(target, content, modifiedUtc, token), cancellationToken).ConfigureAwait(false);
+    private static Result<string, ProviderError> FolderOf(string full)
+        => Option.FromNullable(Path.GetDirectoryName(full)).Match(
+            Result<string, ProviderError> (folder) => new Ok<string>(folder),
+            () => new Fail<ProviderError>(new Permanent($"'{full}' has no folder.")));
 
-        return outcome.ToResult(ToFailure).Bind(written => written);
-    }
+    private static Task<Result<Unit, ProviderError>> WriteInsideAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+        => FolderOf(target).BindAsync(folder => Try.RunAsync(token => ReplaceAsync(target, folder, content, modifiedUtc, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(written => written));
 
-    private static async Task<Result<Unit, ProviderError>> ReplaceAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+    private static async Task<Result<Unit, ProviderError>> ReplaceAsync(string target, string folder, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
-        var folder = Path.GetDirectoryName(target)!;
         Directory.CreateDirectory(folder);
         var temporary = Path.Combine(folder, $".{Guid.NewGuid():N}{TemporarySuffix}");
 
@@ -118,11 +118,11 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         }
     }
 
-    private static Unit MoveFile(string from, string to)
+    private static Unit MoveFile(string from, string to, string folder)
     {
         if (!File.Exists(from) && File.Exists(to)) return default;
 
-        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        Directory.CreateDirectory(folder);
         File.Move(from, to, overwrite: false);
 
         return default;
