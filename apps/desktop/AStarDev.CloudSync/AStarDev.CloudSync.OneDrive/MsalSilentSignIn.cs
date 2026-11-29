@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
 using Microsoft.Identity.Client;
 
 namespace AStarDev.CloudSync.OneDrive;
@@ -12,13 +13,16 @@ internal sealed class MsalSilentSignIn(OneDriveOptions options) : ISilentSignIn
     private static readonly string[] Scopes = ["Files.ReadWrite", "offline_access"];
 
     /// <inheritdoc/>
-    /// <remarks>An account that is not in the cache throws <see cref="MsalUiRequiredException"/>, the same exception MSAL uses when a refresh token is no longer accepted.</remarks>
-    public async Task<SignInOutcome> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
-    {
-        var application = MsalApplication.Create(options, cache);
-        var account = await application.Client.GetAccountAsync(accountIdentifier).ConfigureAwait(false) ?? throw new MsalUiRequiredException(MsalError.UserNullError, AccountMissingMessage).WithHelpLink(OneDriveErrorCodes.AccountNotSignedIn);
-        var result = await application.Client.AcquireTokenSilent(Scopes, account).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+    /// <remarks>An account that is not in the cache is <see cref="AuthenticationFailed"/> naming the help link, the same failure as a refresh token MSAL no longer accepts.</remarks>
+    public Task<Result<SignInOutcome, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
+        => Try.Run(() => MsalApplication.Create(options, cache)).ToResult(AuthenticationErrors.From)
+            .BindAsync(application => Try.RunAsync(_ => application.Client.GetAccountAsync(accountIdentifier), cancellationToken).ToResultAsync(AuthenticationErrors.From)
+                .BindAsync(found => Option.FromNullable(found).Match(account => AcquireTokenAsync(application, account, cancellationToken), () => Task.FromResult(AccountMissing()))));
 
-        return new SignInOutcome(new ProviderAccount(result.Account.HomeAccountId.Identifier, result.Account.Username), application.Cache, result.AccessToken, result.ExpiresOn);
-    }
+    private static Task<Result<SignInOutcome, ProviderError>> AcquireTokenAsync(MsalApplication application, IAccount account, CancellationToken cancellationToken)
+        => Try.RunAsync(token => application.Client.AcquireTokenSilent(Scopes, account).ExecuteAsync(token), cancellationToken).ToResultAsync(AuthenticationErrors.From)
+            .MapAsync(result => new SignInOutcome(new ProviderAccount(result.Account.HomeAccountId.Identifier, result.Account.Username), application.Cache, result.AccessToken, result.ExpiresOn));
+
+    private static Result<SignInOutcome, ProviderError> AccountMissing()
+        => new Fail<ProviderError>(new AuthenticationFailed($"{AccountMissingMessage} See {ErrorLinks.For(OneDriveErrorCodes.AccountNotSignedIn)}"));
 }

@@ -14,16 +14,8 @@ internal sealed class OneDriveReconnector(ITokenCacheStore store, OneDriveAccoun
             .BindAsync(cache => AcquireAsync(cache, accountIdentifier, cancellationToken))
             .ConfigureAwait(false);
 
-    private async Task<Result<ProviderAccount, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
-    {
-        var outcome = await Try.RunAsync(token => signIn.AcquireAsync(cache, accountIdentifier, token), cancellationToken).ConfigureAwait(false);
-
-        return outcome.ToResult(AuthenticationErrors.From) switch
-        {
-            Ok<SignInOutcome> ok => await SaveAsync(ok.Value, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
-        };
-    }
+    private Task<Result<ProviderAccount, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
+        => signIn.AcquireAsync(cache, accountIdentifier, cancellationToken).BindAsync(outcome => SaveAsync(outcome, cancellationToken));
 
     private async Task<Result<ProviderAccount, ProviderError>> SaveAsync(SignInOutcome outcome, CancellationToken cancellationToken)
         => await store.SaveAsync(outcome.Cache, cancellationToken).ConfigureAwait(false) switch

@@ -89,11 +89,11 @@ public sealed class OneDriveReconnectorShould
     {
         public (string AccountIdentifier, byte[] Cache)? Requested { get; private set; }
 
-        public Task<SignInOutcome> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
+        public Task<Result<SignInOutcome, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken)
         {
             Requested = (accountIdentifier, cache);
 
-            return Task.FromResult(outcome());
+            return Task.FromResult(Try.Run(outcome).ToResult(AuthenticationErrors.From));
         }
     }
 }
