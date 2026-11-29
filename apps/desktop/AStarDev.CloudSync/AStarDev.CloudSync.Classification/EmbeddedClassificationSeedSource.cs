@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
 using AStarDev.FunctionalParadigm;
@@ -11,7 +12,7 @@ internal sealed class EmbeddedClassificationSeedSource(Assembly assembly, string
 {
     /// <inheritdoc />
     public Task<Result<ClassificationSeed, InvalidSeed>> LoadAsync(CancellationToken cancellationToken)
-        => Task.FromResult(Try.Run(Read).ToResult(exception => new InvalidSeed(exception.GetType().Name)));
+        => Task.FromResult(Read());
 
     private static JsonElement[] Items(JsonElement root, string property) => root.TryGetProperty(property, out var items) ? [.. items.EnumerateArray()] : [];
 
@@ -19,23 +20,35 @@ internal sealed class EmbeddedClassificationSeedSource(Assembly assembly, string
 
     private static string VersionOf(JsonElement root) => root.TryGetProperty("version", out var version) ? version.GetString() ?? string.Empty : string.Empty;
 
-    private ClassificationSeed Read()
+    private Result<ClassificationSeed, InvalidSeed> Read()
     {
         var names = assembly.GetManifestResourceNames().Where(name => name.StartsWith(resourcePrefix, StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToList();
-        if (names.Count == 0) throw new InvalidOperationException("No seed files.");
 
-        var roots = names.Select(Parse).ToList();
+        return names.Count == 0
+            ? new Fail<InvalidSeed>(new InvalidSeed("No seed files."))
+            : names.Fold(ImmutableList<JsonElement>.Empty, (roots, name) => Parse(name).Map(root => roots.Add(root))).Bind(roots => Try.Run(() => SeedOf(roots)).ToResult(Malformed));
+    }
+
+    private static ClassificationSeed SeedOf(ImmutableList<JsonElement> roots)
+    {
         var versions = roots.Select(VersionOf).Where(version => version.Length > 0).Distinct();
         var categories = roots.SelectMany(root => Items(root, "categories")).Select(category => category.GetProperty("name").GetString() ?? string.Empty);
 
         return new ClassificationSeed(string.Join('+', versions), [.. categories], [.. roots.SelectMany(root => Items(root, "terms")).Select(ToTerm)]);
     }
 
-    private JsonElement Parse(string resourceName)
+    private Result<JsonElement, InvalidSeed> Parse(string resourceName)
+        => Option.FromNullable(assembly.GetManifestResourceStream(resourceName)).Match(
+            stream => Try.Run(() => ParseStream(stream)).ToResult(Malformed),
+            () => new Fail<InvalidSeed>(new InvalidSeed("Seed file missing.")));
+
+    private static JsonElement ParseStream(Stream stream)
     {
-        using var stream = assembly.GetManifestResourceStream(resourceName) ?? throw new InvalidOperationException("Seed file missing.");
-        using var document = JsonDocument.Parse(stream);
+        using var owned = stream;
+        using var document = JsonDocument.Parse(owned);
 
         return document.RootElement.Clone();
     }
+
+    private static InvalidSeed Malformed(Exception exception) => new(exception.GetType().Name);
 }
