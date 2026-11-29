@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AStarDev.CloudSync.Persistence;
@@ -24,8 +25,7 @@ internal static class StronglyTypedIdConverters
 
     /// <summary>Finds the converter for a property type, looking through <see cref="Nullable{T}"/>.</summary>
     /// <param name="propertyType">The CLR type of the entity property.</param>
-    /// <param name="converter">The converter when the type is one of ours.</param>
-    /// <returns><see langword="true"/> when <paramref name="propertyType"/> is a strongly typed Domain value.</returns>
-    public static bool TryGet(Type propertyType, out ValueConverter converter)
-        => Converters.TryGetValue(Nullable.GetUnderlyingType(propertyType) ?? propertyType, out converter!);
+    /// <returns>The converter when <paramref name="propertyType"/> is a strongly typed Domain value, otherwise none.</returns>
+    public static Option<ValueConverter> Find(Type propertyType)
+        => Option.FromNullable(Converters.GetValueOrDefault(Nullable.GetUnderlyingType(propertyType) ?? propertyType));
 }
