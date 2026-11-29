@@ -81,8 +81,7 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         }
         else item.UpdatedUtc = observedUtc;
 
-        item.IsOnDisk = snapshot.Size != ILocalObservationStore.DeletedSize;
-        ItemSnapshotRows.Observe(context, latest, item.Id, SnapshotSource.Local, snapshot.Size, snapshot.ModifiedUtc, snapshot.Fingerprint?.Value, snapshot.Identity?.Value, observedUtc);
+        ItemSnapshotRows.Observe(context, latest, item, SnapshotSource.Local, snapshot.Size, snapshot.ModifiedUtc, snapshot.Fingerprint?.Value, snapshot.Identity?.Value, observedUtc);
     }
 
     private static void AddDeleted(CloudSyncDbContext context, Dictionary<RelativePath, ItemEntity> known, Dictionary<ItemId, ItemSnapshotEntity> latest, RelativePath path, DateTimeOffset observedUtc)
@@ -90,8 +89,7 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         if (!known.TryGetValue(path, out var item) || !latest.TryGetValue(item.Id, out var last) || last.Size == ILocalObservationStore.DeletedSize) return;
 
         item.UpdatedUtc = observedUtc;
-        item.IsOnDisk = false;
-        ItemSnapshotRows.Observe(context, latest, item.Id, SnapshotSource.Local, ILocalObservationStore.DeletedSize, last.ModifiedUtc, null, last.LocalIdentity, observedUtc);
+        ItemSnapshotRows.Observe(context, latest, item, SnapshotSource.Local, ILocalObservationStore.DeletedSize, last.ModifiedUtc, null, last.LocalIdentity, observedUtc);
     }
 
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);
