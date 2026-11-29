@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -80,7 +81,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
         if (Kind != FolderRowKind.Folder || loaded || owner is null) return;
 
         Replace([Loading()]);
-        var rows = await owner.ListAsync(Id, 0, Children, cancellationToken);
+        var rows = await owner.ListAsync(Option.Some(Id), 0, Children, cancellationToken);
         loaded = rows.All(row => row.Kind != FolderRowKind.Error);
         Replace(rows);
     }
@@ -94,7 +95,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     {
         if (Kind != FolderRowKind.More || owner is null) return;
 
-        var rows = await owner.ListAsync(Id.Length == 0 ? null : Id, level.Count(row => row.Kind == FolderRowKind.Folder), level, cancellationToken);
+        var rows = await owner.ListAsync(Id.Length == 0 ? Option.None<string>() : Option.Some(Id), level.Count(row => row.Kind == FolderRowKind.Folder), level, cancellationToken);
         foreach (var stale in level.Where(row => row.Kind is FolderRowKind.Error or FolderRowKind.More).ToList()) level.Remove(stale);
         foreach (var row in rows) level.Add(row);
         if (rows.Any(row => row.Kind == FolderRowKind.Error)) level.Add(this);

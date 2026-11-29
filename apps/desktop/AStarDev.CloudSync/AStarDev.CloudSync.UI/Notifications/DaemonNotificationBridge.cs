@@ -60,21 +60,17 @@ internal sealed class DaemonNotificationBridge
     }
 
     private Option<string> ScopeMessage(CrawlProgressChanged progress)
+        => Option.FromNullable(accounts.Accounts.FirstOrDefault(card => card.Account.Id == progress.AccountId))
+            .Bind(account => Option.FromNullable(progress.FolderPath).Map(path => localisation.Format("Notifications.SyncScopeComplete.Named", ("folder", FolderName(path)), ("account", account.DisplayName))));
+
+    private string FolderName(string path) => path.Length == 0 ? localisation.Get("Notifications.SyncScopeComplete.WholeDrive") : path;
+
+    private Option<ActivityView> PreviousOf(ActivityView activity) => Option.FromNullable(connection.Activities.FirstOrDefault(known => known.SyncJobId == activity.SyncJobId));
+
+    private void AnnounceActivity(ActivityView current, Option<ActivityView> previous)
     {
-        var account = accounts.Accounts.FirstOrDefault(card => card.Account.Id == progress.AccountId);
-        if (account is null || progress.FolderPath is not { } path) return Option.None<string>();
-
-        var folder = path.Length == 0 ? localisation.Get("Notifications.SyncScopeComplete.WholeDrive") : path;
-
-        return Option.Some(localisation.Format("Notifications.SyncScopeComplete.Named", ("folder", folder), ("account", account.DisplayName)));
-    }
-
-    private ActivityView? PreviousOf(ActivityView activity) => connection.Activities.FirstOrDefault(known => known.SyncJobId == activity.SyncJobId);
-
-    private void AnnounceActivity(ActivityView current, ActivityView? previous)
-    {
-        if (previous is { State: ActivityState.InitialIndexing } && current.State != ActivityState.InitialIndexing) Raise(NotificationEventKind.InitialCrawlComplete, current.SyncJobId);
-        if (current.ActionRequired && previous is not { ActionRequired: true }) Raise(NotificationEventKind.UserActionRequired, current.SyncJobId);
+        if (previous.Match(known => known.State == ActivityState.InitialIndexing, () => false) && current.State != ActivityState.InitialIndexing) Raise(NotificationEventKind.InitialCrawlComplete, current.SyncJobId);
+        if (current.ActionRequired && !previous.Match(known => known.ActionRequired, () => false)) Raise(NotificationEventKind.UserActionRequired, current.SyncJobId);
     }
 
     private void OnAccountsChanged(object? sender, NotifyCollectionChangedEventArgs args)

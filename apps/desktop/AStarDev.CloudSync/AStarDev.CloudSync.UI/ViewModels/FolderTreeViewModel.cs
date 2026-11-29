@@ -26,7 +26,7 @@ public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, S
         var generation = Interlocked.Increment(ref refreshes);
         Roots.Clear();
         Roots.Add(FolderNodeViewModel.Loading());
-        var rows = await ListAsync(null, 0, Roots, cancellationToken);
+        var rows = await ListAsync(Option.None<string>(), 0, Roots, cancellationToken);
         if (generation != Volatile.Read(ref refreshes)) return;
 
         Roots.Clear();
@@ -36,7 +36,7 @@ public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, S
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task Refresh() => RefreshAsync(CancellationToken.None);
 
-    internal async Task<IReadOnlyList<FolderNodeViewModel>> ListAsync(string? parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<FolderNodeViewModel>> ListAsync(Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
     {
         if (selection?.AccountId is not { } accountId) return [FolderNodeViewModel.Failure(ApplicationConstants.ConnectAccountFirstText)];
 
@@ -49,18 +49,17 @@ public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, S
         };
     }
 
-    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, string? parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetRemoteFolders(accountId, parentId, skip), cancellationToken) switch
+    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
+        => await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken) switch
         {
             Ok<RemoteFoldersView> ok => Rows(ok.Value, parentId, skip, level),
             Fail<IpcError> fail => [FolderNodeViewModel.Failure(ConnectFailure.From(fail.Error).Message)]
         };
 
-    private List<FolderNodeViewModel> Rows(RemoteFoldersView page, string? parentId, int skip, ObservableCollection<FolderNodeViewModel> level)
+    private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level)
     {
         var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this)).ToList();
-        if (skip + rows.Count < page.Total) rows.Add(FolderNodeViewModel.More(parentId ?? string.Empty, this, level));
 
-        return rows;
+        return skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(parentId.GetValueOrDefault(string.Empty), this, level)] : rows;
     }
 }
