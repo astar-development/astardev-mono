@@ -52,14 +52,15 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
            from remote in remotes.DefaultIfEmpty()
            select new ItemWithSnapshots { Item = item, Local = local, Remote = remote };
 
-    private static IQueryable<ItemEntity> RenameCandidates(CloudSyncDbContext context, SyncJobId jobId)
+    /// <summary>The job's files local rename detection pairs: a baselined file no longer on disk, and an unbaselined local-only file on disk. It reads only the files off disk and the local-only files, through the <c>(SyncJobId, IsOnDisk)</c> and <c>(SyncJobId, RemoteItemId)</c> indexes, instead of every file of the job.</summary>
+    internal static IQueryable<ItemEntity> RenameCandidates(CloudSyncDbContext context, SyncJobId jobId)
     {
         var known = context.KnownSnapshots;
-        var onDisk = Side(context, SnapshotSource.Local).Where(snapshot => snapshot.Size != ILocalObservationStore.DeletedSize);
+        var offDisk = false;
+        var goneLocally = context.Items.Where(row => row.SyncJobId == jobId && row.IsOnDisk == offDisk && row.ItemType == ItemType.File && known.Any(baseline => baseline.ItemId == row.Id));
+        var createdLocally = context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == Unlinked && row.IsOnDisk && row.ItemType == ItemType.File && !known.Any(baseline => baseline.ItemId == row.Id));
 
-        return context.Items
-            .Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.File)
-            .Where(row => known.Any(baseline => baseline.ItemId == row.Id) ? !onDisk.Any(snapshot => snapshot.ItemId == row.Id) : row.RemoteItemId == Unlinked && onDisk.Any(snapshot => snapshot.ItemId == row.Id));
+        return goneLocally.Concat(createdLocally);
     }
 
     private async Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListWhereAsync(SyncJobId jobId, Func<CloudSyncDbContext, IQueryable<ItemEntity>> files, CancellationToken cancellationToken)
