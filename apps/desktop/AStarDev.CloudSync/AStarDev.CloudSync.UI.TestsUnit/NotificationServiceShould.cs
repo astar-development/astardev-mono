@@ -115,7 +115,7 @@ public sealed class NotificationServiceShould
     {
         var (service, presenter, _, _, _) = Create();
 
-        service.Preferences = new NotificationPreferences(Conflicts: false, Errors: false, Completion: true);
+        service.Preferences = new NotificationPreferences(Conflicts: false, Errors: false, Completion: true, FolderScannedMuted: new HashSet<Guid>());
         service.Raise(new NotificationEvent(NotificationEventKind.ConflictDetected, "c-1"));
         service.Raise(new NotificationEvent(NotificationEventKind.ItemFailed, "f-1"));
         service.Raise(new NotificationEvent(NotificationEventKind.AuthenticationExpired, "a-1"));

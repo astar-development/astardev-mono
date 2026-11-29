@@ -1,12 +1,14 @@
 using System.Collections.Specialized;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.ViewModels;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Notifications;
 
 /// <summary>
 /// Turns what the daemon reports into the notifications doc 13 lists: conflict detected, authentication expired, initial crawl complete, sync scope complete and user action required.
-/// Only the first of every <see cref="ScopeCompletionsPerNotification"/> completed scopes is announced; conflicts and failures are always announced and are not counted.
+/// Only the first of every <see cref="ScopeCompletionsPerNotification"/> completed scopes is announced, naming its account and folder when the daemon sent them; a scope of an account in <see cref="NotificationPreferences.FolderScannedMuted"/> is neither announced nor counted. Conflicts and failures are always announced and are not counted.
 /// Every other event, and every report that repeats a state already announced, raises nothing. Constructing it starts the listening, so resolve it once at startup.
 /// </summary>
 internal sealed class DaemonNotificationBridge
@@ -15,17 +17,22 @@ internal sealed class DaemonNotificationBridge
 
     private readonly HashSet<Guid> expiredAccounts = [];
     private readonly ConnectionViewModel connection;
+    private readonly AccountsViewModel accounts;
     private readonly INotificationService notifications;
+    private readonly ILocalisationService localisation;
     private long scopesCompleted;
 
     /// <summary>Starts listening to the daemon events and to the account list.</summary>
     /// <param name="connection">Source of daemon events and of the previous activity of a job.</param>
     /// <param name="accounts">Source of accounts whose sign-in expired; each is announced once until it is listed as signed in again.</param>
-    /// <param name="notifications">Receives the events to notify.</param>
-    public DaemonNotificationBridge(ConnectionViewModel connection, AccountsViewModel accounts, INotificationService notifications)
+    /// <param name="notifications">Receives the events to notify, and holds the accounts whose finished folders stay quiet.</param>
+    /// <param name="localisation">Words the message that names a finished folder's account and folder.</param>
+    public DaemonNotificationBridge(ConnectionViewModel connection, AccountsViewModel accounts, INotificationService notifications, ILocalisationService localisation)
     {
         this.connection = connection;
+        this.accounts = accounts;
         this.notifications = notifications;
+        this.localisation = localisation;
         connection.EventReceived += OnEvent;
         accounts.Accounts.CollectionChanged += OnAccountsChanged;
     }
@@ -38,7 +45,7 @@ internal sealed class DaemonNotificationBridge
                 Raise(NotificationEventKind.ConflictDetected, detected.Conflict.ConflictId);
                 break;
             case CrawlProgressChanged { Completed: true } progress:
-                AnnounceScopeComplete(progress.RemoteRootId);
+                AnnounceScopeComplete(progress);
                 break;
             case ActivityChanged changed:
                 AnnounceActivity(changed.Activity, PreviousOf(changed.Activity));
@@ -46,9 +53,20 @@ internal sealed class DaemonNotificationBridge
         }
     }
 
-    private void AnnounceScopeComplete(string remoteRootId)
+    private void AnnounceScopeComplete(CrawlProgressChanged progress)
     {
-        if (scopesCompleted++ % ScopeCompletionsPerNotification == 0) notifications.Raise(new NotificationEvent(NotificationEventKind.SyncScopeComplete, remoteRootId));
+        if (progress.AccountId is { } muted && notifications.Preferences.FolderScannedMuted.Contains(muted)) return;
+        if (scopesCompleted++ % ScopeCompletionsPerNotification == 0) notifications.Raise(new NotificationEvent(NotificationEventKind.SyncScopeComplete, progress.RemoteRootId, ScopeMessage(progress)));
+    }
+
+    private Option<string> ScopeMessage(CrawlProgressChanged progress)
+    {
+        var account = accounts.Accounts.FirstOrDefault(card => card.Account.Id == progress.AccountId);
+        if (account is null || progress.FolderPath is not { } path) return Option.None<string>();
+
+        var folder = path.Length == 0 ? localisation.Get("Notifications.SyncScopeComplete.WholeDrive") : path;
+
+        return Option.Some(localisation.Format("Notifications.SyncScopeComplete.Named", ("folder", folder), ("account", account.DisplayName)));
     }
 
     private ActivityView? PreviousOf(ActivityView activity) => connection.Activities.FirstOrDefault(known => known.SyncJobId == activity.SyncJobId);

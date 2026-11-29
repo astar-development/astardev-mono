@@ -258,7 +258,7 @@ public sealed class SettingsViewModelShould
         await settings.LoadAsync(TestContext.Current.CancellationToken);
 
         theme.Current.ShouldBe("Light");
-        notifications.Preferences.ShouldBe(new NotificationPreferences(false, true, true));
+        notifications.Preferences.ShouldBeEquivalentTo(new NotificationPreferences(false, true, true, new HashSet<Guid>()));
     }
 
     [Fact]
@@ -300,8 +300,39 @@ public sealed class SettingsViewModelShould
         settings.NotifyOnConflict = false;
         await settings.SaveAsync(TestContext.Current.CancellationToken);
 
-        notifications.Preferences.ShouldBe(new NotificationPreferences(false, true, true));
+        notifications.Preferences.ShouldBeEquivalentTo(new NotificationPreferences(false, true, true, new HashSet<Guid>()));
         client.Sent.ShouldBe([new SetSetting(SettingKeys.NotifyOnConflict, "false"), new SetSetting(SettingKeys.NotifyOnCompletion, "true")]);
+    }
+
+    [Fact]
+    public async Task list_every_account_with_its_folder_scanned_switch_from_the_saved_mute_list()
+    {
+        var client = TwoAccounts();
+        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = OtherAccount.ToString() }));
+        var settings = await OpenedForAsync(client, null);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.FolderScannedAccounts.Select(row => (row.Name, row.IsEnabled)).ShouldBe([("First", true), ("Second", false)]);
+    }
+
+    [Fact]
+    public async Task save_and_apply_a_folder_scanned_switch_turned_off()
+    {
+        var client = TwoAccounts();
+        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = string.Empty }));
+        var notifications = new FakeNotificationService();
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
+        var accounts = new AccountsViewModel(() => client);
+        await accounts.RefreshAsync(TestContext.Current.CancellationToken);
+        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), new FolderTreeViewModel(() => client, selection), selection, accounts, () => client, new FakeThemeService(), () => notifications);
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.FolderScannedAccounts.Single(row => row.Name == "Second").IsEnabled = false;
+        await settings.SaveAsync(TestContext.Current.CancellationToken);
+
+        client.Sent.ShouldBe([new SetSetting(SettingKeys.FolderScannedMutedAccounts, OtherAccount.ToString())]);
+        notifications.Preferences.FolderScannedMuted.ShouldBe([OtherAccount]);
     }
 
     [Fact]

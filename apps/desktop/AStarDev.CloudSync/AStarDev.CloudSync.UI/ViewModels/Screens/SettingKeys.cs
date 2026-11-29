@@ -15,6 +15,9 @@ internal static class SettingKeys
     /// <summary>Whether a finished sync notifies, as <c>true</c> or <c>false</c>.</summary>
     public const string NotifyOnCompletion = "notifications.completion";
 
+    /// <summary>Accounts whose finished folders do not notify, as account ids separated by commas; empty when every account notifies.</summary>
+    public const string FolderScannedMutedAccounts = "notifications.folder-scanned-muted-accounts";
+
     /// <summary>Days audit entries are kept, a whole number from 1.</summary>
     public const string AuditRetentionDays = "retention.audit-days";
 

@@ -32,6 +32,7 @@
   "Settings.Notifications.Conflicts": "Notify me when a conflict is found",
   "Settings.Notifications.Errors": "Notify me when an item fails or a sign-in expires",
   "Settings.Notifications.Completion": "Notify me when a sync finishes",
+  "Settings.Notifications.FolderScanned": "Notify me when a folder has been scanned, for these accounts",
   "Settings.Retention.Heading": "Retention",
   "Settings.Retention.Audit": "Keep audit entries for (days)",
   "Settings.Retention.Telemetry": "Keep telemetry for (days)",

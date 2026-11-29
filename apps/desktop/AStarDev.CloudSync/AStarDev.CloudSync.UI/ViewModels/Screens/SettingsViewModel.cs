@@ -27,10 +27,12 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         [SettingKeys.NotifyOnConflict] = "true",
         [SettingKeys.NotifyOnError] = "true",
         [SettingKeys.NotifyOnCompletion] = "false",
+        [SettingKeys.FolderScannedMutedAccounts] = "",
         [SettingKeys.AuditRetentionDays] = "90",
         [SettingKeys.TelemetryRetentionDays] = "7"
     };
 
+    private readonly HashSet<Guid> folderScannedMuted = [];
     private readonly SemaphoreSlim sendingConcurrency = new(1, 1);
     private SettingsCategoryViewModel? selectedCategory;
     private bool restartRequested;
@@ -60,6 +62,9 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     /// <summary>Whether a finished sync notifies.</summary>
     [ObservableProperty]
     public partial bool NotifyOnCompletion { get; set; }
+
+    /// <summary>One "folder scanned" switch per connected account, in the account list's order, each on unless the saved mute list holds the account.</summary>
+    public IReadOnlyList<FolderScannedAccountViewModel> FolderScannedAccounts => [.. accounts.Accounts.Select(card => new FolderScannedAccountViewModel(card.Account.Id, card.DisplayName, folderScannedMuted))];
 
     /// <summary>Days audit entries are kept. The daemon rejects a value below 1 when saved.</summary>
     [ObservableProperty]
@@ -436,6 +441,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
         OnPropertyChanged(nameof(AccountName));
         OnPropertyChanged(nameof(HasAccount));
+        OnPropertyChanged(nameof(FolderScannedAccounts));
     }
 
     private (string Name, string Value)[] Current() =>
@@ -444,6 +450,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         (SettingKeys.NotifyOnConflict, Flag(NotifyOnConflict)),
         (SettingKeys.NotifyOnError, Flag(NotifyOnError)),
         (SettingKeys.NotifyOnCompletion, Flag(NotifyOnCompletion)),
+        (SettingKeys.FolderScannedMutedAccounts, string.Join(',', folderScannedMuted.Order())),
         (SettingKeys.AuditRetentionDays, Days(AuditRetentionDays)),
         (SettingKeys.TelemetryRetentionDays, Days(TelemetryRetentionDays))
     ];
@@ -494,6 +501,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         NotifyOnConflict = Flag(view, SettingKeys.NotifyOnConflict, NotifyOnConflict);
         NotifyOnError = Flag(view, SettingKeys.NotifyOnError, NotifyOnError);
         NotifyOnCompletion = Flag(view, SettingKeys.NotifyOnCompletion, NotifyOnCompletion);
+        ShowMuted(view);
         AuditRetentionDays = Number(view, SettingKeys.AuditRetentionDays, AuditRetentionDays);
         TelemetryRetentionDays = Number(view, SettingKeys.TelemetryRetentionDays, TelemetryRetentionDays);
         saved = Current().ToDictionary(setting => setting.Name, setting => setting.Value);
@@ -501,6 +509,15 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
         return Apply();
     }
+
+    private void ShowMuted(SettingsView view)
+    {
+        folderScannedMuted.Clear();
+        folderScannedMuted.UnionWith(AccountIds(Text(view, SettingKeys.FolderScannedMutedAccounts, string.Empty)));
+        OnPropertyChanged(nameof(FolderScannedAccounts));
+    }
+
+    private static IEnumerable<Guid> AccountIds(string text) => text.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(id => Guid.TryParse(id, out _)).Select(Guid.Parse);
 
     private static string Text(SettingsView view, string name, string fallback) => view.Values.GetValueOrDefault(name, fallback);
 
@@ -510,7 +527,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private string? Apply()
     {
-        notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion);
+        notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
         return themes.Apply(Theme).Value is Fail<ThemeError> ? localisation.Format("Settings.ThemeFailed", ("theme", Theme)) : null;
     }
