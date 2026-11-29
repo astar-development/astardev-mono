@@ -90,8 +90,9 @@ internal static class IpcJson
 
     /// <summary>Reads a payload as <typeparamref name="T"/>. A received payload is a <see cref="JsonElement"/>; any other value is first serialised by its runtime type. A JSON <c>null</c> payload is a <see cref="MalformedFrame"/>, never a <see langword="null"/> value.</summary>
     public static Result<T, IpcError> FromElement<T>(object payload)
-        => Try.Run(() => Element(payload).Deserialize<T>(Options) ?? throw new JsonException($"Expected a {typeof(T).Name} but the payload was null.").WithHelpLink(IpcErrorCodes.MalformedFrame))
-            .ToResult(IpcErrors.AsMalformed);
+        => Try.Run(() => Element(payload).Deserialize<T>(Options))
+            .ToResult(IpcErrors.AsMalformed)
+            .Bind(value => Present(value, $"Expected a {typeof(T).Name} but the payload was null."));
 
     /// <summary>Produces the bytes of one frame payload, with the <c>kind</c> discriminator that <see cref="Decode"/> needs. The envelope's payload is serialised once, straight into the frame.</summary>
     public static Result<byte[], IpcError> Encode(Envelope envelope)
@@ -100,8 +101,12 @@ internal static class IpcJson
 
     /// <summary>Rebuilds the right <see cref="Envelope"/> subtype from its <c>kind</c> discriminator, leaving any payload as a <see cref="JsonElement"/>. JSON <c>null</c>, an unknown kind or a missing payload is a <see cref="MalformedFrame"/>.</summary>
     public static Result<Envelope, IpcError> Decode(byte[] bytes)
-        => Try.Run(() => JsonSerializer.Deserialize<Envelope>(bytes, Options) ?? throw new JsonException("The frame holds JSON null instead of an envelope.").WithHelpLink(IpcErrorCodes.MalformedFrame))
-            .ToResult(IpcErrors.AsMalformed);
+        => Try.Run(() => JsonSerializer.Deserialize<Envelope>(bytes, Options))
+            .ToResult(IpcErrors.AsMalformed)
+            .Bind(envelope => Present(envelope, "The frame holds JSON null instead of an envelope."));
+
+    private static Result<T, IpcError> Present<T>(T? value, string reason)
+        => value is { } present ? new Ok<T>(present) : new Fail<IpcError>(new MalformedFrame($"{reason} See {ErrorLinks.For(IpcErrorCodes.MalformedFrame)}"));
 
     private static JsonElement Element(object payload) => payload is JsonElement element ? element : JsonSerializer.SerializeToElement(payload, payload.GetType(), Options);
 }
