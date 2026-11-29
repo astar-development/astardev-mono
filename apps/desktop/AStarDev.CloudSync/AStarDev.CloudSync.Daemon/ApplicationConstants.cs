@@ -31,6 +31,8 @@ internal static class ApplicationConstants
 
     public static string InstanceLockUnavailableText => "The single-instance lock could not be created, so one daemon per user cannot be enforced. This one will not start.";
 
+    public static string StatusChannelStageName => "Open status channel";
+
     public static string InfrastructureInitialisationStageName => "Infrastructure initialisation";
 
     public static string StateRecoveryStageName => "State recovery";

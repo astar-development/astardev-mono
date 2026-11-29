@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon.Startup;
 
 /// <summary>Stage 4: operations left running by a daemon that stopped mid-operation are marked with the reason and put back in the queue to run again.</summary>
-internal sealed class QueueRecoveryStage(IOperationStore operations, IDatabaseState databaseState, ILogger<QueueRecoveryStage> logger) : IStartupStage
+internal sealed class QueueRecoveryStage(IOperationStore operations, IDatabaseState databaseState, StartupProgress progress, ILogger<QueueRecoveryStage> logger) : IStartupStage
 {
     /// <inheritdoc/>
     public string Name => ApplicationConstants.QueueRecoveryStageName;
@@ -18,6 +19,7 @@ internal sealed class QueueRecoveryStage(IOperationStore operations, IDatabaseSt
     {
         if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit>(default);
 
+        await progress.ReportAsync(StartupStep.RecoveringOperations, cancellationToken);
         var requeued = await operations.RequeueRunningAsync(ApplicationConstants.InterruptedOperationReason, cancellationToken);
 
         return requeued switch

@@ -2,11 +2,11 @@ using AStarDev.CloudSync.IPC;
 
 namespace AStarDev.CloudSync.Daemon.Startup;
 
-/// <summary>Maps IPC failures onto <see cref="StartupError"/> for the accept connections stage.</summary>
+/// <summary>Maps IPC failures onto <see cref="StartupError"/> for the stage that starts the IPC server.</summary>
 internal static class IpcStartupErrors
 {
     /// <summary>
-    /// One <see cref="StartupError"/> per <see cref="IpcError"/> case, named after the accept connections stage. The cause carries the case and its details;
+    /// One <see cref="StartupError"/> per <see cref="IpcError"/> case, named after <see cref="StatusChannelStage"/>. The cause carries the case and its details;
     /// no case holds an exception, so <see cref="StartupError.Exception"/> stays <see langword="null"/>.
     /// </summary>
     public static StartupError From(IpcError error) => error switch
@@ -20,5 +20,5 @@ internal static class IpcStartupErrors
         ListenFailed e => ForCause($"The IPC server cannot listen: {e.Reason}")
     };
 
-    private static StartupError ForCause(string cause) => new(ApplicationConstants.AcceptConnectionsStageName, cause);
+    private static StartupError ForCause(string cause) => new(ApplicationConstants.StatusChannelStageName, cause);
 }

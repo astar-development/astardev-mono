@@ -20,7 +20,7 @@ public sealed class DaemonProcessShould : IDisposable
         var socket = Path.Combine(directory, "d.sock");
         using var process = Start(socket);
         await using var client = UnixSocketIpc.CreateClient(socket);
-        await ConnectAsync(client);
+        await ConnectWhenRunningAsync(client);
 
         var reply = await client.SendAsync(new StopDaemon(restart), Token);
         await process.WaitForExitAsync(Token).WaitAsync(TimeSpan.FromSeconds(30), Token);
@@ -39,17 +39,19 @@ public sealed class DaemonProcessShould : IDisposable
         return Process.Start(info) ?? throw new InvalidOperationException("The daemon process did not start.");
     }
 
-    private static async Task ConnectAsync(IIpcClient client)
+    private static async Task ConnectWhenRunningAsync(IIpcClient client)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        var connected = false;
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            if ((await client.ConnectAsync(Token)).Value is Ok<Unit>) return;
+            connected = connected || (await client.ConnectAsync(Token)).Value is Ok<Unit>;
+            if (connected && (await client.QueryAsync(new GetDaemonStatus(), Token)).Value is Ok<DaemonStatusView> { Value.State: DaemonState.Running }) return;
 
             await Task.Delay(100, Token);
         }
 
-        throw new TimeoutException("The daemon did not accept connections.");
+        throw new TimeoutException("The daemon did not finish starting.");
     }
 }

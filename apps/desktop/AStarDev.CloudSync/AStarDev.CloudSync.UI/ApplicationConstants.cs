@@ -17,6 +17,8 @@ internal static class ApplicationConstants
 
     public static string ConnectedText => "Connected";
 
+    public static string LostWhileStartingText => "The daemon went away before it finished starting.";
+
     public static string ReconnectingText => "Reconnecting";
 
     public static string DisconnectedText => "Disconnected";

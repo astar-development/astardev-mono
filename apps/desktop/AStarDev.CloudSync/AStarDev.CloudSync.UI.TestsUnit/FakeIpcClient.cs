@@ -69,6 +69,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public TaskCompletionSource? HoldQuery { get; init; }
 
+    public Queue<DaemonStatusView> StatusReplies { get; } = [];
+
     public static DaemonStatusView Status { get; } = new(DaemonState.Running, "1.0.0", new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
 
     public Task Disconnected => disconnected.Task;
@@ -127,6 +129,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             GetSettings => (Result<TResult, IpcError>)(object)SettingsReply,
             GetSyncScopes scopes => (Result<TResult, IpcError>)(object)ScopesReply(scopes),
             GetRemoteFolders folders => (Result<TResult, IpcError>)(object)Record(folders),
+            GetDaemonStatus => new Ok<TResult>((TResult)(object)(StatusReplies.TryDequeue(out var status) ? status : Status)),
             _ => new Ok<TResult>((TResult)(object)Status)
         };
     }

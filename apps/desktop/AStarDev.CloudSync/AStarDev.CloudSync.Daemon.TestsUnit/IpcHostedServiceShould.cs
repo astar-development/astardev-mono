@@ -57,8 +57,7 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<StartReclassifyHandler>(),
             services.GetRequiredService<ReclassifyStatusQuery>(),
             services.GetRequiredService<ClassificationCommands>(),
-            TimeProvider.System,
-            NullLogger<IpcHostedService>.Instance);
+            new StartupProgress(server, TimeProvider.System, NullLogger<StartupProgress>.Instance));
     }
 
     [Fact]
@@ -93,55 +92,24 @@ public sealed class IpcHostedServiceShould
     }
 
     [Fact]
-    public async Task return_a_startup_error_for_the_accept_connections_stage_when_the_server_cannot_listen()
+    public async Task report_the_daemon_running_once_every_handler_is_mapped()
     {
-        var service = Create(new FakeIpcServer([], new ListenFailed("address in use")));
+        var server = new FakeIpcServer([]);
+        var service = Create(server);
 
-        var result = await service.ListenAsync(Token);
+        await service.StartAsync(Token);
 
-        var error = result.Value.ShouldBeOfType<Fail<StartupError>>().Error;
-        error.StageName.ShouldBe("Accept connections");
-        error.Cause.ShouldContain("address in use");
+        server.Published.OfType<DaemonStatusChanged>().Select(changed => (changed.Status.State, changed.Status.Step)).ShouldBe([(DaemonState.Starting, StartupStep.AcceptingConnections), (DaemonState.Running, StartupStep.Ready)]);
     }
 
     [Fact]
-    public async Task return_a_startup_error_for_every_kind_of_ipc_failure()
+    public async Task answer_every_request_once_started()
     {
-        IpcError[] failures =
-        [
-            new ConnectionFailed("a"), new NotConnected(), new ConnectionLost("b"), new FrameTooLarge(2, 1), new MalformedFrame("c"), new HandlerFailed("d"), new ListenFailed("e")
-        ];
+        var server = new FakeIpcServer([]);
+        var service = Create(server);
 
-        foreach (var failure in failures)
-        {
-            var service = Create(new FakeIpcServer([], failure));
+        await service.StartAsync(Token);
 
-            var result = await service.ListenAsync(Token);
-
-            result.Value.ShouldBeOfType<Fail<StartupError>>().Error.Cause.ShouldNotBeNullOrWhiteSpace();
-        }
-    }
-
-    [Fact]
-    public async Task return_success_once_the_server_is_listening()
-    {
-        var ran = new List<string>();
-        var service = Create(new FakeIpcServer(ran));
-
-        var result = await service.ListenAsync(Token);
-
-        result.Value.ShouldBeOfType<Ok<Unit>>();
-        ran.ShouldBe(["ipc"]);
-    }
-
-    [Fact]
-    public async Task fail_the_host_start_with_the_startup_error_when_the_server_cannot_listen()
-    {
-        var service = Create(new FakeIpcServer([], new ListenFailed("address in use")));
-
-        var exception = await Should.ThrowAsync<StartupFailedException>(() => service.StartAsync(Token));
-
-        exception.Error.StageName.ShouldBe("Accept connections");
-        exception.Error.Cause.ShouldContain("address in use");
+        server.Answers<GetSettings>().ShouldBeTrue();
     }
 }

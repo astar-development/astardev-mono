@@ -2,7 +2,7 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Daemon.Startup;
 
-/// <summary>Stage 6 marker: <see cref="IpcHostedService"/> starts the IPC server right after the startup sequence, so UI connections are only accepted after recovery.</summary>
+/// <summary>Stage 6 marker: <see cref="IpcHostedService"/> maps every request handler right after the startup sequence, so UI requests other than the status are only answered after recovery.</summary>
 internal sealed class AcceptConnectionsStage : IStartupStage
 {
     /// <inheritdoc/>

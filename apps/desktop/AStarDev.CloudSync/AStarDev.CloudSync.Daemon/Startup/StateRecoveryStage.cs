@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
+using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon.Startup;
 
 /// <summary>Stage 3: load the stored accounts and sign each one in again from its stored token, without a browser. Sync jobs, pending operations and open conflicts arrive in later slices.</summary>
-internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider provider, IDatabaseState databaseState, ILogger<StateRecoveryStage> logger) : IStartupStage
+internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider provider, IDatabaseState databaseState, StartupProgress progress, ILogger<StateRecoveryStage> logger) : IStartupStage
 {
     /// <inheritdoc/>
     public string Name => ApplicationConstants.StateRecoveryStageName;
@@ -21,6 +22,8 @@ internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider pro
     public async Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
     {
         if (databaseState.Mode == DatabaseMode.Recovery) return Skip();
+
+        await progress.ReportAsync(StartupStep.LoadingAccounts, cancellationToken);
 
         return await store.ListAsync(cancellationToken) switch
         {
@@ -47,12 +50,16 @@ internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider pro
     }
 
     private async Task<Result<Unit, StoreError>> RestoreAsync(Account account, CancellationToken cancellationToken)
-        => await provider.ReconnectAsync(account.AccountIdentifier, cancellationToken) switch
+    {
+        await progress.ReportAsync(StartupStep.SigningIn, account.DisplayName, cancellationToken);
+
+        return await provider.ReconnectAsync(account.AccountIdentifier, cancellationToken) switch
         {
             Ok<ProviderAccount> => await MarkAsync(account, AccountStatus.Connected, cancellationToken),
             Fail<ProviderError> { Error: AuthenticationFailed refused } => await RequireReauthenticationAsync(account, refused, cancellationToken),
             Fail<ProviderError> fail => Unreachable(account, fail.Error)
         };
+    }
 
     private async Task<Result<Unit, StoreError>> RequireReauthenticationAsync(Account account, AuthenticationFailed refused, CancellationToken cancellationToken)
     {

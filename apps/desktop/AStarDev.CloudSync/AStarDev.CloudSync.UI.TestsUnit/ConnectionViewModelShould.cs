@@ -242,4 +242,64 @@ public sealed class ConnectionViewModelShould
 
         calls.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task wait_for_a_starting_daemon_to_be_running_before_it_has_connected()
+    {
+        var calls = new List<string>();
+        var client = new FakeIpcClient(calls, available: true);
+        client.StatusReplies.Enqueue(Starting);
+        client.StatusReplies.Enqueue(Starting);
+        var viewModel = Create(client);
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var run = viewModel.RunAsync(source.Token);
+        await WaitForAsync(() => calls.Contains("subscribe"));
+        var connectedWhileStarting = viewModel.HasConnected;
+        client.Raise(new DaemonStatusChanged(FakeIpcClient.Status));
+        await WaitForAsync(() => viewModel.HasConnected);
+        await source.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => run);
+
+        connectedWhileStarting.ShouldBeFalse();
+        viewModel.DaemonStatus!.State.ShouldBe(DaemonState.Running);
+    }
+
+    [Fact]
+    public async Task connect_when_the_daemon_finished_starting_before_the_subscription()
+    {
+        var client = new FakeIpcClient([], available: true);
+        client.StatusReplies.Enqueue(Starting);
+        var viewModel = Create(client);
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var run = viewModel.RunAsync(source.Token);
+        await WaitForAsync(() => viewModel.HasConnected);
+        await source.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => run);
+
+        viewModel.DaemonStatus!.State.ShouldBe(DaemonState.Running);
+    }
+
+    [Fact]
+    public async Task not_have_connected_when_the_daemon_goes_away_while_starting()
+    {
+        var calls = new List<string>();
+        var client = new FakeIpcClient(calls, available: true);
+        client.StatusReplies.Enqueue(Starting);
+        client.StatusReplies.Enqueue(Starting);
+        var viewModel = Create(client, new FakeIpcClient([], available: false));
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var run = viewModel.RunAsync(source.Token);
+        await WaitForAsync(() => calls.Contains("subscribe"));
+        client.Drop();
+        await WaitForAsync(() => viewModel.State == ConnectionState.Reconnecting || viewModel.State == ConnectionState.Disconnected);
+        await source.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => run);
+
+        viewModel.HasConnected.ShouldBeFalse();
+    }
+
+    private static DaemonStatusView Starting => FakeIpcClient.Status with { State = DaemonState.Starting, Step = StartupStep.LoadingAccounts };
 }
