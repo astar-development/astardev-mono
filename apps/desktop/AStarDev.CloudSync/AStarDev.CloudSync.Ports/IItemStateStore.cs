@@ -15,6 +15,12 @@ public interface IItemStateStore
     /// <returns>One row per stored file, with the stored <see cref="LocalSnapshot.Identity"/> and <see cref="StoredItem.LastLocalIdentity"/>; empty when none; or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken);
 
+    /// <summary>Lists the ids of the files of a job without their snapshots, so a whole job can be walked a few files at a time. Folders are not listed.</summary>
+    /// <param name="jobId">The job whose files to list.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>One id per stored file, the same files <see cref="ListAsync(SyncJobId, CancellationToken)"/> returns; empty when none; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyList<ItemId>, StoreError>> ListIdsAsync(SyncJobId jobId, CancellationToken cancellationToken);
+
     /// <summary>Lists only the given files of a job, each row exactly as the whole-job listing returns it, so describing a few items does not read the whole job.</summary>
     /// <param name="jobId">The job whose items to read.</param>
     /// <param name="itemIds">The items to read. An id that is not a file of the job is skipped.</param>

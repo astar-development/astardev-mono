@@ -15,6 +15,12 @@ public interface IKnownSnapshotStore
     /// <returns>One entry per item that was ever reconciled; empty when none; or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken);
 
+    /// <summary>Lists the ids of the items of a job that have a baseline, without the baselines, so a whole job can be walked a few items at a time.</summary>
+    /// <param name="jobId">The job whose baselines to list.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>One id per item that was ever reconciled; empty when none; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyList<ItemId>, StoreError>> ListIdsAsync(SyncJobId jobId, CancellationToken cancellationToken);
+
     /// <summary>Lists the baselines of only the given items of a job, so describing a few items does not read the whole job.</summary>
     /// <param name="jobId">The job whose baselines to read.</param>
     /// <param name="itemIds">The items to read. An item that was never reconciled is skipped.</param>

@@ -130,6 +130,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
             known.ToTable("KnownSnapshots").HasKey(entity => entity.ItemId);
             known.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
             known.HasIndex(entity => entity.SyncJobId);
+            known.HasIndex(entity => new { entity.SyncJobId, entity.Path });
         });
 
         modelBuilder.Entity<StagedKnownEntity>(staged =>

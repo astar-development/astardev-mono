@@ -23,21 +23,42 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The rows and baselines, or the <see cref="StoreError"/> of the first store read that failed.</returns>
     public static async Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
-    {
-        var candidates = await items.ListRenameCandidatesAsync(jobId, cancellationToken).ConfigureAwait(false);
-        if (candidates.Value is Fail<StoreError> candidatesFailure) return candidatesFailure;
+        => await ReadCandidatesAsync(items, known, jobId, cancellationToken).ConfigureAwait(false) switch
+        {
+            Ok<ItemRows> candidates => await ReadAsync(items, known, jobId, candidates.Value, [itemId], cancellationToken).ConfigureAwait(false),
+            Fail<StoreError> fail => fail
+        };
 
-        var rows = ((Ok<IReadOnlyList<StoredItem>>)candidates.Value).Value.ToDictionary(row => row.ItemId);
-        var baselines = new Dictionary<ItemId, KnownEntry>();
-        var readRows = new HashSet<ItemId>();
-        var readBaselines = new HashSet<ItemId>();
-        var readPaths = new HashSet<RelativePath>();
+    /// <summary>Reads the job's rename candidates with every row and baseline they depend on, so several reads can start from them without reading them again.</summary>
+    /// <param name="items">The store of file rows.</param>
+    /// <param name="known">The store of baselines.</param>
+    /// <param name="jobId">The job whose candidates to read.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The candidates and their neighbours, empty when the job has none, or the <see cref="StoreError"/> of the first store read that failed. After a mass local delete this holds every deleted file.</returns>
+    public static Task<Result<ItemRows, StoreError>> ReadCandidatesAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, CancellationToken cancellationToken)
+        => ThenAsync(items.ListRenameCandidatesAsync(jobId, cancellationToken), candidates => ExpandAsync(items, known, jobId, new Reach(candidates.ToDictionary(row => row.ItemId), []), [], cancellationToken));
+
+    /// <summary>Reads the rows and baselines the states of several items depend on, starting from rename candidates already read by <see cref="ReadCandidatesAsync"/>.</summary>
+    /// <param name="items">The store of file rows.</param>
+    /// <param name="known">The store of baselines.</param>
+    /// <param name="jobId">The job the items belong to.</param>
+    /// <param name="candidates">The result of <see cref="ReadCandidatesAsync"/> for the same job; it is part of the result and is not read again.</param>
+    /// <param name="itemIds">The items whose states are wanted. An item the job does not know adds nothing.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The candidates with the rows and baselines of the items, or the <see cref="StoreError"/> of the first store read that failed. Building from them gives each item the state the whole job gives it.</returns>
+    public static Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemRows candidates, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+        => ExpandAsync(items, known, jobId, Reach.Closed(candidates), itemIds, cancellationToken);
+
+    private static async Task<Result<ItemRows, StoreError>> ExpandAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, Reach reach, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+    {
+        var rows = reach.Rows;
+        var baselines = reach.Baselines;
 
         while (true)
         {
-            var rowIds = baselines.Keys.Append(itemId).Where(id => !rows.ContainsKey(id) && readRows.Add(id)).ToList();
-            var baselineIds = rows.Keys.Append(itemId).Where(id => !baselines.ContainsKey(id) && readBaselines.Add(id)).ToList();
-            var paths = rows.Values.Select(row => row.Path).Concat(baselines.Values.Select(entry => entry.Snapshot.Path)).Where(readPaths.Add).ToList();
+            var rowIds = baselines.Keys.Concat(itemIds).Where(id => !rows.ContainsKey(id) && reach.ReadRows.Add(id)).ToList();
+            var baselineIds = rows.Keys.Concat(itemIds).Where(id => !baselines.ContainsKey(id) && reach.ReadBaselines.Add(id)).ToList();
+            var paths = rows.Values.Select(row => row.Path).Concat(baselines.Values.Select(entry => entry.Snapshot.Path)).Where(reach.ReadPaths.Add).ToList();
             if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return new Ok<ItemRows>(new ItemRows([.. rows.Values], [.. baselines.Values]));
 
             var found = await ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))]).ConfigureAwait(false);
@@ -52,6 +73,13 @@ internal static class ItemNeighbourhood
                 baselines.TryAdd(entry.ItemId, entry);
         }
     }
+
+    private static async Task<Result<ItemRows, StoreError>> ThenAsync(Task<Result<IReadOnlyList<StoredItem>, StoreError>> pending, Func<IReadOnlyList<StoredItem>, Task<Result<ItemRows, StoreError>>> next)
+        => await pending.ConfigureAwait(false) switch
+        {
+            Ok<IReadOnlyList<StoredItem>> ok => await next(ok.Value).ConfigureAwait(false),
+            Fail<StoreError> fail => fail
+        };
 
     private static Task<Result<IReadOnlyList<T>, StoreError>> ReadIfAnyAsync<TKey, T>(IReadOnlyCollection<TKey> keys, Func<IReadOnlyCollection<TKey>, Task<Result<IReadOnlyList<T>, StoreError>>> read)
         => keys.Count == 0 ? Task.FromResult<Result<IReadOnlyList<T>, StoreError>>(new Ok<IReadOnlyList<T>>([])) : read(keys);
@@ -68,5 +96,38 @@ internal static class ItemNeighbourhood
         }
 
         return new Ok<IReadOnlyList<T>>(all);
+    }
+
+    /// <summary>What an expansion has collected so far and which ids and paths it has already looked up.</summary>
+    private sealed class Reach(Dictionary<ItemId, StoredItem> rows, Dictionary<ItemId, KnownEntry> baselines)
+    {
+        /// <summary>The rows found, by item.</summary>
+        public Dictionary<ItemId, StoredItem> Rows { get; } = rows;
+
+        /// <summary>The baselines found, by item.</summary>
+        public Dictionary<ItemId, KnownEntry> Baselines { get; } = baselines;
+
+        /// <summary>The items whose row was already looked up, found or not.</summary>
+        public HashSet<ItemId> ReadRows { get; } = [];
+
+        /// <summary>The items whose baseline was already looked up, found or not.</summary>
+        public HashSet<ItemId> ReadBaselines { get; } = [];
+
+        /// <summary>The paths whose rows and baselines were already read.</summary>
+        public HashSet<RelativePath> ReadPaths { get; } = [];
+
+        /// <summary>Starts from rows and baselines that already hold everything they depend on, so none of their ids or paths is read again.</summary>
+        /// <param name="closed">A result of the expansion, such as the rename candidates.</param>
+        /// <returns>A reach that only reads what new items add.</returns>
+        public static Reach Closed(ItemRows closed)
+        {
+            var reach = new Reach(closed.Items.ToDictionary(row => row.ItemId), closed.Known.ToDictionary(entry => entry.ItemId));
+            var ids = reach.Rows.Keys.Concat(reach.Baselines.Keys).ToList();
+            reach.ReadRows.UnionWith(ids);
+            reach.ReadBaselines.UnionWith(ids);
+            reach.ReadPaths.UnionWith(reach.Rows.Values.Select(row => row.Path).Concat(reach.Baselines.Values.Select(entry => entry.Snapshot.Path)));
+
+            return reach;
+        }
     }
 }
