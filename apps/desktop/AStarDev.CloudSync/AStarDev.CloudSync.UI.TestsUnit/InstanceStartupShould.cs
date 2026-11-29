@@ -18,14 +18,14 @@ public sealed class InstanceStartupShould : IDisposable
     {
         var claim = await ClaimAsync(folder);
 
-        await using var primary = claim.ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = claim.Value.ShouldBeOfType<Primary>().Instance;
         InstanceStartup.ExitCodeFor(claim).Value.ShouldBeOfType<None<int>>();
     }
 
     [Fact]
     public async Task exit_successfully_when_another_instance_took_over()
     {
-        await using var primary = (await ClaimAsync(folder)).ShouldBeOfType<InstanceClaim.Primary>().Instance;
+        await using var primary = (await ClaimAsync(folder)).Value.ShouldBeOfType<Primary>().Instance;
 
         var second = await ClaimAsync(folder);
 

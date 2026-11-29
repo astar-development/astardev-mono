@@ -66,7 +66,7 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
 
     [Fact]
     public void single_instance_exposes_only_its_approved_public_types()
-        => ShouldExposeExactly(typeof(SingleInstance.ISingleInstanceGuard).Assembly, "InstanceClaim", "ISingleInstanceGuard", "PrimaryInstance", "SingleInstanceOptions", "SingleInstanceOptionsFactory", "SingleInstanceServiceCollectionExtensions");
+        => ShouldExposeExactly(typeof(SingleInstance.ISingleInstanceGuard).Assembly, "HandedOff", "InstanceClaim", "ISingleInstanceGuard", "LockUnavailable", "NotAnswered", "Primary", "PrimaryInstance", "SingleInstanceOptions", "SingleInstanceOptionsFactory", "SingleInstanceServiceCollectionExtensions");
 
     [Fact]
     public void the_functional_paradigm_library_exposes_only_its_approved_public_types()

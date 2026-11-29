@@ -26,13 +26,13 @@ internal sealed class ProcessStartStage(ISingleInstanceGuard guard, SingleInstan
     private Result<Unit, StartupError> Outcome(InstanceClaim claim)
         => claim switch
         {
-            InstanceClaim.Primary primary => Keep(primary),
-            InstanceClaim.HandedOff => Refuse(ApplicationConstants.AlreadyRunningText),
-            InstanceClaim.NotAnswered => Refuse(ApplicationConstants.NotAnsweringText),
-            _ => Refuse(ApplicationConstants.InstanceLockUnavailableText)
+            Primary primary => Keep(primary),
+            HandedOff => Refuse(ApplicationConstants.AlreadyRunningText),
+            NotAnswered => Refuse(ApplicationConstants.NotAnsweringText),
+            LockUnavailable => Refuse(ApplicationConstants.InstanceLockUnavailableText)
         };
 
-    private Result<Unit, StartupError> Keep(InstanceClaim.Primary primary)
+    private Result<Unit, StartupError> Keep(Primary primary)
     {
         held = Option.Some(primary.Instance);
 
