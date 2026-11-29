@@ -113,6 +113,26 @@ public sealed class LocalObservationStoreShould
     }
 
     [Fact]
+    public async Task keep_a_new_local_file_a_rename_candidate_only_while_it_is_on_disk()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var store = host.Services.GetRequiredService<ILocalObservationStore>();
+        var path = new RelativePath("a.txt");
+
+        await store.RecordAsync(job.Id, [new LocalSnapshot(path, 3, Stamp, null, null)], [], Stamp, Token);
+        var seen = await CandidatePathsAsync(host, job.Id);
+        await store.RecordAsync(job.Id, [], [path], Stamp.AddSeconds(1), Token);
+        var deleted = await CandidatePathsAsync(host, job.Id);
+        await store.RecordAsync(job.Id, [new LocalSnapshot(path, 4, Stamp.AddSeconds(2), null, null)], [], Stamp.AddSeconds(2), Token);
+        var recreated = await CandidatePathsAsync(host, job.Id);
+
+        seen.ShouldBe([path]);
+        deleted.ShouldBeEmpty();
+        recreated.ShouldBe([path]);
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -122,6 +142,9 @@ public sealed class LocalObservationStoreShould
 
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<ILocalObservationStore>().ListPresentAsync(job.Id, default, cancelled.Token));
     }
+
+    private static async Task<RelativePath[]> CandidatePathsAsync(PersistenceTestHost host, SyncJobId jobId)
+        => [.. (await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(jobId, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.Path)];
 
     private static async Task<List<string>> QueryPlanAsync(DbCommand command)
     {

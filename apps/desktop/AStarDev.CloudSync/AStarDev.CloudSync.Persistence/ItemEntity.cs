@@ -23,6 +23,9 @@ internal sealed class ItemEntity
     /// <summary>The item's current location under the job's local root.</summary>
     public RelativePath LocalPath { get; set; }
 
+    /// <summary>Whether the item's <c>Local</c> snapshot records it on disk: <see langword="false"/> until the local observer first sees it and again once it records the deletion. It copies what the snapshot says so rename candidates can be found through an index instead of reading every file of the job.</summary>
+    public bool IsOnDisk { get; set; }
+
     /// <summary>When the item was first seen.</summary>
     public DateTimeOffset CreatedUtc { get; set; }
 

@@ -86,6 +86,7 @@ public sealed class PagedPlanningShould
         await AddRemoteAsync(host, job.Id, "r-renamed", "docs/old/renamed.txt", 10);
         await AddRemoteAsync(host, job.Id, "r-ambiguous-1", "docs/x/one.txt", 20);
         await AddRemoteAsync(host, job.Id, "r-ambiguous-2", "docs/x/two.txt", 20);
+        await AddRemoteAsync(host, job.Id, "r-deleted", "docs/deleted.txt", 30);
         await AddRemoteAsync(host, job.Id, "r-remote-only", "docs/remote-only.txt", 3);
         await AddRemoteAsync(host, job.Id, "r-busy", "docs/busy.txt", 7);
         var rows = await ItemsAsync(host, job.Id);
@@ -97,6 +98,7 @@ public sealed class PagedPlanningShould
         await CommitKnownAsync(host, job.Id, IdOf(rows, "docs/x/one.txt"), "docs/x/one.txt", 20);
         await CommitKnownAsync(host, job.Id, IdOf(rows, "docs/x/two.txt"), "docs/x/two.txt", 20);
         await CommitKnownAsync(host, job.Id, IdOf(rows, "docs/busy.txt"), "docs/busy.txt", 5);
+        await CommitKnownAsync(host, job.Id, IdOf(rows, "docs/deleted.txt"), "docs/deleted.txt", 30);
         await CommitKnownAsync(host, job.Id, new ItemId(Guid.NewGuid()), "docs/orphan.txt", 8);
         await CommitKnownAsync(host, job.Id, new ItemId(Guid.NewGuid()), "docs/gone.txt", 4);
         await CommitKnownAsync(host, job.Id, new ItemId(Guid.NewGuid()), "stray/kept.txt", 4);
@@ -106,6 +108,9 @@ public sealed class PagedPlanningShould
         await RecordLocalAsync(host, job.Id, "docs/old/moved.txt", 6);
         await RecordLocalAsync(host, job.Id, "docs/new/renamed.txt", 10);
         await RecordLocalAsync(host, job.Id, "docs/y/ambiguous.txt", 20);
+        await RecordLocalAsync(host, job.Id, "docs/deleted.txt", 30);
+        await RecordDeletedAsync(host, job.Id, "docs/deleted.txt");
+        await RecordLocalAsync(host, job.Id, "docs/moved-after-delete/deleted.txt", 30);
         await RecordLocalAsync(host, job.Id, "docs/orphan.txt", 8);
         await RecordLocalAsync(host, job.Id, "docs/new-local.txt", 9);
         await RecordLocalAsync(host, job.Id, "docs/busy.txt", 5);
@@ -129,6 +134,9 @@ public sealed class PagedPlanningShould
         var snapshot = new LocalSnapshot(new RelativePath(path), size, Stamp, null, new ContentFingerprint("fp" + size));
         (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
     }
+
+    private static async Task RecordDeletedAsync(DatabaseTestHost host, SyncJobId job, string path)
+        => (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath(path)], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, string path, long size)
     {

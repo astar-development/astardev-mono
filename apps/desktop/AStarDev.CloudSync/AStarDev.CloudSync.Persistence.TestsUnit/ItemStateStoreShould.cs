@@ -242,6 +242,23 @@ public sealed class ItemStateStoreShould
         plan.ShouldNotContain(detail => detail.Contains("SyncJobId"));
     }
 
+    [Fact]
+    public async Task find_rename_candidates_through_the_on_disk_and_remote_id_indexes()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = ItemStateStore.WithSnapshots(context, ItemStateStore.RenameCandidates(context, new SyncJobId(Guid.NewGuid()))).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldContain(detail => detail.Contains("USING INDEX IX_Items_SyncJobId_IsOnDisk (SyncJobId=? AND IsOnDisk=?)"));
+        plan.ShouldContain(detail => detail.Contains("USING INDEX IX_Items_SyncJobId_RemoteItemId (SyncJobId=? AND RemoteItemId=?)"));
+        plan.ShouldNotContain(detail => detail.Contains("IX_Items_SyncJobId_LocalPath"));
+        plan.ShouldNotContain(detail => detail.StartsWith("SCAN"));
+    }
+
     private static async Task<List<string>> QueryPlanAsync(DbCommand command)
     {
         var plan = new List<string>();
@@ -285,7 +302,7 @@ public sealed class ItemStateStoreShould
     {
         var id = new ItemId(Guid.NewGuid());
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
-        context.Items.Add(new ItemEntity { Id = id, SyncJobId = jobId, ItemType = type, RemoteItemId = new RemoteItemId(remoteId), LocalPath = new RelativePath(path), CreatedUtc = Stamp, UpdatedUtc = Stamp });
+        context.Items.Add(new ItemEntity { Id = id, SyncJobId = jobId, ItemType = type, RemoteItemId = new RemoteItemId(remoteId), LocalPath = new RelativePath(path), IsOnDisk = local is not null && local.Size != ILocalObservationStore.DeletedSize, CreatedUtc = Stamp, UpdatedUtc = Stamp });
         foreach (var snapshot in new[] { local, remote }.OfType<ItemSnapshotEntity>())
         {
             snapshot.Id = new SnapshotId(Guid.NewGuid());

@@ -24,6 +24,7 @@ public sealed class ItemNeighbourhoodShould
         await AddRemoteAsync(host, job, "r-renamed", "old/renamed.txt", 10);
         await AddRemoteAsync(host, job, "r-ambiguous-1", "x/one.txt", 20);
         await AddRemoteAsync(host, job, "r-ambiguous-2", "x/two.txt", 20);
+        await AddRemoteAsync(host, job, "r-deleted", "deleted.txt", 30);
         await AddRemoteAsync(host, job, "r-remote-only", "remote-only.txt", 7);
         var rows = await ItemsAsync(host, job);
         await CommitKnownAsync(host, job, IdOf(rows, "plain.txt"), "plain.txt", 5);
@@ -31,11 +32,15 @@ public sealed class ItemNeighbourhoodShould
         await CommitKnownAsync(host, job, IdOf(rows, "old/renamed.txt"), "old/renamed.txt", 10);
         await CommitKnownAsync(host, job, IdOf(rows, "x/one.txt"), "x/one.txt", 20);
         await CommitKnownAsync(host, job, IdOf(rows, "x/two.txt"), "x/two.txt", 20);
+        await CommitKnownAsync(host, job, IdOf(rows, "deleted.txt"), "deleted.txt", 30);
         await CommitKnownAsync(host, job, new ItemId(Guid.NewGuid()), "orphan.txt", 8);
         await RecordLocalAsync(host, job, "plain.txt", 5);
         await RecordLocalAsync(host, job, "old/moved.txt", 6);
         await RecordLocalAsync(host, job, "new/renamed.txt", 10);
         await RecordLocalAsync(host, job, "y/ambiguous.txt", 20);
+        await RecordLocalAsync(host, job, "deleted.txt", 30);
+        await RecordDeletedAsync(host, job, "deleted.txt");
+        await RecordLocalAsync(host, job, "moved-after-delete/deleted.txt", 30);
         await RecordLocalAsync(host, job, "orphan.txt", 8);
         await RecordLocalAsync(host, job, "new-local.txt", 9);
         var items = await ItemsAsync(host, job);
@@ -115,6 +120,9 @@ public sealed class ItemNeighbourhoodShould
         var snapshot = new LocalSnapshot(new RelativePath(path), size, Stamp, null, new ContentFingerprint("fp" + size));
         (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
     }
+
+    private static async Task RecordDeletedAsync(DatabaseTestHost host, SyncJobId job, string path)
+        => (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath(path)], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, string path, long size)
     {

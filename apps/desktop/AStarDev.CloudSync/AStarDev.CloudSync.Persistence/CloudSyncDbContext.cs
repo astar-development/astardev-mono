@@ -166,6 +166,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
             item.HasOne<ItemEntity>().WithMany().HasForeignKey(entity => entity.ParentItemId).OnDelete(DeleteBehavior.Restrict);
             item.HasIndex(entity => new { entity.SyncJobId, entity.RemoteItemId });
             item.HasIndex(entity => new { entity.SyncJobId, entity.LocalPath });
+            item.HasIndex(entity => new { entity.SyncJobId, entity.IsOnDisk });
         });
 
         modelBuilder.Entity<ItemSnapshotEntity>(snapshot =>
