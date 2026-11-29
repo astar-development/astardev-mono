@@ -36,7 +36,7 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The candidates and their neighbours, empty when the job has none, or the <see cref="StoreError"/> of the first store read that failed. After a mass local delete this holds every deleted file.</returns>
     public static Task<Result<ItemRows, StoreError>> ReadCandidatesAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, CancellationToken cancellationToken)
-        => ThenAsync(items.ListRenameCandidatesAsync(jobId, cancellationToken), candidates => ExpandAsync(items, known, jobId, new Reach(candidates.ToDictionary(row => row.ItemId), []), [], cancellationToken));
+        => items.ListRenameCandidatesAsync(jobId, cancellationToken).BindAsync(candidates => ExpandAsync(items, known, jobId, new Reach(candidates.ToDictionary(row => row.ItemId), []), [], cancellationToken));
 
     /// <summary>Reads the rows and baselines the states of several items depend on, starting from rename candidates already read by <see cref="ReadCandidatesAsync"/>.</summary>
     /// <param name="items">The store of file rows.</param>
@@ -61,41 +61,40 @@ internal static class ItemNeighbourhood
             var paths = rows.Values.Select(row => row.Path).Concat(baselines.Values.Select(entry => entry.Snapshot.Path)).Where(reach.ReadPaths.Add).ToList();
             if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return new Ok<ItemRows>(new ItemRows([.. rows.Values], [.. baselines.Values]));
 
-            var found = await ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))]).ConfigureAwait(false);
-            if (found.Value is Fail<StoreError> rowsFailure) return rowsFailure;
-
-            var foundBaselines = await ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))]).ConfigureAwait(false);
-            if (foundBaselines.Value is Fail<StoreError> baselinesFailure) return baselinesFailure;
-
-            foreach (var row in ((Ok<IReadOnlyList<StoredItem>>)found.Value).Value)
-                rows.TryAdd(row.ItemId, row);
-            foreach (var entry in ((Ok<IReadOnlyList<KnownEntry>>)foundBaselines.Value).Value)
-                baselines.TryAdd(entry.ItemId, entry);
+            var absorbed = await ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
+                .BindAsync(found => ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
+                    .MapAsync(foundBaselines => Absorb(rows, baselines, found, foundBaselines))).ConfigureAwait(false);
+            if (absorbed.Value is Fail<StoreError> failure) return failure;
         }
     }
-
-    private static async Task<Result<ItemRows, StoreError>> ThenAsync(Task<Result<IReadOnlyList<StoredItem>, StoreError>> pending, Func<IReadOnlyList<StoredItem>, Task<Result<ItemRows, StoreError>>> next)
-        => await pending.ConfigureAwait(false) switch
-        {
-            Ok<IReadOnlyList<StoredItem>> ok => await next(ok.Value).ConfigureAwait(false),
-            Fail<StoreError> fail => fail
-        };
 
     private static Task<Result<IReadOnlyList<T>, StoreError>> ReadIfAnyAsync<TKey, T>(IReadOnlyCollection<TKey> keys, Func<IReadOnlyCollection<TKey>, Task<Result<IReadOnlyList<T>, StoreError>>> read)
         => keys.Count == 0 ? Task.FromResult<Result<IReadOnlyList<T>, StoreError>>(new Ok<IReadOnlyList<T>>([])) : read(keys);
 
     private static async Task<Result<IReadOnlyList<T>, StoreError>> ReadEachAsync<T>(IReadOnlyList<Func<Task<Result<IReadOnlyList<T>, StoreError>>>> reads)
     {
-        var all = new List<T>();
+        Result<List<T>, StoreError> all = new Ok<List<T>>([]);
         foreach (var read in reads)
-        {
-            var outcome = await read().ConfigureAwait(false);
-            if (outcome.Value is Fail<StoreError> failure) return failure;
+            all = await all.BindAsync(found => read().MapAsync(outcome => Appended(found, outcome))).ConfigureAwait(false);
 
-            all.AddRange(((Ok<IReadOnlyList<T>>)outcome.Value).Value);
-        }
+        return all.Map(found => (IReadOnlyList<T>)found);
+    }
 
-        return new Ok<IReadOnlyList<T>>(all);
+    private static List<T> Appended<T>(List<T> all, IReadOnlyList<T> more)
+    {
+        all.AddRange(more);
+
+        return all;
+    }
+
+    private static Unit Absorb(Dictionary<ItemId, StoredItem> rows, Dictionary<ItemId, KnownEntry> baselines, IReadOnlyList<StoredItem> found, IReadOnlyList<KnownEntry> foundBaselines)
+    {
+        foreach (var row in found)
+            rows.TryAdd(row.ItemId, row);
+        foreach (var entry in foundBaselines)
+            baselines.TryAdd(entry.ItemId, entry);
+
+        return default;
     }
 
     /// <summary>What an expansion has collected so far and which ids and paths it has already looked up.</summary>
