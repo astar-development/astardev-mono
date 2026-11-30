@@ -19,7 +19,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     private static readonly string[] scopeEvents = ["SyncScopeAdded", "SyncScopeRemoved"];
 
     private readonly StoreReadCache<DashboardReads> reads = new(writes);
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private Option<DashboardView> published = Option.None<DashboardView>();
 
     /// <summary>Reads the dashboard values now.</summary>

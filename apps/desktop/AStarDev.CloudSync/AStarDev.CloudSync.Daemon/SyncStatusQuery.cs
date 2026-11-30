@@ -11,7 +11,7 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckService health, ActivityTracker tracker, IIpcServer server, IDatabaseWrites writes)
 {
     private readonly StoreReadCache<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts)> reads = new(writes);
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private Option<SyncStatusView> published = Option.None<SyncStatusView>();
 
     /// <summary>Reads the status bar values now.</summary>

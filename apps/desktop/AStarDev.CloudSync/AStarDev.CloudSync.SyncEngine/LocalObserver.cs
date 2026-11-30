@@ -156,7 +156,7 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
     private sealed class PendingChanges
     {
-        private readonly object gate = new();
+        private readonly Lock gate = new();
         private readonly HashSet<RelativePath> paths = [];
         private readonly SemaphoreSlim signal = new(0);
         private bool overflowed;

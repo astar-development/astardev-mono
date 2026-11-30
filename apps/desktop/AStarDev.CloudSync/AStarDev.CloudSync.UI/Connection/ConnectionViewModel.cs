@@ -91,7 +91,7 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
     {
         ConnectionState.Connected => ApplicationConstants.ConnectedText,
         ConnectionState.Reconnecting => ApplicationConstants.ReconnectingText,
-        _ =>ApplicationConstants.DisconnectedText
+        _ => ApplicationConstants.DisconnectedText
     };
 
     /// <summary>Connects, and reconnects whenever the link is lost, until cancelled. Cancellation surfaces as <see cref="OperationCanceledException"/>.</summary>

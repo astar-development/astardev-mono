@@ -9,7 +9,7 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class StoreReadCache<T>(IDatabaseWrites writes)
     where T : notnull
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private Option<(long Version, T Value)> cached = Option.None<(long Version, T Value)>();
 
     /// <summary>Returns the cached value when no write was committed since it was read; otherwise runs <paramref name="read"/> and keeps its success. Safe to call from any thread.</summary>

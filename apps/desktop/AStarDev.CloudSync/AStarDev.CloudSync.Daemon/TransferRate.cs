@@ -7,7 +7,7 @@ internal sealed class TransferRate(TimeProvider timeProvider)
 {
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
 
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Queue<(DateTimeOffset At, int Completed)> samples = new();
     private Option<DateTimeOffset> lastCompleted = Option.None<DateTimeOffset>();
 

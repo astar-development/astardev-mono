@@ -95,7 +95,7 @@ public sealed class SyncPlanner
     internal static HashSet<ItemId> BusyItems(IReadOnlyList<Operation> existing)
         => [.. existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId)];
 
-    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known,IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
+    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
         => known.Count == 0 && !counts.ContainsKey(job.Id) ? job.BootstrapMode : BootstrapMode.Merge;
 
     private static ConflictType ToConflictType(ConflictReason reason) => ConflictTypes[reason];

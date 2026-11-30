@@ -206,7 +206,7 @@ public sealed class UnixSocketTransportShould : IAsyncLifetime
         {
             handlerStarted.SetResult();
             await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
-            
+
             return await Succeed(Status);
         });
         await StartAndConnectAsync();

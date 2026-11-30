@@ -76,7 +76,7 @@ public sealed class TryShould
         await Should.ThrowAsync<OperationCanceledException>(Try.RunAsync(_ =>
         {
             started = true;
-            
+
             return Task.FromResult(0);
         }, source.Token));
 

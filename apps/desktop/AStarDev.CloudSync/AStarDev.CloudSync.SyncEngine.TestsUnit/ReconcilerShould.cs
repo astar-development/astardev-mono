@@ -106,24 +106,24 @@ public sealed class ReconcilerShould
         var checkedStates = 0;
 
         foreach (var local in sides)
-        foreach (var remote in sides)
-        foreach (var sameContent in new[] { true, false })
-        {
-            if (local.HasFlag(ChangeSet.Created) && remote is not (ChangeSet.None or ChangeSet.Created)) continue;
-            if (remote.HasFlag(ChangeSet.Created) && local is not (ChangeSet.None or ChangeSet.Created)) continue;
-            var state = ReconcilerStates.Build(local, remote, "", "", sameContent);
-            var steps = (reconciler.Reconcile(state).Value as Resolved)?.Steps ?? [];
+            foreach (var remote in sides)
+                foreach (var sameContent in new[] { true, false })
+                {
+                    if (local.HasFlag(ChangeSet.Created) && remote is not (ChangeSet.None or ChangeSet.Created)) continue;
+                    if (remote.HasFlag(ChangeSet.Created) && local is not (ChangeSet.None or ChangeSet.Created)) continue;
+                    var state = ReconcilerStates.Build(local, remote, "", "", sameContent);
+                    var steps = (reconciler.Reconcile(state).Value as Resolved)?.Steps ?? [];
 
-            if (steps.Contains(SyncDecisionType.UpdateLocal)) local.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} overwrites local edits");
-            if (steps.Contains(SyncDecisionType.UpdateRemote)) remote.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} overwrites remote edits");
-            if (steps.Contains(SyncDecisionType.DeleteLocal)) local.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} deletes local edits");
-            if (steps.Contains(SyncDecisionType.DeleteRemote)) remote.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} deletes remote edits");
-            if (steps.Contains(SyncDecisionType.DeleteLocal)) local.HasFlag(ChangeSet.Renamed).ShouldBeFalse($"{local}/{remote} deletes a renamed local item");
-            if (steps.Contains(SyncDecisionType.DeleteRemote)) remote.HasFlag(ChangeSet.Renamed).ShouldBeFalse($"{local}/{remote} deletes a renamed remote item");
-            if (steps.Contains(SyncDecisionType.CreateLocal)) (state.Local is null).ShouldBeTrue();
-            if (steps.Contains(SyncDecisionType.CreateRemote)) (state.Remote is null).ShouldBeTrue();
-            checkedStates++;
-        }
+                    if (steps.Contains(SyncDecisionType.UpdateLocal)) local.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} overwrites local edits");
+                    if (steps.Contains(SyncDecisionType.UpdateRemote)) remote.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} overwrites remote edits");
+                    if (steps.Contains(SyncDecisionType.DeleteLocal)) local.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} deletes local edits");
+                    if (steps.Contains(SyncDecisionType.DeleteRemote)) remote.HasFlag(ChangeSet.Modified).ShouldBeFalse($"{local}/{remote} deletes remote edits");
+                    if (steps.Contains(SyncDecisionType.DeleteLocal)) local.HasFlag(ChangeSet.Renamed).ShouldBeFalse($"{local}/{remote} deletes a renamed local item");
+                    if (steps.Contains(SyncDecisionType.DeleteRemote)) remote.HasFlag(ChangeSet.Renamed).ShouldBeFalse($"{local}/{remote} deletes a renamed remote item");
+                    if (steps.Contains(SyncDecisionType.CreateLocal)) (state.Local is null).ShouldBeTrue();
+                    if (steps.Contains(SyncDecisionType.CreateRemote)) (state.Remote is null).ShouldBeTrue();
+                    checkedStates++;
+                }
 
         checkedStates.ShouldBeGreaterThan(20);
     }
