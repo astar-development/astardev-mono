@@ -17,11 +17,13 @@ using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.CloudSync.UI.Shell;
 using AStarDev.CloudSync.UI.Shell.Views;
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Diagnostics;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Application;
 
 /// <summary>Avalonia application root: loads <c>App.axaml</c>, starts the daemon connection and opens the main window when run as a desktop app.</summary>
-public partial class App : Application
+public partial class App : Avalonia.Application
 {
     private const string DefaultTheme = "Dark";
 

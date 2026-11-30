@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Platform;
 
 /// <summary>Lets the user choose a local folder.</summary>
 public interface IFolderPicker

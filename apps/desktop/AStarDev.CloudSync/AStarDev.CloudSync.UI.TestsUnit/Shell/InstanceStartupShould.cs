@@ -1,6 +1,7 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;
+using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Shell;
 

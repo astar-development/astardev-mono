@@ -1,7 +1,8 @@
 using AStarDev.CloudSync.UI.Tray;
 using Avalonia.Platform.Storage;
+using AStarDev.CloudSync.UI.Application;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Platform;
 
 /// <summary>Shows the platform's folder dialog, owned by the main window.</summary>
 /// <param name="shell">Supplies the main window the dialog opens over.</param>

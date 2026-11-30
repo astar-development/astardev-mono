@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Errors;
 
 internal static class UiErrorCodes
 {

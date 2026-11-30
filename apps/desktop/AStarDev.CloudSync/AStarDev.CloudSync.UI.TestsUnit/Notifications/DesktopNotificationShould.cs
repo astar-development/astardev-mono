@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
+using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;
 

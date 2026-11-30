@@ -19,8 +19,11 @@ using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.CloudSync.UI.Shell;
 using AStarDev.CloudSync.UI.SyncScopes;
+using AStarDev.CloudSync.UI.Application;
+using AStarDev.CloudSync.UI.Errors;
+using AStarDev.CloudSync.UI.Platform;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Composition;
 
 /// <summary>The UI's whole service graph in one place, so the application and the tests compose exactly the same services.</summary>
 internal static class UiServiceCollectionExtensions

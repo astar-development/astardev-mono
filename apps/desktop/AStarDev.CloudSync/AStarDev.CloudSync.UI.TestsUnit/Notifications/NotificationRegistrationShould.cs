@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;
 

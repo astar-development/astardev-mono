@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Presentation;
 

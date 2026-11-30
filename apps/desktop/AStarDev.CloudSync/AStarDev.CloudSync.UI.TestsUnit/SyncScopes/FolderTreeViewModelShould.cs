@@ -2,6 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.SyncScopes;
 

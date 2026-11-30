@@ -8,6 +8,8 @@ using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.Providers;
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

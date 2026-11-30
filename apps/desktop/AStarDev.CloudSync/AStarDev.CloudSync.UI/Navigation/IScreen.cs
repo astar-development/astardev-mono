@@ -1,8 +1,10 @@
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Presentation;
 namespace AStarDev.CloudSync.UI.Navigation;
 
 /// <summary>
 /// One destination. A class implementing it (normally a view model deriving from <c>ViewModelBase</c>) is found by assembly scan and registered as a singleton by
-/// <c>AddCloudSyncUi</c>, so adding or replacing a screen touches only that screen's files. Its view is <c>Views/Screens/&lt;Name&gt;View</c>, found by <c>ViewLocator</c>.
+/// <c>AddCloudSyncUi</c>, so adding or replacing a screen touches only that screen's files. Its view lives in the feature's <c>Views</c> folder and is found by <c>ViewLocator</c>.
 /// </summary>
 public interface IScreen
 {

@@ -5,7 +5,7 @@ using Avalonia.Controls.Templates;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Presentation;
 
 /// <summary>
 /// Given a view model, returns the corresponding view if possible.

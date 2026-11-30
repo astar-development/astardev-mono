@@ -9,6 +9,7 @@ using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.SyncScopes;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Providers;
 

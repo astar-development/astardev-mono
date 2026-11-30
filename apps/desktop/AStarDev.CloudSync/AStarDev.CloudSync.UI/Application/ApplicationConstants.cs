@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Application;
 
 /// <summary>Project-specific strings for the UI, so none are repeated as literals.</summary>
 internal static class ApplicationConstants

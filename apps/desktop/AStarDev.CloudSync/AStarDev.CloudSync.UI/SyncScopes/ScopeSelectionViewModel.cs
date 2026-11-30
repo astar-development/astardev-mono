@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.UI.Application;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.SyncScopes;
 

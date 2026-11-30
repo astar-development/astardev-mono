@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Providers;
 

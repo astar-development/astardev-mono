@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Platform;
 
 /// <summary>Opens a web address in the user's browser.</summary>
 internal interface IUriLauncher

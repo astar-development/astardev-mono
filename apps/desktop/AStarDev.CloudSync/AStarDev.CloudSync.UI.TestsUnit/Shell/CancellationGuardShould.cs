@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.UI.Application;
 namespace AStarDev.CloudSync.UI.TestsUnit.Shell;
 
 public sealed class CancellationGuardShould

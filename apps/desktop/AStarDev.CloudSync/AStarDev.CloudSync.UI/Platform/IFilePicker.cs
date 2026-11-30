@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Platform;
 
 /// <summary>Lets the user choose where to save a file.</summary>
 public interface IFilePicker

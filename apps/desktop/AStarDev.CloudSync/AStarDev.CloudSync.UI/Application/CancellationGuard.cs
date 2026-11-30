@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Application;
 
 /// <summary>Stops a cancelled command from ending the process: a toolkit command cancels its earlier run when it executes again, and rethrows that cancellation on the UI thread.</summary>
 internal static class CancellationGuard

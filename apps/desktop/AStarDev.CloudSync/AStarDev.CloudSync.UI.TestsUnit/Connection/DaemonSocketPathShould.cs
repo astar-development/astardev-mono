@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.UI.Connection;
 namespace AStarDev.CloudSync.UI.TestsUnit.Connection;
 
 public sealed class DaemonSocketPathShould

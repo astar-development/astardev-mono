@@ -1,7 +1,7 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Application;
 
 /// <summary>Decides what the UI does with the outcome of the single-instance claim.</summary>
 internal static class InstanceStartup

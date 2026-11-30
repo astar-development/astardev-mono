@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.UI.Tray;
 using Avalonia.Controls;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Platform;
 
 /// <summary>Opens addresses through the main window's platform launcher.</summary>
 /// <param name="shell">Supplies the main window that owns the launcher.</param>

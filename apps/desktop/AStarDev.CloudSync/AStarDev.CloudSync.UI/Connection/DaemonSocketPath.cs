@@ -1,4 +1,5 @@
-namespace AStarDev.CloudSync.UI;
+using AStarDev.CloudSync.UI.Application;
+namespace AStarDev.CloudSync.UI.Connection;
 
 /// <summary>Where the daemon's socket lives. Mirrors the daemon's default so both sides meet without configuration.</summary>
 internal static class DaemonSocketPath

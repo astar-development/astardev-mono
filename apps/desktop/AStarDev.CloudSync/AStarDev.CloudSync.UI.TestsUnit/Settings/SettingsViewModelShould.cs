@@ -9,6 +9,7 @@ using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.TestsUnit.Theming;
+using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 

@@ -1,7 +1,7 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Application;
 
 /// <summary>Keeps the running instance's lock and hand-off listener alive until the host is disposed.</summary>
 internal sealed class InstanceHold : IAsyncDisposable

@@ -12,6 +12,7 @@ using OpenTelemetry.Logs;
 using OpenTelemetry.Trace;
 using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Composition;
 

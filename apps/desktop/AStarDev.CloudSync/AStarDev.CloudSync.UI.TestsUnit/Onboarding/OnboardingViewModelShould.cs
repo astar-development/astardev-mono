@@ -10,6 +10,7 @@ using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Shell;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Onboarding;
 

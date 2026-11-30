@@ -33,7 +33,7 @@ internal sealed class ThemeService : IThemeService
     /// <inheritdoc/>
     public Result<Unit, ThemeError> Apply(string themeName)
     {
-        if (Application.Current is not { } application) return new Fail<ThemeError>(new NoApplication());
+        if (Avalonia.Application.Current is not { } application) return new Fail<ThemeError>(new NoApplication());
 
         if (!Themes.TryGetValue(themeName, out var variant)) return new Fail<ThemeError>(new UnknownTheme(themeName));
 

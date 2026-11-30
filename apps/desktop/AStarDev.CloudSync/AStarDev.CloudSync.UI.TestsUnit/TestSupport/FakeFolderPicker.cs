@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

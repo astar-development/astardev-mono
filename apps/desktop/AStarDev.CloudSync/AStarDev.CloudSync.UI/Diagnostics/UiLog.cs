@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.Errors;
 using Microsoft.Extensions.Logging;
 
-namespace AStarDev.CloudSync.UI;
+namespace AStarDev.CloudSync.UI.Diagnostics;
 
 internal static partial class UiLog
 {
