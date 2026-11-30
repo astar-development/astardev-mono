@@ -164,6 +164,48 @@ public sealed class QueueViewModelShould
     }
 
     [Fact]
+    public async Task reload_the_dead_letters_from_the_daemon_when_opened()
+    {
+        var dead = DeadLetter("access denied");
+        using var host = OperationScreensHost.Create(new FakeIpcClient([], available: true) { DeadLettersReply = Reply(dead) });
+        var queue = host.Screen<QueueViewModel>();
+
+        queue.OnNavigatedTo(null);
+        await Task.Run(async () =>
+        {
+            while (!queue.HasDeadLetters) await Task.Delay(10, Token);
+        }, Token).WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+        queue.DeadLetters.ShouldHaveSingleItem().OperationId.ShouldBe(dead.OperationId);
+    }
+
+    [Fact]
+    public async Task keep_the_dead_letters_shown_when_a_refresh_fails()
+    {
+        var dead = DeadLetter("access denied");
+        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Fail<IpcError>(new HandlerFailed("The dead letters could not be read.")) };
+        using var host = OperationScreensHost.Create(client);
+        var queue = host.Screen<QueueViewModel>();
+        host.Services.GetRequiredService<ConnectionViewModel>().DeadLetters.Add(dead);
+
+        await queue.RefreshAsync(Token);
+
+        queue.ErrorMessage.ShouldBe("The dead letters could not be read.");
+        queue.DeadLetters.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_refreshing()
+    {
+        using var host = OperationScreensHost.Create(new FakeIpcClient([], available: true));
+        var queue = host.Screen<QueueViewModel>();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => queue.RefreshAsync(cancelled.Token));
+    }
+
+    [Fact]
     public async Task honour_cancellation_when_loading_more()
     {
         using var host = OperationScreensHost.Create(new FakeIpcClient([], available: true));

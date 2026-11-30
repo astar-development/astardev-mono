@@ -16,6 +16,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private readonly Func<IIpcClient> createClient;
     private readonly ConnectionViewModel connection;
     private string? errorMessage;
+    private CancellationTokenSource refresh = new();
 
     /// <summary>Creates the screen with no filters and starts following the dead letters and the queue the daemon reported.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -83,6 +84,29 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         get => errorMessage;
         private set => SetProperty(ref errorMessage, value);
+    }
+
+    /// <summary>Starts reloading the dead letters from the daemon, replacing a reload still running, so an operation that gave up while the app was open shows without a restart.</summary>
+    /// <param name="targetId">An operation id as text, as given by a deep link; null or unknown opens nothing.</param>
+    public override void OnNavigatedTo(string? targetId)
+    {
+        refresh.Cancel();
+        refresh = new CancellationTokenSource();
+        _ = RefreshAsync(refresh.Token);
+        base.OnNavigatedTo(targetId);
+    }
+
+    /// <summary>Replaces the dead letters shown with the daemon's first page. A failure keeps the dead letters shown and lands in <see cref="ErrorMessage"/>.</summary>
+    /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        await using var client = createClient();
+
+        Show(await ConnectAsync(client, cancellationToken) switch
+        {
+            Ok<Unit> => await ListAsync(client, 0, cancellationToken),
+            Fail<ConnectFailure> fail => fail
+        });
     }
 
     /// <summary>Asks the daemon to try a dead-lettered operation again, then shows the dead letters that remain. A refusal lands in <see cref="ErrorMessage"/>.</summary>
