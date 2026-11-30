@@ -17,12 +17,9 @@
     <PackageReference Include="Blazored.LocalStorage" Version="4.0.0" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="2.0.0" />
     <PackageReference Include="Stripe.net" Version="40.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="../../../../packages/core/functional/AStarDev.FunctionalParadigm/AStarDev.FunctionalParadigm.csproj" />
-    <ProjectReference Include="../../../../packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
-    <ProjectReference Include="../../../../packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
+    <PackageReference Include="SAStarDev.FunctionalParadigm" Version="0.1.0" />
+    <PackageReference Include="AStarDev.LoggingExtensions" Version="4.3.4"/>
+    <PackageReference Include="AStarDev.Utilities" Version="0.2.2"/>
   </ItemGroup>
 
   <ItemGroup>
