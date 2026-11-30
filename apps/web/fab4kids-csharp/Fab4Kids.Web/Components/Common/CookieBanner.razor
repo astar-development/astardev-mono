@@ -2,6 +2,7 @@
 @using AStarDev.FunctionalParadigm
 @inject Consent.CookieConsentState ConsentState
 @inject IJSRuntime JsRuntime
+@inject ILogger<CookieBanner> Logger
 
 @if (!ConsentState.AnalyticsAccepted.TryGetValue(out _))
 {

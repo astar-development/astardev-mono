@@ -33,10 +33,8 @@ public sealed partial class PdfCard : ComponentBase
     {
         await CartState.AddItemAsync(File.Id, File.Name, File.Price, File.Url);
         added = true;
-        StateHasChanged();
 
         await Task.Delay(AddedFeedbackDuration);
         added = false;
-        StateHasChanged();
     }
 }

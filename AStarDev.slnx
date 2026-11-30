@@ -39,7 +39,13 @@
   </Folder>
   <Folder Name="/apps/web/" />
   <Folder Name="/apps/web/astar-dev-csharp/">
+    <Project Path="apps/web/astar-dev-csharp/AStarDev.Web/AStarDev.Web.csproj" />
     <Project Path="apps/web/astar-dev-csharp/AStarDev.Web.TestsUnit/AStarDev.Web.TestsUnit.csproj" />
+  </Folder>
+  <Folder Name="/apps/web/fab4kids-csharp/">
+    <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web/Fab4Kids.Web.csproj" />
+    <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web.TestsIntegration/Fab4Kids.Web.TestsIntegration.csproj" />
+    <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web.TestsUnit/Fab4Kids.Web.TestsUnit.csproj" />
   </Folder>
   <Folder Name="/nuget-packages/">
     <Project Path="nuget-packages/AStarDev.FunctionalParadigm/AStarDev.FunctionalParadigm.csproj" />
