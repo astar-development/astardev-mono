@@ -24,7 +24,7 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
     public Task<Result<IReadOnlyList<AccountRunningView>, StoreError>> RunningByAccountAsync(IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> countsByJob, CancellationToken cancellationToken)
         => jobs.ListAsync(cancellationToken)
             .BindAsync(jobList => accounts.ListAsync(cancellationToken)
-                .MapAsync(allAccounts => (IReadOnlyList<AccountRunningView>)allAccounts.Select(account => new AccountRunningView(account.Id.Value, account.DisplayName, RunningOf(account, jobList, countsByJob), account.MaxConcurrentOperations)).ToList()));
+                .MapAsync(allAccounts => (IReadOnlyList<AccountRunningView>)[.. allAccounts.Select(account => new AccountRunningView(account.Id.Value, account.DisplayName, RunningOf(account, jobList, countsByJob), account.MaxConcurrentOperations))]));
 
     /// <summary>Reads the state of the items the given operations act on, and no other item of their jobs.</summary>
     /// <param name="operations">The operations whose items to read.</param>

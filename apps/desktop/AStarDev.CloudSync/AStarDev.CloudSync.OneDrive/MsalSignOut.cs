@@ -1,5 +1,3 @@
-using Microsoft.Identity.Client;
-
 namespace AStarDev.CloudSync.OneDrive;
 
 /// <summary>MSAL public client removing one account from the saved cache.</summary>

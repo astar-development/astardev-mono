@@ -172,6 +172,18 @@ public sealed class OperationStoreShould
         await Should.ThrowAsync<OperationCanceledException>(() => store.ListAsync(new SyncJobId(Guid.NewGuid()), [OperationStatus.Pending], cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.CountByJobAndStatusAsync(cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.PruneCompletedAsync(Start, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => store.ThrottleAsync(new OperationId(Guid.NewGuid()), "rate limited", Start, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task report_an_operation_that_is_not_running_when_throttling_it()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var id = new OperationId(Guid.NewGuid());
+
+        var result = await host.Services.GetRequiredService<IOperationStore>().ThrottleAsync(id, "rate limited", Start, Token);
+
+        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.ShouldBe(new OperationNotRunning(id));
     }
 
     private static Operation NewOperation(SyncJobId job, OperationStatus status, DateTimeOffset createdUtc)

@@ -54,6 +54,16 @@ Before submitting a pull request, ensure your code meets these requirements:
 
 Use conventional commits format for all commit messages. This enables automatic changelog generation and semantic versioning.
 
+## Local Git Hooks
+
+Enable the repository's pre-commit hook with:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook updates the local Graphify index. Run `./code-coverage.sh` separately; it cleans build and test outputs, runs the full coverage suite, and opens a report. Use a CI-specific non-interactive coverage job in automation.
+
 ### Format
 
 ```

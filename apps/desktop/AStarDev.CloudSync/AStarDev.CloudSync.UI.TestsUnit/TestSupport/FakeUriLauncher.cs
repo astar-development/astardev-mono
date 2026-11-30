@@ -1,0 +1,15 @@
+using AStarDev.CloudSync.UI.Platform;
+namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+
+internal sealed class FakeUriLauncher : IUriLauncher
+{
+    public List<Uri> Launched { get; } = [];
+
+    public Task<bool> LaunchAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Launched.Add(uri);
+
+        return Task.FromResult(true);
+    }
+}

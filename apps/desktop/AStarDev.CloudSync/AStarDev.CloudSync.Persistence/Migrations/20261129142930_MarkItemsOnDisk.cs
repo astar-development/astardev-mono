@@ -8,6 +8,8 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class MarkItemsOnDisk : Migration
 {
+    internal static readonly string[] columns = ["SyncJobId", "IsOnDisk"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -23,7 +25,7 @@ internal sealed partial class MarkItemsOnDisk : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Items_SyncJobId_IsOnDisk",
             table: "Items",
-            columns: new[] { "SyncJobId", "IsOnDisk" });
+            columns: columns);
     }
 
     /// <inheritdoc />

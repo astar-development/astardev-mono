@@ -7,7 +7,7 @@ namespace AStarDev.CloudSync.TestsIntegration;
 
 internal sealed class BlockingOperationExecutor : IOperationExecutor
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public void Release()

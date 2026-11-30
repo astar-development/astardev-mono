@@ -7,13 +7,15 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class IndexKnownSnapshotsByJobAndPath : Migration
 {
+    internal static readonly string[] columns = ["SyncJobId", "Path"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateIndex(
             name: "IX_KnownSnapshots_SyncJobId_Path",
             table: "KnownSnapshots",
-            columns: new[] { "SyncJobId", "Path" });
+            columns: columns);
     }
 
     /// <inheritdoc />

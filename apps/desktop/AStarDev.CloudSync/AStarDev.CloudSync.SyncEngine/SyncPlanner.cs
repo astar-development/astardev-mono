@@ -88,14 +88,14 @@ public sealed class SyncPlanner
     }
 
     private static List<CanonicalItemState> InScope(IReadOnlyList<CanonicalItemState> states, IReadOnlyList<SyncScope> scopes)
-        => states.Where(state => PathOf(state).Match(path => ScopeCoverage.Covers(scopes, path), () => false)).ToList();
+        => [.. states.Where(state => PathOf(state).Match(path => ScopeCoverage.Covers(scopes, path), () => false))];
 
     private static Option<RelativePath> PathOf(CanonicalItemState state) => Option.FromNullable(state.Remote?.Path ?? state.Local?.Path ?? state.Known?.Path);
 
     internal static HashSet<ItemId> BusyItems(IReadOnlyList<Operation> existing)
-        => existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId).ToHashSet();
+        => [.. existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId)];
 
-    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known,IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
+    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
         => known.Count == 0 && !counts.ContainsKey(job.Id) ? job.BootstrapMode : BootstrapMode.Merge;
 
     private static ConflictType ToConflictType(ConflictReason reason) => ConflictTypes[reason];
@@ -194,7 +194,7 @@ public sealed class SyncPlanner
     private async Task<Result<PlanSummary, StoreError>> SaveAsync(PlanBatch batch, CancellationToken cancellationToken)
         => batch.IsEmpty ? new Ok<PlanSummary>(new PlanSummary(0, 0)) : await planStore.SaveAsync(batch, cancellationToken) switch
         {
-            Ok<IReadOnlyList<ConflictId>> stored => await AnnounceAsync(batch, stored.Value.ToHashSet(), cancellationToken),
+            Ok<IReadOnlyList<ConflictId>> stored => await AnnounceAsync(batch, [.. stored.Value], cancellationToken),
             Fail<StoreError> fail => fail
         };
 

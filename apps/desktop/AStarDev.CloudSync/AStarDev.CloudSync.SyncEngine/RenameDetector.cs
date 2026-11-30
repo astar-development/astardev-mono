@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.Domain;
-
 namespace AStarDev.CloudSync.SyncEngine;
 
 /// <summary>Pairs deleted and created items of one side into renames. Pure: no I/O, no state. When a pairing is not proven or not unique it yields nothing, so the delete and the create stay as they are.</summary>

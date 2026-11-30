@@ -12,7 +12,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     private static readonly OperationStatus[] Open = [OperationStatus.Pending, OperationStatus.Running];
 
     private readonly StoreReadCache<QueueView> reads = new(writes);
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private Option<QueueView> published = Option.None<QueueView>();
 
     /// <summary>Counts the operations in each status, counts each account's running operations against its limit, and lists the newest pending and running ones, at most <see cref="ApplicationConstants.QueueListLimit"/>, so one answer always fits an IPC frame however long the queue is.</summary>

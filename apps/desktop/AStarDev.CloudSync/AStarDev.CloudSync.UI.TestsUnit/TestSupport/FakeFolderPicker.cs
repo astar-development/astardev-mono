@@ -1,0 +1,13 @@
+using AStarDev.CloudSync.UI.Platform;
+
+namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+
+internal sealed class FakeFolderPicker(string? chosen) : IFolderPicker
+{
+    public Task<string?> PickFolderAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(chosen);
+    }
+}

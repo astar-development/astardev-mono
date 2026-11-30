@@ -77,10 +77,10 @@ public sealed class LoggingShould
         var logs = new CapturingLoggerProvider();
         var outcomes = new Dictionary<int, Result<Unit, ProviderError>>
         {
-            [0] = new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))),
-            [1] = new Fail<ProviderError>(new Transient("network dropped")),
-            [2] = new Fail<ProviderError>(new Permanent("forbidden")),
-            [3] = new Fail<ProviderError>(new AuthenticationFailed("expired"))
+            [0] = new Fail<ProviderError>(new Transient("network dropped")),
+            [1] = new Fail<ProviderError>(new Permanent("forbidden")),
+            [2] = new Fail<ProviderError>(new AuthenticationFailed("expired")),
+            [3] = new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30)))
         };
         var ranks = new Dictionary<ItemId, int>();
         var executor = new ScriptedOperationExecutor(operation => outcomes[ranks[operation.ItemId]]);

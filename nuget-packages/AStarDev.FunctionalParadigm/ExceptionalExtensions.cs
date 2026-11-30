@@ -65,7 +65,7 @@ public static class ExceptionalExtensions
         /// var number = Try.Run(() =&gt; int.Parse("42")).GetOrThrow();
         /// </code>
         /// </example>
-        public T GetOrThrow()            => exceptional.Match(value => value, Rethrow<T>);
+        public T GetOrThrow() => exceptional.Match(value => value, Rethrow<T>);
 
         /// <summary>
         /// <c>Match</c> where only the success handler is asynchronous. The failure handler stays synchronous.

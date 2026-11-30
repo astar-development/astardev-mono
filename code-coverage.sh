@@ -12,6 +12,14 @@ dotnet test --no-build --results-directory TestResults --coverage --coverage-out
 
 reportgenerator -reports:**/TestResults/**/*.cobertura.xml -targetdir:CoverageReport
 
+if [[ "$testExitCode" -eq 0 || "${COVERAGE_IGNORE_TEST_FAILURES:-0}" == "1" ]]; then
+  case "$(uname -s)" in
+    Darwin) open CoverageReport/index.html ;;
+    MINGW*|MSYS*|CYGWIN*) cmd.exe /c start "" "$(cygpath -w "$PWD/CoverageReport/index.html")" ;;
+    *) xdg-open CoverageReport/index.html ;;
+  esac
+fi
+
 if [[ "${COVERAGE_IGNORE_TEST_FAILURES:-0}" == "1" ]]; then
   exit 0
 fi

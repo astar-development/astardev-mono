@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v graphify >/dev/null 2>&1; then
+    printf 'graphify is required by this pre-commit hook. Install it or disable the hook with: git config --unset core.hooksPath\n' >&2
+    exit 1
+fi
+
+graphify update .

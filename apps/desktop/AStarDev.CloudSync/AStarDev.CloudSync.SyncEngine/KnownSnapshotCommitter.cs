@@ -5,7 +5,7 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary>Wraps the real executor so that the baseline staged for an operation is applied only after the executor reports success. Executors never touch sync state.</summary>
+/// <summary>Wraps the real executor so that the baseline staged for an operation is applied only after the executor reports success. Executors never touch the baseline itself; a transfer only restages what it sent.</summary>
 internal sealed class KnownSnapshotCommitter(IOperationExecutor inner, IKnownSnapshotStore knownStore) : IOperationExecutor
 {
     /// <inheritdoc/>

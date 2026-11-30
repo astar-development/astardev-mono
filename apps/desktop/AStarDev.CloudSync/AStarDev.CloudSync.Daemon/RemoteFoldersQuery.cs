@@ -28,10 +28,9 @@ internal sealed class RemoteFoldersQuery(ICloudProvider provider, IAccountStore 
         => new(folders.Count, [.. folders.Skip(Paging.Skip(query.Skip)).Take(Paging.Take(query.Take))]);
 
     private static List<RemoteFolderView> FoldersOf(IReadOnlyList<ProviderItem> items)
-        => items
+        => [.. items
             .Where(item => item.ItemType == ItemType.Folder)
             .Select(item => new RemoteFolderView(item.RemoteItemId.Value, item.Path.Value[(item.Path.Value.LastIndexOf('/') + 1)..]))
             .OrderBy(folder => folder.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(folder => folder.Id, StringComparer.Ordinal)
-            .ToList();
+            .ThenBy(folder => folder.Id, StringComparer.Ordinal)];
 }

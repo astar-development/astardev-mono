@@ -12,12 +12,14 @@ public sealed class HistoryQueryShould
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static readonly string[] sourceArray = ["Reports/a.txt", "Photos/b.jpg", "Docs/c.md"];
+
     private static async Task<(DaemonTestHost Host, SyncJob Job, IReadOnlyDictionary<string, ItemId> Items)> SeedAsync()
     {
         var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, "/tmp/cloudsync-history", Token);
-        var local = new[] { "Reports/a.txt", "Photos/b.jpg", "Docs/c.md" }.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
+        var local = sourceArray.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
         await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, local, [], Stamp, Token);
         var stored = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
 

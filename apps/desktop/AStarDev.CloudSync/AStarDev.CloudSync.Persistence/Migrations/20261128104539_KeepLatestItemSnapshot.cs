@@ -7,6 +7,8 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class KeepLatestItemSnapshot : Migration
 {
+    internal static readonly string[] columns = ["ItemId", "SnapshotSource"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -19,7 +21,7 @@ internal sealed partial class KeepLatestItemSnapshot : Migration
         migrationBuilder.CreateIndex(
             name: "IX_ItemSnapshots_ItemId_SnapshotSource",
             table: "ItemSnapshots",
-            columns: new[] { "ItemId", "SnapshotSource" },
+            columns: columns,
             unique: true);
     }
 

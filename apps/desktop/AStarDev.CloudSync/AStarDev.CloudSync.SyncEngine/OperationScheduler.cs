@@ -17,7 +17,7 @@ namespace AStarDev.CloudSync.SyncEngine;
 public sealed class OperationScheduler(IOperationStore store, ISettingsStore settings, IOperationExecutor executor, IOptions<OperationSchedulerOptions> options, TimeProvider timeProvider, ILogger<OperationScheduler> logger) : IAsyncDisposable
 {
     private const int DefaultExtraParallelOperations = 4;
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly QueueMetrics metrics = new();
     private readonly HashSet<SyncJobId> held = [];
     private readonly Dictionary<OperationId, (SyncJobId Job, TaskCompletionSource Done)> executing = [];
@@ -26,7 +26,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private Task supervisor = Task.CompletedTask;
     private int wanted;
 
-/// <summary>Starts matching the workers to the work. Calling it again while running does nothing.</summary>
+    /// <summary>Starts matching the workers to the work. Calling it again while running does nothing.</summary>
     public void Start()
     {
         lock (gate)
@@ -39,7 +39,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         }
     }
 
-/// <summary>Cancels the workers and waits for them to end; an operation being executed stays running. Safe to call twice or before <see cref="Start"/>.</summary>
+    /// <summary>Cancels the workers and waits for them to end; an operation being executed stays running. Safe to call twice or before <see cref="Start"/>.</summary>
     /// <param name="cancellationToken">Cancelling stops the waiting, not the stop.</param>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -61,7 +61,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         source.Dispose();
     }
 
-/// <summary>Stops running operations of the job and waits for the ones already being executed to end, so the job can be removed. Operations of the job claimed while it is held are left running and not executed.</summary>
+    /// <summary>Stops running operations of the job and waits for the ones already being executed to end, so the job can be removed. Operations of the job claimed while it is held are left running and not executed.</summary>
     /// <param name="syncJobId">The job to hold. Holding it twice is safe.</param>
     /// <param name="cancellationToken">Cancelling stops the waiting, not the hold; call <see cref="Release"/> to undo it.</param>
     public async Task HoldAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
@@ -76,21 +76,21 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         await Task.WhenAll(running).WaitAsync(cancellationToken);
     }
 
-/// <summary>Lets operations of a job held by <see cref="HoldAsync"/> run again. Safe to call for a job that is not held.</summary>
+    /// <summary>Lets operations of a job held by <see cref="HoldAsync"/> run again. Safe to call for a job that is not held.</summary>
     /// <param name="syncJobId">The job to release.</param>
     public void Release(SyncJobId syncJobId)
     {
         lock (gate) held.Remove(syncJobId);
     }
 
-/// <inheritdoc/>
+    /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         await StopAsync(CancellationToken.None);
         metrics.Dispose();
     }
 
-/// <summary>Claims one due operation, executes it and records the outcome.</summary>
+    /// <summary>Claims one due operation, executes it and records the outcome.</summary>
     /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>; a claimed operation is then left running.</param>
     /// <returns><see langword="true"/> when an operation was processed, <see langword="false"/> when none was due, or the <see cref="StoreError"/> that stopped the queue.</returns>
     public async Task<Result<bool, StoreError>> RunOnceAsync(CancellationToken cancellationToken)
@@ -243,7 +243,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         var retryAt = RetryDelay(operation, error).Map(delay => timeProvider.GetUtcNow() + delay);
         LogFailure(operation, error, retryAt);
 
-        var failed = await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
+        var failed = (error.Value, retryAt.Value) is (RateLimited, Some<DateTimeOffset> at)
+            ? await store.ThrottleAsync(operation.Id, $"{error.Value}", at.Value, cancellationToken)
+            : await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
         if (failed is Ok<Unit> && retryAt.Value is Some<DateTimeOffset>) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
 
         return failed;
@@ -279,14 +281,14 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     }
 
     private Option<TimeSpan> RetryDelay(Operation operation, ProviderError error)
-        => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts)
-            ? Option.None<TimeSpan>()
-            : error switch
-            {
-                RateLimited limited => Option.Some(limited.RetryAfter),
-                Transient => Option.Some(options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1)),
-                AuthenticationFailed => Option.None<TimeSpan>(),
-                Permanent => Option.None<TimeSpan>(),
-                InvalidDeltaToken => Option.None<TimeSpan>()
-            };
+        => error switch
+        {
+            RateLimited limited => Option.Some(limited.RetryAfter),
+            Transient => IsOutOfAttempts(operation) ? Option.None<TimeSpan>() : Option.Some(options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1)),
+            AuthenticationFailed => Option.None<TimeSpan>(),
+            Permanent => Option.None<TimeSpan>(),
+            InvalidDeltaToken => Option.None<TimeSpan>()
+        };
+
+    private bool IsOutOfAttempts(Operation operation) => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts);
 }

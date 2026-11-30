@@ -100,6 +100,32 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <inheritdoc/>
+    public async Task<Result<Unit, StoreError>> ThrottleAsync(OperationId id, string error, DateTimeOffset retryAtUtc, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+            var retryAt = retryAtUtc.ToUniversalTime();
+            var running = context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.Running);
+            var accountJobs = context.SyncJobs
+                .Where(job => running.Join(context.SyncJobs, row => row.SyncJobId, own => own.Id, (_, own) => own.AccountId).Contains(job.AccountId))
+                .Select(job => job.Id);
+            var held = await context.Operations.Where(row => row.Status == OperationStatus.Pending && row.NextAttemptUtc < retryAt && accountJobs.Contains(row.SyncJobId))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
+            var changed = await running
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, row => Math.Max(row.Attempts - 1, 0)).SetProperty(row => row.LastError, error).SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
+            if (changed == 0) return new Fail<StoreError>(new OperationNotRunning(id));
+
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+
+            return new Ok<Unit>(default);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return Flatten(outcome);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<Page<Operation>, StoreError>> ListDeadLettersAsync(int skip, int take, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Page<Operation>>(async token =>

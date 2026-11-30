@@ -59,7 +59,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
     /// <inheritdoc/>
     public void OnEvent<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
-        Func<object, Result<Unit, IpcError>> handle = payload => IpcJson.FromElement<TEvent>(payload) switch
+        Result<Unit, IpcError> handle(object payload) => IpcJson.FromElement<TEvent>(payload) switch
         {
             Ok<TEvent> @event => Try.Run(() =>
             {

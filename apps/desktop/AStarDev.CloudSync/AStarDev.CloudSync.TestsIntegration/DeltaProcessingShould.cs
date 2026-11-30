@@ -15,6 +15,8 @@ public sealed class DeltaProcessingShould
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static readonly string[] sourceArray = ["b", "c", "d", "e", "f"];
+
     [Fact]
     public async Task apply_created_modified_deleted_and_renamed_items()
     {
@@ -67,7 +69,7 @@ public sealed class DeltaProcessingShould
         await using var host = CreateHost(provider);
         var job = await SeedAsync(host);
         await CrawlAsync(host, job);
-        provider.ScriptChanges(Docs, new[] { "b", "c", "d", "e", "f" }.Select(id => new ProviderChange(ChangeKind.Created, new RemoteItemId(id), File(id, 1))).ToArray());
+        provider.ScriptChanges(Docs, [.. sourceArray.Select(id => new ProviderChange(ChangeKind.Created, new RemoteItemId(id), File(id, 1)))]);
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
