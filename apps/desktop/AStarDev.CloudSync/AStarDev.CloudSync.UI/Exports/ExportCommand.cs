@@ -50,5 +50,6 @@ internal sealed class ExportCommand(Func<IIpcClient> createClient, IFilePicker p
             await File.WriteAllTextAsync(path, csv, token);
 
             return default(Unit);
-        }, cancellationToken)).ToResult(exception => new ConnectFailure(localisation.Format("Operations.ExportFailed", ("path", path), ("reason", exception.Message))));
+        }, cancellationToken))
+        .ToResult(exception => new ConnectFailure(localisation.Format("Operations.ExportFailed", ("path", path), ("reason", exception.Message))));
 }

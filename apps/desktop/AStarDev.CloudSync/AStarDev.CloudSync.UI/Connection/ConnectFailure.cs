@@ -25,13 +25,13 @@ internal sealed record ConnectFailure(string Message, Option<string> TraceId, Er
     /// </summary>
     public static ConnectFailure From(IpcError error) => error switch
     {
-        HandlerFailed e => new ConnectFailure(e.Message, Option.None<string>(), Reported(e)),
-        ConnectionFailed e => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), e.Code),
-        NotConnected e => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), e.Code),
-        ConnectionLost e => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), e.Code),
-        FrameTooLarge e => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), e.Code),
-        MalformedFrame e => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), e.Code),
-        ListenFailed e => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), e.Code)
+        HandlerFailed errorType => new ConnectFailure(errorType.Message, Option.None<string>(), Reported(errorType)),
+        ConnectionFailed errorType => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), errorType.Code),
+        NotConnected errorType => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), errorType.Code),
+        ConnectionLost errorType => new ConnectFailure(ApplicationConstants.DaemonUnreachableText, Option.None<string>(), errorType.Code),
+        FrameTooLarge errorType => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), errorType.Code),
+        MalformedFrame errorType => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), errorType.Code),
+        ListenFailed errorType => new ConnectFailure(ApplicationConstants.UnexpectedReplyText, Option.None<string>(), errorType.Code)
     };
 
     private static ErrorCode Reported(HandlerFailed error) => string.IsNullOrEmpty(error.Reported.Value) ? error.Code : error.Reported;

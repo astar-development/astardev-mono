@@ -1,0 +1,41 @@
+@using Microsoft.AspNetCore.Components.Web
+
+<PageTitle>@Title | CloudSync error | AStar Development</PageTitle>
+
+<article class="error-page" aria-labelledby="error-title">
+    <header class="error-page-header">
+        <p class="error-page-eyebrow">CloudSync error help</p>
+        <h1 id="error-title">@Title</h1>
+        <p class="error-page-summary">@Description</p>
+    </header>
+
+    <section class="error-page-card card" aria-labelledby="error-code-heading">
+        <h2 id="error-code-heading">Error code</h2>
+        <p><code>@Code</code></p>
+    </section>
+
+    <section class="error-page-card card" aria-labelledby="next-steps-heading">
+        <h2 id="next-steps-heading">What you can try</h2>
+        <p>@Guidance</p>
+    </section>
+
+    <a class="btn btn-primary" href="/">Return to AStar Development</a>
+</article>
+
+@code {
+    /// <summary>The identifier shown by the application for this error.</summary>
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>A short explanation of the condition that caused this error.</summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>A suggested first step for investigating or resolving the error.</summary>
+    [Parameter, EditorRequired]
+    public string Guidance { get; set; } = string.Empty;
+
+    /// <summary>The heading displayed for this error.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+}
