@@ -6,7 +6,7 @@ namespace AStarDev.CloudSync.SyncEngine;
 
 /// <summary>
 /// Carries out one claimed operation against the provider or the local disk. It only does the work the reconciler already decided on: it reads the item through the stores,
-/// never writes sync state, and never replaces or deletes content the operation does not name. Baselines are committed by <see cref="KnownSnapshotCommitter"/> after success.
+/// never replaces or deletes content the operation does not name, and writes no sync state except the staged baseline of a transfer. Baselines are committed by <see cref="KnownSnapshotCommitter"/> after success.
 /// </summary>
 internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts jobAccounts, IItemStateStore itemStore, IKnownSnapshotStore knownStore, ICloudProvider provider, ILocalFileStore files) : IOperationExecutor
 {
@@ -15,6 +15,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     /// Rebuilds the item's canonical state, as the planner saw it, from only the rows that can change it (see <see cref="ItemNeighbourhood"/>), and acts on it. A store that cannot be read is <see cref="Transient"/>.
     /// A local file that is locked, access-denied or outside the root is <see cref="Permanent"/>, so the operation dead-letters at once.
     /// A download, upload or rename whose item has vanished is <see cref="Permanent"/>; a delete whose item has vanished is success, so every operation is safe to repeat.
+    /// A finished upload or download stages the snapshot it actually transferred as the baseline, replacing the one planned, because the file may have changed since planning; a staging failure is <see cref="Transient"/>.
     /// A remote delete is refused as <see cref="Permanent"/>, so it dead-letters for the user to decide, when the file is on disk at its remote, baseline or local path: nothing is deleted from the provider while a local copy exists.
     /// </remarks>
     public async Task<Result<Unit, ProviderError>> ExecuteAsync(Operation operation, CancellationToken cancellationToken)
@@ -51,16 +52,17 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     private async Task<Result<Unit, ProviderError>> RunAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
     {
         using var span = operation.Type is OperationType.DownloadFile or OperationType.UploadFile or OperationType.RenameRemote or OperationType.DeleteRemote ? WorkflowTelemetry.StartProviderRequest(operation) : null;
-        var outcome = await DispatchAsync(operation.Type, target, state, cancellationToken).ConfigureAwait(false);
+        var outcome = await DispatchAsync(operation, target, state, cancellationToken).ConfigureAwait(false);
         if (outcome is Fail<ProviderError> fail) WorkflowTelemetry.Fail(span, fail.Error.Value?.GetType().Name ?? "unknown", fail.Error.Value?.ToString() ?? string.Empty);
 
         return outcome;
     }
 
-    private Task<Result<Unit, ProviderError>> DispatchAsync(OperationType type, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
+    private Task<Result<Unit, ProviderError>> DispatchAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
     {
-        if (type == OperationType.DownloadFile) return DownloadAsync(target, state, cancellationToken);
-        if (type == OperationType.UploadFile) return UploadAsync(target, state, cancellationToken);
+        var type = operation.Type;
+        if (type == OperationType.DownloadFile) return DownloadAsync(operation, target, state, cancellationToken);
+        if (type == OperationType.UploadFile) return UploadAsync(operation, target, state, cancellationToken);
         if (type == OperationType.RenameRemote) return RenameRemoteAsync(target.AccountIdentifier, state, cancellationToken);
         if (type == OperationType.RenameLocal) return Task.FromResult(RenameLocal(target.Root, state));
         if (type == OperationType.DeleteRemote) return DeleteRemoteAsync(target, state, cancellationToken);
@@ -68,7 +70,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
         return Task.FromResult(DeleteLocal(target.Root, state));
     }
 
-    private async Task<Result<Unit, ProviderError>> DownloadAsync(JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
+    private async Task<Result<Unit, ProviderError>> DownloadAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
     {
         if (state?.Remote is not { } remote) return Missing("remote item");
 
@@ -76,17 +78,28 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await provider.DownloadAsync(target.AccountIdentifier, remote.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Stream> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).ConfigureAwait(false),
+            Ok<Stream> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(_ => RestageAsync(operation, Downloaded(path, remote), cancellationToken)).ConfigureAwait(false),
             Fail<ProviderError> fail => fail
         };
     }
+
+    private static KnownSnapshot Downloaded(RelativePath path, RemoteSnapshot remote) => new(path, remote.Size, remote.ModifiedUtc, remote.ETag.Value.Length > 0 ? remote.ETag : null, remote.Fingerprint);
+
+    private static KnownSnapshot Uploaded(RelativePath path, LocalSnapshot local) => new(path, local.Size, local.ModifiedUtc, null, local.Fingerprint);
+
+    private async Task<Result<Unit, ProviderError>> RestageAsync(Operation operation, KnownSnapshot transferred, CancellationToken cancellationToken)
+        => await knownStore.StageAsync(operation.SyncJobId, operation.Id, operation.ItemId, transferred, cancellationToken).ConfigureAwait(false) switch
+        {
+            Ok<Unit> ok => ok,
+            Fail<StoreError> fail => new Fail<ProviderError>(new Transient($"The baseline of operation {operation.Id.Value} could not be staged: {fail.Error.Value}"))
+        };
 
     private async Task<Result<Unit, ProviderError>> SaveAsync(string root, RelativePath target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
         await using (content.ConfigureAwait(false)) return await files.WriteAsync(root, target, content, modifiedUtc, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<Unit, ProviderError>> UploadAsync(JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
+    private async Task<Result<Unit, ProviderError>> UploadAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
     {
         if (state?.Local is not { } local) return Missing("local file");
 
@@ -95,7 +108,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return files.OpenRead(target.Root, source) switch
         {
-            Ok<Stream> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken).ConfigureAwait(false),
+            Ok<Stream> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken).BindAsync(_ => RestageAsync(operation, Uploaded(request, local), cancellationToken)).ConfigureAwait(false),
             Fail<ProviderError> fail => fail
         };
     }

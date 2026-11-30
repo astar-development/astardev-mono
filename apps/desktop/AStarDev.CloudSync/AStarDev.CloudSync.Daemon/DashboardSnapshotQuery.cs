@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// </summary>
 internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConflictStore conflicts, IAccountStore accounts, ISyncJobStore jobs, ISyncScopeStore scopes, IEventJournal journal, CanonicalStateReader states, HealthCheckService health, ActivityTracker tracker, TransferRate transferRate, IIpcServer server, TimeProvider timeProvider, IDatabaseWrites writes)
 {
-    private static readonly string[] ScopeEvents = ["SyncScopeAdded", "SyncScopeRemoved"];
+    private static readonly string[] scopeEvents = ["SyncScopeAdded", "SyncScopeRemoved"];
 
     private readonly StoreReadCache<DashboardReads> reads = new(writes);
     private readonly object gate = new();
@@ -55,7 +55,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     private Task<Result<(IReadOnlyList<Operation> Newest, IReadOnlyList<DashboardOperationView> Running, IReadOnlyList<JournalEntry> ScopeEntries), IpcError>> QueueAsync(CancellationToken cancellationToken)
         => Read(operations.ListNewestAsync(Enum.GetValues<OperationStatus>(), 1, cancellationToken), "operation queue")
             .BindAsync(newest => Read(operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken), "operation queue")
-                .BindAsync(runningOperations => Read(journal.ListAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), ScopeEvents, cancellationToken), "recent events")
+                .BindAsync(runningOperations => Read(journal.ListAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), scopeEvents, cancellationToken), "recent events")
                     .BindAsync(scopeEntries => Read(RunningAsync(runningOperations, cancellationToken), "running operations")
                         .MapAsync(running => (newest, running, scopeEntries)))));
 
@@ -64,10 +64,10 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
 
     private Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
         => running.GroupBy(operation => operation.SyncJobId)
-            .FoldAsync(ImmutableDictionary<ItemId, string>.Empty, (found, job) => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, PathOf(state))))))
-            .MapAsync(found => (IReadOnlyList<DashboardOperationView>)running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty))).ToList());
+            .FoldAsync(ImmutableDictionary<ItemId, string>.Empty, (found, job) => states.ReadAsync(job.Key, job.Select(operation => operation.ItemId).ToHashSet(), cancellationToken).MapAsync(read => found.SetItems(read.Select(state => KeyValuePair.Create(state.ItemId, state.PathOrEmpty)))))
+            .MapAsync(found => (IReadOnlyList<DashboardOperationView>)[.. running.Select(operation => new DashboardOperationView(operation.Type.ToString(), found.GetValueOrDefault(operation.ItemId, string.Empty)))]);
 
-    private static string PathOf(CanonicalItemState state) => state.Remote?.Path.Value ?? state.Local?.Path.Value ?? state.Known?.Path.Value ?? string.Empty;
+
 
     private bool HasChanged(DashboardView dashboard)
     {

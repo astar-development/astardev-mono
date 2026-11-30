@@ -42,6 +42,17 @@ public interface IOperationStore
     /// <returns>Success, <see cref="OperationNotRunning"/> when it is missing or not running, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, StoreError>> FailAsync(OperationId id, string error, DateTimeOffset? retryAtUtc, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Puts a running operation the provider rate-limited back to <see cref="OperationStatus.Pending"/> without using up an attempt, and holds back every pending operation of the same account until <paramref name="retryAtUtc"/>,
+    /// because providers throttle per account and calling during the wait lengthens it. Operations already due later keep their time. Both changes are written together.
+    /// </summary>
+    /// <param name="id">The operation that was rate-limited.</param>
+    /// <param name="error">Why it was held back; kept as <see cref="Operation.LastError"/>.</param>
+    /// <param name="retryAtUtc">The earliest time any operation of the account may run again.</param>
+    /// <param name="cancellationToken">Cancelling before the write completes leaves the operation running and the account untouched.</param>
+    /// <returns>Success, <see cref="OperationNotRunning"/> when it is missing or not running, or <see cref="StorageFailed"/>.</returns>
+    Task<Result<Unit, StoreError>> ThrottleAsync(OperationId id, string error, DateTimeOffset retryAtUtc, CancellationToken cancellationToken);
+
     /// <summary>Reads one page of the operations that gave up after their retries and are waiting for a decision.</summary>
     /// <param name="skip">How many operations to pass over, in claim order. Zero or more.</param>
     /// <param name="take">The most operations to return. At least one.</param>

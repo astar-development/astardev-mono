@@ -12,13 +12,15 @@ public sealed class CanonicalStateReaderShould
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static readonly string[] sourceArray = ["a.txt", "b.txt", "c.txt"];
+
     [Fact]
     public async Task read_only_the_requested_items_as_the_whole_job_read_shows_them()
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, "/tmp/cloudsync-reader", Token);
-        var local = new[] { "a.txt", "b.txt", "c.txt" }.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
+        var local = sourceArray.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
         await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, local, [], Stamp, Token);
         var orphan = new ItemId(Guid.NewGuid());
         var operation = new OperationId(Guid.NewGuid());

@@ -451,6 +451,54 @@ public sealed class OperationQueueShould
     }
 
     [Fact]
+    public async Task hold_back_every_pending_operation_of_the_account_when_rate_limited()
+    {
+        var time = new ManualTimeProvider(Start);
+        var throttled = new ItemId(Guid.NewGuid());
+        var executor = new ScriptedOperationExecutor(operation => operation.ItemId == throttled ? new Fail<ProviderError>(new RateLimited(TimeSpan.FromMinutes(7))) : new Ok<Unit>(default));
+        await using var host = SchedulerHost(time, executor);
+        var job = await SeedJobAsync(host);
+        var otherAccount = await SeedJobAsync(host);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var sibling = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, 1);
+        var unrelated = NewOperation(otherAccount, new ItemId(Guid.NewGuid()), OperationPriority.Background, 2);
+        await EnqueueAsync(store, NewOperation(job, throttled, OperationPriority.UserInitiated, 0), sibling, unrelated);
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        await DrainAsync(scheduler);
+        var listed = Claimed(await store.ListAsync(Token));
+
+        listed.Single(operation => operation.Id == sibling.Id).Status.ShouldBe(OperationStatus.Pending);
+        listed.Single(operation => operation.Id == sibling.Id).NextAttemptUtc.ShouldBe(Start.AddMinutes(7));
+        listed.Single(operation => operation.Id == unrelated.Id).Status.ShouldBe(OperationStatus.Completed);
+        executor.Executed.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task keep_retrying_without_using_up_attempts_when_rate_limited()
+    {
+        var time = new ManualTimeProvider(Start);
+        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))));
+        await using var host = SchedulerHost(time, executor);
+        var job = await SeedJobAsync(host);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        await EnqueueAsync(store, NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, 0));
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+
+        foreach (var _ in Enumerable.Range(0, 5))
+        {
+            await RunOnceAsync(scheduler, expectProcessed: true);
+            time.Advance(TimeSpan.FromSeconds(30));
+        }
+
+        var operation = await OnlyAsync(store);
+        operation.Status.ShouldBe(OperationStatus.Pending);
+        operation.Attempts.ShouldBe(0);
+        operation.LastError.ShouldNotBeNull().ShouldContain("RateLimited");
+        executor.Executed.Count.ShouldBe(5);
+    }
+
+    [Fact]
     public async Task honour_cancellation_in_the_scheduler()
     {
         var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));

@@ -243,7 +243,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         var retryAt = RetryDelay(operation, error).Map(delay => timeProvider.GetUtcNow() + delay);
         LogFailure(operation, error, retryAt);
 
-        var failed = await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
+        var failed = (error.Value, retryAt.Value) is (RateLimited, Some<DateTimeOffset> at)
+            ? await store.ThrottleAsync(operation.Id, $"{error.Value}", at.Value, cancellationToken)
+            : await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
         if (failed is Ok<Unit> && retryAt.Value is Some<DateTimeOffset>) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
 
         return failed;
@@ -279,14 +281,14 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     }
 
     private Option<TimeSpan> RetryDelay(Operation operation, ProviderError error)
-        => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts)
-            ? Option.None<TimeSpan>()
-            : error switch
-            {
-                RateLimited limited => Option.Some(limited.RetryAfter),
-                Transient => Option.Some(options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1)),
-                AuthenticationFailed => Option.None<TimeSpan>(),
-                Permanent => Option.None<TimeSpan>(),
-                InvalidDeltaToken => Option.None<TimeSpan>()
-            };
+        => error switch
+        {
+            RateLimited limited => Option.Some(limited.RetryAfter),
+            Transient => IsOutOfAttempts(operation) ? Option.None<TimeSpan>() : Option.Some(options.Value.RetryBaseDelay * Math.Pow(2, operation.Attempts - 1)),
+            AuthenticationFailed => Option.None<TimeSpan>(),
+            Permanent => Option.None<TimeSpan>(),
+            InvalidDeltaToken => Option.None<TimeSpan>()
+        };
+
+    private bool IsOutOfAttempts(Operation operation) => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts);
 }

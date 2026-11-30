@@ -102,6 +102,41 @@ public sealed class ExecutorsShould : IDisposable
     }
 
     [Fact]
+    public async Task record_the_local_file_it_uploaded_as_the_baseline_when_the_file_changed_after_planning()
+    {
+        var provider = new FakeCloudProvider(10);
+        await using var host = CreateHost(provider);
+        var job = await SeedAsync(host);
+        await WriteLocalAsync(host, job, "notes/b.txt", "payload", Stamp.AddHours(3));
+        await PlanAsync(host, job);
+        var edited = Stamp.AddHours(4);
+        await WriteLocalAsync(host, job, "notes/b.txt", "edited payload", edited);
+
+        await RunAllAsync(host);
+
+        System.Text.Encoding.UTF8.GetString(provider.Uploads.ShouldHaveSingleItem().Content).ShouldBe("edited payload");
+        var known = (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot;
+        known.Size.ShouldBe("edited payload".Length);
+        known.ModifiedUtc.ShouldBe(edited);
+    }
+
+    [Fact]
+    public async Task record_the_remote_file_it_downloaded_as_the_baseline_when_the_file_changed_after_planning()
+    {
+        var provider = new FakeCloudProvider(10);
+        provider.Contents[new RemoteItemId("r1")] = "hello world"u8.ToArray();
+        await using var host = CreateHost(provider);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await PlanAsync(host, job);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 11);
+
+        await RunAllAsync(host);
+
+        (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Size.ShouldBe(11);
+    }
+
+    [Fact]
     public async Task retry_a_onedrive_download_whose_stream_stalls_and_finish_it_on_the_next_attempt()
     {
         var time = new ManualTimeProvider(Stamp.AddDays(1));
