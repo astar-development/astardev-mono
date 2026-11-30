@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Daemon;
 using AStarDev.CloudSync.Domain;
-using AStarDev.CloudSync.UI.ViewModels;
+using AStarDev.CloudSync.UI.Shell;
 
 namespace AStarDev.CloudSync.TestsArchitecture;
 

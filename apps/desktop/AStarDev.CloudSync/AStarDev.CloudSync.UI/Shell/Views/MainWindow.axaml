@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AStarDev.CloudSync.UI.Shell" xmlns:vm2="using:AStarDev.CloudSync.UI.Navigation"
+        xmlns:views="using:AStarDev.CloudSync.UI.Shell.Views"
+        xmlns:loc="using:AStarDev.CloudSync.UI.Localisation"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="AStarDev.CloudSync.UI.Shell.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/astar-logo.ico"
+        Background="{DynamicResource Surface.Brush}"
+        Title="{loc:Loc Common.AppTitle}">
+
+    <Panel>
+    <DockPanel>
+        <views:StatusBarView DockPanel.Dock="Bottom" DataContext="{Binding StatusBar}" />
+        <ListBox Classes="rail" DockPanel.Dock="Left" Width="64" Padding="0,8" ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination, Mode=TwoWay}" Background="{DynamicResource Navigation.Rail.Brush}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm2:DestinationViewModel">
+                    <TextBlock Text="{Binding Glyph}" FontFamily="Noto Color Emoji" FontSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <DockPanel>
+            <Button DockPanel.Dock="Top" Content="{loc:Loc Navigation.Back}" Command="{Binding BackCommand}" IsVisible="{Binding IsAdvancedScreen}" HorizontalAlignment="Left" Margin="16,12,0,0" />
+            <ContentControl Content="{Binding Content}" />
+        </DockPanel>
+    </DockPanel>
+    <ContentControl Content="{Binding Onboarding}" IsVisible="{Binding Onboarding.IsActive}" />
+    <Border Background="{DynamicResource Surface.Brush}" IsVisible="{Binding IsStarting}">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+            <TextBlock Text="{loc:Loc Startup.Title}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupWaiting}" />
+            <TextBlock Text="{Binding Startup.Message}" HorizontalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding IsStartupWaiting}" />
+            <TextBlock Text="{loc:Loc Startup.Failed.Title}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupFailed}" />
+            <TextBlock Text="{loc:Loc Startup.Failed}" HorizontalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding IsStartupFailed}" />
+        </StackPanel>
+    </Border>
+    </Panel>
+
+</Window>

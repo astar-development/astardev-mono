@@ -1,4 +1,5 @@
-using AStarDev.CloudSync.UI.ViewModels;
+using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Tray;
 

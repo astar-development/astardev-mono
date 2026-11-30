@@ -6,14 +6,19 @@ using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
-using AStarDev.CloudSync.UI.ViewModels;
-using AStarDev.CloudSync.UI.ViewModels.Onboarding;
-using AStarDev.CloudSync.UI.ViewModels.Providers;
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.UI.Exports;
+using AStarDev.CloudSync.UI.Onboarding;
+using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.SyncScopes;
 
 namespace AStarDev.CloudSync.UI;
 

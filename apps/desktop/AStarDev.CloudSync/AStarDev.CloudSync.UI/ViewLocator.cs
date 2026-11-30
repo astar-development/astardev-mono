@@ -1,9 +1,9 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
-using AStarDev.CloudSync.UI.ViewModels;
-using AStarDev.CloudSync.UI.Views;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI;
 
@@ -21,9 +21,15 @@ public class ViewLocator : IDataTemplate
     {
         if (param is null)
             return null;
-        
+
         var name = param.GetType().FullName!.Replace("ViewModel", "View", StringComparison.Ordinal);
         var type = Type.GetType(name);
+        if (type is null)
+        {
+            var namespaceEnd = name.LastIndexOf('.');
+            if (namespaceEnd >= 0)
+                type = Type.GetType($"{name[..namespaceEnd]}.Views.{name[(namespaceEnd + 1)..]}");
+        }
 
         if (type != null)
         {

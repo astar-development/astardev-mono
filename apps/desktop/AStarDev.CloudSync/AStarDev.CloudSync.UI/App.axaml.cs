@@ -8,13 +8,15 @@ using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
-using AStarDev.CloudSync.UI.ViewModels;
-using AStarDev.CloudSync.UI.Views;
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Shell.Views;
 
 namespace AStarDev.CloudSync.UI;
 
