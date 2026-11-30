@@ -12,9 +12,9 @@ public sealed class ThemeDictionariesShould
 
     private static IEnumerable<string> ThemeFolders => Directory.GetDirectories(ThemesRoot).Where(folder => Path.GetFileName(folder) != "Shared");
 
-    private static HashSet<string> KeysIn(string path) => XDocument.Load(path).Root!.Elements().Select(element => (string?)element.Attribute(Xaml + "Key")).OfType<string>().ToHashSet();
+    private static HashSet<string> KeysIn(string path) => [.. XDocument.Load(path).Root!.Elements().Select(element => (string?)element.Attribute(Xaml + "Key")).OfType<string>()];
 
-    private static HashSet<string> ThemeKeys(string folder) => Directory.GetFiles(folder, "*.axaml").SelectMany(KeysIn).ToHashSet();
+    private static HashSet<string> ThemeKeys(string folder) => [.. Directory.GetFiles(folder, "*.axaml").SelectMany(KeysIn)];
 
     [Fact]
     public void define_the_dark_theme_with_every_trust_colour_surface_and_text()

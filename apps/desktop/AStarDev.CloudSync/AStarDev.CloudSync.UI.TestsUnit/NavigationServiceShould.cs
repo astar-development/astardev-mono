@@ -5,7 +5,7 @@ namespace AStarDev.CloudSync.UI.TestsUnit;
 
 public sealed class NavigationServiceShould
 {
-    private static FakeScreen[] AllScreens() => Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id)).ToArray();
+    private static FakeScreen[] AllScreens() => [.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))];
 
     [Fact]
     public void land_on_the_dashboard()

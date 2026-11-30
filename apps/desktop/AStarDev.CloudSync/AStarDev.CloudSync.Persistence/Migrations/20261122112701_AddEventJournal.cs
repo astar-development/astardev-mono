@@ -8,6 +8,8 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class AddEventJournal : Migration
 {
+    internal static readonly string[] columns = ["AggregateId", "OccurredUtc"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -29,7 +31,7 @@ internal sealed partial class AddEventJournal : Migration
         migrationBuilder.CreateIndex(
             name: "IX_EventJournal_AggregateId_OccurredUtc",
             table: "EventJournal",
-            columns: new[] { "AggregateId", "OccurredUtc" });
+            columns: columns);
     }
 
     /// <inheritdoc />

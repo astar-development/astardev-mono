@@ -16,7 +16,7 @@ internal sealed class ReauthenticationMarker(IAccountStore store, ILogger<Reauth
     {
         var outcome = await store.ListAsync(cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<IReadOnlyList<Account>> list => await UpdateAsync(list.Value.Where(account => account.AccountIdentifier == accountIdentifier).ToList(), cancellationToken).ConfigureAwait(false),
+            Ok<IReadOnlyList<Account>> list => await UpdateAsync([.. list.Value.Where(account => account.AccountIdentifier == accountIdentifier)], cancellationToken).ConfigureAwait(false),
             Fail<StoreError> fail => fail
         };
 

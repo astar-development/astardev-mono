@@ -7,6 +7,8 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class AddAccountConcurrency : Migration
 {
+    internal static readonly string[] columns = ["SyncJobId", "Status", "Priority", "CreatedUtc"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -24,7 +26,7 @@ internal sealed partial class AddAccountConcurrency : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Operations_SyncJobId_Status_Priority_CreatedUtc",
             table: "Operations",
-            columns: new[] { "SyncJobId", "Status", "Priority", "CreatedUtc" });
+            columns: columns);
     }
 
     /// <inheritdoc />

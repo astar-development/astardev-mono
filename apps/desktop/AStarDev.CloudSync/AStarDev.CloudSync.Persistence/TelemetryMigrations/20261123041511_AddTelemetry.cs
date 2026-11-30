@@ -7,6 +7,8 @@ namespace AStarDev.CloudSync.Persistence.TelemetryMigrations;
 /// <inheritdoc />
 internal sealed partial class AddTelemetry : Migration
 {
+    internal static readonly string[] columns = ["Kind", "TimestampTicks"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -30,7 +32,7 @@ internal sealed partial class AddTelemetry : Migration
         migrationBuilder.CreateIndex(
             name: "IX_TelemetryEntries_Kind_TimestampTicks",
             table: "TelemetryEntries",
-            columns: new[] { "Kind", "TimestampTicks" });
+            columns: columns);
 
         migrationBuilder.CreateIndex(
             name: "IX_TelemetryEntries_TimestampTicks",

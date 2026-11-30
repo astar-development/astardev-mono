@@ -8,6 +8,9 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class AddKnownSnapshotsAndConflicts : Migration
 {
+    internal static readonly string[] columns = ["ItemId", "Type", "Status"];
+    internal static readonly string[] columnsArray = ["SyncJobId", "Status", "CreatedUtc"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -84,12 +87,12 @@ internal sealed partial class AddKnownSnapshotsAndConflicts : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Conflicts_ItemId_Type_Status",
             table: "Conflicts",
-            columns: new[] { "ItemId", "Type", "Status" });
+            columns: columns);
 
         migrationBuilder.CreateIndex(
             name: "IX_Conflicts_SyncJobId_Status_CreatedUtc",
             table: "Conflicts",
-            columns: new[] { "SyncJobId", "Status", "CreatedUtc" });
+            columns: columnsArray);
 
         migrationBuilder.CreateIndex(
             name: "IX_KnownSnapshots_SyncJobId",

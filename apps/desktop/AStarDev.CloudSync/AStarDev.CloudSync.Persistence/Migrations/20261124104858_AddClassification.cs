@@ -7,6 +7,9 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class AddClassification : Migration
 {
+    internal static readonly string[] columns = ["TermId", "ItemId"];
+    internal static readonly string[] columnsArray = ["CategoryId", "Text"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -77,12 +80,12 @@ internal sealed partial class AddClassification : Migration
         migrationBuilder.CreateIndex(
             name: "IX_FileLinks_TermId_ItemId",
             table: "FileLinks",
-            columns: new[] { "TermId", "ItemId" });
+            columns: columns);
 
         migrationBuilder.CreateIndex(
             name: "IX_Terms_CategoryId_Text",
             table: "Terms",
-            columns: new[] { "CategoryId", "Text" },
+            columns: columnsArray,
             unique: true);
     }
 

@@ -22,7 +22,7 @@ public sealed class ScreenRegistrationShould
 
         var ids = host.Services.GetServices<IScreen>().Select(screen => screen.Id).Order().ToList();
 
-        ids.ShouldBe(Enum.GetValues<ScreenId>().Order().ToList());
+        ids.ShouldBe([.. Enum.GetValues<ScreenId>().Order()]);
     }
 
     [Fact]

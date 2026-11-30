@@ -94,8 +94,8 @@ public sealed class FrameCodecShould
         (await FrameCodec.WriteAsync(stream, new byte[] { 3 }, Token)).ShouldSucceed();
         stream.Position = 0;
 
-        (await FrameCodec.ReadAsync(stream, Token)).ShouldSucceed().Value.ShouldBeOfType<Frame>().Payload.ShouldBe(new byte[] { 1, 2 });
-        (await FrameCodec.ReadAsync(stream, Token)).ShouldSucceed().Value.ShouldBeOfType<Frame>().Payload.ShouldBe(new byte[] { 3 });
+        (await FrameCodec.ReadAsync(stream, Token)).ShouldSucceed().Value.ShouldBeOfType<Frame>().Payload.ShouldBe([1, 2]);
+        (await FrameCodec.ReadAsync(stream, Token)).ShouldSucceed().Value.ShouldBeOfType<Frame>().Payload.ShouldBe([3]);
         (await FrameCodec.ReadAsync(stream, Token)).ShouldSucceed().Value.ShouldBeOfType<EndOfStream>();
     }
 

@@ -42,7 +42,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private static OperationStatus[] StatusesOf(GetHistory query)
         => Option.FromNullable(query.Status).Match(
-            status => Finished.Where(finished => string.Equals(status, OutcomeOf(finished), StringComparison.OrdinalIgnoreCase)).ToArray(),
+            status => [.. Finished.Where(finished => string.Equals(status, OutcomeOf(finished), StringComparison.OrdinalIgnoreCase))],
             () => Finished);
 
     private static bool IsNarrowedAfterRead(GetHistory query)

@@ -51,7 +51,7 @@ public sealed class ItemNeighbourhoodShould
         foreach (var itemId in itemIds)
             targeted.Add(await TargetedStateAsync(host, job, itemId));
 
-        targeted.ShouldBe(itemIds.Select(itemId => full.FirstOrDefault(state => state.ItemId == itemId)).ToList());
+        targeted.ShouldBe([.. itemIds.Select(itemId => full.FirstOrDefault(state => state.ItemId == itemId))]);
         full.Single(state => state.ItemId == IdOf(items, "old/renamed.txt")).Local.ShouldNotBeNull().Path.ShouldBe(new RelativePath("new/renamed.txt"));
         full.Single(state => state.ItemId == IdOf(items, "new/moved.txt")).Local.ShouldNotBeNull().Path.ShouldBe(new RelativePath("old/moved.txt"));
         full.Single(state => state.ItemId == IdOf(items, "x/one.txt")).Local.ShouldBeNull();

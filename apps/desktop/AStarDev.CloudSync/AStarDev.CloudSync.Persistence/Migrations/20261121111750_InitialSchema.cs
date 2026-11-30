@@ -8,6 +8,9 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class InitialSchema : Migration
 {
+    internal static readonly string[] columns = ["ProviderType", "AccountIdentifier"];
+    internal static readonly string[] columnsArray = ["SyncJobId", "RemoteItemId"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -128,7 +131,7 @@ internal sealed partial class InitialSchema : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Accounts_ProviderType_AccountIdentifier",
             table: "Accounts",
-            columns: new[] { "ProviderType", "AccountIdentifier" },
+            columns: columns,
             unique: true);
 
         migrationBuilder.CreateIndex(
@@ -139,7 +142,7 @@ internal sealed partial class InitialSchema : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Items_SyncJobId_RemoteItemId",
             table: "Items",
-            columns: new[] { "SyncJobId", "RemoteItemId" });
+            columns: columnsArray);
 
         migrationBuilder.CreateIndex(
             name: "IX_ItemSnapshots_ItemId",

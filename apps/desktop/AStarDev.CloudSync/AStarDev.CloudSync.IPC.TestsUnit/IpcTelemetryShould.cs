@@ -68,7 +68,7 @@ public sealed class IpcTelemetryShould : IAsyncLifetime
 
     private static List<Activity> SpansOf(List<Activity> spans, ActivityTraceId traceId)
     {
-        lock (spans) return spans.Where(span => span.TraceId == traceId).ToList();
+        lock (spans) return [.. spans.Where(span => span.TraceId == traceId)];
     }
 
     private sealed record Measurement(string Instrument, double Value, Dictionary<string, object?> Tags);
@@ -142,7 +142,7 @@ public sealed class IpcTelemetryShould : IAsyncLifetime
         (await client.QueryAsync(new ProbeQuery(), Token).WaitAsync(Timeout, Token)).ShouldSucceed();
 
         List<Measurement> probe;
-        lock (measurements) probe = measurements.Where(measurement => (string?)measurement.Tags.GetValueOrDefault("rpc.method") == "ProbeQuery").ToList();
+        lock (measurements) probe = [.. measurements.Where(measurement => (string?)measurement.Tags.GetValueOrDefault("rpc.method") == "ProbeQuery")];
         foreach (var side in new[] { "client", "server" })
         {
             probe.Single(measurement => measurement.Instrument == "cloudsync.ipc.requests" && (string?)measurement.Tags["cloudsync.ipc.side"] == side).Value.ShouldBe(1);

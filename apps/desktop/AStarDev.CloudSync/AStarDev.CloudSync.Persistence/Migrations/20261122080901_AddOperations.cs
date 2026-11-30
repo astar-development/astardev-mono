@@ -8,6 +8,9 @@ namespace AStarDev.CloudSync.Persistence.Migrations;
 /// <inheritdoc />
 internal sealed partial class AddOperations : Migration
 {
+    internal static readonly string[] columns = ["ItemId", "Status"];
+    internal static readonly string[] columnsArray = ["Status", "Priority", "CreatedUtc"];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -40,12 +43,12 @@ internal sealed partial class AddOperations : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Operations_ItemId_Status",
             table: "Operations",
-            columns: new[] { "ItemId", "Status" });
+            columns: columns);
 
         migrationBuilder.CreateIndex(
             name: "IX_Operations_Status_Priority_CreatedUtc",
             table: "Operations",
-            columns: new[] { "Status", "Priority", "CreatedUtc" });
+            columns: columnsArray);
 
         migrationBuilder.CreateIndex(
             name: "IX_Operations_SyncJobId",

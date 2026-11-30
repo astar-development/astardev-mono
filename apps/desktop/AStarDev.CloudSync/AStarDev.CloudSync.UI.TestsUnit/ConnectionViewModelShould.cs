@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.ViewModels;
@@ -25,6 +26,29 @@ public sealed class ConnectionViewModelShould
         }
 
         condition().ShouldBeTrue();
+    }
+
+    private static async Task WaitForStateAsync(ConnectionViewModel viewModel, ConnectionState state)
+    {
+        if (viewModel.State == state) return;
+
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void handler(object? _, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(ConnectionViewModel.State) && viewModel.State == state) changed.TrySetResult();
+        }
+        viewModel.PropertyChanged += handler;
+
+        try
+        {
+            if (viewModel.State == state) return;
+
+            await changed.Task.WaitAsync(Timeout, Token);
+        }
+        finally
+        {
+            viewModel.PropertyChanged -= handler;
+        }
     }
 
     [Fact]
@@ -148,11 +172,17 @@ public sealed class ConnectionViewModelShould
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
         var run = viewModel.RunAsync(source.Token);
-        await WaitForAsync(() => viewModel.State == ConnectionState.Connected);
-        first.Drop();
-        await WaitForAsync(() => viewModel.State == ConnectionState.Disconnected);
-        await WaitForAsync(() => viewModel.State == ConnectionState.Connected);
-        await source.CancelAsync();
+        try
+        {
+            await WaitForStateAsync(viewModel, ConnectionState.Connected);
+            first.Drop();
+            await WaitForStateAsync(viewModel, ConnectionState.Disconnected);
+            await WaitForStateAsync(viewModel, ConnectionState.Connected);
+        }
+        finally
+        {
+            await source.CancelAsync();
+        }
 
         await Should.ThrowAsync<OperationCanceledException>(() => run);
     }

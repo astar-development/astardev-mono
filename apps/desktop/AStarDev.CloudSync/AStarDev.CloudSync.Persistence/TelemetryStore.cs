@@ -50,7 +50,7 @@ internal sealed class TelemetryStore(IDbContextFactory<TelemetryDbContext> conte
                 .Take(Math.Max(query.Limit, 0))
                 .ToListAsync(token).ConfigureAwait(false);
 
-            return (IReadOnlyList<TelemetryEntry>)rows.Select(ToEntry).ToList();
+            return (IReadOnlyList<TelemetryEntry>)[.. rows.Select(ToEntry)];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

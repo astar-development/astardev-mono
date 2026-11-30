@@ -54,11 +54,10 @@ public sealed class TokenCacheShould
     }
 
     private static string[] TokenFiles()
-        => new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData }
+        => [.. new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData }
             .Select(Environment.GetFolderPath)
             .Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateDirectories(folder, "*astardev*"))
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-            .Order()
-            .ToArray();
+            .Order()];
 }
