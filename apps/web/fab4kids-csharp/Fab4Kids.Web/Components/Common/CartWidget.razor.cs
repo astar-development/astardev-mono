@@ -33,7 +33,6 @@ public sealed partial class CartWidget : ComponentBase, IDisposable
     {
         checkingOut = true;
         checkoutError = null;
-        StateHasChanged();
 
         var outcome = await CheckoutSessionService.CreateSessionAsync(CartState.Items, CancellationToken.None);
         switch (outcome)
@@ -53,7 +52,6 @@ public sealed partial class CartWidget : ComponentBase, IDisposable
         }
 
         checkingOut = false;
-        StateHasChanged();
     }
 
     public void Dispose()

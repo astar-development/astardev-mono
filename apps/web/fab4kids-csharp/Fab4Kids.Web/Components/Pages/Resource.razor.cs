@@ -58,10 +58,8 @@ public sealed partial class Resource : ComponentBase
     {
         await CartState.AddItemAsync(lookup!.File.Id, lookup.File.Name, lookup.File.Price, lookup.File.Url);
         added = true;
-        StateHasChanged();
 
         await Task.Delay(AddedFeedbackDuration, HttpContext?.RequestAborted ?? CancellationToken.None);
         added = false;
-        StateHasChanged();
     }
 }

@@ -1,3 +1,5 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.LoggingExtensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -21,7 +23,15 @@ public sealed partial class CookieBanner : ComponentBase, IDisposable
     private async Task AcceptAsync()
     {
         await ConsentState.SetPreferenceAsync(analyticsAccepted: true);
-        await JsRuntime.InvokeVoidAsync("fab4kidsCookieConsent.notifyAccepted");
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("fab4kidsCookieConsent.notifyAccepted");
+        }
+        catch (JSException exception)
+        {
+            LogMessage.ExceptionCaught(Logger, nameof(CookieBanner), exception.ErrorType());
+        }
     }
 
     private async Task DeclineAsync() => await ConsentState.SetPreferenceAsync(analyticsAccepted: false);
