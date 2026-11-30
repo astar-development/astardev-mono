@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Composition;

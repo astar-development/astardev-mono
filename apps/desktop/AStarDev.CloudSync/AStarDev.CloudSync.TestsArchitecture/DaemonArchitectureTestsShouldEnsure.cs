@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Home;
 
 namespace AStarDev.CloudSync.TestsArchitecture;
 

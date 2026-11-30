@@ -3,7 +3,7 @@ using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;
 using AStarDev.CloudSync.UI.Application;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Shell;
+namespace AStarDev.CloudSync.UI.TestsUnit.Home;
 
 public sealed class InstanceStartupShould : IDisposable
 {

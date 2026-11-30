@@ -3,7 +3,7 @@ using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.SyncScopes;
 
-namespace AStarDev.CloudSync.UI.Shell;
+namespace AStarDev.CloudSync.UI.Home;
 
 /// <summary>Refreshes the account list and folder tree at the moments they may have changed. Constructing it starts the listening, so resolve it once at startup.</summary>
 internal sealed class RefreshCoordinator

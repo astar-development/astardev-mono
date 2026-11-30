@@ -5,7 +5,7 @@ using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Presentation;
 
-namespace AStarDev.CloudSync.UI.Shell;
+namespace AStarDev.CloudSync.UI.Home;
 
 /// <summary>State behind <see cref="Views.MainWindow"/>: the navigation rail, the screen in the content area and the status bar.</summary>
 public sealed class MainViewModel : ViewModelBase

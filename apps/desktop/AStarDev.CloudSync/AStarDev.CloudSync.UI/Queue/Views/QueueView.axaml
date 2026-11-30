@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AStarDev.CloudSync.UI.Queue"
-             xmlns:svm="using:AStarDev.CloudSync.UI.Shell"
-             xmlns:views="using:AStarDev.CloudSync.UI.Shell.Views" xmlns:views2="using:AStarDev.CloudSync.UI.Operations.Views"
+             xmlns:svm="using:AStarDev.CloudSync.UI.Home"
+             xmlns:views="using:AStarDev.CloudSync.UI.Home.Views" xmlns:views2="using:AStarDev.CloudSync.UI.Operations.Views"
              x:Class="AStarDev.CloudSync.UI.Queue.Views.QueueView"
              x:DataType="vm:QueueViewModel">
     <DockPanel Margin="16">

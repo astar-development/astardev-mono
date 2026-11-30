@@ -1,9 +1,9 @@
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Home;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Shell;
+namespace AStarDev.CloudSync.UI.TestsUnit.Home;
 
 public sealed class StatusIndicatorViewModelShould
 {

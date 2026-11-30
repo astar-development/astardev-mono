@@ -17,7 +17,7 @@ using AStarDev.CloudSync.UI.Exports;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.Application;
 using AStarDev.CloudSync.UI.Errors;

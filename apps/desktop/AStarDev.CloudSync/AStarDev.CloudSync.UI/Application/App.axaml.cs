@@ -15,8 +15,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.Shell;
-using AStarDev.CloudSync.UI.Shell.Views;
+using AStarDev.CloudSync.UI.Home;
+using AStarDev.CloudSync.UI.Home.Views;
 using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Diagnostics;
 

@@ -4,10 +4,10 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.Shell;
+using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Shell;
+namespace AStarDev.CloudSync.UI.TestsUnit.Home;
 
 public sealed class StatusBarViewModelShould
 {

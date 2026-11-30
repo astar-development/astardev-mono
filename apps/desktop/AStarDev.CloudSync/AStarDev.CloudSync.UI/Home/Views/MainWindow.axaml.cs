@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Application;
 
-namespace AStarDev.CloudSync.UI.Shell.Views;
+namespace AStarDev.CloudSync.UI.Home.Views;
 
 /// <summary>Top-level desktop window. Layout lives in <c>MainWindow.axaml</c>; <see cref="App"/> sets its data context.</summary>
 public partial class MainWindow : Window

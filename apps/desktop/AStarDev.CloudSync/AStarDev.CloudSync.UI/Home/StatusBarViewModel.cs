@@ -8,7 +8,7 @@ using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.Providers;
 
-namespace AStarDev.CloudSync.UI.Shell;
+namespace AStarDev.CloudSync.UI.Home;
 
 /// <summary>The permanent status bar. Shows the daemon's provider health, queue activity, error state and last activity while the daemon link is up, and unknown values, never the last ones, while it is down.</summary>
 public sealed partial class StatusBarViewModel : ViewModelBase

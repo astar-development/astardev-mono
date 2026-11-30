@@ -7,6 +7,10 @@ Architecture docs in `docs/architecture/` = source of truth; start at `00 archit
 
 - Never guess what user did, which accounts, data or state they had, or how they reproduced problem. Not in evidence (code, logs, dumps, tests): ask. State unverified causes as questions, not facts.
 
+## UI organization
+
+- Organize the UI by functional area, keeping views in an area's `Views` subfolder and its ViewModels and related code alongside. `ViewLocator` supports the `.Views.` namespace convention; update it if moving views out of that subfolder.
+
 ## Build and test
 
 - Build: `dotnet build` (must finish 0 errors, 0 warnings).
@@ -97,5 +101,5 @@ Rules:
 - When graphify-out/graph.json exists, run `graphify query "<question>"` before first grep, search or source-file read for codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines graph or earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. Answer under Markdown heading: `graphify section "<heading>"` prints that section's text, no need to open .md. These return scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain miss needed context.
-- After modifying code, run `graphify update .` to keep graph current (AST-only, no API cost).
-- Committed graphify-out/graph.json rewritten whole every build, so large diff to it in pull request expected. Do not flag as churn or suggest skipping graph rebuild or its hooks.
+- The pre-commit hook runs `graphify update .`; manual updates are unnecessary when the hook is enabled.
+- Graphify outputs are local and gitignored.

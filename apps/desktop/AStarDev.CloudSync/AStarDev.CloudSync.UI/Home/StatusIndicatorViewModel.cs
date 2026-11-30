@@ -3,7 +3,7 @@ using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 
-namespace AStarDev.CloudSync.UI.Shell;
+namespace AStarDev.CloudSync.UI.Home;
 
 /// <summary>One status shown as colour, icon and text together. Reuse it for any health badge; <see cref="Views.StatusIndicatorView"/> draws it.</summary>
 public sealed class StatusIndicatorViewModel : ViewModelBase

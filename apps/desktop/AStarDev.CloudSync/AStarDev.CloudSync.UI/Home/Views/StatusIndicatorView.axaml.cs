@@ -5,7 +5,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 
-namespace AStarDev.CloudSync.UI.Shell.Views;
+namespace AStarDev.CloudSync.UI.Home.Views;
 
 /// <summary>Draws a <see cref="StatusIndicatorViewModel"/>: an icon and its text in the colour the active theme gives that trust level.</summary>
 public partial class StatusIndicatorView : UserControl
