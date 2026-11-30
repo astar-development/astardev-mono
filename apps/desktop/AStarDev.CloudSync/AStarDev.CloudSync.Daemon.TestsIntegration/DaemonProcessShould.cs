@@ -6,19 +6,33 @@ namespace AStarDev.CloudSync.Daemon.TestsIntegration;
 
 public sealed class DaemonProcessShould : IDisposable
 {
-    private readonly string directory = Directory.CreateTempSubdirectory("cs-").FullName;
+    private readonly string directory;
+    private readonly string socket;
+    private readonly Process process;
+
+    public DaemonProcessShould()
+    {
+        directory = Directory.CreateTempSubdirectory("cs-").FullName;
+        socket = Path.Combine(directory, "d.sock");
+        process = Start(socket);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public void Dispose()
+    {
+        if (!process.HasExited) process.Kill(entireProcessTree: true);
+
+        process.WaitForExit();
+        process.Dispose();
+        Directory.Delete(directory, recursive: true);
+    }
 
     [Theory]
     [InlineData(false, 0)]
     [InlineData(true, 75)]
     public async Task exit_with_the_code_the_stop_request_asks_for(bool restart, int expected)
     {
-        var socket = Path.Combine(directory, "d.sock");
-        using var process = Start(socket);
         await using var client = UnixSocketIpc.CreateClient(socket);
         await ConnectWhenRunningAsync(client);
 
