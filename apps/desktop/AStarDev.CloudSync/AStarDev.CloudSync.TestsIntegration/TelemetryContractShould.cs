@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using AStarDev.CloudSync.Daemon;
 using AStarDev.CloudSync.IPC;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

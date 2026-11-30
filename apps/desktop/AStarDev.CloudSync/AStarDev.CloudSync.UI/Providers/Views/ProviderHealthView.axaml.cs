@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Path = Avalonia.Controls.Shapes.Path;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Providers.Views;
 

@@ -2,7 +2,6 @@ using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.Platform;
 

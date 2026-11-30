@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.UI.Localisation;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.SyncScopes;
 

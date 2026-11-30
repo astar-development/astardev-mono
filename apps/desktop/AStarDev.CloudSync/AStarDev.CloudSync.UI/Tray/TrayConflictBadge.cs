@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Tray;
 

@@ -1,6 +1,5 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
-using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using static AStarDev.CloudSync.Persistence.TestsUnit.ClassificationTestData;
 

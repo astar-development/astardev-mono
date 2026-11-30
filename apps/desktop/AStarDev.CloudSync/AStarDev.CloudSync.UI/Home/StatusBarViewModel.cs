@@ -4,9 +4,7 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Home;
 

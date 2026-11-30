@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Dashboard;
 
 /// <summary>How much the user can rely on something, from best to worst. Each level has its own colour, icon and text, so meaning never rests on colour alone.</summary>

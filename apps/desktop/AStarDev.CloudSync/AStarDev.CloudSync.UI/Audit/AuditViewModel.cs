@@ -7,7 +7,6 @@ using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Diagnostics;
 using AStarDev.CloudSync.UI.Exports;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI.Audit;

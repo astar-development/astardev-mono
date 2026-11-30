@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Dashboard;
 
 /// <summary>The kind of operation the dashboard shows as current activity.</summary>

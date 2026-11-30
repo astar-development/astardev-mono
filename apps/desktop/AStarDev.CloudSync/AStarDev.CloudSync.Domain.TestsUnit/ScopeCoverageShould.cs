@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.Domain;
-
 namespace AStarDev.CloudSync.Domain.TestsUnit;
 
 public sealed class ScopeCoverageShould

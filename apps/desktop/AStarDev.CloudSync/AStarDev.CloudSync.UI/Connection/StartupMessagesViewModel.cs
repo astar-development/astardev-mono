@@ -2,7 +2,6 @@ using System.ComponentModel;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using CommunityToolkit.Mvvm.ComponentModel;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI.Connection;

@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>One line of the health summary: a state and how many accounts are in it.</summary>

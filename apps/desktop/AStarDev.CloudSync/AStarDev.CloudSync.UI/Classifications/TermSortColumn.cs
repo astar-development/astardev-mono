@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Classifications;
 
 /// <summary>What the terms list is ordered by.</summary>

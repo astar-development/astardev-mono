@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Dashboard;
 
 /// <summary>The overall health the Trust Status card reports, from best to worst, with the not-yet-set-up state last.</summary>

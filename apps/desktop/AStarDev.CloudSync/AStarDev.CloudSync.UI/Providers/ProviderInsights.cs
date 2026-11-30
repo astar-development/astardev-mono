@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>The figures of one account's card, as ready-made lines.</summary>

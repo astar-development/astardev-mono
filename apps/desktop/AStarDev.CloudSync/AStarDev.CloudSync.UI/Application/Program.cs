@@ -1,5 +1,4 @@
 ﻿using Avalonia;
-using System;
 
 namespace AStarDev.CloudSync.UI.Application;
 

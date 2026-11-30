@@ -1,6 +1,5 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Providers;

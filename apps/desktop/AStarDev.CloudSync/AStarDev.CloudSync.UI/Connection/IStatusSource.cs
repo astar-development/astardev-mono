@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Connection;
 

@@ -1,5 +1,4 @@
 using AStarDev.CloudSync.Ports;
-using Microsoft.Identity.Client;
 
 namespace AStarDev.CloudSync.OneDrive;
 

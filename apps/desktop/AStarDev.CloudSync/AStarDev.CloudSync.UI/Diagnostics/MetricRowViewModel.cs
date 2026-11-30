@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Diagnostics;
 
 /// <summary>One instrument as text, ready to show as it is.</summary>

@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Navigation;

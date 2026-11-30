@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Classifications;
 
 /// <summary>One category as it is offered in the pickers and the edit form.</summary>

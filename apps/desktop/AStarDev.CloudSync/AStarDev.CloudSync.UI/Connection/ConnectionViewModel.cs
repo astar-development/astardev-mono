@@ -5,7 +5,6 @@ using IpcConflictsView = AStarDev.CloudSync.IPC.ConflictsView;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using AStarDev.CloudSync.UI.Conflicts;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.Application;
 

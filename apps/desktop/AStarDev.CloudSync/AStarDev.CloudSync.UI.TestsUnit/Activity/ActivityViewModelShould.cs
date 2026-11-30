@@ -2,7 +2,6 @@ using AStarDev.CloudSync.IPC;
 using Microsoft.Extensions.DependencyInjection;
 using AStarDev.CloudSync.UI.Activity;
 using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Operations;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

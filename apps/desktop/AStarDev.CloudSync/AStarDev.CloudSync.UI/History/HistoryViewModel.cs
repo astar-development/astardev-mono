@@ -5,7 +5,6 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Exports;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Operations;
 
 namespace AStarDev.CloudSync.UI.History;

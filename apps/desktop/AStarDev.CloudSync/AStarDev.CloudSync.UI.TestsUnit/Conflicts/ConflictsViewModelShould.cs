@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using AStarDev.CloudSync.UI.Conflicts;
 using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Conflicts;

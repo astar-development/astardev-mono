@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>How one connected provider account is doing. Independent of the overall sync health on the dashboard, and shown as colour, icon and text together.</summary>

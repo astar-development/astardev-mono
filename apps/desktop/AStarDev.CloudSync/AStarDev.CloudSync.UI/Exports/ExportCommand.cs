@@ -2,7 +2,6 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Exports;

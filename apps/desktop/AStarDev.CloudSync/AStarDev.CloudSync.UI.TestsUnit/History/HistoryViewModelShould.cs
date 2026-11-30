@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.History;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Operations;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

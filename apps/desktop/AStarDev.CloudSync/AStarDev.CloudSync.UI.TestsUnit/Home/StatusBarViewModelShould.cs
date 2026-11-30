@@ -3,7 +3,6 @@ using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

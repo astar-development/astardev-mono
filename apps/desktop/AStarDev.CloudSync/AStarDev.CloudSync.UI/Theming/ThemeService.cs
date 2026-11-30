@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using AStarDev.FunctionalParadigm;

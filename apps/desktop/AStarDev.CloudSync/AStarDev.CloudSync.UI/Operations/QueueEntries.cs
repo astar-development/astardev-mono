@@ -1,5 +1,4 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Operations;
 

@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.UI.Navigation;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Presentation;
 

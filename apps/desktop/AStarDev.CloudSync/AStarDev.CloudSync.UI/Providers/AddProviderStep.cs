@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>The steps of the add-provider journey, in the order the user meets them.</summary>

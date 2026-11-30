@@ -1,6 +1,5 @@
 using AStarDev.CloudSync.Daemon.Startup;
 using AStarDev.CloudSync.IPC;
-using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 

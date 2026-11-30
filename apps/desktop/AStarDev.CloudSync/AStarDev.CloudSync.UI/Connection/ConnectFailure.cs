@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Connection;

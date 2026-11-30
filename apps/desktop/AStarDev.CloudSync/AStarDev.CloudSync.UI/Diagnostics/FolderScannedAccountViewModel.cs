@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 

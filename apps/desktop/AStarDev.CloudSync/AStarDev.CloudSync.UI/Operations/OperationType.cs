@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Operations;
 
 /// <summary>What an operation did to a file or folder. Each value has a <c>Operations.Type.&lt;Value&gt;</c> text.</summary>

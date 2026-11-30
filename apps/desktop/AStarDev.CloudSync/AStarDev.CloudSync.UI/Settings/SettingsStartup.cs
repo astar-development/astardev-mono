@@ -1,6 +1,5 @@
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.Settings;
 

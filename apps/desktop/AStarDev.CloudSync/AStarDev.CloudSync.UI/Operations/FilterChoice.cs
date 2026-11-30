@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Operations;
 
 /// <summary>One entry of a filter drop-down.</summary>

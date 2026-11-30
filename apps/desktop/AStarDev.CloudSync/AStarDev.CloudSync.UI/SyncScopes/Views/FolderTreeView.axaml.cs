@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using AStarDev.CloudSync.UI.Notifications;
 
 namespace AStarDev.CloudSync.UI.SyncScopes.Views;
 

@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Classifications;
 
 /// <summary>One file linked to the selected term, as text. The path comes from the user's files, so <see cref="ToString"/> is redacted.</summary>

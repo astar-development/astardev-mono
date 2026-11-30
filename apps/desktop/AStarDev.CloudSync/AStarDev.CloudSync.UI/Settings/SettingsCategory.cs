@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Settings;
 
 /// <summary>The sections of the Settings screen, in display order (doc 20).</summary>

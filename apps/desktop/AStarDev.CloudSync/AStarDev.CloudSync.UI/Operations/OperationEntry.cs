@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Operations;
 
 /// <summary>One recorded operation, as the daemon will eventually report it. Views never show the raw values; <see cref="OperationRowViewModel"/> formats them.</summary>

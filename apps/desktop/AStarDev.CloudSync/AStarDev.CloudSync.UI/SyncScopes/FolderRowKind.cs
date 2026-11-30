@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.SyncScopes;
 
 /// <summary>What a row of the folder tree stands for.</summary>

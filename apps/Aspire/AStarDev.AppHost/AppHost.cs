@@ -1,5 +1,3 @@
-using Aspire.Hosting;
-
 var builder = DistributedApplication.CreateBuilder(args);
 
 static string Project(string relative, [System.Runtime.CompilerServices.CallerFilePath] string file = "") =>

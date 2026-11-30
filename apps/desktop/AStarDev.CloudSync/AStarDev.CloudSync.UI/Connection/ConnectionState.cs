@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Connection;
 
 /// <summary>How the UI's link to the daemon is doing, as shown in the status banner.</summary>

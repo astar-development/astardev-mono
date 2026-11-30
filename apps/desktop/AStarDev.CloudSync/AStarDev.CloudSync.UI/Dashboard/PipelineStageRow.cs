@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Dashboard;
 
 /// <summary>One pipeline stage as the dashboard lists it.</summary>

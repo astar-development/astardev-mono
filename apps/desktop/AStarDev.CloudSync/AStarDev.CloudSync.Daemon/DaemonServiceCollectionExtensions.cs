@@ -4,7 +4,6 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Observability;
 using AStarDev.CloudSync.OneDrive;
 using AStarDev.CloudSync.Persistence;
-using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
 using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;

@@ -1,5 +1,3 @@
-using AStarDev.CloudSync.UI.Notifications;
-
 namespace AStarDev.CloudSync.UI.Onboarding;
 
 /// <summary>The steps of the first-run flow in the order doc 20 defines. The Dashboard that follows is a screen, not a step.</summary>

@@ -1,4 +1,3 @@
-using System.Reflection;
 using AStarDev.CloudSync.UI.Theming;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Theming;
