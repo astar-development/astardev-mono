@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+    <PropertyGroup>
+        <RootNamespace>Fab4Kids.Web</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="bunit" Version="2.15.2" />
+        <PackageReference Include="coverlet.collector" Version="10.1.1">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing"Version="11.0.0" />
+        <PackageReference Include="NSubstitute"Version="5.1.0" />
+        <PackageReference Include="Shouldly"Version="4.0.3" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.1.0"/>
+    <PackageReference Include="xunit.v3.mtp-v2"Version="1.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit"/>
+        <Using Include="Shouldly"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Fab4Kids.Web/Fab4Kids.Web.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Update="Catalogue/Fixtures/Data/pdfs.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>
