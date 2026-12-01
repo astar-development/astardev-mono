@@ -33,7 +33,7 @@ public sealed class ProviderErrorViewModelShould
 
         var error = host.Providers.Error.ShouldNotBeNull();
         error.CodeText.ShouldContain("CS-DAEMON-0042");
-        error.HelpLink.ShouldBe("https://astar-development.co.uk/errors/CS-DAEMON-0042");
+        error.HelpLink.ShouldBe("https://astardevelopment.co.uk/errors/CS-DAEMON-0042");
         error.HasLink.ShouldBeTrue();
     }
 
@@ -46,7 +46,7 @@ public sealed class ProviderErrorViewModelShould
 
         await host.Providers.Error.ShouldNotBeNull().OpenLinkAsync(Token);
 
-        host.Launcher.Launched.ShouldHaveSingleItem().AbsoluteUri.ShouldBe("https://astar-development.co.uk/errors/CS-DAEMON-0042");
+        host.Launcher.Launched.ShouldHaveSingleItem().AbsoluteUri.ShouldBe("https://astardevelopment.co.uk/errors/CS-DAEMON-0042");
     }
 
     [Fact]

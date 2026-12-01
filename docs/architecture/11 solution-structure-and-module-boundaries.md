@@ -487,7 +487,7 @@ Contains:
 
 - ErrorCode (`CS-<MODULE>-<NNNN>`, validated)
 - IErrorInfo (code and help link of an error)
-- ErrorLinks (link root `https://astar-development.co.uk/errors/`, link for a code, `Exception.HelpLink` helper)
+- ErrorLinks (link root `https://astardevelopment.co.uk/errors/`, link for a code, `Exception.HelpLink` helper)
 
 Rules:
 

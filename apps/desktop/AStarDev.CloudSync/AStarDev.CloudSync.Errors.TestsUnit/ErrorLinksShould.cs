@@ -9,8 +9,8 @@ public sealed class ErrorLinksShould
     [Fact]
     public void build_the_link_under_the_documented_root()
     {
-        ErrorLinks.Root.ShouldBe("https://astar-development.co.uk/errors/");
-        ErrorLinks.For(Code).ShouldBe("https://astar-development.co.uk/errors/CS-IPC-0003");
+        ErrorLinks.Root.ShouldBe("https://astardevelopment.co.uk/errors/");
+        ErrorLinks.For(Code).ShouldBe("https://astardevelopment.co.uk/errors/CS-IPC-0003");
     }
 
     [Fact]
@@ -18,7 +18,7 @@ public sealed class ErrorLinksShould
     {
         var exception = new InvalidOperationException("boom").WithHelpLink(Code);
 
-        exception.HelpLink.ShouldBe("https://astar-development.co.uk/errors/CS-IPC-0003");
+        exception.HelpLink.ShouldBe("https://astardevelopment.co.uk/errors/CS-IPC-0003");
     }
 
     [Fact]
