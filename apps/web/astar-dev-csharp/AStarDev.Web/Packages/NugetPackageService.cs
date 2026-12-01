@@ -6,7 +6,7 @@ namespace AStarDev.Web.Packages;
 /// <inheritdoc cref="INugetPackageService" />
 public sealed class NugetPackageService(INugetApiClient apiClient, IMemoryCache cache, ILogger<NugetPackageService> logger) : INugetPackageService
 {
-    private static readonly TimeSpan FreshDuration = TimeSpan.FromHours(6);
+    private static readonly TimeSpan freshDuration = TimeSpan.FromHours(6);
 
     public async Task<Result<PackageData, string>> GetPackageDataAsync(string packageId, CancellationToken cancellationToken)
     {
@@ -19,7 +19,7 @@ public sealed class NugetPackageService(INugetApiClient apiClient, IMemoryCache 
         var fetchedOption = await apiClient.FetchAsync(packageId, cancellationToken);
         if (fetchedOption.TryGetValue(out var fetchedValue))
         {
-            cache.Set(freshKey, fetchedValue, FreshDuration);
+            cache.Set(freshKey, fetchedValue, freshDuration);
             cache.Set(lastGoodKey, fetchedValue);
 
             return fetchedValue;

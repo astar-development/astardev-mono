@@ -11,12 +11,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Azure.Communication.Email" Version="1.1.0" />
-    <PackageReference Include="Blazored.LocalStorage" Version="4.5.0" />
-    <PackageReference Include="Markdig" Version="1.6.0" />
-    <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="5.1.0" />
-    <PackageReference Include="AStarDev.LoggingExtensions" Version="4.3.4" />
-    <PackageReference Include="AStarDev.FunctionalParadigm" Version="0.1.4" />
+    <PackageReference Include="Azure.Communication.Email" />
+    <PackageReference Include="Blazored.LocalStorage" />
+    <PackageReference Include="Markdig" />
+    <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" />
+    <PackageReference Include="AStarDev.FunctionalParadigm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../nuget-packages/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
   </ItemGroup>
 
 </Project>

@@ -48,6 +48,12 @@
     <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web.TestsUnit/Fab4Kids.Web.TestsUnit.csproj" />
   </Folder>
   <Folder Name="/nuget-packages/">
+    <Project Path="nuget-packages/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
+    <Project Path="nuget-packages/AStarDev.LoggingExtensions.TestsUnit/AStarDev.LoggingExtensions.TestsUnit.csproj" />
+    <Project Path="nuget-packages/AStarDev.LoggingOTel/AStarDev.LoggingOTel.csproj" />
+    <Project Path="nuget-packages/AStarDev.LoggingOTel.TestsUnit/AStarDev.LoggingOTel.TestsUnit.csproj" />
+    <Project Path="nuget-packages/AStarDev.Utilities/AStarDev.Utilities.csproj" />
+    <Project Path="nuget-packages/AStarDev.Utilities.TestsUnit/AStarDev.Utilities.TestsUnit.csproj" />
     <Project Path="nuget-packages/AStarDev.FunctionalParadigm/AStarDev.FunctionalParadigm.csproj" />
     <Project Path="nuget-packages/AStarDev.FunctionalParadigm.TestsUnit/AStarDev.FunctionalParadigm.TestsUnit.csproj" />
   </Folder>
