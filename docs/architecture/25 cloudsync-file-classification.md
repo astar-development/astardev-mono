@@ -33,6 +33,12 @@ Contains the pure engine: tokeniser, phrase matching, signals, combiner,
 suggestion scanning, seed parsing, the vocabulary provider and the reclassify
 logic. It does no I/O of its own: storage goes through ports.
 
+Implementation namespaces group the engine, vocabularies, suggestions,
+seeding, reclassification and storage integration under `Engine`,
+`Vocabularies`, `Suggestions`, `Seeding`, `Reclassification` and `Integration`.
+The public service contracts and composition entry point remain in the root
+namespace.
+
 Dependencies:
 
 ```text

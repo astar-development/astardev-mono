@@ -1,4 +1,6 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Classification.Engine;
+using AStarDev.CloudSync.Classification.Vocabularies;
 
 namespace AStarDev.CloudSync.Classification.TestsUnit;
 

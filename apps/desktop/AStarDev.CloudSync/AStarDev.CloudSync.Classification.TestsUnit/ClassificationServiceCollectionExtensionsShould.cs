@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Classification.Vocabularies;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.CloudSync.Classification.TestsUnit;

@@ -1,5 +1,7 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.Classification.Seeding;
+using AStarDev.CloudSync.Classification.Vocabularies;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 

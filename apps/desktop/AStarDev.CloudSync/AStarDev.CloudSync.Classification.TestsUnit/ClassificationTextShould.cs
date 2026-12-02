@@ -1,4 +1,5 @@
 using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Classification.Engine;
 
 namespace AStarDev.CloudSync.Classification.TestsUnit;
 

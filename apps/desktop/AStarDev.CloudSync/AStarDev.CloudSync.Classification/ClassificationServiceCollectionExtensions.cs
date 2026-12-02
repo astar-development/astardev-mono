@@ -1,4 +1,10 @@
 using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.Classification.Engine;
+using AStarDev.CloudSync.Classification.Integration;
+using AStarDev.CloudSync.Classification.Reclassification;
+using AStarDev.CloudSync.Classification.Seeding;
+using AStarDev.CloudSync.Classification.Suggestions;
+using AStarDev.CloudSync.Classification.Vocabularies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -24,6 +30,15 @@ public static class ClassificationServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddClassification(this IServiceCollection services)
     {
+        RegisterClassificationServices(services);
+        RegisterReclassification(services);
+        DecorateStorage(services);
+
+        return services;
+    }
+
+    private static void RegisterClassificationServices(IServiceCollection services)
+    {
         services.AddSingleton<IClassificationSeedSource>(_ => new EmbeddedClassificationSeedSource(typeof(ClassificationServiceCollectionExtensions).Assembly, SeedResourcePrefix));
         services.AddSingleton<IClassificationVocabularyProvider, ClassificationVocabularyProvider>();
         services.AddSingleton<IClassificationSignal, ExtensionSignal>();
@@ -36,16 +51,21 @@ public static class ClassificationServiceCollectionExtensions
         services.AddSingleton<IClassificationSuggestions, ClassificationSuggestions>();
         services.AddSingleton<IClassificationTermEditor, ClassificationTermEditor>();
         services.AddSingleton<ClassificationSeeder>();
+    }
+
+    private static void RegisterReclassification(IServiceCollection services)
+    {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(ReclassifyOptions.Default);
         services.AddSingleton<IClassificationReclassifier, ClassificationReclassifier>();
         services.AddSingleton<IClassificationStartup, ClassificationStartup>();
+    }
 
+    private static void DecorateStorage(IServiceCollection services)
+    {
         Decorate<IItemIndexStore>(services, (provider, inner) => ActivatorUtilities.CreateInstance<ClassifyingItemIndexStore>(provider, inner));
         Decorate<ITermStore>(services, (provider, inner) => new InvalidatingTermStore(inner, provider));
         Decorate<ICategoryStore>(services, (provider, inner) => new InvalidatingCategoryStore(inner, provider));
-
-        return services;
     }
 
     private static void Decorate<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> wrap)

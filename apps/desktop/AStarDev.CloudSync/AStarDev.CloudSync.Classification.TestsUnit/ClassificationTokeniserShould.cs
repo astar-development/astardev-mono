@@ -1,3 +1,5 @@
+using AStarDev.CloudSync.Classification.Engine;
+
 namespace AStarDev.CloudSync.Classification.TestsUnit;
 
 public sealed class ClassificationTokeniserShould
