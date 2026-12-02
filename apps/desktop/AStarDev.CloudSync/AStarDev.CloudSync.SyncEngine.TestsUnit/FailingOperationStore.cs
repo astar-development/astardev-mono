@@ -40,4 +40,5 @@ internal sealed class FailingOperationStore : IOperationStore
         => Task.FromResult<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>(new Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>(Down));
 
     public Task<Result<int, StoreError>> PruneCompletedAsync(DateTimeOffset createdBeforeUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+
 }

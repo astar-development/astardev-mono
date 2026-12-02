@@ -10,7 +10,7 @@ namespace AStarDev.CloudSync.Persistence;
 public static class PersistenceServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="DatabaseOptions"/>, the EF Core context factory, <see cref="IDatabaseInitialiser"/>, <see cref="IDatabaseState"/>, <see cref="IDatabaseWrites"/>, <see cref="IAccountStore"/>, <see cref="IJobAccounts"/>
+    /// Registers <see cref="DatabaseOptions"/>, the EF Core context factory, <see cref="IDatabaseInitialiser"/>, <see cref="IDatabaseState"/>, <see cref="IDatabaseWrites"/>, <see cref="IAccountStore"/>, <see cref="IJobAccounts"/>, <see cref="IOperationQueuePruner"/>
     /// the telemetry store on its own <c>telemetry.db</c> (<see cref="TelemetryDatabaseOptions"/>, <see cref="ITelemetryStore"/>, <see cref="ITelemetryWriter"/>, a batching writer and an hourly pruning service), an hourly pruning service for completed operations
     /// and a health check named <c>database</c>. Nothing touches the file until <see cref="IDatabaseInitialiser.InitialiseAsync"/> runs.
     /// </summary>
@@ -38,7 +38,9 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<ISyncScopeUpsertStore>(provider => (ISyncScopeUpsertStore)provider.GetRequiredService<ISyncScopeStore>());
         services.AddSingleton<IItemIndexStore, ItemIndexStore>();
         services.AddSingleton<ILocalObservationStore, LocalObservationStore>();
-        services.AddSingleton<IOperationStore, OperationStore>();
+        services.AddSingleton<OperationStore>();
+        services.AddSingleton<IOperationStore>(provider => provider.GetRequiredService<OperationStore>());
+        services.AddSingleton<IOperationQueuePruner>(provider => provider.GetRequiredService<OperationStore>());
         services.AddSingleton<IItemStateStore, ItemStateStore>();
         services.AddSingleton<IKnownSnapshotStore, KnownSnapshotStore>();
         services.AddSingleton<IStagedKnownSnapshotStore>(provider => (IStagedKnownSnapshotStore)provider.GetRequiredService<IKnownSnapshotStore>());

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog.</summary>
-internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IOperationStore
+internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IOperationStore, IOperationQueuePruner
 {
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> EnqueueAsync(Operation operation, CancellationToken cancellationToken)
@@ -263,6 +263,30 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             var cutoff = createdBeforeUtc.ToUniversalTime();
 
             return await context.Operations.Where(row => row.Status == OperationStatus.Completed && row.CreatedUtc < cutoff).ExecuteDeleteAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToStorageFailure);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<int, StoreError>> DiscardPendingInSubtreeAsync(SyncJobId jobId, RelativePath subtree, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            var path = subtree.Value;
+            var descendantPrefix = $"{path}/";
+
+            return await context.Database.ExecuteSqlAsync($"""
+                DELETE FROM Operations
+                WHERE SyncJobId = {jobId.Value}
+                  AND Status = {nameof(OperationStatus.Pending)}
+                  AND ItemId IN (
+                      SELECT Id FROM Items
+                      WHERE SyncJobId = {jobId.Value}
+                        AND ({path} = '' OR LocalPath = {path} OR substr(LocalPath, 1, length({descendantPrefix})) = {descendantPrefix})
+                  )
+                """, token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

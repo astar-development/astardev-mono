@@ -144,6 +144,40 @@ public sealed class OperationStoreShould
     }
 
     [Fact]
+    public async Task discard_only_pending_operations_in_a_deselected_folder_subtree()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var scope = new SyncScope(job, new RemoteItemId("docs"), new RelativePath("docs"));
+        var scopes = host.Services.GetRequiredService<ISyncScopeStore>();
+        (await scopes.AddAsync(scope, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var items = new[]
+        {
+            new ProviderItem(new RemoteItemId("nested"), new RelativePath("docs/reports/2026/file.txt"), ItemType.File, 1, Start),
+            new ProviderItem(new RemoteItemId("prefix"), new RelativePath("docs/reports-old/file.txt"), ItemType.File, 1, Start),
+            new ProviderItem(new RemoteItemId("sibling"), new RelativePath("docs/notes.txt"), ItemType.File, 1, Start)
+        };
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, items, CrawlCheckpoint.None, Start, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var storedItems = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var pending = storedItems.ToDictionary(item => item.Path.Value, item => NewOperation(job, item.ItemId, OperationStatus.Pending, Start));
+        var running = NewOperation(job, storedItems.Single(item => item.Path.Value == "docs/reports/2026/file.txt").ItemId, OperationStatus.Running, Start.AddMinutes(1));
+        await EnqueueAsync(store, [.. pending.Values, running]);
+
+        var pruned = await host.Services.GetRequiredService<IOperationQueuePruner>().DiscardPendingInSubtreeAsync(job, new RelativePath("docs/reports"), Token);
+        var left = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
+
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
+        left.Select(operation => operation.Id).ShouldBe([pending["docs/reports-old/file.txt"].Id, pending["docs/notes.txt"].Id, running.Id], ignoreOrder: true);
+
+        var rootPruned = await host.Services.GetRequiredService<IOperationQueuePruner>().DiscardPendingInSubtreeAsync(job, new RelativePath(string.Empty), Token);
+        var afterRootPrune = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
+
+        rootPruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(2);
+        afterRootPrune.Select(operation => operation.Id).ShouldBe([running.Id]);
+    }
+
+    [Fact]
     public async Task prune_completed_operations_with_the_saved_retention_through_the_pruning_service()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -172,6 +206,7 @@ public sealed class OperationStoreShould
         await Should.ThrowAsync<OperationCanceledException>(() => store.ListAsync(new SyncJobId(Guid.NewGuid()), [OperationStatus.Pending], cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.CountByJobAndStatusAsync(cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.PruneCompletedAsync(Start, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IOperationQueuePruner>().DiscardPendingInSubtreeAsync(new SyncJobId(Guid.NewGuid()), new RelativePath("docs"), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => store.ThrottleAsync(new OperationId(Guid.NewGuid()), "rate limited", Start, cancelled.Token));
     }
 
@@ -188,6 +223,9 @@ public sealed class OperationStoreShould
 
     private static Operation NewOperation(SyncJobId job, OperationStatus status, DateTimeOffset createdUtc)
         => new(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, status, 0, createdUtc, null, createdUtc);
+
+    private static Operation NewOperation(SyncJobId job, ItemId itemId, OperationStatus status, DateTimeOffset createdUtc)
+        => new(new OperationId(Guid.NewGuid()), job, itemId, OperationType.UploadFile, OperationPriority.Background, status, 0, createdUtc, null, createdUtc);
 
     private static async Task EnqueueAsync(IOperationStore store, params Operation[] operations)
     {

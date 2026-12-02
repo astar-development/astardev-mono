@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Changes one folder's effective selection, adding an exclusion when it is covered by a selected ancestor.</summary>
-internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, AuditJournal audit, ILogger<SetSyncScopeSelectionHandler> logger)
+internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, IOperationQueuePruner queuePruner, AuditJournal audit, ILogger<SetSyncScopeSelectionHandler> logger)
 {
     /// <summary>Sets a folder's selection and wakes the job so the change takes effect.</summary>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(SetSyncScopeSelection command, CancellationToken cancellationToken)
@@ -43,6 +43,9 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
         {
             scheduler.ResumeJob(jobId);
         }
+
+        if (!command.Selected && await queuePruner.DiscardPendingInSubtreeAsync(jobId, update.Path, cancellationToken) is Fail<int, StoreError> pruneFail)
+            return Reject(StoreErrorMessages.Describe(pruneFail.Error, "removed", "pending sync operations"), ErrorInfo.CodeOf(pruneFail.Error.Value));
 
         if (!update.Changed) return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
 
@@ -84,7 +87,7 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
         var jobId = new SyncJobId(command.SyncJobId);
         var folderId = new RemoteItemId(command.RemoteRootId);
         var selected = ScopeCoverage.Covers(scopes, path);
-        if (selected == command.Selected) return new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(false, string.Empty));
+        if (selected == command.Selected) return new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(false, string.Empty, path));
 
         var parentPath = new RelativePath(ParentPath(path.Value));
         var parentSelected = ScopeCoverage.Covers(scopes, parentPath);
@@ -107,7 +110,7 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
     private async Task<Result<ScopeUpdate, StoreError>> UpsertAsync(SyncScope scope, string eventName, CancellationToken cancellationToken)
         => await store.UpsertAsync(scope, cancellationToken) switch
         {
-            Ok<Unit, StoreError> => new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(true, eventName)),
+            Ok<Unit, StoreError> => new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(true, eventName, scope.Path)),
             Fail<Unit, StoreError> fail => new Fail<ScopeUpdate, StoreError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
@@ -115,7 +118,7 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
     private async Task<Result<ScopeUpdate, StoreError>> RemoveAsync(SyncScope scope, string eventName, CancellationToken cancellationToken)
         => await store.RemoveAsync(scope, cancellationToken) switch
         {
-            Ok<Unit, StoreError> => new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(true, eventName)),
+            Ok<Unit, StoreError> => new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(true, eventName, scope.Path)),
             Fail<Unit, StoreError> fail => new Fail<ScopeUpdate, StoreError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
@@ -135,6 +138,6 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
         return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 
-    private sealed record ScopeUpdate(bool Changed, string EventName);
+    private sealed record ScopeUpdate(bool Changed, string EventName, RelativePath Path);
     private sealed record SelectionFailure(string Message, ErrorCode Code);
 }
