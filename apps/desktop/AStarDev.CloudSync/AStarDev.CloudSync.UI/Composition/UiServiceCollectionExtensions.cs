@@ -28,9 +28,9 @@ namespace AStarDev.CloudSync.UI.Composition;
 /// <summary>The UI's whole service graph in one place, so the application and the tests compose exactly the same services.</summary>
 internal static class UiServiceCollectionExtensions
 {
-    private static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan NotificationAggregationWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan initialRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan maxRetryDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan notificationAggregationWindow = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Registers telemetry, so the UI exports its IPC spans, metrics and logs to the <c>OpenTelemetry:OtlpEndpoint</c> setting the daemon uses. The UI
@@ -49,6 +49,16 @@ internal static class UiServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddCloudSyncUi(this IServiceCollection services)
     {
+        RegisterCoreServices(services);
+        RegisterFeatureServices(services);
+        RegisterApplicationServices(services);
+        RegisterNotificationServices(services);
+
+        return services;
+    }
+
+    private static void RegisterCoreServices(IServiceCollection services)
+    {
         services.AddCloudSyncTelemetry(ApplicationConstants.ServiceName);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleInstance();
@@ -63,8 +73,12 @@ internal static class UiServiceCollectionExtensions
 
             return () => UnixSocketIpc.CreateClient(socketPath);
         });
-        services.AddSingleton(provider => new ConnectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), InitialRetryDelay, MaxRetryDelay, action => Dispatcher.UIThread.Post(action)));
+        services.AddSingleton(provider => new ConnectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), initialRetryDelay, maxRetryDelay, action => Dispatcher.UIThread.Post(action)));
         services.AddSingleton(provider => new StartupMessagesViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<TimeProvider>(), action => Dispatcher.UIThread.Post(action)));
+    }
+
+    private static void RegisterFeatureServices(IServiceCollection services)
+    {
         services.AddSingleton<IDashboardSource>(provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()));
         services.AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()));
         services.AddSingleton<IProviderCatalogue, IpcProviderCatalogue>();
@@ -81,6 +95,10 @@ internal static class UiServiceCollectionExtensions
         services.AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()));
         services.AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()));
         services.AddSingleton<RefreshCoordinator>();
+    }
+
+    private static void RegisterApplicationServices(IServiceCollection services)
+    {
         services.AddSingleton<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>);
         services.AddSingleton<Func<INotificationService>>(provider => provider.GetRequiredService<INotificationService>);
         foreach (var screen in typeof(App).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IScreen).IsAssignableFrom(type))) services.AddSingleton(typeof(IScreen), screen);
@@ -92,13 +110,15 @@ internal static class UiServiceCollectionExtensions
         services.AddSingleton<LanguageRefresh>();
         services.AddSingleton<TrayLifecycle>();
         services.AddSingleton<InAppNotificationPresenter>();
+    }
+
+    private static void RegisterNotificationServices(IServiceCollection services)
+    {
         services.AddSingleton<IDesktopNotifier, NotifySendNotifier>();
         services.AddSingleton<INotificationPresenter>(provider => new DesktopNotificationPresenter(provider.GetRequiredService<InAppNotificationPresenter>(), provider.GetRequiredService<IDesktopNotifier>(), provider.GetRequiredService<IHostApplicationLifetime>(), provider.GetRequiredService<Func<INotificationService>>(), action => Dispatcher.UIThread.Post(action)));
-        services.AddSingleton<INotificationService>(provider => new NotificationService(provider.GetRequiredService<INotificationPresenter>(), provider.GetRequiredService<TrayLifecycle>(), provider.GetRequiredService<ILocalisationService>(), TimeProvider.System, NotificationAggregationWindow));
+        services.AddSingleton<INotificationService>(provider => new NotificationService(provider.GetRequiredService<INotificationPresenter>(), provider.GetRequiredService<TrayLifecycle>(), provider.GetRequiredService<ILocalisationService>(), TimeProvider.System, notificationAggregationWindow));
         services.AddSingleton<DaemonNotificationBridge>();
         services.AddSingleton<TrayConflictBadge>();
-
-        return services;
     }
 
     private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly).Match(
