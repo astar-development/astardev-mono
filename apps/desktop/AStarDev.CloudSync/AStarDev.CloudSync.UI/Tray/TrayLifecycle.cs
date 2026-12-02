@@ -58,11 +58,13 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Tray menu: Pause Sync. Does nothing until the daemon has a pause command.</summary>
     public void PauseSync()
     {
+        // astar-development/astardev-mono#468 — Implement Pause Sync tray command
     }
 
     /// <summary>Tray menu: Resume Sync. Does nothing until the daemon has a resume command.</summary>
     public void ResumeSync()
     {
+        // astar-development/astardev-mono#469 — Implement Resume Sync tray command
     }
 
     /// <summary>Tray menu: Exit CloudSync. The only way the UI ends; later window closes are no longer cancelled.</summary>
