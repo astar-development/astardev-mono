@@ -65,7 +65,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     public IReadOnlyList<SyncBootstrapMode> BootstrapModes { get; } = [SyncBootstrapMode.Download, SyncBootstrapMode.Upload, SyncBootstrapMode.Merge];
 
     /// <summary>True once the daemon holds a sync job for <see cref="AccountId"/>. An account has one, so the form is then read-only.</summary>
-    public bool HasJob => job.Value is Some<SyncJobView>;
+    public bool HasJob => job is Option<SyncJobView>.Some;
 
     /// <summary>The local folder the job syncs to, typed or picked. After a job exists it shows the job's folder.</summary>
     public string LocalRoot
@@ -137,7 +137,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     [RelayCommand]
     public async Task BrowseAsync(CancellationToken cancellationToken)
     {
-        if (Option.FromNullable(await picker.PickFolderAsync(cancellationToken)).Value is Some<string> chosen) LocalRoot = chosen.Value;
+        if (Option.FromNullable(await picker.PickFolderAsync(cancellationToken)) is Option<string>.Some chosen) LocalRoot = chosen.Value;
     }
 
     /// <summary>
@@ -153,16 +153,12 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         {
             await using var client = createClient();
 
-            switch (await ConnectAsync(client, cancellationToken) switch
+            switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => LoadAsync(client, cancellationToken)))
             {
-                Ok<Unit> => await LoadAsync(client, cancellationToken),
-                Fail<ConnectFailure> fail => fail
-            })
-            {
-                case Ok<StoredSelection> ok:
+                case Ok<StoredSelection, ConnectFailure> ok:
                     Show(ok.Value);
                     break;
-                case Fail<ConnectFailure> fail:
+                case Fail<StoredSelection, ConnectFailure> fail:
                     StatusMessage = fail.Error.Message;
                     break;
             }
@@ -194,17 +190,13 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         {
             await using var client = createClient();
 
-            switch (await ConnectAsync(client, cancellationToken) switch
+            switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => CreateAsync(client, cancellationToken)))
             {
-                Ok<Unit> => await CreateAsync(client, cancellationToken),
-                Fail<ConnectFailure> fail => fail
-            })
-            {
-                case Ok<CreatedJob> ok:
+                case Ok<CreatedJob, ConnectFailure> ok:
                     Show(new StoredSelection(Option.Some(ok.Value.Job), [.. SelectedFolderIds], []));
                     StatusMessage = ok.Value.ScopeFailure.ToNullable();
                     break;
-                case Fail<ConnectFailure> fail:
+                case Fail<CreatedJob, ConnectFailure> fail:
                     StatusMessage = fail.Error.Message;
                     break;
             }
@@ -223,15 +215,11 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
     public async Task ApplyAsync(ScopeChange change, CancellationToken cancellationToken)
     {
-        if (job.Value is not Some<SyncJobView> current) return;
+        if (job is not Option<SyncJobView>.Some current) return;
 
         await using var client = createClient();
 
-        if (await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await SendScopeChangeAsync(client, current.Value, change, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        } is Fail<ConnectFailure> failure)
+        if (await ConnectAsync(client, cancellationToken).BindAsync(_ => SendScopeChangeAsync(client, current.Value, change, cancellationToken)) is Fail<Unit, ConnectFailure> failure)
         {
             await RefreshAsync(cancellationToken);
             StatusMessage = failure.Error.Message;
@@ -249,18 +237,14 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>; the daemon may still finish the request.</param>
     public async Task AddUnsyncedFolderAsync(string folderName, CancellationToken cancellationToken)
     {
-        if (job.Value is not Some<SyncJobView> current) return;
+        if (job is not Option<SyncJobView>.Some current) return;
 
         StatusMessage = null;
         await using var client = createClient();
 
-        var sent = await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => AnswerOf(await client.SendAsync(new AddLocalFolderScope(current.Value.Id, folderName), cancellationToken)),
-            Fail<ConnectFailure> fail => fail
-        };
+        var sent = await ConnectAsync(client, cancellationToken).BindAsync(async Task<Result<Unit, ConnectFailure>> (_) => AnswerOf(await client.SendAsync(new AddLocalFolderScope(current.Value.Id, folderName), cancellationToken)));
 
-        if (sent is Fail<ConnectFailure> failure) StatusMessage = failure.Error.Message;
+        if (sent is Fail<Unit, ConnectFailure> failure) StatusMessage = failure.Error.Message;
         else await RefreshAsync(cancellationToken);
     }
 
@@ -268,74 +252,44 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     private Task AddUnsyncedFolder(string folderName) => AddUnsyncedFolderAsync(folderName, CancellationToken.None);
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<StoredSelection, ConnectFailure>> LoadAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSyncJobs(), cancellationToken) switch
-        {
-            Ok<SyncJobsView> ok => await JobOfAccount(ok.Value).Match(stored => LoadScopesAsync(client, stored, cancellationToken), () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection>(new StoredSelection(Option.None<SyncJobView>(), [], [])))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetSyncJobs(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(jobs => JobOfAccount(jobs).Match(stored => LoadScopesAsync(client, stored, cancellationToken), () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection, ConnectFailure>(new StoredSelection(Option.None<SyncJobView>(), [], [])))));
 
     private static async Task<Result<StoredSelection, ConnectFailure>> LoadScopesAsync(IIpcClient client, SyncJobView stored, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken) switch
-        {
-            Ok<SyncScopesView> ok => new Ok<StoredSelection>(new StoredSelection(Option.Some(stored), [.. ok.Value.Scopes.Select(scope => scope.RemoteRootId)], ok.Value.UnsyncedFolders)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(scopes => new StoredSelection(Option.Some(stored), [.. scopes.Scopes.Select(scope => scope.RemoteRootId)], scopes.UnsyncedFolders));
 
     private Option<SyncJobView> JobOfAccount(SyncJobsView view) => Option.FromNullable(accountId.Match(chosen => view.Jobs.FirstOrDefault(stored => stored.AccountId == chosen), () => view.Jobs.FirstOrDefault()));
 
     private Option<AccountView> AccountOf(AccountsView view) => Option.FromNullable(accountId.Match(chosen => view.Accounts.FirstOrDefault(account => account.Id == chosen), () => view.Accounts.FirstOrDefault()));
 
     private async Task<Result<CreatedJob, ConnectFailure>> CreateAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetAccounts(), cancellationToken) switch
-        {
-            Ok<AccountsView> ok => await AccountOf(ok.Value).Match(account => SendCreateAsync(client, account, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetAccounts(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(accounts => AccountOf(accounts).Match(account => SendCreateAsync(client, account, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> SendCreateAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
-        => await client.SendAsync(new CreateSyncJob(account.Id, localRoot.Trim(), bootstrapMode), cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => await FindJobAsync(client, account, cancellationToken),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(new ConnectFailure(rejected.Value.Message ?? ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.SendAsync(new CreateSyncJob(account.Id, localRoot.Trim(), bootstrapMode), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? FindJobAsync(client, account, cancellationToken) : Task.FromResult(Result.Failure<CreatedJob, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> FindJobAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSyncJobs(), cancellationToken) switch
-        {
-            Ok<SyncJobsView> ok => await Option.FromNullable(ok.Value.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetSyncJobs(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(jobs => Option.FromNullable(jobs.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> AddScopesAsync(IIpcClient client, SyncJobView created, CancellationToken cancellationToken)
     {
-        var sent = await SelectedFolderIds.ToList().FoldAsync(default(Unit), (_, folderId) => SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken));
+        var sent = await SelectedFolderIds.ToList().FoldAsync(Unit.Instance, (_, folderId) => SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken));
 
-        return new Ok<CreatedJob>(new CreatedJob(created, sent.Match(_ => Option.None<string>(), failure => Option.Some(failure.Message))));
+        return new Ok<CreatedJob, ConnectFailure>(new CreatedJob(created, sent.Match(_ => Option.None<string>(), failure => Option.Some(failure.Message))));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> SendScopeChangeAsync(IIpcClient client, SyncJobView target, ScopeChange change, CancellationToken cancellationToken)
         => AnswerOf(await client.SendAsync(change.Selected ? new AddSyncScope(target.Id, change.FolderId) : new RemoveSyncScope(target.Id, change.FolderId), cancellationToken));
 
     private static Result<Unit, ConnectFailure> AnswerOf(Result<CommandResult, IpcError> reply)
-        => reply switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(new ConnectFailure(rejected.Value.Message ?? ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => reply.MapError(ConnectFailure.From).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText)));
 
     private void Show(StoredSelection stored)
     {
         job = stored.Job;
-        if (stored.Job.Value is Some<SyncJobView> found)
+        if (stored.Job is Option<SyncJobView>.Some found)
         {
             accountId = Option.Some(found.Value.AccountId);
             OnPropertyChanged(nameof(AccountId));

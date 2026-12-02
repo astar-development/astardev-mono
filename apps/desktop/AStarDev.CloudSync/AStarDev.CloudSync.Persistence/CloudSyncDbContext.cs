@@ -216,7 +216,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         {
             foreach (var property in entityType.ClrType.GetProperties())
             {
-                if (StronglyTypedIdConverters.Find(property.PropertyType).Value is Some<ValueConverter> converter) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter.Value);
+                if (StronglyTypedIdConverters.Find(property.PropertyType) is Option<ValueConverter>.Some converter) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter.Value);
             }
         }
     }

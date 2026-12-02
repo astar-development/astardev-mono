@@ -14,7 +14,7 @@ public sealed class ClassificationStateStoreShould
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
 
-        Ok(await host.Services.GetRequiredService<IClassificationStateStore>().GetSeedVersionAsync(Token)).Value.ShouldBeOfType<None<string>>();
+        Ok(await host.Services.GetRequiredService<IClassificationStateStore>().GetSeedVersionAsync(Token)).ShouldBeOfType<Option<string>.None>();
     }
 
     [Fact]
@@ -26,6 +26,6 @@ public sealed class ClassificationStateStoreShould
         await store.SetSeedVersionAsync("1", Token);
         await store.SetSeedVersionAsync("2", Token);
 
-        Ok(await store.GetSeedVersionAsync(Token)).Value.ShouldBeOfType<Some<string>>().Value.ShouldBe("2");
+        Ok(await store.GetSeedVersionAsync(Token)).ShouldBeOfType<Option<string>.Some>().Value.ShouldBe("2");
     }
 }

@@ -16,7 +16,7 @@ internal sealed class EventJournalStore(IDbContextFactory<CloudSyncDbContext> co
             context.EventJournal.Add(JournalEntryEntity.From(entry));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default;
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

@@ -34,9 +34,9 @@ public sealed class UnixSocketTransportShould : IAsyncLifetime
         File.Delete(socketPath);
     }
 
-    private static Task<Result<T, IpcError>> Succeed<T>(T value) => Task.FromResult<Result<T, IpcError>>(new Ok<T>(value));
+    private static Task<Result<T, IpcError>> Succeed<T>(T value) => Task.FromResult<Result<T, IpcError>>(new Ok<T, IpcError>(value));
 
-    private static Task<Result<T, IpcError>> FailWith<T>(IpcError error) => Task.FromResult<Result<T, IpcError>>(new Fail<IpcError>(error));
+    private static Task<Result<T, IpcError>> FailWith<T>(IpcError error) => Task.FromResult<Result<T, IpcError>>(new Fail<T, IpcError>(error));
 
     private async Task StartAndConnectAsync()
     {

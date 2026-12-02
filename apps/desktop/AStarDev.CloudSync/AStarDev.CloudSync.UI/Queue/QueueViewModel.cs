@@ -104,11 +104,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, 0, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, 0, cancellationToken)));
     }
 
     /// <summary>Asks the daemon to try a dead-lettered operation again, then shows the dead letters that remain. A refusal lands in <see cref="ErrorMessage"/>.</summary>
@@ -127,17 +123,13 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, connection.DeadLetters.Count, cancellationToken)))
         {
-            Ok<Unit> => await ListAsync(client, connection.DeadLetters.Count, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<DeadLettersView> ok:
+            case Ok<DeadLettersView, ConnectFailure> ok:
                 connection.AddDeadLetters(ok.Value);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DeadLettersView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -147,44 +139,27 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await SendAndListAsync(client, command, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, command, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<DeadLettersView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => await ListAsync(client, 0, cancellationToken),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(new ConnectFailure(rejected.Value.Message ?? ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, 0, cancellationToken) : Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
 
     private static async Task<Result<DeadLettersView, ConnectFailure>> ListAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetDeadLetters(skip), cancellationToken) switch
-        {
-            Ok<DeadLettersView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetDeadLetters(skip), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<DeadLettersView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<DeadLettersView> ok:
+            case Ok<DeadLettersView, ConnectFailure> ok:
                 connection.ReplaceDeadLetters(ok.Value);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DeadLettersView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

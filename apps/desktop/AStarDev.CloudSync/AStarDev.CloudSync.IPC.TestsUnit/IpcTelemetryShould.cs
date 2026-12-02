@@ -41,8 +41,8 @@ public sealed class IpcTelemetryShould : IAsyncLifetime
 
     private async Task StartAndConnectAsync()
     {
-        server.MapQuery((ProbeQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Ok<DaemonStatusView>(Status)));
-        server.MapQuery((FailingQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Fail<IpcError>(new HandlerFailed("nope"))));
+        server.MapQuery((ProbeQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Ok<DaemonStatusView, IpcError>(Status)));
+        server.MapQuery((FailingQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Fail<DaemonStatusView, IpcError>(new HandlerFailed("nope"))));
         (await server.StartAsync(Token)).ShouldSucceed();
         (await client.ConnectAsync(Token)).ShouldSucceed();
     }

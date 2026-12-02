@@ -19,7 +19,7 @@ public sealed class OneDriveReconnectorShould
 
         var result = await reconnector.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Ok<ProviderAccount>>().Value.ShouldBe(Account);
+        result.ShouldBeOfType<Ok<ProviderAccount, ProviderError>>().Value.ShouldBe(Account);
         signIn.Requested.ShouldNotBeNull().AccountIdentifier.ShouldBe("id");
         signIn.Requested.ShouldNotBeNull().Cache.ShouldBe([1]);
         store.Cache.ShouldBe([2]);
@@ -35,7 +35,7 @@ public sealed class OneDriveReconnectorShould
 
         var result = await reconnector.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
         store.Cache.ShouldBe([1]);
         accounts.For("id").Holder.Current.ShouldBeNull();
     }
@@ -47,19 +47,19 @@ public sealed class OneDriveReconnectorShould
 
         var result = await reconnector.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
     public async Task return_the_store_failure_without_signing_in()
     {
         var signIn = new FakeSilentSignIn(() => new SignInOutcome(Account, [], "token"));
-        var failure = new Fail<ProviderError>(new AuthenticationFailed("no keyring"));
+        var failure = new Fail<LoadedTokenCache, ProviderError>(new AuthenticationFailed("no keyring"));
         var reconnector = new OneDriveReconnector(new FakeTokenCacheStore { LoadResult = failure }, TestAccounts.Create(), signIn);
 
         var result = await reconnector.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldBe("no keyring");
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldBe("no keyring");
         signIn.Requested.ShouldBeNull();
     }
 
@@ -67,11 +67,11 @@ public sealed class OneDriveReconnectorShould
     public async Task ask_for_a_fresh_sign_in_when_the_cache_is_corrupt()
     {
         var signIn = new FakeSilentSignIn(() => new SignInOutcome(Account, [], "token"));
-        var reconnector = new OneDriveReconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) }, TestAccounts.Create(), signIn);
+        var reconnector = new OneDriveReconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache, ProviderError>(new CorruptTokenCache("bad base64")) }, TestAccounts.Create(), signIn);
 
         var result = await reconnector.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
         signIn.Requested.ShouldBeNull();
     }
 

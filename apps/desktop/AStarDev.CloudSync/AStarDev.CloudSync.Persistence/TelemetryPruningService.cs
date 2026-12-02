@@ -20,12 +20,12 @@ internal sealed class TelemetryPruningService(ITelemetryStore store, ISettingsSt
         var days = await RetentionDaysAsync(cancellationToken).ConfigureAwait(false);
         var result = await store.PruneAsync(timeProvider.GetUtcNow().AddDays(-days), cancellationToken).ConfigureAwait(false);
 
-        switch (result.Value)
+        switch (result)
         {
-            case Ok<int> ok:
+            case Ok<int, StoreError> ok:
                 PersistenceLog.TelemetryPruned(logger, ok.Value, days);
                 break;
-            case Fail<StoreError> failure:
+            case Fail<int, StoreError> failure:
                 PersistenceLog.TelemetryPruneFailed(logger, failure.Error.Value.ToString() ?? string.Empty, ErrorInfo.CodeOf(failure.Error.Value));
                 break;
         }
@@ -42,6 +42,6 @@ internal sealed class TelemetryPruningService(ITelemetryStore store, ISettingsSt
     {
         var saved = await settings.GetAllAsync(cancellationToken).ConfigureAwait(false);
 
-        return saved.Value is Ok<IReadOnlyDictionary<string, string>> ok && int.TryParse(ok.Value[SettingNames.TelemetryRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
+        return saved is Ok<IReadOnlyDictionary<string, string>, StoreError> ok && int.TryParse(ok.Value[SettingNames.TelemetryRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
     }
 }

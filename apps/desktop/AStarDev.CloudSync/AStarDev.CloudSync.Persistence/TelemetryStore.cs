@@ -18,7 +18,7 @@ internal sealed class TelemetryStore(IDbContextFactory<TelemetryDbContext> conte
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (entries.Count == 0) return new Ok<Unit>(default);
+        if (entries.Count == 0) return new Ok<Unit, StoreError>(Unit.Instance);
 
         var outcome = await Try.RunAsync(async token =>
         {
@@ -26,7 +26,7 @@ internal sealed class TelemetryStore(IDbContextFactory<TelemetryDbContext> conte
             context.Entries.AddRange(entries.Select(ToEntity));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

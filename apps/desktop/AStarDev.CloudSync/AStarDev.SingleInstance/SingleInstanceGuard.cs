@@ -42,14 +42,14 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
         else
             Directory.CreateDirectory(folder.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
-        return default;
+        return Unit.Instance;
     }
 
     private InstanceClaim BecomePrimary(Stream heldLock, IFileInfo socketFile)
     {
         _ = Try.Run(() => DeleteStaleSocketFile(socketFile));
         var listener = Listen(socketFile.FullName);
-        _ = listener.Match(_ => default(Unit), LogHandOffUnavailable);
+        _ = listener.Match(_ => Unit.Instance, LogHandOffUnavailable);
 
         return InstanceClaimFactory.CreatePrimary(PrimaryInstance.Start(heldLock, listener, socketFile, logger));
     }
@@ -58,7 +58,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
     {
         socketFile.Delete();
 
-        return default;
+        return Unit.Instance;
     }
 
     private static Option<Socket> Listen(string socketPath) => Try.Run(() => HandOffProtocol.CreateListener(socketPath)).Match(Option.Some, _ => Option.None<Socket>());
@@ -67,7 +67,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
     {
         SingleInstanceLog.HandOffSocketUnavailable(logger, Location);
 
-        return default;
+        return Unit.Instance;
     }
 
     private Task<InstanceClaim> HandOffOrFailAsync(Exception exception, IFileInfo socketFile, TimeSpan timeout, CancellationToken cancellationToken) =>

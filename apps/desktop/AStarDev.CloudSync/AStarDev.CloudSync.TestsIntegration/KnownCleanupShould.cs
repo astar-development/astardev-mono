@@ -52,7 +52,7 @@ public sealed class KnownCleanupShould : IDisposable
         await RecordLocalAsync(host, job, 10);
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item);
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [FilePath], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [FilePath], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         var summary = await PlanAsync(host, job);
 
@@ -71,7 +71,7 @@ public sealed class KnownCleanupShould : IDisposable
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item);
         await RecordLocalAsync(host, job, 10);
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [FilePath], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [FilePath], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         (await PlanAsync(host, job)).ShouldBe(new PlanSummary(1, 0));
 
         await RunAllAsync(host);
@@ -114,7 +114,7 @@ public sealed class KnownCleanupShould : IDisposable
         await CommitKnownAsync(host, job, item);
         await DeleteRemoteAsync(host, job, "r1");
         var pending = new Operation(new OperationId(Guid.NewGuid()), job, item, OperationType.DeleteLocal, OperationPriority.Background, OperationStatus.Pending, 0, Stamp, null, Stamp);
-        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(pending, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(pending, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await PlanAsync(host, job);
 
@@ -177,9 +177,9 @@ public sealed class KnownCleanupShould : IDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", localRoot, Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -187,44 +187,44 @@ public sealed class KnownCleanupShould : IDisposable
     private static async Task AddRemoteAsync(DatabaseTestHost host, SyncJobId job, string id, long size)
     {
         var item = new ProviderItem(new RemoteItemId(id), FilePath, ItemType.File, size, Stamp);
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task DeleteRemoteAsync(DatabaseTestHost host, SyncJobId job, string id)
     {
         var deleted = new ProviderChange(ChangeKind.Deleted, new RemoteItemId(id));
-        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [deleted], null, Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [deleted], null, Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, long size)
     {
         var snapshot = new LocalSnapshot(FilePath, size, Stamp, null, new ContentFingerprint("fp" + size));
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item)
     {
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await store.StageAsync(job, operation, item, new KnownSnapshot(FilePath, 10, Stamp, null, null), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.StageAsync(job, operation, item, new KnownSnapshot(FilePath, 10, Stamp, null, null), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task<PlanSummary> PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>().Value;
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value;
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
         await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
-        while ((await scheduler.RunOnceAsync(Token)).Value is Ok<bool> { Value: true }) { }
+        while ((await scheduler.RunOnceAsync(Token)) is Ok<bool, StoreError> { Value: true }) { }
     }
 
     private static async Task<IReadOnlyList<Operation>> Operations(DatabaseTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<StoredItem>> Items(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<KnownEntry>> KnownAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value;
 }

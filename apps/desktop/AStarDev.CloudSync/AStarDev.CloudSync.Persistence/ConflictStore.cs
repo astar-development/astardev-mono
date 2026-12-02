@@ -14,23 +14,19 @@ internal sealed class ConflictStore(IDbContextFactory<CloudSyncDbContext> contex
         var outcome = await Try.RunAsync<Result<bool, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncJobs.AnyAsync(job => job.Id == conflict.SyncJobId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncJobNotFound(conflict.SyncJobId));
+            if (!await context.SyncJobs.AnyAsync(job => job.Id == conflict.SyncJobId, token).ConfigureAwait(false)) return new Fail<bool, StoreError>(new SyncJobNotFound(conflict.SyncJobId));
 
             var type = conflict.Type;
             var open = await context.Conflicts.AnyAsync(row => row.ItemId == conflict.ItemId && row.Type == type && (row.Status == ConflictStatus.Open || row.Status == ConflictStatus.Deferred), token).ConfigureAwait(false);
-            if (open) return new Ok<bool>(false);
+            if (open) return new Ok<bool, StoreError>(false);
 
             context.Conflicts.Add(ConflictEntity.From(conflict));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<bool>(true);
+            return new Ok<bool, StoreError>(true);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<bool, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -71,14 +67,10 @@ internal sealed class ConflictStore(IDbContextFactory<CloudSyncDbContext> contex
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var row = await context.Conflicts.AsNoTracking().FirstOrDefaultAsync(entity => entity.Id == id, token).ConfigureAwait(false);
 
-            return row is null ? new Fail<StoreError>(new ConflictNotFound(id)) : new Ok<Conflict>(row.ToConflict());
+            return row is null ? new Fail<Conflict, StoreError>(new ConflictNotFound(id)) : new Ok<Conflict, StoreError>(row.ToConflict());
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Conflict, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -88,19 +80,15 @@ internal sealed class ConflictStore(IDbContextFactory<CloudSyncDbContext> contex
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var row = await context.Conflicts.FirstOrDefaultAsync(entity => entity.Id == id, token).ConfigureAwait(false);
-            if (row is null) return new Fail<StoreError>(new ConflictNotFound(id));
+            if (row is null) return new Fail<Unit, StoreError>(new ConflictNotFound(id));
 
             row.Status = status;
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>

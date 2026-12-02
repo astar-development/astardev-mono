@@ -12,7 +12,7 @@ public sealed class ErrorCodeShould
     {
         var result = ErrorCode.Create(text);
 
-        result.Value.ShouldBeOfType<Ok<ErrorCode>>().Value.Value.ShouldBe(text);
+        result.ShouldBeOfType<Ok<ErrorCode, InvalidErrorCode>>().Value.Value.ShouldBe(text);
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class ErrorCodeShould
     {
         var result = ErrorCode.Create(text);
 
-        result.Value.ShouldBeOfType<Fail<InvalidErrorCode>>().Error.Value.ShouldBe(text ?? string.Empty);
+        result.ShouldBeOfType<Fail<ErrorCode, InvalidErrorCode>>().Error.Value.ShouldBe(text ?? string.Empty);
     }
 
     [Fact]

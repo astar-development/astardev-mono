@@ -21,7 +21,7 @@ public sealed class ChildrenListingShould
 
         var result = await enumerator.ListChildrenAsync(new RemoteItemId("parent 1"), Token);
 
-        var items = result.Value.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>>>().Value;
+        var items = result.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>, ProviderError>>().Value;
         items.Select(item => (item.RemoteItemId.Value, item.ItemType)).ShouldBe([("f1", ItemType.Folder), ("a1", ItemType.File)]);
         handler.Requests.Single().AbsolutePath.ShouldEndWith("me/drive/items/parent%201/children");
     }
@@ -40,7 +40,7 @@ public sealed class ChildrenListingShould
 
         var result = await enumerator.ListChildrenAsync(new RemoteItemId("root"), Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>>>().Value.Select(item => item.RemoteItemId.Value).ShouldBe(["a", "b", "c"]);
+        result.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>, ProviderError>>().Value.Select(item => item.RemoteItemId.Value).ShouldBe(["a", "b", "c"]);
         handler.Requests.Count.ShouldBe(3);
     }
 
@@ -68,7 +68,7 @@ public sealed class ChildrenListingShould
 
         var result = await enumerator.ListChildrenAsync(new RemoteItemId("root"), Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>>>().Value.Count.ShouldBe(Pages);
+        result.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>, ProviderError>>().Value.Count.ShouldBe(Pages);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class ChildrenListingShould
 
         var result = await enumerator.ListChildrenAsync(new RemoteItemId("root"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<IReadOnlyList<ProviderItem>, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class ChildrenListingShould
 
         var result = await enumerator.ListChildrenAsync(new RemoteItemId("root"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<IReadOnlyList<ProviderItem>, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]

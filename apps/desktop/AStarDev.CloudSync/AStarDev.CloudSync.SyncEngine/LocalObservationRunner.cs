@@ -28,8 +28,9 @@ public sealed class LocalObservationRunner : IAsyncDisposable
     public async Task<Result<Unit, StoreError>> StartAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await jobs.GetAsync(syncJobId, cancellationToken) switch
         {
-            Ok<SyncJob> ok => Launch(ok.Value),
-            Fail<StoreError> fail => fail
+            Ok<SyncJob, StoreError> ok => Launch(ok.Value),
+            Fail<SyncJob, StoreError> fail => new Fail<Unit, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Stops observing the job and waits for the observer to end. Stored observations stay.</summary>
@@ -56,24 +57,24 @@ public sealed class LocalObservationRunner : IAsyncDisposable
         await Task.WhenAll(observers.Select(current => Task.WhenAny(current.Task)));
     }
 
-    private Ok<Unit> Launch(SyncJob job)
+    private Ok<Unit, StoreError> Launch(SyncJob job)
     {
         lock (running)
         {
-            if (running.ContainsKey(job.Id)) return new Ok<Unit>(default);
+            if (running.ContainsKey(job.Id)) return new Ok<Unit, StoreError>(Unit.Instance);
 
             var cancellation = new CancellationTokenSource();
             running[job.Id] = new RunningObserver(cancellation, Task.Run(() => RunAsync(job, cancellation.Token), CancellationToken.None));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StoreError>(Unit.Instance);
     }
 
     private async Task RunAsync(SyncJob job, CancellationToken cancellationToken)
     {
         try
         {
-            if (await observer.RunAsync(job, cancellationToken) is Fail<LocalObservationError> fail) EngineLog.LocalObservationEnded(logger, job.Id.Value, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+            if (await observer.RunAsync(job, cancellationToken) is Fail<Unit, LocalObservationError> fail) EngineLog.LocalObservationEnded(logger, job.Id.Value, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
         }
         finally
         {

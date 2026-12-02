@@ -64,11 +64,11 @@ public sealed partial class ConnectViewModel(Func<IIpcClient> createClient) : Vi
         {
             switch (await ConnectAndCountAsync(cancellationToken))
             {
-                case Ok<ConnectedAccount> ok:
+                case Ok<ConnectedAccount, ConnectFailure> ok:
                     AccountId = ok.Value.AccountId;
                     ItemCount = ok.Value.Summary.ItemCount;
                     break;
-                case Fail<ConnectFailure> fail:
+                case Fail<ConnectedAccount, ConnectFailure> fail:
                     ErrorTraceId = fail.Error.TraceId.Match(id => (string?)id, () => null);
                     ErrorCode = fail.Error.Code;
                     ErrorMessage = fail.Error.Message;
@@ -85,28 +85,19 @@ public sealed partial class ConnectViewModel(Func<IIpcClient> createClient) : Vi
     {
         await using var client = createClient();
 
-        return await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await ConnectAccountAsync(client, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        return await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => ConnectAccountAsync(client, cancellationToken));
     }
 
     private static async Task<Result<ConnectedAccount, ConnectFailure>> ConnectAccountAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.SendAsync(new ConnectAccount(), cancellationToken) switch
+        => await client.SendAsync(new ConnectAccount(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent switch
         {
-            Ok<CommandResult> { Value: { Outcome: CommandOutcome.Accepted, AccountId: { } accountId } } => await CountAsync(client, accountId, cancellationToken),
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Fail<ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, ApplicationConstants.ConnectRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+            { Outcome: CommandOutcome.Accepted, AccountId: { } accountId } => CountAsync(client, accountId, cancellationToken),
+            { Outcome: CommandOutcome.Accepted } => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText))),
+            _ => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.ConnectRejectedText)))
+        });
 
     private static async Task<Result<ConnectedAccount, ConnectFailure>> CountAsync(IIpcClient client, Guid accountId, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetRemoteRootSummary(accountId), cancellationToken) switch
-        {
-            Ok<RemoteRootSummaryView> ok => new Ok<ConnectedAccount>(new ConnectedAccount(accountId, ok.Value)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.QueryAsync(new GetRemoteRootSummary(accountId), cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(summary => new ConnectedAccount(accountId, summary));
 
     private sealed record ConnectedAccount(Guid AccountId, RemoteRootSummaryView Summary);
 }

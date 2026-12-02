@@ -18,16 +18,13 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
     public async Task<Result<bool, DesktopNotifierError>> ShowAsync(Notification notification, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsLinux()) return new Fail<DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
+        if (!OperatingSystem.IsLinux()) return new Fail<bool, DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
 
         var run = await RunAsync(StartInfo(notification), ClickTimeout, cancellationToken);
 
-        return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)) switch
-        {
-            Ok<(int ExitCode, string Output)> { Value.ExitCode: 0 } ok => new Ok<bool>(ok.Value.Output.Trim() == ActivateAction),
-            Ok<(int ExitCode, string Output)> failed => new Fail<DesktopNotifierError>(new NotifierFailed($"{Program} exited with code {failed.Value.ExitCode}.")),
-            Fail<DesktopNotifierError> fail => fail
-        };
+        return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)).Bind(ran => ran.ExitCode == 0
+            ? Result.Success<bool, DesktopNotifierError>(ran.Output.Trim() == ActivateAction)
+            : Result.Failure<bool, DesktopNotifierError>(new NotifierFailed($"{Program} exited with code {ran.ExitCode}.")));
     }
 
     internal ProcessStartInfo StartInfo(Notification notification)

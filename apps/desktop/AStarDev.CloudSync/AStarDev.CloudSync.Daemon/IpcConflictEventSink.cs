@@ -17,8 +17,9 @@ internal sealed class IpcConflictEventSink(IIpcServer server, ConflictViewFactor
     {
         var view = await views.CreateAsync(conflict.SyncJobId, [conflict], cancellationToken) switch
         {
-            Ok<IReadOnlyList<ConflictView>> ok => ok.Value[0],
-            Fail<StoreError> => ConflictViewFactory.Bare(conflict)
+            Ok<IReadOnlyList<ConflictView>, StoreError> ok => ok.Value[0],
+            Fail<IReadOnlyList<ConflictView>, StoreError> => ConflictViewFactory.Bare(conflict),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
         await PublishAsync(new ConflictDetected(view), cancellationToken);
@@ -32,6 +33,6 @@ internal sealed class IpcConflictEventSink(IIpcServer server, ConflictViewFactor
     private async Task PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)
         where TEvent : IEvent
     {
-        if (await server.PublishAsync(@event, cancellationToken) is Fail<IpcError> fail) DaemonLog.PublishFailed(logger, typeof(TEvent).Name, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+        if (await server.PublishAsync(@event, cancellationToken) is Fail<Unit, IpcError> fail) DaemonLog.PublishFailed(logger, typeof(TEvent).Name, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
     }
 }

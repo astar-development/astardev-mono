@@ -82,7 +82,7 @@ public sealed class FolderDeleteShould : IDisposable
 
         File.Exists(Path.Combine(localRoot, "Docs", "a.txt")).ShouldBeFalse();
         (await File.ReadAllTextAsync(Path.Combine(localRoot, "Docs", "sub", "b.txt"), Token)).ShouldBe("changed locally");
-        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem().Type.ShouldBe(ConflictType.KeepDelete);
+        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem().Type.ShouldBe(ConflictType.KeepDelete);
     }
 
     private static DatabaseTestHost CreateHost()
@@ -108,17 +108,17 @@ public sealed class FolderDeleteShould : IDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", localRoot, Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
 
     private async Task SyncedTreeAsync(DatabaseTestHost host, SyncJobId job, RootEnumerator enumerator)
     {
-        var page = (await enumerator.GetSnapshotAsync(Root, null, Token)).Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value;
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), page.Items, CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        var page = (await enumerator.GetSnapshotAsync(Root, null, Token)).ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value;
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), page.Items, CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         foreach (var (path, content) in Files)
             await WriteLocalAsync(path, content);
 
@@ -129,9 +129,9 @@ public sealed class FolderDeleteShould : IDisposable
 
     private static async Task ApplyFolderDeleteAsync(DatabaseTestHost host, SyncJobId job, RootEnumerator enumerator)
     {
-        var page = (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/v1.0/me/drive/root/delta?token=after-tree"), null, Token)).Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+        var page = (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/v1.0/me/drive/root/delta?token=after-tree"), null, Token)).ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>().Value;
         page.Changes.ShouldHaveSingleItem().Kind.ShouldBe(ChangeKind.Deleted);
-        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), page.Changes, page.DeltaToken, Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), page.Changes, page.DeltaToken, Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private async Task WriteLocalAsync(string path, string content)
@@ -145,31 +145,31 @@ public sealed class FolderDeleteShould : IDisposable
     private async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, IEnumerable<string> paths)
     {
         var snapshots = paths.Select(path => new LocalSnapshot(new RelativePath(path), new FileInfo(Path.Combine(localRoot, path)).Length, Stamp, null, null)).ToList();
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, snapshots, [], Stamp.AddHours(4), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, snapshots, [], Stamp.AddHours(4), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, KnownSnapshot known)
     {
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await store.StageAsync(job, operation, item, known, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.StageAsync(job, operation, item, known, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>();
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>();
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
         await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
-        while ((await scheduler.RunOnceAsync(Token)).Value is Ok<bool> { Value: true }) { }
+        while ((await scheduler.RunOnceAsync(Token)) is Ok<bool, StoreError> { Value: true }) { }
     }
 
     private static async Task<IReadOnlyList<StoredItem>> Items(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<KnownEntry>> KnownAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value;
 
     private static async Task<List<ItemId>> KnownIdsAsync(DatabaseTestHost host, SyncJobId job) => [.. (await KnownAsync(host, job)).Select(entry => entry.ItemId)];
 

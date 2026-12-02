@@ -65,17 +65,18 @@ internal sealed class ClassificationCommands(ICategoryStore categories, ITermSto
 
     private Result<CommandResult, IpcError> Answer<T>(Result<T, ClassificationError> result, string failedAction, string subject) => result switch
     {
-        Ok<T> => new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted)),
-        Fail<ClassificationError> fail => Refuse(fail.Error, failedAction, subject)
+        Ok<T, ClassificationError> => new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted)),
+        Fail<T, ClassificationError> fail => Refuse(fail.Error, failedAction, subject),
+        _ => throw new InvalidOperationException("Unexpected result type.")
     };
 
-    private Ok<CommandResult> Refuse(ClassificationError error, string failedAction, string subject)
+    private Ok<CommandResult, IpcError> Refuse(ClassificationError error, string failedAction, string subject)
     {
         var message = ClassificationErrorMessages.Describe(error, failedAction, subject);
         DaemonLog.ClassificationCommandRefused(logger, message, ErrorInfo.CodeOf(error.Value));
 
-        return new Ok<CommandResult>(new CommandResult(error.Value is InvalidTermText ? CommandOutcome.ValidationError : CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(error.Value is InvalidTermText ? CommandOutcome.ValidationError : CommandOutcome.Rejected, message));
     }
 
-    private static Ok<CommandResult> Validation(string message) => new(new CommandResult(CommandOutcome.ValidationError, message));
+    private static Ok<CommandResult, IpcError> Validation(string message) => new(new CommandResult(CommandOutcome.ValidationError, message));
 }

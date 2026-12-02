@@ -10,5 +10,5 @@ internal sealed class AcceptConnectionsStage : IStartupStage
 
     /// <inheritdoc/>
     public Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
-        => Task.FromResult<Result<Unit, StartupError>>(new Ok<Unit>(default));
+        => Task.FromResult<Result<Unit, StartupError>>(new Ok<Unit, StartupError>(Unit.Instance));
 }

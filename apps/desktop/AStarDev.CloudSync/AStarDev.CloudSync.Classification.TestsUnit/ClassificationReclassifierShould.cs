@@ -62,9 +62,9 @@ public sealed class ClassificationReclassifierShould
     public async Task keep_a_link_the_user_chose()
     {
         await using var host = await HostWithFilesAsync("1", "a/1.txt");
-        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value;
+        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
         var jpg = terms.Single(term => term.Text == "jpg");
-        var item = (await host.Services.GetRequiredService<IClassifiableFileSource>().GetPageAsync(null, 10, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<ClassifiableFile>>>().Value.Single();
+        var item = (await host.Services.GetRequiredService<IClassifiableFileSource>().GetPageAsync(null, 10, Token)).ShouldBeOfType<Ok<IReadOnlyList<ClassifiableFile>, ClassificationError>>().Value.Single();
         await host.Services.GetRequiredService<IFileClassificationStore>().AssignUserLinkAsync(item.ItemId, jpg.Id, Token);
 
         await host.Services.GetRequiredService<IClassificationReclassifier>().StartAsync(new Progress<ReclassifyProgress>(), Token);
@@ -82,7 +82,7 @@ public sealed class ClassificationReclassifierShould
         var again = await reclassifier.StartIfStaleAsync(new Progress<ReclassifyProgress>(), Token);
 
         again.Value.ShouldBeOfType<ReclassifyNotNeeded>();
-        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).Value.ShouldBeOfType<Ok<Option<ReclassifyRun>>>().Value.Value.ShouldBeOfType<Some<ReclassifyRun>>().Value.SeedVersion.ShouldBe("1");
+        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).ShouldBeOfType<Ok<Option<ReclassifyRun>, ClassificationError>>().Value.ShouldBeOfType<Option<ReclassifyRun>.Some>().Value.SeedVersion.ShouldBe("1");
     }
 
     [Fact]
@@ -115,13 +115,13 @@ public sealed class ClassificationReclassifierShould
     [Fact]
     public async Task fail_without_recording_when_the_vocabulary_cannot_be_loaded()
     {
-        var failing = new CountingVocabularyProvider(new Fail<ClassificationError>(new StorageFailed("down")), 0);
+        var failing = new CountingVocabularyProvider(new Fail<ClassificationVocabulary, ClassificationError>(new StorageFailed("down")), 0);
         await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationVocabularyProvider>(failing));
 
         var outcome = await host.Services.GetRequiredService<IClassificationReclassifier>().StartAsync(new Progress<ReclassifyProgress>(), Token);
 
         outcome.Value.ShouldBeOfType<ReclassifyFailed>();
-        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).Value.ShouldBeOfType<Ok<Option<ReclassifyRun>>>().Value.Value.ShouldBeOfType<None<ReclassifyRun>>();
+        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).ShouldBeOfType<Ok<Option<ReclassifyRun>, ClassificationError>>().Value.ShouldBeOfType<Option<ReclassifyRun>.None>();
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class ClassificationReclassifierShould
         var seed = FixedSeedSource.Seed(seedVersion, new SeedTerm("jpg", "Colour"), new SeedTerm("txt", "Colour"));
         var host = await ClassificationTestHost.CreateAsync(Token, services =>
         {
-            services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed>(seed)));
+            services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(seed)));
             services.AddSingleton(new ReclassifyOptions(2, TimeSpan.Zero));
         });
         await SaveFilesAsync(host, Token, paths);
@@ -148,9 +148,9 @@ public sealed class ClassificationReclassifierShould
 
     private static async Task<IReadOnlyList<ItemId>> FilesFor(ClassificationTestHost host, string term)
     {
-        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value;
+        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
 
-        return (await host.Services.GetRequiredService<IFileClassificationStore>().GetItemsForTermAsync(terms.Single(candidate => candidate.Text == term).Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value;
+        return (await host.Services.GetRequiredService<IFileClassificationStore>().GetItemsForTermAsync(terms.Single(candidate => candidate.Text == term).Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<ItemId>, ClassificationError>>().Value;
     }
 
     private sealed class SyncProgress(Action<ReclassifyProgress> onReport) : IProgress<ReclassifyProgress>
@@ -162,6 +162,6 @@ public sealed class ClassificationReclassifierShould
     {
         public ClassificationSeed Seed { get; set; } = seed;
 
-        public Task<Result<ClassificationSeed, InvalidSeed>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult<Result<ClassificationSeed, InvalidSeed>>(new Ok<ClassificationSeed>(Seed));
+        public Task<Result<ClassificationSeed, InvalidSeed>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult<Result<ClassificationSeed, InvalidSeed>>(new Ok<ClassificationSeed, InvalidSeed>(Seed));
     }
 }

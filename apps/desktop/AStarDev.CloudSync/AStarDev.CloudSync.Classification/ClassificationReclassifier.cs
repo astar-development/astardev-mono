@@ -44,9 +44,9 @@ internal sealed class ClassificationReclassifier(IClassifiableFileSource files, 
     {
         var applied = await state.GetSeedVersionAsync(cancellationToken).ConfigureAwait(false);
         var last = await runs.GetLastCompletedAsync(cancellationToken).ConfigureAwait(false);
-        if (applied.Value is not Ok<Option<string>> seed || last.Value is not Ok<Option<ReclassifyRun>> run) return new ReclassifyFailed(nameof(StorageFailed));
+        if (applied is not Ok<Option<string>, ClassificationError> seed || last is not Ok<Option<ReclassifyRun>, ClassificationError> run) return new ReclassifyFailed(nameof(StorageFailed));
 
-        var current = run.Value.Value is Some<ReclassifyRun> recorded && seed.Value.Value is Some<string> version && recorded.Value.SeedVersion == version.Value;
+        var current = run.Value is Option<ReclassifyRun>.Some recorded && seed.Value is Option<string>.Some version && recorded.Value.SeedVersion == version.Value;
 
         return current ? new ReclassifyNotNeeded() : await StartAsync(progress, cancellationToken).ConfigureAwait(false);
     }
@@ -90,26 +90,26 @@ internal sealed class ClassificationReclassifier(IClassifiableFileSource files, 
         if (outcome.Value is not ReclassifyCompleted completed) return outcome;
 
         var applied = await state.GetSeedVersionAsync(cancellationToken).ConfigureAwait(false);
-        var seedVersion = applied.Value is Ok<Option<string>> { Value.Value: Some<string> version } ? version.Value : string.Empty;
+        var seedVersion = applied is Ok<Option<string>, ClassificationError> { Value: Option<string>.Some version } ? version.Value : string.Empty;
         var recorded = await runs.RecordCompletedAsync(new ReclassifyRun(time.GetUtcNow(), completed.FilesClassified, seedVersion), cancellationToken).ConfigureAwait(false);
 
-        return recorded.Value is Ok<Unit> ? outcome : new ReclassifyFailed(nameof(StorageFailed));
+        return recorded is Ok<Unit, ClassificationError> ? outcome : new ReclassifyFailed(nameof(StorageFailed));
     }
 
     private async Task<ReclassifyOutcome> PassAsync(IProgress<ReclassifyProgress> progress, CancellationToken cancellationToken)
     {
         var loaded = await vocabulary.GetAsync(cancellationToken).ConfigureAwait(false);
-        if (loaded.Value is not Ok<ClassificationVocabulary> current) return new ReclassifyFailed("The vocabulary could not be loaded");
+        if (loaded is not Ok<ClassificationVocabulary, ClassificationError> current) return new ReclassifyFailed("The vocabulary could not be loaded");
 
         long done = 0;
         ItemId? after = null;
         while (true)
         {
             var page = await files.GetPageAsync(after, options.PageSize, cancellationToken).ConfigureAwait(false);
-            if (page.Value is not Ok<IReadOnlyList<ClassifiableFile>> batch) return new ReclassifyFailed("The files could not be read");
+            if (page is not Ok<IReadOnlyList<ClassifiableFile>, ClassificationError> batch) return new ReclassifyFailed("The files could not be read");
 
             var updates = batch.Value.Select(file => new ItemTermLinks(file.ItemId, [.. classifier.Classify(file.Path, current.Value).Candidates.Select(candidate => candidate.Term.Id)])).ToList();
-            if ((await links.ReplaceAutoLinksAsync(updates, cancellationToken).ConfigureAwait(false)).Value is Fail<ClassificationError>) return new ReclassifyFailed("The links could not be written");
+            if ((await links.ReplaceAutoLinksAsync(updates, cancellationToken).ConfigureAwait(false)) is Fail<Unit, ClassificationError>) return new ReclassifyFailed("The links could not be written");
 
             done += batch.Value.Count;
             progress.Report(new ReclassifyProgress(done));

@@ -18,7 +18,7 @@ public sealed class QueueMetricsShould
     [Fact]
     public async Task report_queue_depth_and_operation_duration()
     {
-        var executor = new ScriptedOperationExecutor(operation => operation.Priority == OperationPriority.UserInitiated ? new Fail<ProviderError>(new Permanent("forbidden")) : new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(operation => operation.Priority == OperationPriority.UserInitiated ? new Fail<Unit, ProviderError>(new Permanent("forbidden")) : new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new ManualTimeProvider(Start));
@@ -49,7 +49,7 @@ public sealed class QueueMetricsShould
         });
         listener.Start();
 
-        (await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>();
+        (await scheduler.RunOnceAsync(Token)).ShouldBeOfType<Ok<bool, StoreError>>();
         listener.RecordObservableInstruments();
 
         gauges["cloudsync.queue.pending"].ShouldBe(2);

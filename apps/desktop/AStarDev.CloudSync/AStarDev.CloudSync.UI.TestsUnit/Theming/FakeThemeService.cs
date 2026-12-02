@@ -13,6 +13,6 @@ internal sealed class FakeThemeService : IThemeService
     {
         Current = themeName;
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ThemeError>(Unit.Instance);
     }
 }

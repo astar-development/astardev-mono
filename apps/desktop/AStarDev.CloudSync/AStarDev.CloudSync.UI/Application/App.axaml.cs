@@ -69,20 +69,20 @@ public partial class App : Avalonia.Application
     {
         desktop.Shutdown(exitCode);
 
-        return default;
+        return Unit.Instance;
     }
 
     private Unit StartRunningInstance(IHost host, IClassicDesktopStyleApplicationLifetime desktop, InstanceClaim claim, CancellationToken cancellationToken)
     {
         if (claim is not Primary primary)
-            return default;
+            return Unit.Instance;
 
         host.Services.GetRequiredService<InstanceHold>().Keep(primary.Instance);
         var localisation = host.Services.GetRequiredService<ILocalisationService>();
         LocalisationHost.Service = localisation;
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         _ = host.Services.GetRequiredService<RefreshCoordinator>();
-        if (host.Services.GetRequiredService<IThemeService>().Apply(DefaultTheme).Value is Fail<ThemeError> themeFailure)
+        if (host.Services.GetRequiredService<IThemeService>().Apply(DefaultTheme) is Fail<Unit, ThemeError> themeFailure)
             UiLog.ThemeFailed(host.Services.GetRequiredService<ILogger<App>>(), DefaultTheme, themeFailure.Error.Value.GetType().Name, ErrorInfo.CodeOf(themeFailure.Error.Value));
         _ = host.Services.GetRequiredService<SettingsStartup>();
         _ = RunAsync(host, connection, cancellationToken);
@@ -102,7 +102,7 @@ public partial class App : Avalonia.Application
         desktop.MainWindow = window;
         shell.Show();
 
-        return default;
+        return Unit.Instance;
     }
 
     private static async Task RunAsync(IHost host, ConnectionViewModel connection, CancellationToken cancellationToken)
@@ -110,7 +110,7 @@ public partial class App : Avalonia.Application
         _ = await Try.RunAsync(async token =>
         {
             await host.StartAsync(token);
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken);
 
         await connection.RunAsync(cancellationToken);

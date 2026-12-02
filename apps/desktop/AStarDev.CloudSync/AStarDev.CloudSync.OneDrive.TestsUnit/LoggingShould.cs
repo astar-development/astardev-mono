@@ -24,7 +24,7 @@ public sealed class LoggingShould
 
         var result = await provider.Value.GetSnapshotAsync(AccountId, new RemoteItemId("root-1"), null, Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>();
+        result.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>();
         var entry = logs.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Warning);
         entry.EventId.ShouldBe(3000);

@@ -39,7 +39,7 @@ public sealed class TelemetryLoggerProviderShould : IDisposable
         do
         {
             await Task.Delay(50, Token);
-            view = (await query.HandleAsync(new GetLogs(), Token)).Value.ShouldBeOfType<Ok<LogsView>>().Value;
+            view = (await query.HandleAsync(new GetLogs(), Token)).ShouldBeOfType<Ok<LogsView, IpcError>>().Value;
         }
         while (!ready(view) && DateTimeOffset.UtcNow < deadline);
 
@@ -57,7 +57,7 @@ public sealed class TelemetryLoggerProviderShould : IDisposable
         }
 
         await using var restarted = CreateHost();
-        var afterRestart = (await restarted.Services.GetRequiredService<LogsQuery>().HandleAsync(new GetLogs(Text: "Queued 3 operations"), Token)).Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries;
+        var afterRestart = (await restarted.Services.GetRequiredService<LogsQuery>().HandleAsync(new GetLogs(Text: "Queued 3 operations"), Token)).ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries;
 
         var entry = afterRestart.ShouldHaveSingleItem();
         entry.Level.ShouldBe((int)LogLevel.Warning);

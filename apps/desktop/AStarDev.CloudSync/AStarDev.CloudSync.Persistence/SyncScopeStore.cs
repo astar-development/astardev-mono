@@ -14,19 +14,15 @@ internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> conte
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncJobs.AnyAsync(job => job.Id == scope.SyncJobId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncJobNotFound(scope.SyncJobId));
+            if (!await context.SyncJobs.AnyAsync(job => job.Id == scope.SyncJobId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncJobNotFound(scope.SyncJobId));
 
             context.SyncScopes.Add(SyncScopeEntity.From(scope));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(exception => ToStoreError(exception, scope)) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(exception => ToStoreError(exception, scope)).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -44,12 +40,9 @@ internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> conte
             return true;
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<bool> { Value: true } => new Ok<Unit>(default),
-            Ok<bool> => new Fail<StoreError>(new SyncScopeNotFound(scope)),
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(Result<Unit, StoreError> (found) => found
+            ? new Ok<Unit, StoreError>(Unit.Instance)
+            : new Fail<Unit, StoreError>(new SyncScopeNotFound(scope)));
     }
 
     /// <inheritdoc/>

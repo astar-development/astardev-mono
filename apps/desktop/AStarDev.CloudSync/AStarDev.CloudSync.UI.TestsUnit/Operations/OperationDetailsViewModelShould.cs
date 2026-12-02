@@ -14,7 +14,7 @@ public sealed class OperationDetailsViewModelShould
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static FakeIpcClient ClientWithOneEntry()
-        => new([], available: true) { HistoryReply = new Ok<HistoryView>(new HistoryView([new HistoryEntryView(Guid.NewGuid(), "OneDrive", "UploadFile", "Completed", Reference, "/a.txt", 10)])) };
+        => new([], available: true) { HistoryReply = new Ok<HistoryView, IpcError>(new HistoryView([new HistoryEntryView(Guid.NewGuid(), "OneDrive", "UploadFile", "Completed", Reference, "/a.txt", 10)])) };
 
     [Fact]
     public async Task open_without_navigating_away()

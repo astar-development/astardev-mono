@@ -48,10 +48,10 @@ public sealed class PhysicalLocalFileSystemShould : IDisposable
 
         var listed = await fileSystem.ListFilesAsync(root, default, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<LocalFile>>>().Value.Select(file => file.Path.Value).ShouldBe(["kept.txt"]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalFile>, LocalObservationError>>().Value.Select(file => file.Path.Value).ShouldBe(["kept.txt"]);
     }
 
-    private IDisposable Watch() => fileSystem.Watch(root, Record).Value.ShouldBeOfType<Ok<IDisposable>>().Value;
+    private IDisposable Watch() => fileSystem.Watch(root, Record).ShouldBeOfType<Ok<IDisposable, LocalObservationError>>().Value;
 
     private void Record(LocalFileEvent fileEvent)
     {

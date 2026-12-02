@@ -12,6 +12,6 @@ internal sealed class ActivitiesQuery(ActivityTracker tracker)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<ActivitiesView, IpcError>>(new Ok<ActivitiesView>(tracker.Current()));
+        return Task.FromResult<Result<ActivitiesView, IpcError>>(new Ok<ActivitiesView, IpcError>(tracker.Current()));
     }
 }

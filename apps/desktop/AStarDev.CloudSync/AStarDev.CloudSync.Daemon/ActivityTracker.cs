@@ -50,8 +50,9 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
     private async Task<bool> MustSignInAgainAsync(SyncJobId id, CancellationToken cancellationToken)
         => await jobs.GetAsync(id, cancellationToken) switch
         {
-            Ok<SyncJob> job => await accounts.GetAsync(job.Value.AccountId, cancellationToken) is Ok<Account> { Value.Status: AccountStatus.ReauthenticationRequired },
-            Fail<StoreError> => false
+            Ok<SyncJob, StoreError> job => await accounts.GetAsync(job.Value.AccountId, cancellationToken) is Ok<Account, StoreError> { Value.Status: AccountStatus.ReauthenticationRequired },
+            Fail<SyncJob, StoreError> => false,
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<string> NameOfAsync(SyncJobId id, CancellationToken cancellationToken)
@@ -60,8 +61,9 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
 
         return await jobs.GetAsync(id, cancellationToken) switch
         {
-            Ok<SyncJob> job => job.Value.Name,
-            Fail<StoreError> => string.Empty
+            Ok<SyncJob, StoreError> job => job.Value.Name,
+            Fail<SyncJob, StoreError> => string.Empty,
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 

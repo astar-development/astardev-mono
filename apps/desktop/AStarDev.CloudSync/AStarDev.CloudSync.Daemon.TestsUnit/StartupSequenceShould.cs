@@ -16,7 +16,7 @@ public sealed class StartupSequenceShould
 
         var result = await sequence.RunAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class StartupSequenceShould
 
         var result = await sequence.RunAsync(TestContext.Current.CancellationToken);
 
-        var error = result.Value.ShouldBeOfType<Fail<StartupError>>().Error;
+        var error = result.ShouldBeOfType<Fail<Unit, StartupError>>().Error;
         error.StageName.ShouldBe("two");
         error.Cause.ShouldBe("boom");
         ran.ShouldBe(["one", "two"]);

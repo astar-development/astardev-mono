@@ -220,12 +220,12 @@ internal sealed class ClassificationEditorViewModel : ViewModelBase
     {
         switch (await ClassificationRequests.SendAsync(createClient, command, localisation.Get("Classifications.Editor.Refused"), cancellationToken))
         {
-            case Ok<Unit>:
+            case Ok<Unit, ConnectFailure>:
                 ErrorMessage = null;
                 onAccepted();
                 Changed?.Invoke();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<Unit, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

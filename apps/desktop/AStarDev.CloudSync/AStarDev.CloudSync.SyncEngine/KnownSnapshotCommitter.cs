@@ -13,21 +13,22 @@ internal sealed class KnownSnapshotCommitter(IOperationExecutor inner, IKnownSna
     public async Task<Result<Unit, ProviderError>> ExecuteAsync(Operation operation, CancellationToken cancellationToken)
     {
         var result = await inner.ExecuteAsync(operation, cancellationToken);
-        if (result.Value is Fail<ProviderError>) return result;
+        if (result is Fail<Unit, ProviderError>) return result;
 
         using var span = WorkflowTelemetry.StartCommit(operation);
 
         return await knownStore.CommitAsync(operation.Id, cancellationToken) switch
         {
-            Ok<Unit> => result,
-            Fail<StoreError> fail => CommitFailed(span, operation, fail.Error)
+            Ok<Unit, StoreError> => result,
+            Fail<Unit, StoreError> fail => CommitFailed(span, operation, fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private static Fail<ProviderError> CommitFailed(Activity? span, Operation operation, StoreError error)
+    private static Fail<Unit, ProviderError> CommitFailed(Activity? span, Operation operation, StoreError error)
     {
         WorkflowTelemetry.Fail(span, error.Value?.GetType().Name ?? "unknown", "The baseline could not be stored.");
 
-        return new Fail<ProviderError>(new Transient($"The baseline of operation {operation.Id.Value} could not be stored: {error.Value}"));
+        return new Fail<Unit, ProviderError>(new Transient($"The baseline of operation {operation.Id.Value} could not be stored: {error.Value}"));
     }
 }

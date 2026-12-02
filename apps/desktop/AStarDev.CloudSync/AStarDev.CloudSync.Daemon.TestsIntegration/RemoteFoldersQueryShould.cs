@@ -15,18 +15,18 @@ public sealed class RemoteFoldersQueryShould
     {
         var provider = new StubCloudProvider
         {
-            ChildrenResult = new Ok<IReadOnlyList<ProviderItem>>([StubCloudProvider.Folder("f2", "Docs/zeta"), StubCloudProvider.Item("a1"), StubCloudProvider.Folder("f1", "Docs/Alpha")])
+            ChildrenResult = new Ok<IReadOnlyList<ProviderItem>, ProviderError>([StubCloudProvider.Folder("f2", "Docs/zeta"), StubCloudProvider.Item("a1"), StubCloudProvider.Folder("f1", "Docs/Alpha")])
         };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.QueryAsync(new GetRemoteFolders(account.Id.Value, "docs-id"), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<RemoteFoldersView>>().Value.Folders.ShouldBe([new RemoteFolderView("f1", "Alpha"), new RemoteFolderView("f2", "zeta")]);
+        result.ShouldBeOfType<Ok<RemoteFoldersView, IpcError>>().Value.Folders.ShouldBe([new RemoteFolderView("f1", "Alpha"), new RemoteFolderView("f2", "zeta")]);
         provider.Parents.Single().Value.ShouldBe("docs-id");
         provider.AccountsCalled.ShouldBe(["id"]);
     }
@@ -35,20 +35,20 @@ public sealed class RemoteFoldersQueryShould
     public async Task list_at_most_one_page_of_folders_with_the_total_so_the_answer_fits_an_ipc_frame()
     {
         var folders = Enumerable.Range(0, ApplicationConstants.ListLimit + 5).Select(index => (ProviderItem)StubCloudProvider.Folder($"f{index}", $"Docs/d{index:D5}")).ToList();
-        var provider = new StubCloudProvider { ChildrenResult = new Ok<IReadOnlyList<ProviderItem>>(folders) };
+        var provider = new StubCloudProvider { ChildrenResult = new Ok<IReadOnlyList<ProviderItem>, ProviderError>(folders) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var first = await client.QueryAsync(new GetRemoteFolders(account.Id.Value, Take: 10_000), Token);
         var rest = await client.QueryAsync(new GetRemoteFolders(account.Id.Value, Skip: ApplicationConstants.ListLimit), Token);
         await host.StopAsync(Token);
 
-        var page = first.Value.ShouldBeOfType<Ok<RemoteFoldersView>>().Value;
+        var page = first.ShouldBeOfType<Ok<RemoteFoldersView, IpcError>>().Value;
         (page.Total, page.Folders.Count).ShouldBe((ApplicationConstants.ListLimit + 5, ApplicationConstants.ListLimit));
-        rest.Value.ShouldBeOfType<Ok<RemoteFoldersView>>().Value.Folders.Select(folder => folder.Name).ShouldBe(["d00500", "d00501", "d00502", "d00503", "d00504"]);
+        rest.ShouldBeOfType<Ok<RemoteFoldersView, IpcError>>().Value.Folders.Select(folder => folder.Name).ShouldBe(["d00500", "d00501", "d00502", "d00503", "d00504"]);
     }
 
     [Fact]
@@ -59,29 +59,29 @@ public sealed class RemoteFoldersQueryShould
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.QueryAsync(new GetRemoteFolders(account.Id.Value), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<RemoteFoldersView>>().Value.Folders.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<RemoteFoldersView, IpcError>>().Value.Folders.ShouldBeEmpty();
         provider.Parents.Single().Value.ShouldBe("root");
     }
 
     [Fact]
     public async Task fail_with_a_displayable_message_when_the_provider_cannot_list_the_folder()
     {
-        var provider = new StubCloudProvider { ChildrenResult = new Fail<ProviderError>(new AuthenticationFailed("Sign in first.")) };
+        var provider = new StubCloudProvider { ChildrenResult = new Fail<IReadOnlyList<ProviderItem>, ProviderError>(new AuthenticationFailed("Sign in first.")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.QueryAsync(new GetRemoteFolders(account.Id.Value, "docs-id"), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldBe("Sign in first.");
+        result.ShouldBeOfType<Fail<RemoteFoldersView, IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldBe("Sign in first.");
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class RemoteFoldersQueryShould
 
         var result = await query.HandleAsync(new GetRemoteFolders(Guid.NewGuid()), Token);
 
-        result.Value.ShouldBeOfType<Fail<IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>();
+        result.ShouldBeOfType<Fail<RemoteFoldersView, IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>();
         provider.AccountsCalled.ShouldBeEmpty();
     }
 }

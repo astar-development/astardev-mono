@@ -31,7 +31,7 @@ public sealed class DesktopNotificationShould
             Shown.Add(notification);
             Tokens.Add(cancellationToken);
 
-            return Task.FromResult<Result<bool, DesktopNotifierError>>(new Ok<bool>(Activated));
+            return Task.FromResult<Result<bool, DesktopNotifierError>>(new Ok<bool, DesktopNotifierError>(Activated));
         }
     }
 
@@ -164,7 +164,7 @@ public sealed class DesktopNotificationShould
 
         var result = await NotifySendNotifier.RunAsync(start, TimeSpan.FromMilliseconds(200), Token);
 
-        result.Value.ShouldBeOfType<Success<(int ExitCode, string Output)>>().Value.ShouldBe((0, string.Empty));
+        result.ShouldBeOfType<Success<(int ExitCode, string Output)>>().Value.ShouldBe((0, string.Empty));
         clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
     }
 

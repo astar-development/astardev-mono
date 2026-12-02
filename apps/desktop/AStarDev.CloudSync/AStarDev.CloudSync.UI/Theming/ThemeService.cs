@@ -32,9 +32,9 @@ internal sealed class ThemeService : IThemeService
     /// <inheritdoc/>
     public Result<Unit, ThemeError> Apply(string themeName)
     {
-        if (Avalonia.Application.Current is not { } application) return new Fail<ThemeError>(new NoApplication());
+        if (Avalonia.Application.Current is not { } application) return new Fail<Unit, ThemeError>(new NoApplication());
 
-        if (!Themes.TryGetValue(themeName, out var variant)) return new Fail<ThemeError>(new UnknownTheme(themeName));
+        if (!Themes.TryGetValue(themeName, out var variant)) return new Fail<Unit, ThemeError>(new UnknownTheme(themeName));
 
         var includes = Files(themeName).Select(Include).ToList();
         foreach (var previous in applied) application.Resources.MergedDictionaries.Remove(previous);
@@ -44,7 +44,7 @@ internal sealed class ThemeService : IThemeService
         application.RequestedThemeVariant = variant;
         Current = themeName;
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ThemeError>(Unit.Instance);
     }
 
     internal static IEnumerable<string> Files(string themeName) => Features.Select(file => $"{themeName.Replace(" ", "")}/{file}").Concat(Shared.Select(file => $"Shared/{file}"));

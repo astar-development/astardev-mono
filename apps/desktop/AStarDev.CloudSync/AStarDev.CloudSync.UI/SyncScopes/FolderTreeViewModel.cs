@@ -45,19 +45,13 @@ public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, S
 
         await using var client = createClient();
 
-        return await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, accountId, parentId, skip, level, cancellationToken),
-            Fail<IpcError> fail => [FolderNodeViewModel.Failure(ConnectFailure.From(fail.Error).Message)]
-        };
+        return await (await client.ConnectAsync(cancellationToken)).MatchAsync(_ => QueryAsync(client, accountId, parentId, skip, level, cancellationToken), error => Task.FromResult(Failed(error)));
     }
 
     private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken) switch
-        {
-            Ok<RemoteFoldersView> ok => Rows(ok.Value, parentId, skip, level),
-            Fail<IpcError> fail => [FolderNodeViewModel.Failure(ConnectFailure.From(fail.Error).Message)]
-        };
+        => (await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken)).Match(page => Rows(page, parentId, skip, level), Failed);
+
+    private static IReadOnlyList<FolderNodeViewModel> Failed(IpcError error) => [FolderNodeViewModel.Failure(ConnectFailure.From(error).Message)];
 
     private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level)
     {

@@ -16,12 +16,12 @@ public sealed class AccountStoreShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero), AccountStatus.ReauthenticationRequired);
         await using var first = DatabaseTestHost.Create();
         await first.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await first.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await first.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await first.RestartAsync();
         await first.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var listed = await first.Services.GetRequiredService<IAccountStore>().ListAsync(Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value.ShouldBe([account]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value.ShouldBe([account]);
     }
 }

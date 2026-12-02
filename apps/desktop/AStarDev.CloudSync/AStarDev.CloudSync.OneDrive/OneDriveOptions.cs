@@ -13,6 +13,6 @@ internal sealed record OneDriveOptions(string ClientId, string Authority)
     /// <returns><see cref="AuthenticationFailed"/> when <paramref name="clientId"/> is missing or blank.</returns>
     public static Result<OneDriveOptions, ProviderError> Create(string? clientId)
         => string.IsNullOrWhiteSpace(clientId)
-            ? new Fail<ProviderError>(new AuthenticationFailed("The OneDrive client id is not configured."))
-            : new Ok<OneDriveOptions>(new OneDriveOptions(clientId, ConsumersAuthority));
+            ? new Fail<OneDriveOptions, ProviderError>(new AuthenticationFailed("The OneDrive client id is not configured."))
+            : new Ok<OneDriveOptions, ProviderError>(new OneDriveOptions(clientId, ConsumersAuthority));
 }

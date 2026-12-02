@@ -18,11 +18,8 @@ internal sealed class JobAccounts(IDbContextFactory<CloudSyncDbContext> contextF
             return await context.SyncJobs.AsNoTracking().Where(job => job.Id == jobId).Join(context.Accounts, job => job.AccountId, account => account.Id, (job, account) => account.AccountIdentifier).SingleOrDefaultAsync(token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(exception => (StoreError)new StorageFailed(exception.Message)) switch
-        {
-            Ok<string> { Value: { } identifier } => new Ok<string>(identifier),
-            Ok<string> => new Fail<StoreError>(new SyncJobNotFound(jobId)),
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(exception => (StoreError)new StorageFailed(exception.Message)).Bind(Result<string, StoreError> (identifier) => identifier is { } found
+            ? new Ok<string, StoreError>(found)
+            : new Fail<string, StoreError>(new SyncJobNotFound(jobId)));
     }
 }

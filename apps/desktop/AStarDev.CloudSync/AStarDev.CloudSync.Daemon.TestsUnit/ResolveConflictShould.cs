@@ -24,10 +24,10 @@ public sealed class ResolveConflictShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ResolveConflictHandler>().HandleAsync(new ResolveConflict([conflict.Id.Value], ConflictChoice.Defer), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.ShouldBe(new CommandResult(CommandOutcome.Accepted));
-        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(conflict.SyncJobId, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem().Status.ShouldBe(ConflictStatus.Deferred);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.ShouldBe(new CommandResult(CommandOutcome.Accepted));
+        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(conflict.SyncJobId, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem().Status.ShouldBe(ConflictStatus.Deferred);
         var listed = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(conflict.SyncJobId.Value), Token);
-        listed.Value.ShouldBeOfType<Ok<ConflictsView>>().Value.Conflicts.ShouldHaveSingleItem().Status.ShouldBe("Deferred");
+        listed.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts.ShouldHaveSingleItem().Status.ShouldBe("Deferred");
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class ResolveConflictShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ResolveConflictHandler>().HandleAsync(new ResolveConflict([Guid.NewGuid()], ConflictChoice.KeepBoth), Token);
 
-        var answer = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var answer = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         answer.Outcome.ShouldBe(CommandOutcome.Rejected);
         answer.Message.ShouldBe("That conflict no longer exists.");
     }
@@ -50,7 +50,7 @@ public sealed class ResolveConflictShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ResolveConflictHandler>().HandleAsync(new ResolveConflict([], ConflictChoice.KeepLocal), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public sealed class ResolveConflictShould : IDisposable
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
         var result = await client.SendAsync(new ResolveConflict([conflict.Id.Value], ConflictChoice.Defer), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ResolveConflictShould : IDisposable
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, localRoot, Token);
         var conflict = new Conflict(new ConflictId(Guid.NewGuid()), job.Id, new ItemId(Guid.NewGuid()), ConflictType.ModifyModify, ConflictStatus.Open, Stamp);
-        (await host.Services.GetRequiredService<IConflictStore>().AddAsync(conflict, Token)).Value.ShouldBeOfType<Ok<bool>>().Value.ShouldBeTrue();
+        (await host.Services.GetRequiredService<IConflictStore>().AddAsync(conflict, Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBeTrue();
 
         return conflict;
     }

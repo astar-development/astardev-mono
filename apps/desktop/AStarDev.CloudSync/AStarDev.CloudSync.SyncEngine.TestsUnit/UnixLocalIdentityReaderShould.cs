@@ -21,7 +21,7 @@ public sealed class UnixLocalIdentityReaderShould : IDisposable
         var moved = Path.Combine(root, "b.txt");
         File.Move(original, moved);
 
-        before.Value.ShouldBeOfType<Some<LocalIdentity>>();
+        before.ShouldBeOfType<Option<LocalIdentity>.Some>();
         reader.Read(moved).ShouldBe(before);
     }
 
@@ -40,5 +40,5 @@ public sealed class UnixLocalIdentityReaderShould : IDisposable
 
     [Fact]
     public void return_no_identity_for_a_missing_file()
-        => new UnixLocalIdentityReader().Read(Path.Combine(root, "missing.txt")).Value.ShouldBeOfType<None<LocalIdentity>>();
+        => new UnixLocalIdentityReader().Read(Path.Combine(root, "missing.txt")).ShouldBeOfType<Option<LocalIdentity>.None>();
 }

@@ -16,17 +16,19 @@ internal sealed class ConflictsQuery(IConflictStore store, ConflictViewFactory v
 
         return await store.PageOpenAsync(jobId, Paging.Skip(query.Skip), Paging.Take(query.Take), cancellationToken) switch
         {
-            Ok<Page<Conflict>> ok => await DescribeAsync(jobId, ok.Value, cancellationToken),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<Page<Conflict>, StoreError> ok => await DescribeAsync(jobId, ok.Value, cancellationToken),
+            Fail<Page<Conflict>, StoreError> fail => Failed(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
     private async Task<Result<ConflictsView, IpcError>> DescribeAsync(SyncJobId jobId, Page<Conflict> page, CancellationToken cancellationToken)
         => await views.CreateAsync(jobId, page.Items, cancellationToken) switch
         {
-            Ok<IReadOnlyList<ConflictView>> ok => new Ok<ConflictsView>(new ConflictsView(page.Total, ok.Value)),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<IReadOnlyList<ConflictView>, StoreError> ok => new Ok<ConflictsView, IpcError>(new ConflictsView(page.Total, ok.Value)),
+            Fail<IReadOnlyList<ConflictView>, StoreError> fail => Failed(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private static Fail<IpcError> Failed(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "conflicts")));
+    private static Fail<ConflictsView, IpcError> Failed(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "conflicts")));
 }

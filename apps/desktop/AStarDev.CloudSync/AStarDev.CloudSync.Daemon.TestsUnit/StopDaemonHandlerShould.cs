@@ -26,7 +26,7 @@ public sealed class StopDaemonHandlerShould
 
         var result = await host.Services.GetRequiredService<StopDaemonHandler>().HandleAsync(new StopDaemon(false), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         (await StoppedAsync(host)).ShouldBeTrue();
         host.Services.GetRequiredService<DaemonExit>().Code.ShouldBe(0);
     }
@@ -48,11 +48,11 @@ public sealed class StopDaemonHandlerShould
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new StopDaemon(false), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         (await StoppedAsync(host)).ShouldBeTrue();
     }
 

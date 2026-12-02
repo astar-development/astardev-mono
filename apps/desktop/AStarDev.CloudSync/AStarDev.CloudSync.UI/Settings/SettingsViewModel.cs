@@ -203,7 +203,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public string ConcurrencyText => localisation.Format("Settings.Synchronisation.ConcurrencyValue", ("count", MaxConcurrentOperations));
 
     /// <summary>True once the shown account is known, so the slider can be moved.</summary>
-    public bool HasAccount => ShownAccount().Value is Some<AccountView>;
+    public bool HasAccount => ShownAccount() is Option<AccountView>.Some;
 
     /// <summary>The numbers of extra operations the slider offers, smallest first.</summary>
     public IReadOnlyList<int> ExtraOperationsChoices => SetSetting.ExtraParallelOperationsAllowedValues;
@@ -242,11 +242,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         await using var client = createClient();
 
-        ErrorMessage = (await FetchAsync(client, cancellationToken) switch
-        {
-            Ok<SettingsView> ok => Show(ok.Value),
-            Fail<ConnectFailure> fail => Option.Some(fail.Error.Message)
-        }).ToNullable();
+        ErrorMessage = (await FetchAsync(client, cancellationToken)).Match(Show, fail => Option.Some(fail.Message)).ToNullable();
     }
 
     /// <summary>
@@ -259,11 +255,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         await using var client = createClient();
 
-        ErrorMessage = (await SendChangesAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => Apply(),
-            Fail<ConnectFailure> fail => Option.Some(fail.Error.Message)
-        }).ToNullable();
+        ErrorMessage = (await SendChangesAsync(client, cancellationToken)).Match(_ => Apply(), fail => Option.Some(fail.Message)).ToNullable();
     }
 
     /// <inheritdoc/>
@@ -297,16 +289,12 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
         try
         {
-            if (ShownAccount().Value is not Some<AccountView> account || MaxConcurrentOperations == storedConcurrency) return;
+            if (ShownAccount() is not Option<AccountView>.Some account || MaxConcurrentOperations == storedConcurrency) return;
 
             var wanted = MaxConcurrentOperations;
             await using var client = createClient();
 
-            ErrorMessage = (await SendLimitAsync(client, account.Value, wanted, cancellationToken) switch
-            {
-                Ok<Unit> => Stored(wanted),
-                Fail<ConnectFailure> fail => Option.Some(Refused(fail.Error.Message))
-            }).ToNullable();
+            ErrorMessage = (await SendLimitAsync(client, account.Value, wanted, cancellationToken)).Match(_ => Stored(wanted), fail => Option.Some(Refused(fail.Message))).ToNullable();
         }
         finally
         {
@@ -318,19 +306,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private Task SendConcurrency() => SendConcurrencyAsync(CancellationToken.None);
 
     private async Task<Result<Unit, ConnectFailure>> SendLimitAsync(IIpcClient client, AccountView account, int wanted, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await SendLimitCommandAsync(client, account, wanted, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendLimitCommandAsync(client, account, wanted, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendLimitCommandAsync(IIpcClient client, AccountView account, int wanted, CancellationToken cancellationToken)
-        => await client.SendAsync(new SetAccountConcurrency(account.Id, wanted), cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, localisation.Get("Settings.Synchronisation.ConcurrencyRejected"))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.SendAsync(new SetAccountConcurrency(account.Id, wanted), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Synchronisation.ConcurrencyRejected"))));
 
     private Option<string> Stored(int limit)
     {
@@ -377,11 +356,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             var wanted = ExtraParallelOperations;
             await using var client = createClient();
 
-            ErrorMessage = (await SendExtraAsync(client, wanted, cancellationToken) switch
-            {
-                Ok<Unit> => StoredExtra(wanted),
-                Fail<ConnectFailure> fail => Option.Some(RefusedExtra(fail.Error.Message))
-            }).ToNullable();
+            ErrorMessage = (await SendExtraAsync(client, wanted, cancellationToken)).Match(_ => StoredExtra(wanted), fail => Option.Some(RefusedExtra(fail.Message))).ToNullable();
         }
         finally
         {
@@ -393,19 +368,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private Task SendExtraOperations() => SendExtraOperationsAsync(CancellationToken.None);
 
     private async Task<Result<Unit, ConnectFailure>> SendExtraAsync(IIpcClient client, int wanted, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await SendExtraCommandAsync(client, wanted, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendExtraCommandAsync(client, wanted, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendExtraCommandAsync(IIpcClient client, int wanted, CancellationToken cancellationToken)
-        => await client.SendAsync(new SetSetting(SettingKeys.ExtraParallelOperations, wanted.ToString(CultureInfo.InvariantCulture)), cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, localisation.Get("Settings.Synchronisation.ExtraOperationsRejected"))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.SendAsync(new SetSetting(SettingKeys.ExtraParallelOperations, wanted.ToString(CultureInfo.InvariantCulture)), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Synchronisation.ExtraOperationsRejected"))));
 
     private Option<string> StoredExtra(int extra)
     {
@@ -461,7 +427,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private void ShowStoredAccount()
     {
-        if (ShownAccount().Value is Some<AccountView> account)
+        if (ShownAccount() is Option<AccountView>.Some account)
         {
             storedConcurrency = account.Value.MaxConcurrentOperations;
             MoveConcurrency(PositionOf(ConcurrencyChoices, storedConcurrency));
@@ -489,40 +455,27 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private static string Days(decimal value) => decimal.Round(value).ToString("0", CultureInfo.InvariantCulture);
 
     private static async Task<Result<SettingsView, ConnectFailure>> FetchAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => QueryAsync(client, cancellationToken));
 
     private static async Task<Result<SettingsView, ConnectFailure>> QueryAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSettings(), cancellationToken) switch
-        {
-            Ok<SettingsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetSettings(), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<Unit, ConnectFailure>> SendChangesAsync(IIpcClient client, CancellationToken cancellationToken)
     {
-        if ((await client.ConnectAsync(cancellationToken)).Value is Fail<IpcError> unreachable) return new Fail<ConnectFailure>(ConnectFailure.From(unreachable.Error));
+        if (await client.ConnectAsync(cancellationToken) is Fail<Unit, IpcError> unreachable) return new Fail<Unit, ConnectFailure>(ConnectFailure.From(unreachable.Error));
 
         foreach (var (name, value) in Current().Where(setting => saved[setting.Name] != setting.Value))
         {
-            if ((await SendAsync(client, name, value, cancellationToken)).Value is Fail<ConnectFailure> failure) return failure;
+            if (await SendAsync(client, name, value, cancellationToken) is Fail<Unit, ConnectFailure> failure) return failure;
 
             saved[name] = value;
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ConnectFailure>(Unit.Instance);
     }
 
     private async Task<Result<Unit, ConnectFailure>> SendAsync(IIpcClient client, string name, string value, CancellationToken cancellationToken)
-        => await client.SendAsync(new SetSetting(name, value), cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, localisation.Get("Settings.SaveRejected"))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.SendAsync(new SetSetting(name, value), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.SaveRejected"))));
 
     private Option<string> Show(SettingsView view)
     {
@@ -562,7 +515,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         localisation.Use(Language.Code);
         notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
-        return themes.Apply(Theme).Value is Fail<ThemeError> ? Option.Some(localisation.Format("Settings.ThemeFailed", ("theme", Theme))) : Option.None<string>();
+        return themes.Apply(Theme) is Fail<Unit, ThemeError> ? Option.Some(localisation.Format("Settings.ThemeFailed", ("theme", Theme))) : Option.None<string>();
     }
 
     /// <summary>Asks the user to confirm stopping the daemon. Nothing is sent until <see cref="ConfirmDaemonRequestAsync"/>.</summary>
@@ -585,11 +538,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         IsDaemonConfirmationShown = false;
         await using var client = createClient();
 
-        ErrorMessage = await StopDaemonAsync(client, restartRequested, cancellationToken) switch
-        {
-            Ok<Unit> => null,
-            Fail<ConnectFailure> fail => fail.Error.Message
-        };
+        ErrorMessage = await StopDaemonAsync(client, restartRequested, cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
     }
 
     private void AskToConfirm(bool restart)
@@ -600,19 +549,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     }
 
     private async Task<Result<Unit, ConnectFailure>> StopDaemonAsync(IIpcClient client, bool restart, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await SendStopAsync(client, restart, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendStopAsync(client, restart, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendStopAsync(IIpcClient client, bool restart, CancellationToken cancellationToken)
-        => await client.SendAsync(new StopDaemon(restart), cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, localisation.Get("Settings.Daemon.Rejected"))),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await client.SendAsync(new StopDaemon(restart), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Daemon.Rejected"))));
 
     /// <summary>Opens the advanced screen named by the <see cref="ScreenId"/> parameter.</summary>
     [RelayCommand]

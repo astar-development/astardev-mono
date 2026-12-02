@@ -9,55 +9,55 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public static readonly Guid KnownAccount = new("11111111-1111-1111-1111-111111111111");
 
-    public Result<CommandResult, IpcError> CommandReply { get; set; } = new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted, AccountId: KnownAccount));
+    public Result<CommandResult, IpcError> CommandReply { get; set; } = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted, AccountId: KnownAccount));
 
-    public Result<RemoteRootSummaryView, IpcError> SummaryReply { get; init; } = new Ok<RemoteRootSummaryView>(new RemoteRootSummaryView(0));
+    public Result<RemoteRootSummaryView, IpcError> SummaryReply { get; init; } = new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(0));
 
-    public Result<AccountsView, IpcError> AccountsReply { get; init; } = new Ok<AccountsView>(new AccountsView([]));
+    public Result<AccountsView, IpcError> AccountsReply { get; init; } = new Ok<AccountsView, IpcError>(new AccountsView([]));
 
-    public Func<GetRemoteFolders, Result<RemoteFoldersView, IpcError>> FoldersReply { get; init; } = _ => new Ok<RemoteFoldersView>(new RemoteFoldersView(0, []));
+    public Func<GetRemoteFolders, Result<RemoteFoldersView, IpcError>> FoldersReply { get; init; } = _ => new Ok<RemoteFoldersView, IpcError>(new RemoteFoldersView(0, []));
 
-    public Result<SyncJobsView, IpcError> JobsReply { get; init; } = new Ok<SyncJobsView>(new SyncJobsView([]));
+    public Result<SyncJobsView, IpcError> JobsReply { get; init; } = new Ok<SyncJobsView, IpcError>(new SyncJobsView([]));
 
-    public Func<GetSyncScopes, Result<SyncScopesView, IpcError>> ScopesReply { get; init; } = _ => new Ok<SyncScopesView>(new SyncScopesView([], []));
+    public Func<GetSyncScopes, Result<SyncScopesView, IpcError>> ScopesReply { get; init; } = _ => new Ok<SyncScopesView, IpcError>(new SyncScopesView([], []));
 
-    public Result<ActivitiesView, IpcError> ActivitiesReply { get; init; } = new Ok<ActivitiesView>(new ActivitiesView([]));
+    public Result<ActivitiesView, IpcError> ActivitiesReply { get; init; } = new Ok<ActivitiesView, IpcError>(new ActivitiesView([]));
 
-    public Result<SyncStatusView, IpcError> SyncStatusReply { get; init; } = new Ok<SyncStatusView>(new SyncStatusView(ProviderHealthState.Healthy, 0, 0, null));
+    public Result<SyncStatusView, IpcError> SyncStatusReply { get; init; } = new Ok<SyncStatusView, IpcError>(new SyncStatusView(ProviderHealthState.Healthy, 0, 0, null));
 
-    public Result<HistoryView, IpcError> HistoryReply { get; set; } = new Ok<HistoryView>(new HistoryView([]));
+    public Result<HistoryView, IpcError> HistoryReply { get; set; } = new Ok<HistoryView, IpcError>(new HistoryView([]));
 
-    public Result<QueueView, IpcError> QueueReply { get; set; } = new Ok<QueueView>(new QueueView(0, 0, 0, 0, [], []));
+    public Result<QueueView, IpcError> QueueReply { get; set; } = new Ok<QueueView, IpcError>(new QueueView(0, 0, 0, 0, [], []));
 
-    public Result<DeadLettersView, IpcError> DeadLettersReply { get; set; } = new Ok<DeadLettersView>(new DeadLettersView(0, []));
+    public Result<DeadLettersView, IpcError> DeadLettersReply { get; set; } = new Ok<DeadLettersView, IpcError>(new DeadLettersView(0, []));
 
-    public Func<GetConflicts, Result<ConflictsView, IpcError>> ConflictsReply { get; set; } = _ => new Ok<ConflictsView>(new ConflictsView(0, []));
+    public Func<GetConflicts, Result<ConflictsView, IpcError>> ConflictsReply { get; set; } = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(0, []));
 
-    public Func<GetLogs, Result<LogsView, IpcError>> LogsReply { get; set; } = _ => new Ok<LogsView>(new LogsView([]));
+    public Func<GetLogs, Result<LogsView, IpcError>> LogsReply { get; set; } = _ => new Ok<LogsView, IpcError>(new LogsView([]));
 
-    public Func<GetClassificationTerms, Result<ClassificationTermsView, IpcError>> ClassificationTermsReply { get; set; } = _ => new Ok<ClassificationTermsView>(new ClassificationTermsView([], [], 0));
+    public Func<GetClassificationTerms, Result<ClassificationTermsView, IpcError>> ClassificationTermsReply { get; set; } = _ => new Ok<ClassificationTermsView, IpcError>(new ClassificationTermsView([], [], 0));
 
-    public Func<GetClassificationSuggestions, Result<ClassificationSuggestionsView, IpcError>> SuggestionsReply { get; set; } = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([], 0));
+    public Func<GetClassificationSuggestions, Result<ClassificationSuggestionsView, IpcError>> SuggestionsReply { get; set; } = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([], 0));
 
-    public Result<ReclassifyStatusView, IpcError> ReclassifyStatusReply { get; set; } = new Ok<ReclassifyStatusView>(new ReclassifyStatusView(false, 0, null));
+    public Result<ReclassifyStatusView, IpcError> ReclassifyStatusReply { get; set; } = new Ok<ReclassifyStatusView, IpcError>(new ReclassifyStatusView(false, 0, null));
 
-    public Func<GetTermFiles, Result<TermFilesView, IpcError>> TermFilesReply { get; set; } = _ => new Ok<TermFilesView>(new TermFilesView(0, []));
+    public Func<GetTermFiles, Result<TermFilesView, IpcError>> TermFilesReply { get; set; } = _ => new Ok<TermFilesView, IpcError>(new TermFilesView(0, []));
 
-    public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView>(new TracesView([]));
+    public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView, IpcError>(new TracesView([]));
 
-    public Result<DiagnosticsView, IpcError> DiagnosticsReply { get; set; } = new Ok<DiagnosticsView>(new DiagnosticsView(DaemonState.Running, "1.0.0", DateTimeOffset.UnixEpoch, []));
+    public Result<DiagnosticsView, IpcError> DiagnosticsReply { get; set; } = new Ok<DiagnosticsView, IpcError>(new DiagnosticsView(DaemonState.Running, "1.0.0", DateTimeOffset.UnixEpoch, []));
 
-    public Result<DriveInfoView, IpcError> DriveInfoReply { get; set; } = new Ok<DriveInfoView>(new DriveInfoView(0, 0, 0, null));
+    public Result<DriveInfoView, IpcError> DriveInfoReply { get; set; } = new Ok<DriveInfoView, IpcError>(new DriveInfoView(0, 0, 0, null));
 
-    public Func<GetMetrics, Result<MetricsView, IpcError>> MetricsReply { get; set; } = _ => new Ok<MetricsView>(new MetricsView([]));
+    public Func<GetMetrics, Result<MetricsView, IpcError>> MetricsReply { get; set; } = _ => new Ok<MetricsView, IpcError>(new MetricsView([]));
 
-    public Result<ProvidersView, IpcError> ProvidersReply { get; set; } = new Ok<ProvidersView>(new ProvidersView([], []));
+    public Result<ProvidersView, IpcError> ProvidersReply { get; set; } = new Ok<ProvidersView, IpcError>(new ProvidersView([], []));
 
-    public Func<GetAudit, Result<AuditView, IpcError>> AuditReply { get; set; } = _ => new Ok<AuditView>(new AuditView(0, []));
+    public Func<GetAudit, Result<AuditView, IpcError>> AuditReply { get; set; } = _ => new Ok<AuditView, IpcError>(new AuditView(0, []));
 
-    public Func<IQuery<ExportView>, Result<ExportView, IpcError>> ExportReply { get; set; } = _ => new Ok<ExportView>(new ExportView(""));
+    public Func<IQuery<ExportView>, Result<ExportView, IpcError>> ExportReply { get; set; } = _ => new Ok<ExportView, IpcError>(new ExportView(""));
 
-    public Result<SettingsView, IpcError> SettingsReply { get; set; } = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string>()));
+    public Result<SettingsView, IpcError> SettingsReply { get; set; } = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string>()));
 
     public List<GetRemoteFolders> FolderQueries { get; } = [];
 
@@ -83,8 +83,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
         calls.Add("connect");
 
         return Task.FromResult<Result<Unit, IpcError>>(available
-            ? new Ok<Unit>(default)
-            : new Fail<IpcError>(new ConnectionFailed("no daemon")));
+            ? new Ok<Unit, IpcError>(Unit.Instance)
+            : new Fail<Unit, IpcError>(new ConnectionFailed("no daemon")));
     }
 
     public async Task<Result<CommandResult, IpcError>> SendAsync(ICommand command, CancellationToken cancellationToken)
@@ -129,8 +129,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             GetSettings => (Result<TResult, IpcError>)(object)SettingsReply,
             GetSyncScopes scopes => (Result<TResult, IpcError>)(object)ScopesReply(scopes),
             GetRemoteFolders folders => (Result<TResult, IpcError>)(object)Record(folders),
-            GetDaemonStatus => new Ok<TResult>((TResult)(object)(StatusReplies.TryDequeue(out var status) ? status : Status)),
-            _ => new Ok<TResult>((TResult)(object)Status)
+            GetDaemonStatus => new Ok<TResult, IpcError>((TResult)(object)(StatusReplies.TryDequeue(out var status) ? status : Status)),
+            _ => new Ok<TResult, IpcError>((TResult)(object)Status)
         };
     }
 
@@ -156,7 +156,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
         cancellationToken.ThrowIfCancellationRequested();
         calls.Add("subscribe");
 
-        return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

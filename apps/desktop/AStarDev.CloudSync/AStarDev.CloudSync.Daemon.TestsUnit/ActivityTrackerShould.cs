@@ -22,7 +22,7 @@ public sealed class ActivityTrackerShould
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            return Task.FromResult<Result<SyncJob, StoreError>>(new Ok<SyncJob>(new SyncJob(id, new AccountId(Guid.NewGuid()), "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, Start, Start)));
+            return Task.FromResult<Result<SyncJob, StoreError>>(new Ok<SyncJob, StoreError>(new SyncJob(id, new AccountId(Guid.NewGuid()), "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, Start, Start)));
         }
 
         public Task<Result<IReadOnlyList<SyncJob>, StoreError>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -33,7 +33,7 @@ public sealed class ActivityTrackerShould
         public Task<Result<Unit, StoreError>> AddAsync(Account account, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<Result<Account, StoreError>> GetAsync(AccountId id, CancellationToken cancellationToken)
-            => Task.FromResult<Result<Account, StoreError>>(new Ok<Account>(new Account(id, "OneDrive", "Ada", "ada", Start, status)));
+            => Task.FromResult<Result<Account, StoreError>>(new Ok<Account, StoreError>(new Account(id, "OneDrive", "Ada", "ada", Start, status)));
 
         public Task<Result<IReadOnlyList<Account>, StoreError>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

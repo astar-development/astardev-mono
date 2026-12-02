@@ -26,8 +26,8 @@ public sealed class LocalObservationStoreShould
         var first = await store.RecordAsync(job.Id, present, [], Stamp, Token);
         var second = await store.RecordAsync(job.Id, present, [], Stamp.AddSeconds(1), Token);
 
-        first.Value.ShouldBeOfType<Ok<Unit>>();
-        second.Value.ShouldBeOfType<Ok<Unit>>();
+        first.ShouldBeOfType<Ok<Unit, StoreError>>();
+        second.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class LocalObservationStoreShould
         await store.RecordAsync(job.Id, [snapshot], [], Stamp, Token);
         var listed = await store.ListPresentAsync(job.Id, default, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>>>().Value.ShouldBe([snapshot]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.ShouldBe([snapshot]);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class LocalObservationStoreShould
 
         var listed = await store.ListPresentAsync(job.Id, default, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>>>().Value.OrderBy(snapshot => snapshot.Path.Value).ShouldBe([changed, recreated]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.OrderBy(snapshot => snapshot.Path.Value).ShouldBe([changed, recreated]);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class LocalObservationStoreShould
 
         var items = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token);
 
-        var row = items.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.ShouldHaveSingleItem();
+        var row = items.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldHaveSingleItem();
         row.Local.ShouldBeNull();
         row.LastLocalIdentity.ShouldBe(new LocalIdentity("2049:1234"));
     }
@@ -93,7 +93,7 @@ public sealed class LocalObservationStoreShould
 
         var listed = await store.ListPresentAsync(job.Id, new RelativePath(subtree), Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>>>().Value.Select(snapshot => snapshot.Path.Value).Order(StringComparer.Ordinal).ShouldBe(expected);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.Select(snapshot => snapshot.Path.Value).Order(StringComparer.Ordinal).ShouldBe(expected);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class LocalObservationStoreShould
     }
 
     private static async Task<RelativePath[]> CandidatePathsAsync(PersistenceTestHost host, SyncJobId jobId)
-        => [.. (await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(jobId, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.Path)];
+        => [.. (await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(jobId, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.Path)];
 
     private static async Task<List<string>> QueryPlanAsync(DbCommand command)
     {

@@ -67,7 +67,7 @@ public sealed class DaemonNotificationBridgeShould
         {
             var shell = new FakeShell();
             var navigation = new NavigationService(Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id)));
-            var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<IReadOnlyDictionary<string, string>>>().Value;
+            var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
             var localisation = new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
             var presenter = new RecordingPresenter();
             var service = new NotificationService(presenter, new TrayLifecycle(shell, navigation, shell), localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
@@ -125,7 +125,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task name_the_account_and_folder_of_a_completed_scope()
     {
         var account = Guid.NewGuid();
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView, IpcError>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
         await using var rig = await Rig.StartAsync(client);
         await rig.Accounts.RefreshAsync(Token);
 
@@ -138,7 +138,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task name_a_scope_that_covers_the_whole_drive_as_the_whole_drive()
     {
         var account = Guid.NewGuid();
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView, IpcError>(new AccountsView([new AccountView(account, "ada@example.com", "OneDrive", AccountState.Connected)])) };
         await using var rig = await Rig.StartAsync(client);
         await rig.Accounts.RefreshAsync(Token);
 
@@ -196,7 +196,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task notify_when_the_initial_crawl_of_a_job_completes()
     {
         var job = Guid.NewGuid();
-        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView>(new ActivitiesView([Activity(job, ActivityState.InitialIndexing)])) };
+        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView, IpcError>(new ActivitiesView([Activity(job, ActivityState.InitialIndexing)])) };
         await using var rig = await Rig.StartAsync(client);
 
         client.Raise(new ActivityChanged(Activity(job, ActivityState.InitialIndexing) with { ItemsDone = 60 }));
@@ -210,7 +210,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task not_notify_for_routine_activity_changes()
     {
         var job = Guid.NewGuid();
-        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView>(new ActivitiesView([Activity(job, ActivityState.Working)])) };
+        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView, IpcError>(new ActivitiesView([Activity(job, ActivityState.Working)])) };
         await using var rig = await Rig.StartAsync(client);
 
         client.Raise(new ActivityChanged(Activity(job, ActivityState.Healthy)));
@@ -226,7 +226,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task notify_once_when_a_job_starts_needing_the_user()
     {
         var job = Guid.NewGuid();
-        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView>(new ActivitiesView([Activity(job, ActivityState.Working)])) };
+        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new AStarDev.FunctionalParadigm.Ok<ActivitiesView, IpcError>(new ActivitiesView([Activity(job, ActivityState.Working)])) };
         await using var rig = await Rig.StartAsync(client);
 
         client.Raise(new ActivityChanged(Activity(job, ActivityState.Working, actionRequired: true)));
@@ -239,7 +239,7 @@ public sealed class DaemonNotificationBridgeShould
     public async Task notify_once_per_account_whose_sign_in_expired_until_it_signs_in_again()
     {
         var expired = new AccountView(Guid.NewGuid(), "me@example.com", "OneDrive", AccountState.ReauthenticationRequired);
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([expired])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView, IpcError>(new AccountsView([expired])) };
         await using var rig = await Rig.StartAsync(client);
 
         await rig.Accounts.RefreshAsync(Token);
@@ -253,7 +253,7 @@ public sealed class DaemonNotificationBridgeShould
     [Fact]
     public async Task not_notify_for_an_account_that_works()
     {
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView>(new AccountsView([new AccountView(Guid.NewGuid(), "me@example.com", "OneDrive", AccountState.Connected)])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new AStarDev.FunctionalParadigm.Ok<AccountsView, IpcError>(new AccountsView([new AccountView(Guid.NewGuid(), "me@example.com", "OneDrive", AccountState.Connected)])) };
         await using var rig = await Rig.StartAsync(client);
 
         await rig.Accounts.RefreshAsync(Token);

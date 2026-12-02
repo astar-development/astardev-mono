@@ -53,11 +53,11 @@ public sealed class SyncMetricsShould
     public async Task report_stored_open_conflicts_after_a_restart()
     {
         using var metrics = new SyncMetrics();
-        var store = new FakeConflictStore(new Ok<int>(3));
+        var store = new FakeConflictStore(new Ok<int, StoreError>(3));
 
         var refreshed = await metrics.RefreshOpenConflictsAsync(store, TestContext.Current.CancellationToken);
 
-        refreshed.Value.ShouldBeOfType<Ok<Unit>>();
+        refreshed.ShouldBeOfType<Ok<Unit, StoreError>>();
         ReadOpen(metrics).ShouldBe(3);
     }
 
@@ -65,11 +65,11 @@ public sealed class SyncMetricsShould
     public async Task keep_the_last_open_conflict_count_when_the_store_fails()
     {
         using var metrics = new SyncMetrics();
-        await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Ok<int>(2)), TestContext.Current.CancellationToken);
+        await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Ok<int, StoreError>(2)), TestContext.Current.CancellationToken);
 
-        var refreshed = await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Fail<StoreError>(new StorageFailed("disk"))), TestContext.Current.CancellationToken);
+        var refreshed = await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Fail<int, StoreError>(new StorageFailed("disk"))), TestContext.Current.CancellationToken);
 
-        refreshed.Value.ShouldBeOfType<Fail<StoreError>>();
+        refreshed.ShouldBeOfType<Fail<Unit, StoreError>>();
         ReadOpen(metrics).ShouldBe(2);
     }
 
@@ -80,7 +80,7 @@ public sealed class SyncMetricsShould
         using var source = new CancellationTokenSource();
         await source.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(async () => await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Ok<int>(1)), source.Token));
+        await Should.ThrowAsync<OperationCanceledException>(async () => await metrics.RefreshOpenConflictsAsync(new FakeConflictStore(new Ok<int, StoreError>(1)), source.Token));
     }
 
     [Fact]

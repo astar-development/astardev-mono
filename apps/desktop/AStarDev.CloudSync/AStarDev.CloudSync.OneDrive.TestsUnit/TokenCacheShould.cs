@@ -15,8 +15,8 @@ public sealed class TokenCacheShould
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
         var saved = await store.SaveAsync([1, 2, 3], TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
-        saved.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
+        loaded.ShouldBeOfType<Fail<LoadedTokenCache, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
+        saved.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public sealed class TokenCacheShould
 
         var cleared = await store.ClearAsync(TestContext.Current.CancellationToken);
 
-        cleared.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
+        cleared.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("Secret Service");
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class TokenCacheShould
 
         var saved = await store.SaveAsync([1, 2, 3], TestContext.Current.CancellationToken);
 
-        saved.Value.ShouldBeOfType<Fail<ProviderError>>();
+        saved.ShouldBeOfType<Fail<Unit, ProviderError>>();
         TokenFiles().ShouldBe(before);
     }
 

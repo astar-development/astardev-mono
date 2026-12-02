@@ -17,7 +17,7 @@ internal static class RemoteFolderPaths
     /// <returns>The folder's path from the drive root, empty text for the drive root; <see cref="Permanent"/> when no folder has the id; or the <see cref="ProviderError"/> of the listing that failed.</returns>
     public static async Task<Result<RelativePath, ProviderError>> FindAsync(ICloudProvider provider, string account, RemoteItemId folder, CancellationToken cancellationToken)
     {
-        if (folder.Value == DriveRootAlias) return new Ok<RelativePath>(new RelativePath(string.Empty));
+        if (folder.Value == DriveRootAlias) return new Ok<RelativePath, ProviderError>(new RelativePath(string.Empty));
 
         var pending = new Queue<RemoteItemId>([new RemoteItemId(DriveRootAlias)]);
         var visited = new HashSet<RemoteItemId>();
@@ -26,14 +26,14 @@ internal static class RemoteFolderPaths
         {
             if (!visited.Add(parent)) continue;
 
-            if (await provider.ListChildrenAsync(account, parent, cancellationToken) is not Ok<IReadOnlyList<ProviderItem>> listed) return new Fail<ProviderError>(new Permanent("The folder could not be listed."));
+            if (await provider.ListChildrenAsync(account, parent, cancellationToken) is not Ok<IReadOnlyList<ProviderItem>, ProviderError> listed) return new Fail<RelativePath, ProviderError>(new Permanent("The folder could not be listed."));
 
             var folders = listed.Value.Where(item => item.ItemType == ItemType.Folder).ToList();
-            if (folders.FirstOrDefault(item => item.RemoteItemId == folder) is { } found) return new Ok<RelativePath>(found.Path);
+            if (folders.FirstOrDefault(item => item.RemoteItemId == folder) is { } found) return new Ok<RelativePath, ProviderError>(found.Path);
 
             foreach (var child in folders) pending.Enqueue(child.RemoteItemId);
         }
 
-        return new Fail<ProviderError>(new Permanent("The folder was not found in the drive."));
+        return new Fail<RelativePath, ProviderError>(new Permanent("The folder was not found in the drive."));
     }
 }

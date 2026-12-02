@@ -30,6 +30,6 @@ public sealed class ClassificationReclassifyServiceShould
         await service.StartAsync(Token);
         await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).Value.ShouldBeOfType<Ok<Option<ReclassifyRun>>>().Value.Value.ShouldBeOfType<Some<ReclassifyRun>>();
+        (await host.Services.GetRequiredService<IReclassifyRunStore>().GetLastCompletedAsync(Token)).ShouldBeOfType<Ok<Option<ReclassifyRun>, ClassificationError>>().Value.ShouldBeOfType<Option<ReclassifyRun>.Some>();
     }
 }

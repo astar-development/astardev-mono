@@ -21,7 +21,7 @@ public sealed class TelemetryDatabaseShould
         var appended = await host.Services.GetRequiredService<ITelemetryStore>().AppendAsync(entries, Token);
         var telemetryPath = host.Services.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.Path;
 
-        appended.Value.ShouldBeOfType<Ok<Unit>>();
+        appended.ShouldBeOfType<Ok<Unit, StoreError>>();
         telemetryPath.ShouldNotBe(host.DatabasePath);
         File.Exists(telemetryPath).ShouldBeTrue();
         (await File.ReadAllBytesAsync(host.DatabasePath, Token)).ShouldBe(before);
@@ -37,7 +37,7 @@ public sealed class TelemetryDatabaseShould
 
         var appended = await host.Services.GetRequiredService<ITelemetryStore>().AppendAsync([new TelemetryEntry(TelemetryKind.Log, DateTimeOffset.UtcNow, 2, "Sync", "x")], Token);
 
-        appended.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
+        appended.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
         (await File.ReadAllBytesAsync(host.DatabasePath, Token)).ShouldBe(before);
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
     }

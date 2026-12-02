@@ -23,10 +23,6 @@ internal static class ClassificationStore
             return await work(context, token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(exception => onException?.Invoke(exception) ?? new StorageFailed(exception.Message)) switch
-        {
-            Ok<Result<T, ClassificationError>> ok => ok.Value,
-            Fail<ClassificationError> fail => fail
-        };
+        return outcome.ToResult(exception => onException?.Invoke(exception) ?? new StorageFailed(exception.Message)).Bind(static result => result);
     }
 }

@@ -28,12 +28,12 @@ public sealed class CanonicalStateReaderShould
         await known.StageAsync(job.Id, operation, orphan, new KnownSnapshot(new RelativePath("gone.txt"), 7, Stamp, null, null), Token);
         await known.CommitAsync(operation, Token);
         var reader = host.Services.GetRequiredService<CanonicalStateReader>();
-        var whole = (await reader.ReadAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>>>().Value;
+        var whole = (await reader.ReadAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>, StoreError>>().Value;
         var wanted = new[] { whole.Single(state => state.Local?.Path.Value == "a.txt").ItemId, orphan };
 
         var read = await reader.ReadAsync(job.Id, wanted, Token);
 
-        read.Value.ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>>>().Value.OrderBy(state => state.ItemId.Value).ShouldBe(whole.Where(state => wanted.Contains(state.ItemId)).OrderBy(state => state.ItemId.Value));
+        read.ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>, StoreError>>().Value.OrderBy(state => state.ItemId.Value).ShouldBe(whole.Where(state => wanted.Contains(state.ItemId)).OrderBy(state => state.ItemId.Value));
     }
 
     [Fact]

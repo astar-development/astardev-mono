@@ -38,8 +38,9 @@ internal sealed class SyncMetrics : IDisposable
 
         return counted switch
         {
-            Ok<int> ok => Store(ok.Value),
-            Fail<StoreError> fail => fail
+            Ok<int, StoreError> ok => Store(ok.Value),
+            Fail<int, StoreError> fail => new Fail<Unit, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -54,6 +55,6 @@ internal sealed class SyncMetrics : IDisposable
     {
         Interlocked.Exchange(ref openConflicts, count);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StoreError>(Unit.Instance);
     }
 }

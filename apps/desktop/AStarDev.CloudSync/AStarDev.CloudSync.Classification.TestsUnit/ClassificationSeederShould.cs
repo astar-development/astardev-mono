@@ -25,13 +25,13 @@ public sealed class ClassificationSeederShould
     [Fact]
     public async Task store_the_categories_and_terms_of_the_seed()
     {
-        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed>(FixedSeedSource.Seed("1", new SeedTerm(" Red ", "Colour"), new SeedTerm("red", "colour"), new SeedTerm("   ", "Colour"))))));
+        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(FixedSeedSource.Seed("1", new SeedTerm(" Red ", "Colour"), new SeedTerm("red", "colour"), new SeedTerm("   ", "Colour"))))));
 
         await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 
-        var stored = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value;
+        var stored = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
         stored.Select(term => (term.Text, term.Source, term.Status)).ShouldBe([("red", TermSource.Seed, TermStatus.Active)]);
-        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Category>>>().Value.Select(category => category.Name).ShouldBe(["Colour", "Place"]);
+        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Category>, ClassificationError>>().Value.Select(category => category.Name).ShouldBe(["Colour", "Place"]);
     }
 
     [Fact]
@@ -42,31 +42,31 @@ public sealed class ClassificationSeederShould
         var seeder = host.Services.GetRequiredService<ClassificationSeeder>();
         var terms = host.Services.GetRequiredService<ITermStore>();
         await seeder.SeedAsync(Token);
-        var red = (await terms.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value.Single();
+        var red = (await terms.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Single();
         await terms.UpdateAsync(red with { Status = TermStatus.Ignored }, Token);
         source.Seed = FixedSeedSource.Seed("2", new SeedTerm("red", "Colour"), new SeedTerm("blue", "Colour"));
 
         var outcome = await seeder.SeedAsync(Token);
 
         outcome.Value.ShouldBeOfType<SeedApplied>();
-        (await terms.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value.Select(term => (term.Text, term.Status)).ShouldBe([("blue", TermStatus.Active), ("red", TermStatus.Ignored)]);
+        (await terms.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Select(term => (term.Text, term.Status)).ShouldBe([("blue", TermStatus.Active), ("red", TermStatus.Ignored)]);
     }
 
     [Fact]
     public async Task fail_without_recording_the_version_when_a_term_names_an_unknown_category()
     {
-        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed>(FixedSeedSource.Seed("1", new SeedTerm("red", "Nope"))))));
+        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(FixedSeedSource.Seed("1", new SeedTerm("red", "Nope"))))));
 
         var outcome = await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 
         outcome.Value.ShouldBeOfType<SeedFailed>();
-        (await host.Services.GetRequiredService<IClassificationStateStore>().GetSeedVersionAsync(Token)).Value.ShouldBeOfType<Ok<Option<string>>>().Value.Value.ShouldBeOfType<None<string>>();
+        (await host.Services.GetRequiredService<IClassificationStateStore>().GetSeedVersionAsync(Token)).ShouldBeOfType<Ok<Option<string>, ClassificationError>>().Value.ShouldBeOfType<Option<string>.None>();
     }
 
     [Fact]
     public async Task fail_when_the_seed_cannot_be_loaded()
     {
-        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Fail<InvalidSeed>(new InvalidSeed("broken")))));
+        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Fail<ClassificationSeed, InvalidSeed>(new InvalidSeed("broken")))));
 
         var outcome = await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 
@@ -87,6 +87,6 @@ public sealed class ClassificationSeederShould
     {
         public ClassificationSeed Seed { get; set; } = seed;
 
-        public Task<Result<ClassificationSeed, InvalidSeed>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult<Result<ClassificationSeed, InvalidSeed>>(new Ok<ClassificationSeed>(Seed));
+        public Task<Result<ClassificationSeed, InvalidSeed>> LoadAsync(CancellationToken cancellationToken) => Task.FromResult<Result<ClassificationSeed, InvalidSeed>>(new Ok<ClassificationSeed, InvalidSeed>(Seed));
     }
 }

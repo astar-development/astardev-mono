@@ -70,7 +70,7 @@ public sealed class FileClassificationStoreShould
 
         var result = await store.ReplaceAutoLinksAsync([new ItemTermLinks(new ItemId(Guid.NewGuid()), [red.Id]), new ItemTermLinks(items[0], [red.Id])], Token);
 
-        Ok(result).ShouldBe(default);
+        Ok(result).ShouldBe(FunctionalParadigm.Unit.Instance);
         Ok(await store.GetItemsForTermAsync(red.Id, Token)).ShouldBe([items[0]]);
     }
 
@@ -162,7 +162,7 @@ public sealed class FileClassificationStoreShould
         var colour = await AddCategoryAsync(host, "Colour", Token);
         var red = await AddTermAsync(host, colour.Id, "red", Token);
         var items = await AddItemsAsync(host, 2, Token);
-        var job = (await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token)).Value.ShouldBeOfType<FunctionalParadigm.Ok<IReadOnlyList<SyncJob>>>().Value.Single();
+        var job = (await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token)).ShouldBeOfType<FunctionalParadigm.Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.Single();
         var store = host.Services.GetRequiredService<IFileClassificationStore>();
 
         await store.ReplaceAutoLinksAsync(job.Id, [new RemoteItemTermLinks(new RemoteItemId("remote-1"), [red.Id]), new RemoteItemTermLinks(new RemoteItemId("unknown"), [red.Id])], Token);

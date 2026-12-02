@@ -114,7 +114,7 @@ public sealed class ConnectionViewModelShould
         var started = new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero);
         var job = Guid.NewGuid();
         var first = new ActivityView(job, "OneDrive", ActivityState.InitialIndexing, 10, 100, 10, null, started, started, null, false);
-        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new Ok<ActivitiesView>(new ActivitiesView([first])) };
+        var client = new FakeIpcClient([], available: true) { ActivitiesReply = new Ok<ActivitiesView, IpcError>(new ActivitiesView([first])) };
         var viewModel = Create(client);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
@@ -132,7 +132,7 @@ public sealed class ConnectionViewModelShould
     public async Task load_the_dead_letters_on_connect()
     {
         var dead = new DeadLetterView(Guid.NewGuid(), Guid.NewGuid(), "UploadFile", 5, "access denied", DateTimeOffset.UnixEpoch);
-        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Ok<DeadLettersView>(new DeadLettersView(1, [dead])) };
+        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Ok<DeadLettersView, IpcError>(new DeadLettersView(1, [dead])) };
         var viewModel = Create(client);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
@@ -148,7 +148,7 @@ public sealed class ConnectionViewModelShould
     public async Task load_the_queue_on_connect_and_follow_changes()
     {
         var queued = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "a.txt", 12, DateTimeOffset.UnixEpoch);
-        var client = new FakeIpcClient([], available: true) { QueueReply = new Ok<QueueView>(new QueueView(1, 0, 0, 0, [queued], [])) };
+        var client = new FakeIpcClient([], available: true) { QueueReply = new Ok<QueueView, IpcError>(new QueueView(1, 0, 0, 0, [queued], [])) };
         var viewModel = Create(client);
         var seen = new List<IEvent>();
         viewModel.EventReceived += seen.Add;
@@ -197,8 +197,8 @@ public sealed class ConnectionViewModelShould
         var detected = loaded with { ConflictId = Guid.NewGuid(), Path = "c.txt", DetectedUtc = stamp.AddHours(2) };
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([job])),
-            ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(2, [loaded]))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([job])),
+            ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(2, [loaded]))
         };
         var viewModel = Create(client);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -227,8 +227,8 @@ public sealed class ConnectionViewModelShould
         var older = new ConflictView(Guid.NewGuid(), second.Id, Guid.NewGuid(), "KeepDelete", stamp, "Open", "b.txt", null, null);
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([first, second])),
-            ConflictsReply = query => new Ok<ConflictsView>(new ConflictsView(1, query.SyncJobId == first.Id ? [newer] : [older]))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([first, second])),
+            ConflictsReply = query => new Ok<ConflictsView, IpcError>(new ConflictsView(1, query.SyncJobId == first.Id ? [newer] : [older]))
         };
         var viewModel = Create(client);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);

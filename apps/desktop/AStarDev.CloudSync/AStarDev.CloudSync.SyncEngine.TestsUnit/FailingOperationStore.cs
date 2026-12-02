@@ -11,7 +11,7 @@ internal sealed class FailingOperationStore : IOperationStore
     public Task<Result<Unit, StoreError>> EnqueueAsync(Operation operation, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ClaimNextAsync(DateTimeOffset nowUtc, int limit, CancellationToken cancellationToken)
-        => Task.FromResult<Result<IReadOnlyList<Operation>, StoreError>>(new Fail<StoreError>(Down));
+        => Task.FromResult<Result<IReadOnlyList<Operation>, StoreError>>(new Fail<IReadOnlyList<Operation>, StoreError>(Down));
 
     public Task<Result<Unit, StoreError>> CompleteAsync(OperationId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -32,12 +32,12 @@ internal sealed class FailingOperationStore : IOperationStore
     public Task<Result<int, StoreError>> RequeueRunningAsync(string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyDictionary<OperationStatus, int>, StoreError>> CountByStatusAsync(CancellationToken cancellationToken)
-        => Task.FromResult<Result<IReadOnlyDictionary<OperationStatus, int>, StoreError>>(new Fail<StoreError>(Down));
+        => Task.FromResult<Result<IReadOnlyDictionary<OperationStatus, int>, StoreError>>(new Fail<IReadOnlyDictionary<OperationStatus, int>, StoreError>(Down));
 
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>> CountByJobAndStatusAsync(CancellationToken cancellationToken)
-        => Task.FromResult<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>(new Fail<StoreError>(Down));
+        => Task.FromResult<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>(new Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>(Down));
 
     public Task<Result<int, StoreError>> PruneCompletedAsync(DateTimeOffset createdBeforeUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
 }

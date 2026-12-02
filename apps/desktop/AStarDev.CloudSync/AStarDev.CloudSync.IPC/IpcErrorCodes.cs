@@ -28,5 +28,5 @@ internal static class IpcErrorCodes
     public static readonly ErrorCode ListenFailed = Read("CS-IPC-0007");
 
     /// <summary>Turns code text into an <see cref="ErrorCode"/>. Empty (<c>default</c>) when the text is not a valid code, so a bad code from the peer never fails a reply.</summary>
-    public static ErrorCode Read(string text) => ErrorCode.Create(text).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    public static ErrorCode Read(string text) => ErrorCode.Create(text) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

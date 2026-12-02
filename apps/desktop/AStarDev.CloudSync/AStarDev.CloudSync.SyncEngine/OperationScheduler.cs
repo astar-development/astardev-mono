@@ -96,7 +96,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     public async Task<Result<bool, StoreError>> RunOnceAsync(CancellationToken cancellationToken)
     {
         var outcome = await ProcessAsync(cancellationToken);
-        if (await store.CountByStatusAsync(cancellationToken) is Ok<IReadOnlyDictionary<OperationStatus, int>> counts) metrics.UpdateDepth(counts.Value);
+        if (await store.CountByStatusAsync(cancellationToken) is Ok<IReadOnlyDictionary<OperationStatus, int>, StoreError> counts) metrics.UpdateDepth(counts.Value);
 
         return outcome;
     }
@@ -107,8 +107,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
 
         return claimed switch
         {
-            Ok<IReadOnlyList<Operation>> ok => ok.Value.Count == 0 ? new Ok<bool>(false) : await ExecuteUnlessHeldAsync(ok.Value[0], cancellationToken),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyList<Operation>, StoreError> ok => ok.Value.Count == 0 ? new Ok<bool, StoreError>(false) : await ExecuteUnlessHeldAsync(ok.Value[0], cancellationToken),
+            Fail<IReadOnlyList<Operation>, StoreError> fail => new Fail<bool, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -116,12 +117,12 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     {
         while (!source.IsCancellationRequested)
         {
-            switch ((await WorkerTargetAsync(source.Token)).Value)
+            switch (await WorkerTargetAsync(source.Token))
             {
-                case Ok<int> target:
+                case Ok<int, StoreError> target:
                     Resize(target.Value, source);
                     break;
-                case Fail<StoreError> fail:
+                case Fail<int, StoreError> fail:
                     EngineLog.QueueUnavailable(logger, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
                     break;
             }
@@ -133,8 +134,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private async Task<Result<int, StoreError>> WorkerTargetAsync(CancellationToken cancellationToken)
         => await store.CountByJobAndStatusAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>> counts => new Ok<int>(AccountsWithWork(counts.Value) + await ExtraParallelOperationsAsync(cancellationToken)),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> counts => new Ok<int, StoreError>(AccountsWithWork(counts.Value) + await ExtraParallelOperationsAsync(cancellationToken)),
+            Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> fail => new Fail<int, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static int AccountsWithWork(IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
@@ -144,7 +146,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     {
         var saved = await settings.GetAllAsync(cancellationToken);
 
-        return saved.Value is Ok<IReadOnlyDictionary<string, string>> ok ? ExtraOrDefault(ok.Value.GetValueOrDefault(SettingNames.ExtraParallelOperations, string.Empty)) : DefaultExtraParallelOperations;
+        return saved is Ok<IReadOnlyDictionary<string, string>, StoreError> ok ? ExtraOrDefault(ok.Value.GetValueOrDefault(SettingNames.ExtraParallelOperations, string.Empty)) : DefaultExtraParallelOperations;
     }
 
     private static int ExtraOrDefault(string value)
@@ -172,9 +174,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         while (!cancellationToken.IsCancellationRequested && IsWanted(slot))
         {
             var outcome = await RunOnceAsync(cancellationToken);
-            if (outcome.Value is Ok<bool> { Value: true }) continue;
+            if (outcome is Ok<bool, StoreError> { Value: true }) continue;
 
-            if (outcome.Value is Fail<StoreError> fail) EngineLog.QueueUnavailable(logger, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+            if (outcome is Fail<bool, StoreError> fail) EngineLog.QueueUnavailable(logger, fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
 
             await Task.Delay(options.Value.PollInterval, timeProvider, cancellationToken);
         }
@@ -185,7 +187,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
-            if (held.Contains(operation.SyncJobId)) return new Ok<bool>(true);
+            if (held.Contains(operation.SyncJobId)) return new Ok<bool, StoreError>(true);
 
             executing[operation.Id] = (operation.SyncJobId, done);
         }
@@ -211,24 +213,26 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         var result = await executor.ExecuteAsync(operation, cancellationToken);
         metrics.RecordDuration(timeProvider.GetElapsedTime(started));
         RecordOutcome(operation, result);
-        if (result is Fail<ProviderError> failed) WorkflowTelemetry.Fail(span, failed.Error.Value?.GetType().Name ?? "unknown", failed.Error.Value?.ToString() ?? string.Empty);
+        if (result is Fail<Unit, ProviderError> failed) WorkflowTelemetry.Fail(span, failed.Error.Value?.GetType().Name ?? "unknown", failed.Error.Value?.ToString() ?? string.Empty);
 
         var settled = result switch
         {
-            Ok<Unit> => await CompleteAsync(operation, cancellationToken),
-            Fail<ProviderError> fail => await FailAsync(operation, fail.Error, cancellationToken)
+            Ok<Unit, ProviderError> => await CompleteAsync(operation, cancellationToken),
+            Fail<Unit, ProviderError> fail => await FailAsync(operation, fail.Error, cancellationToken),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
         return settled switch
         {
-            Ok<Unit> => new Ok<bool>(true),
-            Fail<StoreError> fail => fail
+            Ok<Unit, StoreError> => new Ok<bool, StoreError>(true),
+            Fail<Unit, StoreError> fail => new Fail<bool, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
     private void RecordOutcome(Operation operation, Result<Unit, ProviderError> result)
     {
-        if (result is Fail<ProviderError> fail)
+        if (result is Fail<Unit, ProviderError> fail)
         {
             metrics.RecordFailed(operation.Type, fail.Error.Value?.GetType().Name ?? "unknown");
             return;
@@ -243,10 +247,10 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         var retryAt = RetryDelay(operation, error).Map(delay => timeProvider.GetUtcNow() + delay);
         LogFailure(operation, error, retryAt);
 
-        var failed = (error.Value, retryAt.Value) is (RateLimited, Some<DateTimeOffset> at)
+        var failed = (error.Value, retryAt) is (RateLimited, Option<DateTimeOffset>.Some at)
             ? await store.ThrottleAsync(operation.Id, $"{error.Value}", at.Value, cancellationToken)
             : await store.FailAsync(operation.Id, $"{error.Value}", retryAt.ToNullable(), cancellationToken);
-        if (failed is Ok<Unit> && retryAt.Value is Some<DateTimeOffset>) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
+        if (failed is Ok<Unit, StoreError> && retryAt is Option<DateTimeOffset>.Some) metrics.RecordRetry(operation.Type, error.Value?.GetType().Name ?? "unknown");
 
         return failed;
     }
@@ -254,7 +258,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private async Task<Result<Unit, StoreError>> CompleteAsync(Operation operation, CancellationToken cancellationToken)
     {
         var completed = await store.CompleteAsync(operation.Id, cancellationToken);
-        if (completed is Ok<Unit>) OperationLog.Completed(logger, operation.Type.ToString(), operation.Attempts);
+        if (completed is Ok<Unit, StoreError>) OperationLog.Completed(logger, operation.Type.ToString(), operation.Attempts);
 
         return completed;
     }
@@ -263,15 +267,15 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     {
         var reason = $"{error.Value}";
         var code = ErrorInfo.CodeOf(error.Value);
-        switch (error.Value, retryAt.Value)
+        switch (error.Value, retryAt)
         {
-            case (RateLimited, Some<DateTimeOffset> at):
+            case (RateLimited, Option<DateTimeOffset>.Some at):
                 OperationLog.RateLimitEncountered(logger, operation.Attempts, at.Value, code);
                 break;
-            case (_, Some<DateTimeOffset> at):
+            case (_, Option<DateTimeOffset>.Some at):
                 OperationLog.RetryScheduled(logger, operation.Attempts, at.Value, reason, code);
                 break;
-            case (AuthenticationFailed, None<DateTimeOffset>):
+            case (AuthenticationFailed, Option<DateTimeOffset>.None):
                 OperationLog.AuthenticationExpired(logger, operation.Attempts, reason, code);
                 break;
             default:

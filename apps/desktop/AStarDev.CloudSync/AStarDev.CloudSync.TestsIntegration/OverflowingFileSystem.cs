@@ -20,7 +20,7 @@ internal sealed class OverflowingFileSystem(ILocalFileSystem inner) : ILocalFile
     {
         handler = onEvent;
 
-        return new Ok<IDisposable>(new Stop());
+        return new Ok<IDisposable, LocalObservationError>(new Stop());
     }
 
     private sealed class Stop : IDisposable

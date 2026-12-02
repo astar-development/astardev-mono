@@ -51,11 +51,11 @@ internal static class IpcTelemetry
     /// <param name="kind">The envelope kind.</param>
     /// <param name="type">The message type name.</param>
     /// <param name="started">The <see cref="Stopwatch.GetTimestamp"/> value taken when the request began.</param>
-    /// <param name="result">The outcome. A <see cref="Fail{TError}"/> sets the span status and the <c>error.type</c> tag to the <see cref="IpcError"/> case name.</param>
+    /// <param name="result">The outcome. A <see cref="Fail{TResult, TError}"/> sets the span status and the <c>error.type</c> tag to the <see cref="IpcError"/> case name.</param>
     public static void CompleteRequest<T>(Activity? activity, string side, string kind, string type, long started, Result<T, IpcError> result)
     {
         var tags = new TagList { { "rpc.system", RpcSystem }, { "rpc.method", type }, { "cloudsync.ipc.message.kind", kind }, { "cloudsync.ipc.side", side } };
-        if (result is Fail<IpcError> fail)
+        if (result is Fail<T, IpcError> fail)
         {
             var errorType = fail.Error.Value?.GetType().Name ?? nameof(IpcError);
             tags.Add("error.type", errorType);

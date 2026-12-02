@@ -36,7 +36,7 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
         Listed.Add(subtree.Value ?? string.Empty);
         IReadOnlyList<LocalFile> found = [.. files.Values.Where(file => string.IsNullOrEmpty(subtree.Value) || file.Path.Value == subtree.Value || file.Path.Value.StartsWith(subtree.Value + "/", StringComparison.Ordinal))];
 
-        return Task.FromResult<Result<IReadOnlyList<LocalFile>, LocalObservationError>>(new Ok<IReadOnlyList<LocalFile>>(found));
+        return Task.FromResult<Result<IReadOnlyList<LocalFile>, LocalObservationError>>(new Ok<IReadOnlyList<LocalFile>, LocalObservationError>(found));
     }
 
     public async Task<Result<ContentFingerprint, LocalObservationError>> FingerprintAsync(string root, RelativePath path, CancellationToken cancellationToken)
@@ -48,7 +48,7 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
         await Hashing(path, cancellationToken);
         Interlocked.Decrement(ref hashing);
 
-        return new Ok<ContentFingerprint>(new ContentFingerprint("fp-" + path.Value));
+        return new Ok<ContentFingerprint, LocalObservationError>(new ContentFingerprint("fp-" + path.Value));
     }
 
     private static void InterlockedMax(ref int target, int value)
@@ -59,11 +59,11 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
 
     public Result<IDisposable, LocalObservationError> Watch(string root, Action<LocalFileEvent> onEvent)
     {
-        if (WatchFailure is { } failure) return new Fail<LocalObservationError>(failure);
+        if (WatchFailure is { } failure) return new Fail<IDisposable, LocalObservationError>(failure);
 
         handler = onEvent;
 
-        return new Ok<IDisposable>(new Stop(this));
+        return new Ok<IDisposable, LocalObservationError>(new Stop(this));
     }
 
     private sealed class Stop(FakeLocalFileSystem owner) : IDisposable

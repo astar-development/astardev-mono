@@ -16,7 +16,7 @@ public sealed class OneDriveConnectorShould
 
         var result = await connector.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<ProviderAccount>>().Value.ShouldBe(Account);
+        result.ShouldBeOfType<Ok<ProviderAccount, ProviderError>>().Value.ShouldBe(Account);
         store.Saved.ShouldBe([9]);
     }
 
@@ -45,26 +45,26 @@ public sealed class OneDriveConnectorShould
     [Fact]
     public async Task return_the_store_failure_without_signing_in()
     {
-        var failure = new Fail<ProviderError>(new AuthenticationFailed("no keyring"));
+        var failure = new Fail<LoadedTokenCache, ProviderError>(new AuthenticationFailed("no keyring"));
         var signIn = new FakeSignIn(() => new SignInOutcome(Account, [], "token"));
         var connector = new OneDriveConnector(new FakeStore { LoadResult = failure }, TestAccounts.Create(), signIn);
 
         var result = await connector.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
         signIn.Calls.ShouldBe(0);
     }
 
     [Fact]
     public async Task clear_a_corrupt_cache_and_sign_in_from_an_empty_one()
     {
-        var store = new FakeStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) };
+        var store = new FakeStore { LoadResult = new Ok<LoadedTokenCache, ProviderError>(new CorruptTokenCache("bad base64")) };
         var signIn = new FakeSignIn(() => new SignInOutcome(Account, [9], "token"));
         var connector = new OneDriveConnector(store, TestAccounts.Create(), signIn);
 
         var result = await connector.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<ProviderAccount>>();
+        result.ShouldBeOfType<Ok<ProviderAccount, ProviderError>>();
         store.Cleared.ShouldBeTrue();
         signIn.Cache.ShouldBe([]);
     }
@@ -76,7 +76,7 @@ public sealed class OneDriveConnectorShould
 
         var result = await connector.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class OneDriveConnectorShould
 
     private sealed class FakeStore : ITokenCacheStore
     {
-        public Result<LoadedTokenCache, ProviderError> LoadResult { get; init; } = new Ok<LoadedTokenCache>(new StoredTokenCache([]));
+        public Result<LoadedTokenCache, ProviderError> LoadResult { get; init; } = new Ok<LoadedTokenCache, ProviderError>(new StoredTokenCache([]));
 
         public byte[]? Saved { get; private set; }
 
@@ -103,14 +103,14 @@ public sealed class OneDriveConnectorShould
         {
             Cleared = true;
 
-            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
         }
 
         public Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
         {
             Saved = cache;
 
-            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
         }
     }
 

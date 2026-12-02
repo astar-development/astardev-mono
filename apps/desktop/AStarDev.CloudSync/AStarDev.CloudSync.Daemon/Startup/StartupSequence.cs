@@ -20,7 +20,7 @@ internal sealed class StartupSequence(IEnumerable<IStartupStage> stages, ILogger
             StartupLog.StageStarting(logger, index + 1, stages.Count, stage.Name);
 
             var result = await stage.ExecuteAsync(cancellationToken);
-            if (result is Fail<StartupError> fail)
+            if (result is Fail<Unit, StartupError> fail)
             {
                 StartupLog.StageFailed(logger, fail.Error.Exception, index + 1, stages.Count, stage.Name, fail.Error.Cause, fail.Error.Code);
                 return result;
@@ -29,6 +29,6 @@ internal sealed class StartupSequence(IEnumerable<IStartupStage> stages, ILogger
             StartupLog.StageComplete(logger, index + 1, stages.Count, stage.Name);
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 }

@@ -20,9 +20,9 @@ public sealed class QueueRecoveryStageShould
         var interrupted = await host.AddOperationAsync(job, OperationStatus.Running, Token);
 
         var result = await StageFrom(host).ExecuteAsync(Token);
-        var listed = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        var listed = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         listed.Single(operation => operation.Id == interrupted.Id).Status.ShouldBe(OperationStatus.Pending);
     }
 
@@ -35,7 +35,7 @@ public sealed class QueueRecoveryStageShould
         var dead = await host.AddOperationAsync(job, OperationStatus.DeadLetter, Token);
 
         await StageFrom(host).ExecuteAsync(Token);
-        var listed = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        var listed = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
         listed.Single(operation => operation.Id == dead.Id).Status.ShouldBe(OperationStatus.DeadLetter);
     }
@@ -49,7 +49,7 @@ public sealed class QueueRecoveryStageShould
         var result = await StageFrom(host).ExecuteAsync(Token);
 
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Recovery);
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class QueueRecoveryStageShould
 
         var result = await StageFrom(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<StartupError>>().Error.StageName.ShouldBe("Queue recovery");
+        result.ShouldBeOfType<Fail<Unit, StartupError>>().Error.StageName.ShouldBe("Queue recovery");
     }
 
     [Fact]

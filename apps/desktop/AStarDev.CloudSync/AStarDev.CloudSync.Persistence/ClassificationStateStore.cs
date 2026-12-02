@@ -15,7 +15,7 @@ internal sealed class ClassificationStateStore(IDbContextFactory<CloudSyncDbCont
         {
             var entity = await context.ClassificationState.AsNoTracking().SingleOrDefaultAsync(row => row.Name == SeedVersionName, token).ConfigureAwait(false);
 
-            return new Ok<Option<string>>(Option.FromNullable(entity?.Value));
+            return new Ok<Option<string>, ClassificationError>(Option.FromNullable(entity?.Value));
         }, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -28,6 +28,6 @@ internal sealed class ClassificationStateStore(IDbContextFactory<CloudSyncDbCont
 
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, null, cancellationToken);
 }

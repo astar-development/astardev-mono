@@ -16,9 +16,13 @@ internal sealed class OneDriveConnector(ITokenCacheStore store, OneDriveAccounts
 
     private Task<Result<byte[], ProviderError>> UsableAsync(LoadedTokenCache loaded, CancellationToken cancellationToken) => loaded switch
     {
-        StoredTokenCache stored => Task.FromResult<Result<byte[], ProviderError>>(new Ok<byte[]>(stored.Cache)),
-        CorruptTokenCache => store.ClearAsync(cancellationToken).MapAsync(_ => Array.Empty<byte>())
+        StoredTokenCache stored => Task.FromResult<Result<byte[], ProviderError>>(new Ok<byte[], ProviderError>(stored.Cache)),
+        CorruptTokenCache => ClearedAsync(cancellationToken),
+        _ => throw new InvalidOperationException("Unexpected token cache type.")
     };
+
+    private async Task<Result<byte[], ProviderError>> ClearedAsync(CancellationToken cancellationToken)
+        => (await store.ClearAsync(cancellationToken).ConfigureAwait(false)).Map(_ => Array.Empty<byte>());
 
     private async Task<Result<ProviderAccount, ProviderError>> SignInAndSaveAsync(byte[] cache, CancellationToken cancellationToken)
     {
@@ -26,8 +30,9 @@ internal sealed class OneDriveConnector(ITokenCacheStore store, OneDriveAccounts
 
         return outcome.ToResult(AuthenticationErrors.From) switch
         {
-            Ok<SignInOutcome> ok => await SaveAsync(ok.Value, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<SignInOutcome, ProviderError> ok => await SaveAsync(ok.Value, cancellationToken).ConfigureAwait(false),
+            Fail<SignInOutcome, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -37,15 +42,16 @@ internal sealed class OneDriveConnector(ITokenCacheStore store, OneDriveAccounts
 
         return saved switch
         {
-            Ok<Unit> => Authorised(outcome),
-            Fail<ProviderError> fail => fail
+            Ok<Unit, ProviderError> => Authorised(outcome),
+            Fail<Unit, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private Ok<ProviderAccount> Authorised(SignInOutcome outcome)
+    private Ok<ProviderAccount, ProviderError> Authorised(SignInOutcome outcome)
     {
         accounts.Set(outcome.Account.AccountIdentifier, outcome.AccessToken, outcome.ExpiresOn);
 
-        return new Ok<ProviderAccount>(outcome.Account);
+        return new Ok<ProviderAccount, ProviderError>(outcome.Account);
     }
 }

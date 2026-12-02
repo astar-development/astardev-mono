@@ -14,6 +14,6 @@ internal sealed class FakeScopeStore(params SyncScope[] scopes) : ISyncScopeStor
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<IReadOnlyList<SyncScope>, StoreError>>(new Ok<IReadOnlyList<SyncScope>>(scopes));
+        return Task.FromResult<Result<IReadOnlyList<SyncScope>, StoreError>>(new Ok<IReadOnlyList<SyncScope>, StoreError>(scopes));
     }
 }

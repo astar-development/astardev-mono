@@ -11,22 +11,18 @@ internal sealed class PlanStore(IDbContextFactory<CloudSyncDbContext> contextFac
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<ConflictId>, StoreError>> SaveAsync(PlanBatch batch, CancellationToken cancellationToken)
     {
-        if (batch.IsEmpty) return new Ok<IReadOnlyList<ConflictId>>([]);
+        if (batch.IsEmpty) return new Ok<IReadOnlyList<ConflictId>, StoreError>([]);
 
         var outcome = await Try.RunAsync(token => WriteAsync(batch, token), cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<IReadOnlyList<ConflictId>, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     private async Task<Result<IReadOnlyList<ConflictId>, StoreError>> WriteAsync(PlanBatch batch, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        if (NeedsJob(batch) && !await context.SyncJobs.AnyAsync(job => job.Id == batch.JobId, cancellationToken).ConfigureAwait(false)) return new Fail<StoreError>(new SyncJobNotFound(batch.JobId));
+        if (NeedsJob(batch) && !await context.SyncJobs.AnyAsync(job => job.Id == batch.JobId, cancellationToken).ConfigureAwait(false)) return new Fail<IReadOnlyList<ConflictId>, StoreError>(new SyncJobNotFound(batch.JobId));
 
         foreach (var item in batch.Forgotten) await KnownSnapshotStore.RemoveBaselineAndRowsAsync(context, batch.JobId, item, cancellationToken).ConfigureAwait(false);
         await StageAndQueueAsync(context, batch, cancellationToken).ConfigureAwait(false);
@@ -34,7 +30,7 @@ internal sealed class PlanStore(IDbContextFactory<CloudSyncDbContext> contextFac
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-        return new Ok<IReadOnlyList<ConflictId>>(stored);
+        return new Ok<IReadOnlyList<ConflictId>, StoreError>(stored);
     }
 
     private static bool NeedsJob(PlanBatch batch) => batch.Work.Count > 0 || batch.Conflicts.Count > 0;

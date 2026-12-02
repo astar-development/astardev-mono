@@ -183,7 +183,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadDriveInfoAsync(CancellationToken cancellationToken)
     {
-        driveInfo = selection.AccountId is { } accountId && await client().QueryAsync(new GetDriveInfo(accountId), cancellationToken) is Ok<DriveInfoView> ok ? Option.Some(ok.Value) : Option.None<DriveInfoView>();
+        driveInfo = selection.AccountId is { } accountId && await client().QueryAsync(new GetDriveInfo(accountId), cancellationToken) is Ok<DriveInfoView, IpcError> ok ? Option.Some(ok.Value) : Option.None<DriveInfoView>();
         OnPropertyChanged(nameof(EstimatedItemsText));
         OnPropertyChanged(nameof(AvailableStorageText));
     }

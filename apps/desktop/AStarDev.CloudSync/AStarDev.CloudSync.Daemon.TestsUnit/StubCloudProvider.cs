@@ -8,21 +8,21 @@ internal sealed class StubCloudProvider : ICloudProvider
 {
     public IReadOnlyList<ProviderFeature> Features { get; init; } = [ProviderFeature.SelectiveSync, ProviderFeature.DeltaSync];
 
-    public Result<ProviderAccount, ProviderError> ConnectResult { get; init; } = new Ok<ProviderAccount>(new ProviderAccount("id", "Ada"));
+    public Result<ProviderAccount, ProviderError> ConnectResult { get; init; } = new Ok<ProviderAccount, ProviderError>(new ProviderAccount("id", "Ada"));
 
-    public Result<ProviderSnapshotPage, ProviderError> SnapshotResult { get; init; } = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([]));
+    public Result<ProviderSnapshotPage, ProviderError> SnapshotResult { get; init; } = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([]));
 
-    public Result<ProviderAccount, ProviderError> ReconnectResult { get; init; } = new Ok<ProviderAccount>(new ProviderAccount("id", "Ada"));
+    public Result<ProviderAccount, ProviderError> ReconnectResult { get; init; } = new Ok<ProviderAccount, ProviderError>(new ProviderAccount("id", "Ada"));
 
-    public Result<Unit, ProviderError> DisconnectResult { get; init; } = new Ok<Unit>(default);
+    public Result<Unit, ProviderError> DisconnectResult { get; init; } = new Ok<Unit, ProviderError>(Unit.Instance);
 
-    public Result<IReadOnlyList<ProviderItem>, ProviderError> ChildrenResult { get; init; } = new Ok<IReadOnlyList<ProviderItem>>([]);
+    public Result<IReadOnlyList<ProviderItem>, ProviderError> ChildrenResult { get; init; } = new Ok<IReadOnlyList<ProviderItem>, ProviderError>([]);
 
-    public Result<ProviderDeltaPage, ProviderError> DeltaResult { get; init; } = new Ok<ProviderDeltaPage>(new ProviderDeltaPage([]));
+    public Result<ProviderDeltaPage, ProviderError> DeltaResult { get; init; } = new Ok<ProviderDeltaPage, ProviderError>(new ProviderDeltaPage([]));
 
-    public Result<ProviderDriveInfo, ProviderError> DriveInfoResult { get; init; } = new Ok<ProviderDriveInfo>(new ProviderDriveInfo(0, 0, 0, Option.None<long>()));
+    public Result<ProviderDriveInfo, ProviderError> DriveInfoResult { get; init; } = new Ok<ProviderDriveInfo, ProviderError>(new ProviderDriveInfo(0, 0, 0, Option.None<long>()));
 
-    public Result<RemoteItemId, ProviderError> CreateFolderResult { get; init; } = new Ok<RemoteItemId>(new RemoteItemId("created"));
+    public Result<RemoteItemId, ProviderError> CreateFolderResult { get; init; } = new Ok<RemoteItemId, ProviderError>(new RemoteItemId("created"));
 
     public List<(string Account, RelativePath Path)> CreatedFolders { get; } = [];
 
@@ -92,14 +92,14 @@ internal sealed class StubCloudProvider : ICloudProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Stream, ProviderError>>(new Ok<Stream>(new MemoryStream()));
+        return Task.FromResult<Result<Stream, ProviderError>>(new Ok<Stream, ProviderError>(new MemoryStream()));
     }
 
     public Task<Result<Unit, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public Task<Result<RemoteItemId, ProviderError>> CreateFolderAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)
@@ -114,7 +114,7 @@ internal sealed class StubCloudProvider : ICloudProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public Task<Result<ProviderDriveInfo, ProviderError>> GetDriveInfoAsync(string accountIdentifier, CancellationToken cancellationToken)
@@ -129,7 +129,7 @@ internal sealed class StubCloudProvider : ICloudProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public static ProviderItem Folder(string id, string path) => new(new RemoteItemId(id), new RelativePath(path), ItemType.Folder, 0, DateTimeOffset.UnixEpoch);

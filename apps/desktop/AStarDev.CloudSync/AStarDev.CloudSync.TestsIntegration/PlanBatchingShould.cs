@@ -30,11 +30,11 @@ public sealed class PlanBatchingShould
         var summary = await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token);
 
         var commits = counter.Commits;
-        summary.Value.ShouldBeOfType<Ok<PlanSummary>>().Value.ShouldBe(new PlanSummary(Files, 1));
+        summary.ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.ShouldBe(new PlanSummary(Files, 1));
         commits.ShouldBe(1);
-        var conflict = (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem();
+        var conflict = (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem();
         conflict.ItemId.ShouldBe(conflicted);
-        var journaled = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value;
+        var journaled = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
         journaled.ShouldHaveSingleItem().EventType.ShouldBe("ConflictDetected");
     }
 
@@ -49,7 +49,7 @@ public sealed class PlanBatchingShould
 
         var summary = await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token);
 
-        summary.Value.ShouldBeOfType<Ok<PlanSummary>>().Value.ShouldBe(new PlanSummary(501, 0));
+        summary.ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.ShouldBe(new PlanSummary(501, 0));
         counter.Commits.ShouldBe(2);
     }
 
@@ -65,7 +65,7 @@ public sealed class PlanBatchingShould
 
         var summary = await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token);
 
-        summary.Value.ShouldBeOfType<Ok<PlanSummary>>().Value.ShouldBe(new PlanSummary(0, 0));
+        summary.ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.ShouldBe(new PlanSummary(0, 0));
         counter.Commits.ShouldBe(0);
     }
 
@@ -73,7 +73,7 @@ public sealed class PlanBatchingShould
         => DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new InstantTimeProvider());
-            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
             services.AddSyncEngine();
             services.ConfigureDbContext<CloudSyncDbContext>(options => options.AddInterceptors(counter));
         });
@@ -83,27 +83,27 @@ public sealed class PlanBatchingShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
 
     private static async Task AddRemoteAsync(DatabaseTestHost host, SyncJobId job, IReadOnlyList<ProviderItem> items)
-        => (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), items, CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        => (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), items, CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
     private static async Task<ItemId> AddConflictAsync(DatabaseTestHost host, SyncJobId job)
     {
         await AddRemoteAsync(host, job, [new ProviderItem(new RemoteItemId("conflicted"), new RelativePath("conflicted.txt"), ItemType.File, 10, Stamp)]);
         var snapshot = new LocalSnapshot(new RelativePath("conflicted.txt"), 20, Stamp.AddHours(1), null, new ContentFingerprint("fp20"));
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
         var item = items.Single(stored => stored.Path == new RelativePath("conflicted.txt")).ItemId;
         var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await known.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath("conflicted.txt"), 5, Stamp.AddDays(-1), null, null), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await known.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await known.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath("conflicted.txt"), 5, Stamp.AddDays(-1), null, null), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await known.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return item;
     }

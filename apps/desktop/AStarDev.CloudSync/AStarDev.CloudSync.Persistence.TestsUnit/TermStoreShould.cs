@@ -55,7 +55,7 @@ public sealed class TermStoreShould
 
         var result = await host.Services.GetRequiredService<ITermStore>().AddAsync(new Term(new TermId(Guid.NewGuid()), "china", place.Id, TermSource.Seed, TermStatus.Active), Token);
 
-        Ok(result).ShouldBe(default);
+        Ok(result).ShouldBe(FunctionalParadigm.Unit.Instance);
     }
 
     [Fact]

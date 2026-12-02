@@ -14,7 +14,8 @@ internal sealed class MetricsQuery(ITelemetryStore store)
     public async Task<Result<MetricsView, IpcError>> HandleAsync(GetMetrics query, CancellationToken cancellationToken)
         => await store.QueryAsync(new TelemetryQuery(TelemetryKind.Metric) { Since = query.Since, Limit = SampleLimit }, cancellationToken) switch
         {
-            Ok<IReadOnlyList<TelemetryEntry>> entries => new Ok<MetricsView>(new MetricsView([.. MetricText.ToViews(entries.Value).Where(sample => query.Name.Length == 0 || sample.Name == query.Name)])),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "metrics")))
+            Ok<IReadOnlyList<TelemetryEntry>, StoreError> entries => new Ok<MetricsView, IpcError>(new MetricsView([.. MetricText.ToViews(entries.Value).Where(sample => query.Name.Length == 0 || sample.Name == query.Name)])),
+            Fail<IReadOnlyList<TelemetryEntry>, StoreError> fail => new Fail<MetricsView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "metrics"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

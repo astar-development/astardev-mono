@@ -27,13 +27,13 @@ internal sealed class NavigationService : INavigationService
     /// <inheritdoc/>
     public Result<Unit, NavigationError> Navigate(ScreenId screen, string? targetId = null)
     {
-        if (!screens.TryGetValue(screen, out var destination)) return new Fail<NavigationError>(new ScreenNotRegistered(screen));
+        if (!screens.TryGetValue(screen, out var destination)) return new Fail<Unit, NavigationError>(new ScreenNotRegistered(screen));
 
         Current = destination;
         CurrentTargetId = string.IsNullOrWhiteSpace(targetId) ? null : targetId;
         destination.OnNavigatedTo(CurrentTargetId);
         Navigated?.Invoke(this, EventArgs.Empty);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, NavigationError>(Unit.Instance);
     }
 }

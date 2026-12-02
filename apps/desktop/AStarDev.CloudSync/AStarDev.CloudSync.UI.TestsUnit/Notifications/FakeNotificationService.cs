@@ -20,6 +20,6 @@ internal sealed class FakeNotificationService : INotificationService
     {
         Opened.Add(notification);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, NavigationError>(Unit.Instance);
     }
 }

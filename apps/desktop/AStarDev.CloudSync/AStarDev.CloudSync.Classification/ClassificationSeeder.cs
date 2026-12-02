@@ -44,11 +44,11 @@ internal sealed class ClassificationSeeder(IClassificationSeedSource seedSource,
     private async Task<SeedOutcome> RunAsync(CancellationToken cancellationToken)
     {
         var loaded = await seedSource.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (loaded.Value is not Ok<ClassificationSeed> seed) return new SeedFailed(nameof(InvalidSeed));
+        if (loaded is not Ok<ClassificationSeed, InvalidSeed> seed) return new SeedFailed(nameof(InvalidSeed));
 
         var applied = await state.GetSeedVersionAsync(cancellationToken).ConfigureAwait(false);
-        if (applied.Value is Fail<ClassificationError> failed) return new SeedFailed(failed.Error.Value.GetType().Name);
-        if (applied.Value is Ok<Option<string>> { Value.Value: Some<string> current } && current.Value == seed.Value.Version) return new SeedAlreadyCurrent();
+        if (applied is Fail<Option<string>, ClassificationError> failed) return new SeedFailed(failed.Error.Value.GetType().Name);
+        if (applied is Ok<Option<string>, ClassificationError> { Value: Option<string>.Some current } && current.Value == seed.Value.Version) return new SeedAlreadyCurrent();
 
         return await ApplyAsync(seed.Value, cancellationToken).ConfigureAwait(false);
     }
@@ -59,21 +59,21 @@ internal sealed class ClassificationSeeder(IClassificationSeedSource seedSource,
         foreach (var name in seed.Categories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var stored = await categories.GetOrAddAsync(new Category(new CategoryId(Guid.NewGuid()), name), cancellationToken).ConfigureAwait(false);
-            if (stored.Value is not Ok<Category> category) return new SeedFailed(nameof(StorageFailed));
+            if (stored is not Ok<Category, ClassificationError> category) return new SeedFailed(nameof(StorageFailed));
 
             ids[name] = category.Value.Id;
         }
 
         var seedTerms = ToTerms(seed, ids);
-        if (seedTerms.Value is not Ok<List<Term>> toStore) return new SeedFailed(nameof(InvalidSeed));
+        if (seedTerms is not Ok<List<Term>, InvalidSeed> toStore) return new SeedFailed(nameof(InvalidSeed));
 
         var written = await terms.AddMissingAsync(toStore.Value, cancellationToken).ConfigureAwait(false);
         vocabulary.Invalidate();
-        if (written.Value is Fail<ClassificationError> writeFailure) return new SeedFailed(writeFailure.Error.Value.GetType().Name);
+        if (written is Fail<Unit, ClassificationError> writeFailure) return new SeedFailed(writeFailure.Error.Value.GetType().Name);
 
         var recorded = await state.SetSeedVersionAsync(seed.Version, cancellationToken).ConfigureAwait(false);
 
-        return recorded.Value is Ok<Unit> ? new SeedApplied() : new SeedFailed(nameof(StorageFailed));
+        return recorded is Ok<Unit, ClassificationError> ? new SeedApplied() : new SeedFailed(nameof(StorageFailed));
     }
 
     private static Result<List<Term>, InvalidSeed> ToTerms(ClassificationSeed seed, Dictionary<string, CategoryId> ids)
@@ -81,10 +81,10 @@ internal sealed class ClassificationSeeder(IClassificationSeedSource seedSource,
         var result = new List<Term>(seed.Terms.Count);
         foreach (var seedTerm in seed.Terms)
         {
-            if (!ids.TryGetValue(seedTerm.CategoryName, out var categoryId)) return new Fail<InvalidSeed>(new InvalidSeed("A term names a category the seed does not define"));
-            if (ClassificationText.NormaliseTerm(seedTerm.Text) is Some<string> text) result.Add(new Term(new TermId(Guid.NewGuid()), text.Value, categoryId, TermSource.Seed, TermStatus.Active));
+            if (!ids.TryGetValue(seedTerm.CategoryName, out var categoryId)) return new Fail<List<Term>, InvalidSeed>(new InvalidSeed("A term names a category the seed does not define"));
+            if (ClassificationText.NormaliseTerm(seedTerm.Text) is Option<string>.Some text) result.Add(new Term(new TermId(Guid.NewGuid()), text.Value, categoryId, TermSource.Seed, TermStatus.Active));
         }
 
-        return new Ok<List<Term>>([.. result.DistinctBy(term => (term.Text, term.CategoryId))]);
+        return new Ok<List<Term>, InvalidSeed>([.. result.DistinctBy(term => (term.Text, term.CategoryId))]);
     }
 }

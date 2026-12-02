@@ -60,7 +60,7 @@ public sealed class ScopeSelectionViewModelShould
     public async Task show_only_the_job_of_the_chosen_account()
     {
         var other = new SyncJobView(Guid.NewGuid(), Guid.NewGuid(), "Other", "/home/bob/OneDrive", SyncBootstrapMode.Download);
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([other, Job])) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([other, Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id };
 
         await viewModel.RefreshAsync(Token);
@@ -71,7 +71,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task show_no_job_for_an_account_that_has_none()
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Guid.NewGuid() };
 
         await viewModel.RefreshAsync(Token);
@@ -96,7 +96,7 @@ public sealed class ScopeSelectionViewModelShould
     public async Task create_the_job_for_the_chosen_account_not_the_first()
     {
         var first = new AccountView(Guid.NewGuid(), "first@example.com", "OneDrive", AccountState.Connected);
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView([first, Account])), JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([first, Account])), JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id, LocalRoot = Job.LocalRootPath };
         viewModel.Select("docs", true);
 
@@ -109,7 +109,7 @@ public sealed class ScopeSelectionViewModelShould
     public async Task send_overlapping_ticks_without_cancelling_each_other()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])), HoldCommand = gate };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])), HoldCommand = gate };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id };
         await viewModel.RefreshAsync(Token);
 
@@ -124,7 +124,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task create_the_job_with_the_mode_and_add_each_ticked_folder()
     {
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView([Account])), JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([Account])), JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { LocalRoot = Job.LocalRootPath, BootstrapMode = SyncBootstrapMode.Upload };
         viewModel.Select("docs", true);
         viewModel.Select("notes", true);
@@ -140,7 +140,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task show_the_reason_when_the_daemon_rejects_the_job()
     {
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView([Account])), CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.ValidationError, "The local folder does not exist.")) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([Account])), CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.ValidationError, "The local folder does not exist.")) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { LocalRoot = "/missing" };
         viewModel.Select("docs", true);
 
@@ -169,8 +169,8 @@ public sealed class ScopeSelectionViewModelShould
     {
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])),
-            ScopesReply = _ => new Ok<SyncScopesView>(new SyncScopesView([new SyncScopeView("docs"), new SyncScopeView("notes")], ["Photos"]))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])),
+            ScopesReply = _ => new Ok<SyncScopesView, IpcError>(new SyncScopesView([new SyncScopeView("docs"), new SyncScopeView("notes")], ["Photos"]))
         };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
 
@@ -189,7 +189,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task add_or_remove_the_scope_at_once_when_a_job_exists()
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
 
@@ -203,7 +203,7 @@ public sealed class ScopeSelectionViewModelShould
     public async Task send_every_tick_when_ticks_follow_each_other_quickly()
     {
         var hold = new TaskCompletionSource();
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])), HoldCommand = hold };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])), HoldCommand = hold };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
         viewModel.Select("docs", true);
@@ -222,7 +222,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task show_the_reason_and_reload_when_the_daemon_rejects_a_scope_change()
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])), CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "That folder is already selected.")) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])), CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "That folder is already selected.")) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
         viewModel.Select("docs", true);
@@ -240,8 +240,8 @@ public sealed class ScopeSelectionViewModelShould
         var added = false;
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([other, Job])),
-            ScopesReply = _ => new Ok<SyncScopesView>(added ? new SyncScopesView([new SyncScopeView("photos-1")], []) : new SyncScopesView([], ["Photos"]))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([other, Job])),
+            ScopesReply = _ => new Ok<SyncScopesView, IpcError>(added ? new SyncScopesView([new SyncScopeView("photos-1")], []) : new SyncScopesView([], ["Photos"]))
         };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id };
         await viewModel.RefreshAsync(Token);
@@ -260,9 +260,9 @@ public sealed class ScopeSelectionViewModelShould
     {
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])),
-            ScopesReply = _ => new Ok<SyncScopesView>(new SyncScopesView([], ["Photos"])),
-            CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "OneDrive could not be reached; try again."))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])),
+            ScopesReply = _ => new Ok<SyncScopesView, IpcError>(new SyncScopesView([], ["Photos"])),
+            CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "OneDrive could not be reached; try again."))
         };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
@@ -287,7 +287,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task honour_cancellation_when_adding_an_unsynced_folder()
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
         using var cancelled = new CancellationTokenSource();
@@ -323,7 +323,7 @@ public sealed class ScopeSelectionViewModelShould
     [Fact]
     public async Task honour_cancellation_when_applying_a_scope_change()
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         await viewModel.RefreshAsync(Token);
         using var cancelled = new CancellationTokenSource();

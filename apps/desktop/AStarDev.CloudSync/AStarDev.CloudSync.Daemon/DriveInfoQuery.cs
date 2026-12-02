@@ -12,15 +12,17 @@ internal sealed class DriveInfoQuery(ICloudProvider provider, IAccountStore acco
     public async Task<Result<DriveInfoView, IpcError>> HandleAsync(GetDriveInfo query, CancellationToken cancellationToken)
         => await AccountIdentifiers.FindAsync(accounts, query.AccountId, cancellationToken) switch
         {
-            Ok<string> account => await MeasureAsync(account.Value, cancellationToken),
-            Fail<IpcError> fail => fail
+            Ok<string, IpcError> account => await MeasureAsync(account.Value, cancellationToken),
+            Fail<string, IpcError> fail => new Fail<DriveInfoView, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<DriveInfoView, IpcError>> MeasureAsync(string account, CancellationToken cancellationToken)
         => await provider.GetDriveInfoAsync(account, cancellationToken) switch
         {
-            Ok<ProviderDriveInfo> info => new Ok<DriveInfoView>(ViewOf(info.Value)),
-            Fail<ProviderError> fail => new Fail<IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error)))
+            Ok<ProviderDriveInfo, ProviderError> info => new Ok<DriveInfoView, IpcError>(ViewOf(info.Value)),
+            Fail<ProviderDriveInfo, ProviderError> fail => new Fail<DriveInfoView, IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static DriveInfoView ViewOf(ProviderDriveInfo info)

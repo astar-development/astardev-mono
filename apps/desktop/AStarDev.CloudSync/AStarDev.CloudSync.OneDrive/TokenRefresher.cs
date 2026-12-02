@@ -18,12 +18,12 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
     public async Task<Result<Unit, ProviderError>> EnsureFreshAsync(string accountIdentifier, Func<string, CancellationToken, Task<Result<ProviderAccount, ProviderError>>> renew, CancellationToken cancellationToken)
     {
         var holder = accounts.For(accountIdentifier).Holder;
-        if (!IsDue(holder)) return new Ok<Unit>(default);
+        if (!IsDue(holder)) return new Ok<Unit, ProviderError>(Unit.Instance);
 
         await renewalGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return IsDue(holder) ? Renewed(await renew(accountIdentifier, cancellationToken).ConfigureAwait(false), holder) : new Ok<Unit>(default);
+            return IsDue(holder) ? Renewed(await renew(accountIdentifier, cancellationToken).ConfigureAwait(false), holder) : new Ok<Unit, ProviderError>(Unit.Instance);
         }
         finally
         {
@@ -36,8 +36,9 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
     private Result<Unit, ProviderError> Renewed(Result<ProviderAccount, ProviderError> result, AccessTokenHolder holder)
         => result switch
         {
-            Ok<ProviderAccount> => new Ok<Unit>(default),
-            Fail<ProviderError> when !holder.IsDue(time.GetUtcNow(), TimeSpan.Zero) => new Ok<Unit>(default),
-            Fail<ProviderError> fail => fail
+            Ok<ProviderAccount, ProviderError> => new Ok<Unit, ProviderError>(Unit.Instance),
+            Fail<ProviderAccount, ProviderError> when !holder.IsDue(time.GetUtcNow(), TimeSpan.Zero) => new Ok<Unit, ProviderError>(Unit.Instance),
+            Fail<ProviderAccount, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

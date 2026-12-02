@@ -13,7 +13,7 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<LocalFile>, LocalObservationError>> ListFilesAsync(string root, RelativePath subtree, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(root)) return new Fail<LocalObservationError>(new FileSystemFailed("The local root does not exist."));
+        if (!Directory.Exists(root)) return new Fail<IReadOnlyList<LocalFile>, LocalObservationError>(new FileSystemFailed("The local root does not exist."));
 
         var outcome = await Try.RunAsync(token => Task.Run(() => List(root, subtree, token), token), cancellationToken).ConfigureAwait(false);
 

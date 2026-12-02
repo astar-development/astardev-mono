@@ -21,6 +21,6 @@ internal sealed class FakeNavigationService : INavigationService
     {
         Visited.Add(screen);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, NavigationError>(Unit.Instance);
     }
 }

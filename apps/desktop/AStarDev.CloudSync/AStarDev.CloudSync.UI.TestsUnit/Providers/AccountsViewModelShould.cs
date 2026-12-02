@@ -64,7 +64,7 @@ public sealed class AccountsViewModelShould
     [Fact]
     public async Task show_the_daemon_message_when_disconnecting_is_rejected()
     {
-        var client = new FakeIpcClient([], available: true) { AccountsReply = Accounts(Connected), CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "The keyring is unavailable.")) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = Accounts(Connected), CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "The keyring is unavailable.")) };
         var viewModel = new AccountsViewModel(() => client);
         await viewModel.RefreshAsync(Token);
 
@@ -94,5 +94,5 @@ public sealed class AccountsViewModelShould
         await Should.ThrowAsync<OperationCanceledException>(() => viewModel.RefreshAsync(cancelled.Token));
     }
 
-    private static Ok<AccountsView> Accounts(params AccountView[] accounts) => new(new AccountsView(accounts));
+    private static Ok<AccountsView, IpcError> Accounts(params AccountView[] accounts) => new(new AccountsView(accounts));
 }

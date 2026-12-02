@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 
@@ -23,7 +24,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var written = await new PhysicalLocalFileStore().WriteAsync(root, new RelativePath("docs/file.bin"), new TricklingStream(content), DateTimeOffset.UtcNow, Token);
 
-        written.Value.ShouldBeOfType<Ok<Unit>>();
+        written.ShouldBeOfType<Ok<Unit, ProviderError>>();
         (await File.ReadAllBytesAsync(Path.Combine(root, "docs/file.bin"), Token)).ShouldBe(content);
         Directory.GetFiles(Path.Combine(root, "docs")).ShouldBe([Path.Combine(root, "docs/file.bin")]);
     }

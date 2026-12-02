@@ -76,40 +76,28 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.CurrentCulture);
 
     private async Task<Result<MetricsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - HistoryPeriod), cancellationToken) switch
-        {
-            Ok<MetricsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - HistoryPeriod), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<MetricsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<MetricsView> ok:
+            case Ok<MetricsView, ConnectFailure> ok:
                 Rows.Clear();
                 foreach (var row in ok.Value.Samples.GroupBy(sample => sample.Name).OrderBy(group => group.Key, StringComparer.Ordinal).Select(Row)) Rows.Add(row);
                 OnPropertyChanged(nameof(IsEmpty));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<MetricsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

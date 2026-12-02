@@ -24,36 +24,39 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await jobStore.GetAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<SyncJob> job => await FindAccountAsync(operation, job.Value.LocalRootPath, cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => Unreadable(fail.Error)
+            Ok<SyncJob, StoreError> job => await FindAccountAsync(operation, job.Value.LocalRootPath, cancellationToken).ConfigureAwait(false),
+            Fail<SyncJob, StoreError> fail => Unreadable(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
     private async Task<Result<Unit, ProviderError>> FindAccountAsync(Operation operation, string root, CancellationToken cancellationToken)
         => await jobAccounts.AccountIdentifierAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<string> account => await ReadItemsAsync(operation, new JobTarget(root, account.Value), cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => Unreadable(fail.Error)
+            Ok<string, StoreError> account => await ReadItemsAsync(operation, new JobTarget(root, account.Value), cancellationToken).ConfigureAwait(false),
+            Fail<string, StoreError> fail => Unreadable(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private static Fail<ProviderError> Unreadable(StoreError error) => new(new Transient($"The state of the operation could not be read: {error.Value}"));
+    private static Fail<Unit, ProviderError> Unreadable(StoreError error) => new(new Transient($"The state of the operation could not be read: {error.Value}"));
 
-    private static Fail<ProviderError> Missing(string what) => new(new Permanent($"The operation's {what} is no longer known."));
+    private static Fail<Unit, ProviderError> Missing(string what) => new(new Permanent($"The operation's {what} is no longer known."));
 
-    private static Result<Unit, ProviderError> Done() => new Ok<Unit>(default);
+    private static Result<Unit, ProviderError> Done() => new Ok<Unit, ProviderError>(Unit.Instance);
 
     private async Task<Result<Unit, ProviderError>> ReadItemsAsync(Operation operation, JobTarget target, CancellationToken cancellationToken)
         => await ItemNeighbourhood.ReadAsync(itemStore, knownStore, operation.SyncJobId, operation.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<ItemRows> rows => await RunAsync(operation, target, CanonicalStateBuilder.Build(rows.Value.Items, rows.Value.Known).FirstOrDefault(state => state.ItemId == operation.ItemId), cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => Unreadable(fail.Error)
+            Ok<ItemRows, StoreError> rows => await RunAsync(operation, target, CanonicalStateBuilder.Build(rows.Value.Items, rows.Value.Known).FirstOrDefault(state => state.ItemId == operation.ItemId), cancellationToken).ConfigureAwait(false),
+            Fail<ItemRows, StoreError> fail => Unreadable(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<Unit, ProviderError>> RunAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
     {
         using var span = operation.Type is OperationType.DownloadFile or OperationType.UploadFile or OperationType.RenameRemote or OperationType.DeleteRemote ? WorkflowTelemetry.StartProviderRequest(operation) : null;
         var outcome = await DispatchAsync(operation, target, state, cancellationToken).ConfigureAwait(false);
-        if (outcome is Fail<ProviderError> fail) WorkflowTelemetry.Fail(span, fail.Error.Value?.GetType().Name ?? "unknown", fail.Error.Value?.ToString() ?? string.Empty);
+        if (outcome is Fail<Unit, ProviderError> fail) WorkflowTelemetry.Fail(span, fail.Error.Value?.GetType().Name ?? "unknown", fail.Error.Value?.ToString() ?? string.Empty);
 
         return outcome;
     }
@@ -78,8 +81,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await provider.DownloadAsync(target.AccountIdentifier, remote.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Stream> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(_ => RestageAsync(operation, Downloaded(path, remote), cancellationToken)).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<Stream, ProviderError> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(_ => RestageAsync(operation, Downloaded(path, remote), cancellationToken)).ConfigureAwait(false),
+            Fail<Stream, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -90,8 +94,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     private async Task<Result<Unit, ProviderError>> RestageAsync(Operation operation, KnownSnapshot transferred, CancellationToken cancellationToken)
         => await knownStore.StageAsync(operation.SyncJobId, operation.Id, operation.ItemId, transferred, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Unit> ok => ok,
-            Fail<StoreError> fail => new Fail<ProviderError>(new Transient($"The baseline of operation {operation.Id.Value} could not be staged: {fail.Error.Value}"))
+            Ok<Unit, StoreError> => new Ok<Unit, ProviderError>(Unit.Instance),
+            Fail<Unit, StoreError> fail => new Fail<Unit, ProviderError>(new Transient($"The baseline of operation {operation.Id.Value} could not be staged: {fail.Error.Value}")),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<Unit, ProviderError>> SaveAsync(string root, RelativePath target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
@@ -108,8 +113,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return files.OpenRead(target.Root, source) switch
         {
-            Ok<Stream> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken).BindAsync(_ => RestageAsync(operation, Uploaded(request, local), cancellationToken)).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<Stream, ProviderError> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken).BindAsync(_ => RestageAsync(operation, Uploaded(request, local), cancellationToken)).ConfigureAwait(false),
+            Fail<Stream, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -133,7 +139,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
     private Task<Result<Unit, ProviderError>> DeleteUnlessOnDiskAsync(JobTarget target, CanonicalItemState state, RemoteSnapshot remote, CancellationToken cancellationToken)
         => IsOnDisk(target.Root, state, remote)
-            ? Task.FromResult<Result<Unit, ProviderError>>(new Fail<ProviderError>(new Permanent("The remote item was not deleted because the file still exists on disk.")))
+            ? Task.FromResult<Result<Unit, ProviderError>>(new Fail<Unit, ProviderError>(new Permanent("The remote item was not deleted because the file still exists on disk.")))
             : provider.DeleteAsync(target.AccountIdentifier, remote.ItemId, cancellationToken);
 
     private bool IsOnDisk(string root, CanonicalItemState state, RemoteSnapshot remote)

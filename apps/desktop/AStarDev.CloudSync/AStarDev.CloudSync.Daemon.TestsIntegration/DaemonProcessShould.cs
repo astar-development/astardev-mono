@@ -39,7 +39,7 @@ public sealed class DaemonProcessShould : IDisposable
         var reply = await client.SendAsync(new StopDaemon(restart), Token);
         await process.WaitForExitAsync(Token).WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-        reply.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        reply.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         process.ExitCode.ShouldBe(expected);
     }
 
@@ -60,8 +60,8 @@ public sealed class DaemonProcessShould : IDisposable
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            connected = connected || (await client.ConnectAsync(Token)).Value is Ok<Unit>;
-            if (connected && (await client.QueryAsync(new GetDaemonStatus(), Token)).Value is Ok<DaemonStatusView> { Value.State: DaemonState.Running }) return;
+            connected = connected || (await client.ConnectAsync(Token)) is Ok<Unit, IpcError>;
+            if (connected && (await client.QueryAsync(new GetDaemonStatus(), Token)) is Ok<DaemonStatusView, IpcError> { Value.State: DaemonState.Running }) return;
 
             await Task.Delay(100, Token);
         }

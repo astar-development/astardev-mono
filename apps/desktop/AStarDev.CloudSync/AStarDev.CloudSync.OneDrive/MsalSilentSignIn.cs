@@ -19,10 +19,10 @@ internal sealed class MsalSilentSignIn(OneDriveOptions options) : ISilentSignIn
             .BindAsync(application => Try.RunAsync(_ => application.Client.GetAccountAsync(accountIdentifier), cancellationToken).ToResultAsync(AuthenticationErrors.From)
                 .BindAsync(found => Option.FromNullable(found).Match(account => AcquireTokenAsync(application, account, cancellationToken), () => Task.FromResult(AccountMissing()))));
 
-    private static Task<Result<SignInOutcome, ProviderError>> AcquireTokenAsync(MsalApplication application, IAccount account, CancellationToken cancellationToken)
-        => Try.RunAsync(token => application.Client.AcquireTokenSilent(Scopes, account).ExecuteAsync(token), cancellationToken).ToResultAsync(AuthenticationErrors.From)
-            .MapAsync(result => new SignInOutcome(new ProviderAccount(result.Account.HomeAccountId.Identifier, result.Account.Username), application.Cache, result.AccessToken, result.ExpiresOn));
+    private static async Task<Result<SignInOutcome, ProviderError>> AcquireTokenAsync(MsalApplication application, IAccount account, CancellationToken cancellationToken)
+        => (await Try.RunAsync(token => application.Client.AcquireTokenSilent(Scopes, account).ExecuteAsync(token), cancellationToken).ToResultAsync(AuthenticationErrors.From).ConfigureAwait(false))
+            .Map(result => new SignInOutcome(new ProviderAccount(result.Account.HomeAccountId.Identifier, result.Account.Username), application.Cache, result.AccessToken, result.ExpiresOn));
 
     private static Result<SignInOutcome, ProviderError> AccountMissing()
-        => new Fail<ProviderError>(new AuthenticationFailed($"{AccountMissingMessage} See {ErrorLinks.For(OneDriveErrorCodes.AccountNotSignedIn)}"));
+        => new Fail<SignInOutcome, ProviderError>(new AuthenticationFailed($"{AccountMissingMessage} See {ErrorLinks.For(OneDriveErrorCodes.AccountNotSignedIn)}"));
 }

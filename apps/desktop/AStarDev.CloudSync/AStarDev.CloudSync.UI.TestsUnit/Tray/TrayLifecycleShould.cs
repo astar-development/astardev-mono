@@ -67,7 +67,7 @@ public sealed class TrayLifecycleShould
 
         var result = tray.Open(ScreenId.Conflicts, "c-1");
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, NavigationError>>();
         shell.Shown.ShouldBe(1);
         navigation.Current.Id.ShouldBe(ScreenId.Conflicts);
         navigation.CurrentTargetId.ShouldBe("c-1");

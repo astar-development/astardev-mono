@@ -21,13 +21,14 @@ internal sealed class AddLocalFolderScopeHandler(IJobAccounts jobAccounts, IClou
     public async Task<Result<CommandResult, IpcError>> HandleAsync(AddLocalFolderScope command, CancellationToken cancellationToken)
         => IsOneFolder(command.FolderName)
             ? await ForAccountAsync(command, cancellationToken)
-            : new Ok<CommandResult>(new CommandResult(CommandOutcome.ValidationError, NotOneFolderMessage));
+            : new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.ValidationError, NotOneFolderMessage));
 
     private async Task<Result<CommandResult, IpcError>> ForAccountAsync(AddLocalFolderScope command, CancellationToken cancellationToken)
         => await jobAccounts.AccountIdentifierAsync(new SyncJobId(command.SyncJobId), cancellationToken) switch
         {
-            Ok<string> account => await CreateAsync(account.Value, command, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<string, StoreError> account => await CreateAsync(account.Value, command, cancellationToken),
+            Fail<string, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> CreateAsync(string account, AddLocalFolderScope command, CancellationToken cancellationToken)
@@ -36,18 +37,19 @@ internal sealed class AddLocalFolderScopeHandler(IJobAccounts jobAccounts, IClou
 
         return await provider.CreateFolderAsync(account, path, cancellationToken) switch
         {
-            Ok<RemoteItemId> folder => await addSyncScope.AddAtPathAsync(new AddSyncScope(command.SyncJobId, folder.Value.Value), path, cancellationToken),
-            Fail<ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<RemoteItemId, ProviderError> folder => await addSyncScope.AddAtPathAsync(new AddSyncScope(command.SyncJobId, folder.Value.Value), path, cancellationToken),
+            Fail<RemoteItemId, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
     private static bool IsOneFolder(string name)
         => !string.IsNullOrWhiteSpace(name) && name is not ("." or "..") && name.IndexOfAny(['/', '\\']) < 0;
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.AddLocalFolderScopeFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

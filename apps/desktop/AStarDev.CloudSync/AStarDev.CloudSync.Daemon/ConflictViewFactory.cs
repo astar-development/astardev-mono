@@ -16,11 +16,12 @@ internal sealed class ConflictViewFactory(CanonicalStateReader states)
     /// <returns>One view per conflict. A conflict whose item the daemon no longer knows gets an empty path and no sides. Or the store's failure.</returns>
     public async Task<Result<IReadOnlyList<ConflictView>, StoreError>> CreateAsync(SyncJobId jobId, IReadOnlyList<Conflict> conflicts, CancellationToken cancellationToken) =>
         conflicts.Count == 0
-            ? new Ok<IReadOnlyList<ConflictView>>([])
+            ? new Ok<IReadOnlyList<ConflictView>, StoreError>([])
             : await states.ReadAsync(jobId, cancellationToken) switch
             {
-                Ok<IReadOnlyList<CanonicalItemState>> ok => new Ok<IReadOnlyList<ConflictView>>(Describe(conflicts, ok.Value)),
-                Fail<StoreError> fail => fail
+                Ok<IReadOnlyList<CanonicalItemState>, StoreError> ok => new Ok<IReadOnlyList<ConflictView>, StoreError>(Describe(conflicts, ok.Value)),
+                Fail<IReadOnlyList<CanonicalItemState>, StoreError> fail => new Fail<IReadOnlyList<ConflictView>, StoreError>(fail.Error),
+                _ => throw new InvalidOperationException("Unexpected result type.")
             };
 
     /// <summary>Builds the view of a conflict without reading the item state: empty path and no sides.</summary>

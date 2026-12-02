@@ -32,8 +32,8 @@ public sealed class ConflictQueryShould : IDisposable
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var view = (await client.QueryAsync(new GetConflicts(job.Id.Value), Token)).Value.ShouldBeOfType<Ok<ConflictsView>>().Value;
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        var view = (await client.QueryAsync(new GetConflicts(job.Id.Value), Token)).ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value;
         await host.StopAsync(Token);
 
         view.Conflicts.ShouldBe(
@@ -55,7 +55,7 @@ public sealed class ConflictQueryShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(job.Id.Value, 1, 1), Token);
 
-        var page = result.Value.ShouldBeOfType<Ok<ConflictsView>>().Value;
+        var page = result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value;
         page.Total.ShouldBe(3);
         page.Conflicts.ShouldHaveSingleItem().ConflictId.ShouldBe(conflicts[1].Id.Value);
     }
@@ -70,7 +70,7 @@ public sealed class ConflictQueryShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(job.Id.Value), Token);
 
-        result.Value.ShouldBeOfType<Ok<ConflictsView>>().Value.Conflicts.ShouldHaveSingleItem().Status.ShouldBe("Deferred");
+        result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts.ShouldHaveSingleItem().Status.ShouldBe("Deferred");
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class ConflictQueryShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(job.Id.Value), Token);
 
-        var view = result.Value.ShouldBeOfType<Ok<ConflictsView>>().Value.Conflicts.ShouldHaveSingleItem();
+        var view = result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts.ShouldHaveSingleItem();
         view.ConflictId.ShouldBe(conflict.Id.Value);
         view.Status.ShouldBe("Open");
         view.Path.ShouldBe("Reports/a.txt");
@@ -104,7 +104,7 @@ public sealed class ConflictQueryShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(job.Id.Value), Token);
 
-        var view = result.Value.ShouldBeOfType<Ok<ConflictsView>>().Value.Conflicts.ShouldHaveSingleItem();
+        var view = result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts.ShouldHaveSingleItem();
         view.Path.ShouldBe("gone.txt");
         view.Local.ShouldBeNull();
         view.Remote.ShouldBeNull();
@@ -121,8 +121,8 @@ public sealed class ConflictQueryShould : IDisposable
         client.OnEvent<ConflictDetected>(@event => detected.TrySetResult(@event));
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await client.SubscribeAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        (await client.SubscribeAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
         await host.Services.GetRequiredService<IConflictEventSink>().DetectedAsync(conflict, Token);
         var detectedEvent = await detected.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
         await host.StopAsync(Token);
@@ -140,7 +140,7 @@ public sealed class ConflictQueryShould : IDisposable
 
         var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(Guid.NewGuid()), Token);
 
-        result.Value.ShouldBeOfType<Ok<ConflictsView>>().Value.Conflicts.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts.ShouldBeEmpty();
     }
 
     [Fact]
@@ -156,8 +156,8 @@ public sealed class ConflictQueryShould : IDisposable
         client.OnEvent<ConflictResolved>(@event => resolved.TrySetResult(@event));
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await client.SubscribeAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        (await client.SubscribeAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
         var sink = host.Services.GetRequiredService<IConflictEventSink>();
         await sink.DetectedAsync(conflict, Token);
         await sink.ResolvedAsync(conflict with { Status = ConflictStatus.Resolved }, "KeepLocal", Stamp.AddMinutes(2), Token);
@@ -218,7 +218,7 @@ public sealed class ConflictQueryShould : IDisposable
         await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [remote], CrawlCheckpoint.None, Stamp, Token);
         var local = new LocalSnapshot(new RelativePath("Reports/a.txt"), 20, Stamp.AddHours(1), null, new ContentFingerprint("fp20"));
         await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [local], [], Stamp.AddHours(2), Token);
-        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Single().ItemId;
+        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Single().ItemId;
         var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
         await known.StageAsync(job.Id, operation, item, new KnownSnapshot(new RelativePath("Reports/a.txt"), 5, Stamp.AddDays(-1), null, null), Token);

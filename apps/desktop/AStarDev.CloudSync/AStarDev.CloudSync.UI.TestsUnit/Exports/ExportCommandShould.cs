@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using AStarDev.CloudSync.UI.Audit;
+using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Exports;
 using AStarDev.CloudSync.UI.History;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
@@ -21,12 +22,12 @@ public sealed class ExportCommandShould
     public async Task write_the_file_the_user_chose()
     {
         var path = TempFile();
-        var client = new FakeIpcClient([], available: true) { ExportReply = _ => new Ok<ExportView>(new ExportView("a,b\r\n")) };
+        var client = new FakeIpcClient([], available: true) { ExportReply = _ => new Ok<ExportView, IpcError>(new ExportView("a,b\r\n")) };
         using var host = Create(client, path);
 
         var result = await host.Services.GetRequiredService<ExportCommand>().RunAsync(new ExportHistory(new GetHistory()), "history.csv", Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ConnectFailure>>();
         (await File.ReadAllTextAsync(path, Token)).ShouldBe("a,b\r\n");
         File.Delete(path);
     }
@@ -35,12 +36,12 @@ public sealed class ExportCommandShould
     public async Task write_nothing_when_the_user_dismisses_the_dialog()
     {
         var asked = false;
-        var client = new FakeIpcClient([], available: true) { ExportReply = _ => { asked = true; return new Ok<ExportView>(new ExportView("x")); } };
+        var client = new FakeIpcClient([], available: true) { ExportReply = _ => { asked = true; return new Ok<ExportView, IpcError>(new ExportView("x")); } };
         using var host = Create(client, null);
 
         var result = await host.Services.GetRequiredService<ExportCommand>().RunAsync(new ExportAudit(new GetAudit(DateTimeOffset.UnixEpoch, DateTimeOffset.UtcNow, [])), "audit.csv", Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ConnectFailure>>();
         asked.ShouldBeFalse();
     }
 
@@ -60,7 +61,7 @@ public sealed class ExportCommandShould
     [Fact]
     public async Task show_the_daemon_failure_on_the_audit_screen()
     {
-        var client = new FakeIpcClient([], available: true) { ExportReply = _ => new Fail<IpcError>(new HandlerFailed("The audit trail could not be read because the database failed.")) };
+        var client = new FakeIpcClient([], available: true) { ExportReply = _ => new Fail<ExportView, IpcError>(new HandlerFailed("The audit trail could not be read because the database failed.")) };
         using var host = Create(client, TempFile());
         var screen = host.Screen<AuditViewModel>();
 
@@ -74,7 +75,7 @@ public sealed class ExportCommandShould
     {
         var path = TempFile();
         IQuery<ExportView>? asked = null;
-        var client = new FakeIpcClient([], available: true) { ExportReply = query => { asked = query; return new Ok<ExportView>(new ExportView("h\r\n")); } };
+        var client = new FakeIpcClient([], available: true) { ExportReply = query => { asked = query; return new Ok<ExportView, IpcError>(new ExportView("h\r\n")); } };
         using var host = Create(client, path);
         var screen = host.Screen<HistoryViewModel>();
         screen.PathText = "reports";

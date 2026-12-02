@@ -12,7 +12,8 @@ internal sealed class SettingsQuery(ISettingsStore store)
     public async Task<Result<SettingsView, IpcError>> HandleAsync(GetSettings query, CancellationToken cancellationToken)
         => await store.GetAllAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyDictionary<string, string>> settings => new Ok<SettingsView>(new SettingsView(settings.Value)),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "settings")))
+            Ok<IReadOnlyDictionary<string, string>, StoreError> settings => new Ok<SettingsView, IpcError>(new SettingsView(settings.Value)),
+            Fail<IReadOnlyDictionary<string, string>, StoreError> fail => new Fail<SettingsView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "settings"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

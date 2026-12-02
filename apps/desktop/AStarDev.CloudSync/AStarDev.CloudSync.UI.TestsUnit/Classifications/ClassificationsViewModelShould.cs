@@ -47,7 +47,7 @@ public sealed class ClassificationsViewModelShould
         {
             asked?.Add(query);
 
-            return new Ok<ClassificationTermsView>(Vocabulary());
+            return new Ok<ClassificationTermsView, IpcError>(Vocabulary());
         }
     };
 
@@ -55,7 +55,7 @@ public sealed class ClassificationsViewModelShould
     public async Task let_overlapping_refreshes_both_finish_without_cancelling_each_other()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var client = new FakeIpcClient([], available: true) { HoldQuery = gate, ClassificationTermsReply = _ => new Ok<ClassificationTermsView>(Vocabulary()) };
+        var client = new FakeIpcClient([], available: true) { HoldQuery = gate, ClassificationTermsReply = _ => new Ok<ClassificationTermsView, IpcError>(Vocabulary()) };
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -132,7 +132,7 @@ public sealed class ClassificationsViewModelShould
             asked.Add(query);
             var all = Vocabulary().Terms;
 
-            return new Ok<ClassificationTermsView>(new ClassificationTermsView(Vocabulary().Categories, [.. all.Skip(query.Skip).Take(2)], all.Count));
+            return new Ok<ClassificationTermsView, IpcError>(new ClassificationTermsView(Vocabulary().Categories, [.. all.Skip(query.Skip).Take(2)], all.Count));
         };
         var (host, screen) = Create(client);
         using var lifetime = host;
@@ -157,7 +157,7 @@ public sealed class ClassificationsViewModelShould
         {
             if (Interlocked.Increment(ref calls) == 1) release.Task.GetAwaiter().GetResult();
 
-            return new Ok<ClassificationTermsView>(new ClassificationTermsView(Vocabulary().Categories, [.. Vocabulary().Terms.Where(term => term.Text.Contains(query.Filter))], 1));
+            return new Ok<ClassificationTermsView, IpcError>(new ClassificationTermsView(Vocabulary().Categories, [.. Vocabulary().Terms.Where(term => term.Text.Contains(query.Filter))], 1));
         };
         var (host, screen) = Create(client);
         using var lifetime = host;
@@ -181,7 +181,7 @@ public sealed class ClassificationsViewModelShould
         {
             asked.Add(query);
 
-            return new Ok<TermFilesView>(new TermFilesView(3, [.. Enumerable.Range(query.Skip, Math.Min(2, 3 - query.Skip)).Select(index => new TermFileView(Guid.NewGuid(), $"Docs/{index}.jpg", "Ada"))]));
+            return new Ok<TermFilesView, IpcError>(new TermFilesView(3, [.. Enumerable.Range(query.Skip, Math.Min(2, 3 - query.Skip)).Select(index => new TermFileView(Guid.NewGuid(), $"Docs/{index}.jpg", "Ada"))]));
         };
         var (host, screen) = Create(client);
         using var lifetime = host;

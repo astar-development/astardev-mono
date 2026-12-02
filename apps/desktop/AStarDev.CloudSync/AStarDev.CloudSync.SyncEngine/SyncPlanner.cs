@@ -102,7 +102,7 @@ public sealed class SyncPlanner
 
     private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {
-        var outcome = await itemIds.Chunk(pageSize).FoldAsync(new PlanSummary(0, 0), (total, page) => PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken).MapAsync(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
+        var outcome = await itemIds.Chunk(pageSize).FoldAsync(new PlanSummary(0, 0), async (total, page) => (await PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken)).Map(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
 
         if (outcome.Match(total => total.Conflicts > 0, _ => true)) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
 
@@ -112,8 +112,9 @@ public sealed class SyncPlanner
     private async Task<Result<PlanSummary, StoreError>> PlanPageAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyCollection<ItemId> page, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
         => await ItemNeighbourhood.ReadAsync(itemStore, knownStore, jobId, candidates, page, cancellationToken) switch
         {
-            Ok<ItemRows> rows => await SaveAsync(BatchOf(jobId, mode, InScope(StatesOf(rows.Value, page), scopes), busy, cancellationToken), cancellationToken),
-            Fail<StoreError> fail => fail
+            Ok<ItemRows, StoreError> rows => await SaveAsync(BatchOf(jobId, mode, InScope(StatesOf(rows.Value, page), scopes), busy, cancellationToken), cancellationToken),
+            Fail<ItemRows, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static List<CanonicalItemState> StatesOf(ItemRows rows, IReadOnlyCollection<ItemId> page)
@@ -192,10 +193,11 @@ public sealed class SyncPlanner
     }
 
     private async Task<Result<PlanSummary, StoreError>> SaveAsync(PlanBatch batch, CancellationToken cancellationToken)
-        => batch.IsEmpty ? new Ok<PlanSummary>(new PlanSummary(0, 0)) : await planStore.SaveAsync(batch, cancellationToken) switch
+        => batch.IsEmpty ? new Ok<PlanSummary, StoreError>(new PlanSummary(0, 0)) : await planStore.SaveAsync(batch, cancellationToken) switch
         {
-            Ok<IReadOnlyList<ConflictId>> stored => await AnnounceAsync(batch, [.. stored.Value], cancellationToken),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyList<ConflictId>, StoreError> stored => await AnnounceAsync(batch, [.. stored.Value], cancellationToken),
+            Fail<IReadOnlyList<ConflictId>, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<PlanSummary, StoreError>> AnnounceAsync(PlanBatch batch, HashSet<ConflictId> stored, CancellationToken cancellationToken)
@@ -210,6 +212,6 @@ public sealed class SyncPlanner
             await conflictEvents.DetectedAsync(conflict, cancellationToken);
         }
 
-        return new Ok<PlanSummary>(new PlanSummary(operations.Count, detected.Count));
+        return new Ok<PlanSummary, StoreError>(new PlanSummary(operations.Count, detected.Count));
     }
 }

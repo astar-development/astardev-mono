@@ -17,7 +17,7 @@ public sealed class ClassificationQueriesShould
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Photos/a.jpg", "Photos/b.jpg");
 
-        var view = (await host.Services.GetRequiredService<TermsQuery>().HandleAsync(new GetClassificationTerms("jpg"), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
+        var view = (await host.Services.GetRequiredService<TermsQuery>().HandleAsync(new GetClassificationTerms("jpg"), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
 
         view.Categories.ShouldNotBeEmpty();
         view.Terms.Single(term => term.Text == "jpg").FileCount.ShouldBe(2);
@@ -28,10 +28,10 @@ public sealed class ClassificationQueriesShould
     {
         await using var host = await SeededHostAsync(Token);
         var terms = host.Services.GetRequiredService<ITermStore>();
-        var jpg = (await terms.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value.Single(term => term.Text == "jpg");
+        var jpg = (await terms.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Single(term => term.Text == "jpg");
         await terms.UpdateAsync(jpg with { Status = TermStatus.Ignored }, Token);
 
-        var view = (await host.Services.GetRequiredService<TermsQuery>().HandleAsync(new GetClassificationTerms("jpg"), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
+        var view = (await host.Services.GetRequiredService<TermsQuery>().HandleAsync(new GetClassificationTerms("jpg"), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
 
         view.Terms.Single(term => term.Text == "jpg").Ignored.ShouldBeTrue();
     }
@@ -42,8 +42,8 @@ public sealed class ClassificationQueriesShould
         await using var host = await SeededHostAsync(Token);
         var query = host.Services.GetRequiredService<TermsQuery>();
 
-        var first = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Text, false, 0, 100000), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
-        var second = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Text, false, 500, 500), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
+        var first = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Text, false, 0, 100000), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
+        var second = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Text, false, 500, 500), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
 
         first.Total.ShouldBeGreaterThan(30000);
         first.Terms.Count.ShouldBe(500);
@@ -58,8 +58,8 @@ public sealed class ClassificationQueriesShould
         await SaveFilesAsync(host, Token, "Photos/a.jpg", "Photos/b.jpg", "Docs/c.txt");
         var query = host.Services.GetRequiredService<TermsQuery>();
 
-        var byText = (await query.HandleAsync(new GetClassificationTerms("JPG"), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
-        var busiest = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Files, true, 0, 2), Token)).Value.ShouldBeOfType<Ok<ClassificationTermsView>>().Value;
+        var byText = (await query.HandleAsync(new GetClassificationTerms("JPG"), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
+        var busiest = (await query.HandleAsync(new GetClassificationTerms("", ClassificationTermSort.Files, true, 0, 2), Token)).ShouldBeOfType<Ok<ClassificationTermsView, IpcError>>().Value;
 
         byText.Terms.Select(term => term.Text).ShouldContain("jpg");
         byText.Total.ShouldBe(byText.Terms.Count);
@@ -72,9 +72,9 @@ public sealed class ClassificationQueriesShould
     {
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Photos/a.jpg");
-        var jpg = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value.Single(term => term.Text == "jpg");
+        var jpg = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Single(term => term.Text == "jpg");
 
-        var view = (await host.Services.GetRequiredService<TermFilesQuery>().HandleAsync(new GetTermFiles(jpg.Id.Value, 0, 10), Token)).Value.ShouldBeOfType<Ok<TermFilesView>>().Value;
+        var view = (await host.Services.GetRequiredService<TermFilesQuery>().HandleAsync(new GetTermFiles(jpg.Id.Value, 0, 10), Token)).ShouldBeOfType<Ok<TermFilesView, IpcError>>().Value;
 
         view.Total.ShouldBe(1);
         view.Files.Select(file => (file.Path, file.AccountName)).ShouldBe([("Photos/a.jpg", "id@example.com")]);
@@ -85,7 +85,7 @@ public sealed class ClassificationQueriesShould
     {
         await using var host = await SeededHostAsync(Token);
 
-        var view = (await host.Services.GetRequiredService<TermFilesQuery>().HandleAsync(new GetTermFiles(Guid.NewGuid(), -5, 100000), Token)).Value.ShouldBeOfType<Ok<TermFilesView>>().Value;
+        var view = (await host.Services.GetRequiredService<TermFilesQuery>().HandleAsync(new GetTermFiles(Guid.NewGuid(), -5, 100000), Token)).ShouldBeOfType<Ok<TermFilesView, IpcError>>().Value;
 
         (view.Total, view.Files.Count).ShouldBe((0, 0));
     }
@@ -96,7 +96,7 @@ public sealed class ClassificationQueriesShould
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Zorblax/Jennifer.jpg", "Zorblax/b.jpg");
 
-        var view = (await host.Services.GetRequiredService<SuggestionsQuery>().HandleAsync(new GetClassificationSuggestions(), Token)).Value.ShouldBeOfType<Ok<ClassificationSuggestionsView>>().Value;
+        var view = (await host.Services.GetRequiredService<SuggestionsQuery>().HandleAsync(new GetClassificationSuggestions(), Token)).ShouldBeOfType<Ok<ClassificationSuggestionsView, IpcError>>().Value;
 
         view.Suggestions.First().ShouldBe(new ClassificationSuggestionView("zorblax", 2, false));
         view.Total.ShouldBeGreaterThanOrEqualTo(view.Suggestions.Count);
@@ -109,9 +109,9 @@ public sealed class ClassificationQueriesShould
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Zorblax/Plimbus/Quexo.jpg", "Zorblax/Plimbus.jpg", "Zorblax.jpg");
         var query = host.Services.GetRequiredService<SuggestionsQuery>();
-        var whole = (await query.HandleAsync(new GetClassificationSuggestions(), Token)).Value.ShouldBeOfType<Ok<ClassificationSuggestionsView>>().Value;
+        var whole = (await query.HandleAsync(new GetClassificationSuggestions(), Token)).ShouldBeOfType<Ok<ClassificationSuggestionsView, IpcError>>().Value;
 
-        var page = (await query.HandleAsync(new GetClassificationSuggestions(1, 1), Token)).Value.ShouldBeOfType<Ok<ClassificationSuggestionsView>>().Value;
+        var page = (await query.HandleAsync(new GetClassificationSuggestions(1, 1), Token)).ShouldBeOfType<Ok<ClassificationSuggestionsView, IpcError>>().Value;
 
         whole.Suggestions.Take(3).Select(suggestion => suggestion.Word).ShouldBe(["zorblax", "plimbus", "quexo"]);
         page.Suggestions.ShouldBe([whole.Suggestions[1]]);
@@ -125,8 +125,8 @@ public sealed class ClassificationQueriesShould
         await SaveFilesAsync(host, Token, "Zorblax/Plimbus/Quexo.jpg");
         var query = host.Services.GetRequiredService<SuggestionsQuery>();
 
-        var wide = (await query.HandleAsync(new GetClassificationSuggestions(-5, 100000), Token)).Value.ShouldBeOfType<Ok<ClassificationSuggestionsView>>().Value;
-        var empty = (await query.HandleAsync(new GetClassificationSuggestions(0, 0), Token)).Value.ShouldBeOfType<Ok<ClassificationSuggestionsView>>().Value;
+        var wide = (await query.HandleAsync(new GetClassificationSuggestions(-5, 100000), Token)).ShouldBeOfType<Ok<ClassificationSuggestionsView, IpcError>>().Value;
+        var empty = (await query.HandleAsync(new GetClassificationSuggestions(0, 0), Token)).ShouldBeOfType<Ok<ClassificationSuggestionsView, IpcError>>().Value;
 
         wide.Suggestions.Count.ShouldBe(wide.Total);
         empty.Suggestions.Count.ShouldBe(1);

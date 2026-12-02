@@ -58,7 +58,7 @@ public sealed class FolderTreeViewModelShould
     [Fact]
     public async Task show_an_error_row_when_listing_fails()
     {
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : new Fail<IpcError>(new HandlerFailed("The provider could not be reached.")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("The provider could not be reached.")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
 
@@ -85,7 +85,7 @@ public sealed class FolderTreeViewModelShould
     public async Task list_a_node_again_after_a_failure_when_it_expands_again()
     {
         var calls = 0;
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : ++calls == 1 ? new Fail<IpcError>(new HandlerFailed("Try later.")) : Folders(("sub", "Sub")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : ++calls == 1 ? new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("Try later.")) : Folders(("sub", "Sub")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
         await tree.Roots[0].ExpandAsync(Token);
@@ -159,7 +159,7 @@ public sealed class FolderTreeViewModelShould
         tree.Roots.Select(row => row.IsSelected).ShouldBe([false, true]);
     }
 
-    private static Ok<RemoteFoldersView> Folders(params (string Id, string Name)[] folders)
+    private static Ok<RemoteFoldersView, IpcError> Folders(params (string Id, string Name)[] folders)
         => new(new RemoteFoldersView(folders.Length, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class FolderTreeViewModelShould
     [Fact]
     public async Task keep_the_more_row_below_an_error_when_the_next_page_fails()
     {
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.Skip == 0 ? Page(3, ("a", "Alpha")) : new Fail<IpcError>(new HandlerFailed("drive offline")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.Skip == 0 ? Page(3, ("a", "Alpha")) : new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("drive offline")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
 
@@ -203,6 +203,6 @@ public sealed class FolderTreeViewModelShould
         await Should.ThrowAsync<OperationCanceledException>(() => tree.Roots[1].LoadMoreAsync(cancelled.Token));
     }
 
-    private static Ok<RemoteFoldersView> Page(int total, params (string Id, string Name)[] folders)
+    private static Ok<RemoteFoldersView, IpcError> Page(int total, params (string Id, string Name)[] folders)
         => new(new RemoteFoldersView(total, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
 }

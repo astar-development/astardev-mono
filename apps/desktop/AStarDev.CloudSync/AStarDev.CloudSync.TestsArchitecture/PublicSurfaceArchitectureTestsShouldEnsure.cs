@@ -71,8 +71,10 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
     [Fact]
     public void the_functional_paradigm_library_exposes_only_its_approved_public_types()
         => ShouldExposeExactly(typeof(Try).Assembly,
-            "Exceptional", "Exceptional`1", "ExceptionalExtensions", "Fail`1", "Failure`1", "MapErrorExtensions",
-            "None`1", "Ok`1", "Option", "Option`1", "OptionExtensions", "OptionValueExtensions", "Result`2", "ResultExtensions", "Some`1", "Success`1", "Try", "Unit");
+            "ErrorResponse", "Exceptional", "Exceptional`1", "ExceptionalExtensions", "Fail`2", "Failure`1", "FoldExtensions", "Invalid`1",
+            "LinqExtensions", "MapErrorExtensions", "Ok`2", "Option", "Option`1", "OptionExtensions", "OptionLinqExtensions", "OptionReferenceExtensions",
+            "PipeExtensions", "Result", "Result`2", "ResultExtensions", "RetryExtensions", "Success`1", "Try", "Unit", "Valid`1", "Validation", "Validation`1",
+            "ValidationError", "ValidationErrorFactory", "ValidationExtensions");
 
     private static void ShouldExposeExactly(Assembly assembly, params string[] approvedTypeNames)
         => assembly.GetExportedTypes()

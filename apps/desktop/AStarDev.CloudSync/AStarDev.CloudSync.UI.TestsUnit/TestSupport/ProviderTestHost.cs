@@ -58,7 +58,7 @@ internal sealed class ProviderTestHost : IDisposable
 
     public static AccountView Account(string name, string providerType = "OneDrive", AccountState state = AccountState.Connected) => new(Guid.NewGuid(), name, providerType, state);
 
-    public static FakeIpcClient ClientWith(params AccountView[] accounts) => new([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView(accounts)) };
+    public static FakeIpcClient ClientWith(params AccountView[] accounts) => new([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView(accounts)) };
 
     public void Dispose() => host.Dispose();
 }

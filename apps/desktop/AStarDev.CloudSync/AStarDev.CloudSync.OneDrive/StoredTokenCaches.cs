@@ -10,7 +10,8 @@ internal static class StoredTokenCaches
     /// <param name="loaded">What the store found.</param>
     public static Result<byte[], ProviderError> Required(LoadedTokenCache loaded) => loaded switch
     {
-        StoredTokenCache stored => new Ok<byte[]>(stored.Cache),
-        CorruptTokenCache corrupt => new Fail<ProviderError>(new AuthenticationFailed($"The stored OneDrive sign-in is corrupt, so sign in again. {corrupt.Reason}"))
+        StoredTokenCache stored => new Ok<byte[], ProviderError>(stored.Cache),
+        CorruptTokenCache corrupt => new Fail<byte[], ProviderError>(new AuthenticationFailed($"The stored OneDrive sign-in is corrupt, so sign in again. {corrupt.Reason}")),
+        _ => throw new InvalidOperationException("Unexpected token cache type.")
     };
 }

@@ -16,7 +16,7 @@ public sealed class DashboardSnapshotQueryShould
     {
         var result = await host.Services.GetRequiredService<DashboardSnapshotQuery>().HandleAsync(new GetDashboardSnapshot(), Token);
 
-        return result.Value.ShouldBeOfType<Ok<DashboardView>>().Value;
+        return result.ShouldBeOfType<Ok<DashboardView, IpcError>>().Value;
     }
 
     private static async Task<(DaemonTestHost Host, SyncJob Job)> HostWithJobAsync(RecordingIpcServer? server = null, TimeProvider? clock = null)

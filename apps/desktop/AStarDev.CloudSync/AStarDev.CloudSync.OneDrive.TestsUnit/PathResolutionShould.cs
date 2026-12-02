@@ -49,7 +49,7 @@ public sealed class PathResolutionShould
 
         var result = await new RootEnumerator(Client(handler), telemetry).GetDeltasAsync(new RemoteItemId("s"), new DeltaToken("https://graph.test/delta?token=t"), null, TestContext.Current.CancellationToken);
 
-        var page = result.Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+        var page = result.ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>().Value;
         page.Changes.Select(change => (change.RemoteItemId.Value, change.Item!.Path.Value)).ShouldBe([("f", "docs/sub/a.txt")]);
     }
 
@@ -79,7 +79,7 @@ public sealed class PathResolutionShould
         await enumerator.GetSnapshotAsync(DriveRoot, null, TestContext.Current.CancellationToken);
         var second = await enumerator.GetSnapshotAsync(DriveRoot, "https://graph.test/next", TestContext.Current.CancellationToken);
 
-        second.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value.Items.Single().Path.Value.ShouldBe("docs/a.txt");
+        second.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items.Single().Path.Value.ShouldBe("docs/a.txt");
         handler.Requests.Count.ShouldBe(2);
     }
 
@@ -94,7 +94,7 @@ public sealed class PathResolutionShould
         await enumerator.GetSnapshotAsync(DriveRoot, null, TestContext.Current.CancellationToken);
         var second = await enumerator.GetSnapshotAsync(DriveRoot, "https://graph.test/next", TestContext.Current.CancellationToken);
 
-        var items = second.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value.Items;
+        var items = second.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items;
         items.Select(item => item.Path.Value).ShouldBe(["renamed", "renamed/sub/a.txt"]);
     }
 
@@ -120,7 +120,7 @@ public sealed class PathResolutionShould
 
         var result = await new RootEnumerator(Client(handler), telemetry).GetSnapshotAsync(DriveRoot, null, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class PathResolutionShould
         using var telemetry = new OneDriveTelemetry();
         var result = await new RootEnumerator(Client(handler), telemetry).GetSnapshotAsync(root, resumeToken, TestContext.Current.CancellationToken);
 
-        return result.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value;
+        return result.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value;
     }
 
     private static HttpClient Client(HttpMessageHandler handler) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };

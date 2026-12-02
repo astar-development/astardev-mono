@@ -16,5 +16,5 @@ internal static class UiErrorCodes
     public static readonly ErrorCode LocalisationResourcesInvalid = Of("CS-UI-0009");
     public static readonly ErrorCode NotifierDidNotStart = Of("CS-UI-0010");
 
-    private static ErrorCode Of(string value) => ErrorCode.Create(value).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    private static ErrorCode Of(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

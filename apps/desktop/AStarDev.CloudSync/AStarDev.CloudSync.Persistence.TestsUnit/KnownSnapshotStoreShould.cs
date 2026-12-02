@@ -23,7 +23,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, itemIds, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value.ShouldBe([wanted]);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListIdsAsync(job, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBe([first.ItemId, second.ItemId], ignoreOrder: true);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<ItemId>, StoreError>>().Value.ShouldBe([first.ItemId, second.ItemId], ignoreOrder: true);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListIdsAsync(new SyncJobId(Guid.NewGuid()), Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<ItemId>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, [wanted.ItemId, new ItemId(Guid.NewGuid())], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value.ShouldBe([wanted]);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAtPathsAsync(job, [new RelativePath("a.txt"), new RelativePath("c.txt")], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value.ShouldBe([wanted]);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class KnownSnapshotStoreShould
 
         var listed = await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, [wanted.ItemId, foreign.ItemId], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value.ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value.ShouldBe([wanted]);
     }
 
     [Fact]

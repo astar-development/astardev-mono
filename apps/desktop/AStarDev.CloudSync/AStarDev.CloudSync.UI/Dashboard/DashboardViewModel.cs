@@ -46,7 +46,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         OnLinkChanged();
     }
 
-    private DashboardSnapshot snapshot => shown.Value is Some<DashboardSnapshot> some ? some.Value : DashboardSnapshot.Disconnected;
+    private DashboardSnapshot snapshot => shown is Option<DashboardSnapshot>.Some some ? some.Value : DashboardSnapshot.Disconnected;
 
     /// <inheritdoc/>
     public ScreenId Id => ScreenId.Dashboard;
@@ -61,7 +61,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string DisconnectedNotice => localisation.Get("Dashboard.Disconnected");
 
     /// <summary>Whether the daemon values are missing: the link is down, or its first snapshot has not arrived. The view shows <see cref="DisconnectedNotice"/> then.</summary>
-    public bool IsDisconnected => shown.Value is not Some<DashboardSnapshot>;
+    public bool IsDisconnected => shown is not Option<DashboardSnapshot>.Some;
 
     /// <summary>Whether sync cannot run yet because no account is connected or no folder is selected. The view then shows <see cref="SetupNotice"/> in place of the sync progress.</summary>
     public bool IsSetupNeeded => !IsDisconnected && snapshot.Setup != IPC.DashboardSetup.Ready;
@@ -94,13 +94,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string ProgressHeading => localisation.Get("Dashboard.Progress.Heading");
 
     /// <summary>Items done out of the total: "183,442 / 702,144 items analysed" while indexing, "70 / 607 items synced" afterwards.</summary>
-    public string ItemsAnalysedText => localisation.Format(snapshot.Stage.Value is Some<ReconciliationStage> { Value: ReconciliationStage.EnumerateRemoteState } ? "Dashboard.Progress.ItemsAnalysed" : "Dashboard.Progress.ItemsSynced", ("done", snapshot.ItemsAnalysed), ("total", snapshot.ItemsTotal));
+    public string ItemsAnalysedText => localisation.Format(snapshot.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState } ? "Dashboard.Progress.ItemsAnalysed" : "Dashboard.Progress.ItemsSynced", ("done", snapshot.ItemsAnalysed), ("total", snapshot.ItemsTotal));
 
     /// <summary>Share of items analysed, 0 to 100; 0 while the total is unknown (zero).</summary>
     public double ProgressPercent => snapshot.ItemsTotal == 0 ? 0 : Math.Min(100, 100d * snapshot.ItemsAnalysed / snapshot.ItemsTotal);
 
     /// <summary>The pipeline stage running now, in words.</summary>
-    public string PhaseText => localisation.Format("Dashboard.Progress.Phase", ("phase", snapshot.Stage.Value is Some<ReconciliationStage> stage ? localisation.Get($"Dashboard.Stage.{stage.Value}") : localisation.Get("Dashboard.Stage.None")));
+    public string PhaseText => localisation.Format("Dashboard.Progress.Phase", ("phase", snapshot.Stage is Option<ReconciliationStage>.Some stage ? localisation.Get($"Dashboard.Stage.{stage.Value}") : localisation.Get("Dashboard.Stage.None")));
 
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
     public string ThroughputText => localisation.Format("Dashboard.Progress.Throughput", ("rate", snapshot.ItemsPerSecond.ToString("N1", culture.Culture)));
@@ -191,7 +191,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        if (await source.GetSnapshotAsync(cancellationToken) is Ok<DashboardSnapshot> read && shown.Value is not Some<DashboardSnapshot>) Show(read.Value);
+        if (await source.GetSnapshotAsync(cancellationToken) is Ok<DashboardSnapshot, IPC.IpcError> read && shown is not Option<DashboardSnapshot>.Some) Show(read.Value);
     }
 
     private void OnLinkChanged()
@@ -213,7 +213,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         OnPropertyChanged(string.Empty);
     }
 
-    private string Time(string key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value.Value is Some<DateTimeOffset> at ? culture.FormatTime(at.Value.ToLocalTime()) : localisation.Get("Dashboard.Time.None")));
+    private string Time(string key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value is Option<DateTimeOffset>.Some at ? culture.FormatTime(at.Value.ToLocalTime()) : localisation.Get("Dashboard.Time.None")));
 
     private string Count(string key, long value) => localisation.Format(key, ("count", value));
 
@@ -231,7 +231,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
     private PipelineStageRow StageRow(ReconciliationStage stage)
     {
-        var current = snapshot.Stage.Value is Some<ReconciliationStage> some ? (ReconciliationStage?)some.Value : null;
+        var current = snapshot.Stage is Option<ReconciliationStage>.Some some ? (ReconciliationStage?)some.Value : null;
         var state = current is null ? "Pending" : stage.CompareTo(current.Value) switch
         {
             < 0 => "Done",

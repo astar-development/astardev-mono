@@ -80,7 +80,7 @@ internal sealed class ReclassifyTracker(IIpcServer server, ILogger<ReclassifyTra
 
     private async Task PublishOneAsync(bool isRunning, long done, CancellationToken cancellationToken)
     {
-        if (await server.PublishAsync(new ReclassifyProgressChanged(isRunning, done), cancellationToken).ConfigureAwait(false) is Fail<IpcError> fail) DaemonLog.PublishFailed(logger, nameof(ReclassifyProgressChanged), fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+        if (await server.PublishAsync(new ReclassifyProgressChanged(isRunning, done), cancellationToken).ConfigureAwait(false) is Fail<Unit, IpcError> fail) DaemonLog.PublishFailed(logger, nameof(ReclassifyProgressChanged), fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
     }
 
     private sealed class ChannelProgress(ChannelWriter<ReclassifyProgress> writer, ReclassifyTracker tracker) : IProgress<ReclassifyProgress>

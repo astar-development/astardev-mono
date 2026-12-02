@@ -19,7 +19,7 @@ public sealed class StatusBarViewModelShould
 
     private static LocalisationService RealLocalisation()
     {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         return new LocalisationService(Culture, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
     }
@@ -35,7 +35,7 @@ public sealed class StatusBarViewModelShould
     [Fact]
     public async Task show_the_daemon_values()
     {
-        var client = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView>(Busy) };
+        var client = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView, IpcError>(Busy) };
         var connection = new ConnectionViewModel(() => client, Delay, Delay);
         var bar = new StatusBarViewModel(connection, RealLocalisation(), Culture);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -54,7 +54,7 @@ public sealed class StatusBarViewModelShould
     [Fact]
     public async Task follow_status_changes_pushed_by_the_daemon()
     {
-        var client = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView>(Busy) };
+        var client = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView, IpcError>(Busy) };
         var connection = new ConnectionViewModel(() => client, Delay, Delay);
         var bar = new StatusBarViewModel(connection, RealLocalisation(), Culture);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -72,7 +72,7 @@ public sealed class StatusBarViewModelShould
     [Fact]
     public async Task show_disconnected_when_the_daemon_link_is_down()
     {
-        var first = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView>(Busy) };
+        var first = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView, IpcError>(Busy) };
         var queue = new Queue<FakeIpcClient>([first, new FakeIpcClient([], available: false)]);
         var connection = new ConnectionViewModel(() => queue.Count > 1 ? queue.Dequeue() : queue.Peek(), Delay, Delay);
         var bar = new StatusBarViewModel(connection, RealLocalisation(), Culture);

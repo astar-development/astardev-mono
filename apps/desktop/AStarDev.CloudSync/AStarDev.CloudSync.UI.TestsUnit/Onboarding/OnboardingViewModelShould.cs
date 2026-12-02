@@ -24,14 +24,14 @@ public sealed class OnboardingViewModelShould
 
     private static LocalisationService RealLocalisation()
     {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         return new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
     }
 
     private static Rig CreateRig(FakeIpcClient? client = null, FakeIpcClient? connectClient = null)
     {
-        client ??= new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView([Account])), JobsReply = new Ok<SyncJobsView>(new SyncJobsView([Job])) };
+        client ??= new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([Account])), JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var navigation = new FakeNavigationService();
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id };
         var connect = new ConnectViewModel(() => connectClient ?? client);
@@ -165,7 +165,7 @@ public sealed class OnboardingViewModelShould
     public async Task show_the_drive_info_in_the_review_step()
     {
         var rig = CreateRig();
-        rig.Client.DriveInfoReply = new Ok<DriveInfoView>(new DriveInfoView(26_843_545_600, 1_073_741_824, 107_374_182_400, 1234));
+        rig.Client.DriveInfoReply = new Ok<DriveInfoView, IpcError>(new DriveInfoView(26_843_545_600, 1_073_741_824, 107_374_182_400, 1234));
 
         await ReachReviewAsync(rig);
 
@@ -177,7 +177,7 @@ public sealed class OnboardingViewModelShould
     public async Task show_unknown_when_the_estimate_is_absent()
     {
         var rig = CreateRig();
-        rig.Client.DriveInfoReply = new Ok<DriveInfoView>(new DriveInfoView(1, 2, 3, null));
+        rig.Client.DriveInfoReply = new Ok<DriveInfoView, IpcError>(new DriveInfoView(1, 2, 3, null));
         var unknown = RealLocalisation().Get("Onboarding.Unknown");
 
         rig.Onboarding.EstimatedItemsText.ShouldBe(unknown);
@@ -195,7 +195,7 @@ public sealed class OnboardingViewModelShould
     public async Task keep_the_values_unknown_when_the_daemon_cannot_answer_the_drive_question()
     {
         var rig = CreateRig();
-        rig.Client.DriveInfoReply = new Fail<IpcError>(new HandlerFailed("Sign in first."));
+        rig.Client.DriveInfoReply = new Fail<DriveInfoView, IpcError>(new HandlerFailed("Sign in first."));
 
         await ReachReviewAsync(rig);
 
@@ -246,7 +246,7 @@ public sealed class OnboardingViewModelShould
     [Fact]
     public async Task stay_on_review_and_say_why_when_the_daemon_rejects_the_job()
     {
-        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView>(new AccountsView([Account])), CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.ValidationError, "The local folder does not exist.")) };
+        var client = new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([Account])), CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.ValidationError, "The local folder does not exist.")) };
         var rig = CreateRig(client, new FakeIpcClient([], available: true));
         await ReachReviewAsync(rig);
 

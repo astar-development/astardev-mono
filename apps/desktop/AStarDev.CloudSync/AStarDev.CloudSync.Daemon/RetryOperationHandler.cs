@@ -16,8 +16,9 @@ internal sealed class RetryOperationHandler(IOperationStore store, SyncStatusQue
     public async Task<Result<CommandResult, IpcError>> HandleAsync(RetryOperation command, CancellationToken cancellationToken)
         => await store.RequeueDeadLetterAsync(new OperationId(command.OperationId), cancellationToken) switch
         {
-            Ok<Unit> => await AcceptedAsync(cancellationToken),
-            Fail<StoreError> fail => new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "requeued", "operation")))
+            Ok<Unit, StoreError> => await AcceptedAsync(cancellationToken),
+            Fail<Unit, StoreError> fail => new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "requeued", "operation"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> AcceptedAsync(CancellationToken cancellationToken)
@@ -25,6 +26,6 @@ internal sealed class RetryOperationHandler(IOperationStore store, SyncStatusQue
         _ = await status.PublishIfChangedAsync(cancellationToken);
         _ = await queue.PublishIfChangedAsync(cancellationToken);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 }

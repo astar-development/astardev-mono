@@ -20,8 +20,8 @@ public sealed class AccountStoreShould
         var added = await store.AddAsync(account, Token);
         var found = await store.GetAsync(account.Id, Token);
 
-        added.Value.ShouldBeOfType<Ok<Unit>>();
-        found.Value.ShouldBeOfType<Ok<Account>>().Value.ShouldBe(account);
+        added.ShouldBeOfType<Ok<Unit, StoreError>>();
+        found.ShouldBeOfType<Ok<Account, StoreError>>().Value.ShouldBe(account);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class AccountStoreShould
 
         var found = await store.GetAsync(id, Token);
 
-        found.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
+        found.ShouldBeOfType<Fail<Account, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class AccountStoreShould
 
         var result = await store.AddAsync(duplicate, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountAlreadyExists(duplicate.Id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new AccountAlreadyExists(duplicate.Id));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class AccountStoreShould
 
         var listed = await store.ListAsync(Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value.ShouldBe([older, newer]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value.ShouldBe([older, newer]);
     }
 
     [Fact]
@@ -75,8 +75,8 @@ public sealed class AccountStoreShould
         var updated = await store.UpdateStatusAsync(account.Id, AccountStatus.ReauthenticationRequired, Token);
         var found = await store.GetAsync(account.Id, Token);
 
-        updated.Value.ShouldBeOfType<Ok<Unit>>();
-        found.Value.ShouldBeOfType<Ok<Account>>().Value.ShouldBe(account with { Status = AccountStatus.ReauthenticationRequired });
+        updated.ShouldBeOfType<Ok<Unit, StoreError>>();
+        found.ShouldBeOfType<Ok<Account, StoreError>>().Value.ShouldBe(account with { Status = AccountStatus.ReauthenticationRequired });
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class AccountStoreShould
 
         var result = await store.UpdateStatusAsync(id, AccountStatus.Connected, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class AccountStoreShould
 
         var found = await store.GetAsync(account.Id, Token);
 
-        found.Value.ShouldBeOfType<Ok<Account>>().Value.MaxConcurrentOperations.ShouldBe(4);
+        found.ShouldBeOfType<Ok<Account, StoreError>>().Value.MaxConcurrentOperations.ShouldBe(4);
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public sealed class AccountStoreShould
         var updated = await store.UpdateConcurrencyAsync(account.Id, 8, Token);
         var found = await store.GetAsync(account.Id, Token);
 
-        updated.Value.ShouldBeOfType<Ok<Unit>>();
-        found.Value.ShouldBeOfType<Ok<Account>>().Value.ShouldBe(account with { MaxConcurrentOperations = 8 });
+        updated.ShouldBeOfType<Ok<Unit, StoreError>>();
+        found.ShouldBeOfType<Ok<Account, StoreError>>().Value.ShouldBe(account with { MaxConcurrentOperations = 8 });
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class AccountStoreShould
 
         var result = await store.UpdateConcurrencyAsync(id, 2, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
     }
 
     [Fact]
@@ -142,8 +142,8 @@ public sealed class AccountStoreShould
         var removed = await store.RemoveAsync(account.Id, Token);
         var found = await store.GetAsync(account.Id, Token);
 
-        removed.Value.ShouldBeOfType<Ok<Unit>>();
-        found.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
+        removed.ShouldBeOfType<Ok<Unit, StoreError>>();
+        found.ShouldBeOfType<Fail<Account, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
     }
 
     [Fact]
@@ -155,8 +155,8 @@ public sealed class AccountStoreShould
         var removed = await host.Services.GetRequiredService<IAccountStore>().RemoveAsync(job.AccountId, Token);
         var found = await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(job.Id, Token);
 
-        removed.Value.ShouldBeOfType<Ok<Unit>>();
-        found.Value.ShouldBeOfType<Fail<StoreError>>();
+        removed.ShouldBeOfType<Ok<Unit, StoreError>>();
+        found.ShouldBeOfType<Fail<SyncJob, StoreError>>();
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class AccountStoreShould
 
         var removed = await host.Services.GetRequiredService<IAccountStore>().RemoveAsync(job.AccountId, Token);
 
-        removed.Value.ShouldBeOfType<Ok<Unit>>();
+        removed.ShouldBeOfType<Ok<Unit, StoreError>>();
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         (await context.Items.CountAsync(Token)).ShouldBe(0);
     }
@@ -186,7 +186,7 @@ public sealed class AccountStoreShould
         await host.Services.GetRequiredService<IAccountStore>().RemoveAsync(removedJob.AccountId, Token);
         var found = await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(keptJob.Id, Token);
 
-        found.Value.ShouldBeOfType<Ok<SyncJob>>().Value.ShouldBe(keptJob);
+        found.ShouldBeOfType<Ok<SyncJob, StoreError>>().Value.ShouldBe(keptJob);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public sealed class AccountStoreShould
 
         var result = await store.RemoveAsync(id, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(id));
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class AccountStoreShould
 
         var result = await store.AddAsync(NewAccount("acct-1"), Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
     }
 
     [Fact]

@@ -139,7 +139,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit>) Rebuild();
+        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit, IpcError>) Rebuild();
     }
 
     private void Rebuild()

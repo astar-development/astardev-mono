@@ -24,8 +24,9 @@ internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckSer
     public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(CancellationToken cancellationToken)
         => ViewOf(await reads.ReadAsync(ReadAsync, cancellationToken)) switch
         {
-            Ok<SyncStatusView> status => HasChanged(status.Value) ? await server.PublishAsync(new SyncStatusChanged(status.Value), cancellationToken) : new Ok<Unit>(default),
-            Fail<IpcError> fail => fail
+            Ok<SyncStatusView, IpcError> status => HasChanged(status.Value) ? await server.PublishAsync(new SyncStatusChanged(status.Value), cancellationToken) : new Ok<Unit, IpcError>(Unit.Instance),
+            Fail<SyncStatusView, IpcError> fail => new Fail<Unit, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError>> ReadAsync(CancellationToken cancellationToken)
@@ -34,22 +35,24 @@ internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckSer
 
         return await operations.CountByStatusAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyDictionary<OperationStatus, int>> counts => new Ok<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts)>((report.Status, counts.Value)),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "operation queue")))
+            Ok<IReadOnlyDictionary<OperationStatus, int>, StoreError> counts => new Ok<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError>((report.Status, counts.Value)),
+            Fail<IReadOnlyDictionary<OperationStatus, int>, StoreError> fail => new Fail<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "operation queue"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
     private Result<SyncStatusView, IpcError> ViewOf(Result<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError> read) => read switch
     {
-        Ok<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts)> ok => new Ok<SyncStatusView>(ViewOf(ok.Value.Health, ok.Value.Counts)),
-        Fail<IpcError> fail => fail
+        Ok<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError> ok => new Ok<SyncStatusView, IpcError>(ViewOf(ok.Value.Health, ok.Value.Counts)),
+        Fail<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts), IpcError> fail => new Fail<SyncStatusView, IpcError>(fail.Error),
+        _ => throw new InvalidOperationException("Unexpected result type.")
     };
 
     private bool HasChanged(SyncStatusView status)
     {
         lock (gate)
         {
-            if (published.Value is Some<SyncStatusView> last && last.Value == status) return false;
+            if (published is Option<SyncStatusView>.Some last && last.Value == status) return false;
 
             published = Option.Some(status);
 

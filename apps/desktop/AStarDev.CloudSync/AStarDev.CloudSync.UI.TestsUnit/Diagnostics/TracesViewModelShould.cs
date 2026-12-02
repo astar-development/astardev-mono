@@ -30,7 +30,7 @@ public sealed class TracesViewModelShould
     {
         var client = new FakeIpcClient([], available: true)
         {
-            TracesReply = _ => new Ok<TracesView>(new TracesView(
+            TracesReply = _ => new Ok<TracesView, IpcError>(new TracesView(
             [
                 new SpanView(Trace, "00f067aa0ba902b7", "b7ad6b7169203331", "daemon.handle", Now, 12.5, true, "Failed"),
                 new SpanView(Trace, "b7ad6b7169203331", "", "ui.request", Now.AddSeconds(-1), 30, false, "")
@@ -55,7 +55,7 @@ public sealed class TracesViewModelShould
     public async Task send_the_filters_to_the_daemon()
     {
         GetTraces? asked = null;
-        var client = new FakeIpcClient([], available: true) { TracesReply = query => { asked = query; return new Ok<TracesView>(new TracesView([])); } };
+        var client = new FakeIpcClient([], available: true) { TracesReply = query => { asked = query; return new Ok<TracesView, IpcError>(new TracesView([])); } };
         var (host, screen) = Create(client);
         using var lifetime = host;
         screen.WindowIndex = 1;
@@ -70,11 +70,11 @@ public sealed class TracesViewModelShould
     [Fact]
     public async Task keep_the_spans_and_say_why_when_the_daemon_is_unreachable()
     {
-        var reachable = new FakeIpcClient([], available: true) { TracesReply = _ => new Ok<TracesView>(new TracesView([new SpanView(Trace, "b7ad6b7169203331", "", "kept", Now, 1, false, "")])) };
+        var reachable = new FakeIpcClient([], available: true) { TracesReply = _ => new Ok<TracesView, IpcError>(new TracesView([new SpanView(Trace, "b7ad6b7169203331", "", "kept", Now, 1, false, "")])) };
         var (host, screen) = Create(reachable);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
-        reachable.TracesReply = _ => new Fail<IpcError>(new HandlerFailed("The traces could not be read because the database failed."));
+        reachable.TracesReply = _ => new Fail<TracesView, IpcError>(new HandlerFailed("The traces could not be read because the database failed."));
 
         await screen.RefreshAsync(Token);
 

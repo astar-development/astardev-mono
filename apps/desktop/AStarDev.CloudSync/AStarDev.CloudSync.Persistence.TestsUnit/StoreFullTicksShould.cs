@@ -26,7 +26,7 @@ public sealed class StoreFullTicksShould
         var operation = await AddOperationInBinaryFormatAsync(host);
 
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        var read = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.ShouldHaveSingleItem();
+        var read = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldHaveSingleItem();
 
         read.Id.ShouldBe(operation.Id);
         read.CreatedUtc.UtcTicks.ShouldBe(TenthOfAMillisecond(East));
@@ -53,7 +53,7 @@ public sealed class StoreFullTicksShould
         await MigrateToAsync(host, PreviousMigration);
         var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
         var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, West, null, East);
-        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         await context.Database.ExecuteSqlAsync($"UPDATE Operations SET CreatedUtc = {Binary(East)}, NextAttemptUtc = {Binary(West)}", Token);
 

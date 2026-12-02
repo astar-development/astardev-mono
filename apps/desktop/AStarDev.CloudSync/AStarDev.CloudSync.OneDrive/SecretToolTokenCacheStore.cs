@@ -26,13 +26,13 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
 
             switch (run.ToResult(AuthenticationErrors.From))
             {
-                case Ok<ToolRun> { Value.ExitCode: 0 } ok:
+                case Ok<ToolRun, ProviderError> { Value.ExitCode: 0 } ok:
                     text.Append(ok.Value.StdOut.Trim());
                     continue;
-                case Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } }:
-                    return new Ok<LoadedTokenCache>(Decode(text.ToString()));
-                case Ok<ToolRun> or Fail<ProviderError>:
-                    return new Fail<ProviderError>(new AuthenticationFailed(Unavailable));
+                case Ok<ToolRun, ProviderError> { Value: { ExitCode: 1, StdErr: "" } }:
+                    return new Ok<LoadedTokenCache, ProviderError>(Decode(text.ToString()));
+                default:
+                    return new Fail<LoadedTokenCache, ProviderError>(new AuthenticationFailed(Unavailable));
             }
         }
     }
@@ -42,7 +42,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     public async Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
     {
         var cleared = await ClearAsync(cancellationToken).ConfigureAwait(false);
-        if (cleared.Value is Fail<ProviderError>) return cleared;
+        if (cleared is Fail<Unit, ProviderError>) return cleared;
 
         var text = Convert.ToBase64String(cache);
         for (var index = 0; index * ChunkSize < text.Length; index++)
@@ -50,10 +50,10 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
             var chunk = text.Substring(index * ChunkSize, Math.Min(ChunkSize, text.Length - index * ChunkSize));
             var run = await RunAsync(["store", "--label=AStarDev CloudSync OneDrive", .. ChunkAttributes(index)], chunk, cancellationToken).ConfigureAwait(false);
 
-            if (run.ToResult(AuthenticationErrors.From).Value is not Ok<ToolRun> { Value.ExitCode: 0 }) return new Fail<ProviderError>(new AuthenticationFailed(Unavailable));
+            if (run.ToResult(AuthenticationErrors.From) is not Ok<ToolRun, ProviderError> { Value.ExitCode: 0 }) return new Fail<Unit, ProviderError>(new AuthenticationFailed(Unavailable));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 
     /// <inheritdoc/>
@@ -64,9 +64,9 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
 
         return run.ToResult(AuthenticationErrors.From) switch
         {
-            Ok<ToolRun> { Value.ExitCode: 0 } => new Ok<Unit>(default),
-            Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } } => new Ok<Unit>(default),
-            Ok<ToolRun> or Fail<ProviderError> => new Fail<ProviderError>(new AuthenticationFailed(Unavailable))
+            Ok<ToolRun, ProviderError> { Value.ExitCode: 0 } => new Ok<Unit, ProviderError>(Unit.Instance),
+            Ok<ToolRun, ProviderError> { Value: { ExitCode: 1, StdErr: "" } } => new Ok<Unit, ProviderError>(Unit.Instance),
+            _ => new Fail<Unit, ProviderError>(new AuthenticationFailed(Unavailable))
         };
     }
 

@@ -17,7 +17,7 @@ internal sealed class RecordingIpcServer : IIpcServer
     {
     }
 
-    public Task<Result<Unit, IpcError>> StartAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+    public Task<Result<Unit, IpcError>> StartAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
 
     public Task<Result<Unit, IpcError>> PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)
         where TEvent : IEvent
@@ -25,10 +25,10 @@ internal sealed class RecordingIpcServer : IIpcServer
         cancellationToken.ThrowIfCancellationRequested();
         Published.Add(@event);
 
-        return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
     }
 
-    public Task<Result<Unit, IpcError>> StopAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+    public Task<Result<Unit, IpcError>> StopAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

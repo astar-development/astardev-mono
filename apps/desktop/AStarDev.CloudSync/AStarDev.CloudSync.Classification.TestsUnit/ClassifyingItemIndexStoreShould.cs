@@ -18,7 +18,7 @@ public sealed class ClassifyingItemIndexStoreShould
 
         var result = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [File("a", "Holiday/beach.jpg"), File("b", "Work/notes.txt")], CrawlCheckpoint.None, Now, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await FilesFor(host, "jpg")).Count.ShouldBe(1);
         (await FilesFor(host, "holiday")).Count.ShouldBe(1);
     }
@@ -63,20 +63,20 @@ public sealed class ClassifyingItemIndexStoreShould
     [Fact]
     public async Task return_the_inner_result_when_the_vocabulary_cannot_be_loaded()
     {
-        var failing = new CountingVocabularyProvider(new Fail<ClassificationError>(new StorageFailed("down")), 0);
+        var failing = new CountingVocabularyProvider(new Fail<ClassificationVocabulary, ClassificationError>(new StorageFailed("down")), 0);
         await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationVocabularyProvider>(failing));
         var scope = await AddScopeAsync(host);
 
         var result = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [File("a", "Holiday/beach.jpg")], CrawlCheckpoint.None, Now, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
         failing.Loads.ShouldBe(1);
     }
 
     [Fact]
     public async Task classify_again_when_the_vocabulary_changes_while_a_page_is_classified()
     {
-        var provider = new CountingVocabularyProvider(new Ok<ClassificationVocabulary>(ClassificationVocabulary.Create([], [])), 2);
+        var provider = new CountingVocabularyProvider(new Ok<ClassificationVocabulary, ClassificationError>(ClassificationVocabulary.Create([], [])), 2);
         await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationVocabularyProvider>(provider));
         var scope = await AddScopeAsync(host);
 
@@ -99,7 +99,7 @@ public sealed class ClassifyingItemIndexStoreShould
     private static async Task<ClassificationTestHost> SeededHostAsync()
     {
         var seed = FixedSeedSource.Seed("1", new SeedTerm("jpg", "Colour"), new SeedTerm("holiday", "Place"));
-        var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed>(seed))));
+        var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(seed))));
         await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 
         return host;
@@ -109,8 +109,8 @@ public sealed class ClassifyingItemIndexStoreShould
 
     private static async Task<IReadOnlyList<ItemId>> FilesFor(ClassificationTestHost host, string term)
     {
-        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value;
+        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
 
-        return (await host.Services.GetRequiredService<IFileClassificationStore>().GetItemsForTermAsync(terms.Single(candidate => candidate.Text == term).Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value;
+        return (await host.Services.GetRequiredService<IFileClassificationStore>().GetItemsForTermAsync(terms.Single(candidate => candidate.Text == term).Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<ItemId>, ClassificationError>>().Value;
     }
 }

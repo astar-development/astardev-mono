@@ -14,7 +14,7 @@ public sealed class DiagnosticsQueryShould
     {
         var result = await host.Services.GetRequiredService<DiagnosticsQuery>().HandleAsync(new GetDiagnostics(), Token);
 
-        return result.Value.ShouldBeOfType<Ok<DiagnosticsView>>().Value;
+        return result.ShouldBeOfType<Ok<DiagnosticsView, IpcError>>().Value;
     }
 
     [Fact]

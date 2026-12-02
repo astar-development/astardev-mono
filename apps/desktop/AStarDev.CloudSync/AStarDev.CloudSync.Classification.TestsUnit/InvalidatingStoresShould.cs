@@ -16,11 +16,11 @@ public sealed class InvalidatingStoresShould
         var category = new Category(new CategoryId(Guid.NewGuid()), "Colour");
         await host.Services.GetRequiredService<ICategoryStore>().AddAsync(category, Token);
         var provider = host.Services.GetRequiredService<IClassificationVocabularyProvider>();
-        var before = (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var before = (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
 
         await host.Services.GetRequiredService<ITermStore>().AddAsync(new Term(new TermId(Guid.NewGuid()), "red", category.Id, TermSource.User, TermStatus.Active), Token);
 
-        var after = (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var after = (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
         (before.Terms.Count, after.Terms.Count).ShouldBe((0, 1));
     }
 
@@ -36,7 +36,7 @@ public sealed class InvalidatingStoresShould
 
         await categories.RenameAsync(category.Id, "Colours", Token);
 
-        (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value.CategoriesById[category.Id].Name.ShouldBe("Colours");
+        (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value.CategoriesById[category.Id].Name.ShouldBe("Colours");
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public sealed class InvalidatingStoresShould
         var unchanged = await editor.UpdateAsync(term.Id, "RED", category.Id, true, Token);
         var renamed = await editor.UpdateAsync(term.Id, " Crimson ", category.Id, false, Token);
 
-        unchanged.Value.ShouldBeOfType<Ok<Term>>().Value.ShouldBe(term with { Status = TermStatus.Ignored });
-        renamed.Value.ShouldBeOfType<Ok<Term>>().Value.ShouldBe(term with { Text = "crimson", Source = TermSource.User });
+        unchanged.ShouldBeOfType<Ok<Term, ClassificationError>>().Value.ShouldBe(term with { Status = TermStatus.Ignored });
+        renamed.ShouldBeOfType<Ok<Term, ClassificationError>>().Value.ShouldBe(term with { Text = "crimson", Source = TermSource.User });
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class InvalidatingStoresShould
         var editor = host.Services.GetRequiredService<IClassificationTermEditor>();
         var missing = new TermId(Guid.NewGuid());
 
-        (await editor.UpdateAsync(missing, " ", default, false, Token)).Value.ShouldBeOfType<Fail<ClassificationError>>().Error.Value.ShouldBe(new InvalidTermText(" "));
-        (await editor.UpdateAsync(missing, "red", default, false, Token)).Value.ShouldBeOfType<Fail<ClassificationError>>().Error.Value.ShouldBe(new TermNotFound(missing));
+        (await editor.UpdateAsync(missing, " ", default, false, Token)).ShouldBeOfType<Fail<Term, ClassificationError>>().Error.Value.ShouldBe(new InvalidTermText(" "));
+        (await editor.UpdateAsync(missing, "red", default, false, Token)).ShouldBeOfType<Fail<Term, ClassificationError>>().Error.Value.ShouldBe(new TermNotFound(missing));
     }
 }

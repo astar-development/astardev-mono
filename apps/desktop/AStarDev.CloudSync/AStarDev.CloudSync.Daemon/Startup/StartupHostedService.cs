@@ -13,7 +13,7 @@ internal sealed class StartupHostedService(StartupSequence sequence) : IHostedSe
         var result = await sequence.RunAsync(cancellationToken);
 
         // The IHostedService contract can only fail the host start by throwing, so this is the one place a failed Result becomes an exception.
-        if (result is Fail<StartupError> fail) throw new StartupFailedException(fail.Error);
+        if (result is Fail<Unit, StartupError> fail) throw new StartupFailedException(fail.Error);
     }
 
     /// <summary>Completes at once: startup holds nothing that needs stopping.</summary>

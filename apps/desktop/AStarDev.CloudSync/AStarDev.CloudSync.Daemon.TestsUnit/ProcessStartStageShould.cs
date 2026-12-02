@@ -21,7 +21,7 @@ public sealed class ProcessStartStageShould : IDisposable
 
         var result = await stage.ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class ProcessStartStageShould : IDisposable
 
         var result = await second.ExecuteAsync(Token);
 
-        var error = result.Value.ShouldBeOfType<Fail<StartupError>>().Error;
+        var error = result.ShouldBeOfType<Fail<Unit, StartupError>>().Error;
         (error.StageName, error.Cause).ShouldBe(("Process start", ApplicationConstants.AlreadyRunningText));
     }
 
@@ -47,7 +47,7 @@ public sealed class ProcessStartStageShould : IDisposable
 
         var result = await stage.ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<StartupError>>().Error.Cause.ShouldBe(ApplicationConstants.InstanceLockUnavailableText);
+        result.ShouldBeOfType<Fail<Unit, StartupError>>().Error.Cause.ShouldBe(ApplicationConstants.InstanceLockUnavailableText);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ProcessStartStageShould : IDisposable
 
         var result = await next.ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
     }
 
     [Fact]

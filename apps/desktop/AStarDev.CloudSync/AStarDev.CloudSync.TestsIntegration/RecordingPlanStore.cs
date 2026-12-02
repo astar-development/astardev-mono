@@ -13,6 +13,6 @@ internal sealed class RecordingPlanStore : IPlanStore
         cancellationToken.ThrowIfCancellationRequested();
         Batches.Add(batch);
 
-        return Task.FromResult<Result<IReadOnlyList<ConflictId>, StoreError>>(new Ok<IReadOnlyList<ConflictId>>([.. batch.Conflicts.Select(planned => planned.Conflict.Id)]));
+        return Task.FromResult<Result<IReadOnlyList<ConflictId>, StoreError>>(new Ok<IReadOnlyList<ConflictId>, StoreError>([.. batch.Conflicts.Select(planned => planned.Conflict.Id)]));
     }
 }

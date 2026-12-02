@@ -5,7 +5,7 @@ namespace AStarDev.CloudSync.Daemon.TestsUnit;
 
 internal sealed class FailingTelemetryStore : ITelemetryStore
 {
-    private static readonly Fail<StoreError> Failure = new(new StorageFailed("the telemetry database is unavailable"));
+    private static readonly StoreError Failure = new StorageFailed("the telemetry database is unavailable");
 
     public Task<Result<Unit, StoreError>> AppendAsync(IReadOnlyList<TelemetryEntry> entries, CancellationToken cancellationToken)
     {

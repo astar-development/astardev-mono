@@ -26,8 +26,8 @@ public sealed class ConflictResolverShould
             var outcomes = await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token);
             var entries = await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token);
 
-            outcomes.Single().Value.ShouldBeOfType<Ok<Unit>>();
-            var entry = entries.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldHaveSingleItem();
+            outcomes.Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+            var entry = entries.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldHaveSingleItem();
             entry.EventType.ShouldBe("ConflictDeferred");
             entry.PayloadJson.ShouldContain("Defer");
         }
@@ -76,9 +76,9 @@ public sealed class ConflictResolverShould
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Merge, true, Stamp, Stamp);
         var conflict = new Conflict(new ConflictId(Guid.NewGuid()), job.Id, new ItemId(Guid.NewGuid()), ConflictType.ModifyModify, ConflictStatus.Open, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<IConflictStore>().AddAsync(conflict, Token)).Value.ShouldBeOfType<Ok<bool>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<IConflictStore>().AddAsync(conflict, Token)).ShouldBeOfType<Ok<bool, StoreError>>();
 
         return conflict;
     }

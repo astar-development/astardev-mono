@@ -34,14 +34,10 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         cancellationToken.ThrowIfCancellationRequested();
         if (channel is not null || disposed == 1)
         {
-            return new Fail<IpcError>(new ConnectionFailed("The IPC client is already connected or was disposed."));
+            return new Fail<Unit, IpcError>(new ConnectionFailed("The IPC client is already connected or was disposed."));
         }
 
-        return await OpenAsync(cancellationToken) switch
-        {
-            Ok<Socket> socket => Attach(socket.Value),
-            Fail<IpcError> fail => fail
-        };
+        return (await OpenAsync(cancellationToken)).Bind(Attach);
     }
 
     /// <inheritdoc/>
@@ -54,20 +50,16 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
 
     /// <inheritdoc/>
     public Task<Result<Unit, IpcError>> SubscribeAsync(CancellationToken cancellationToken)
-        => RequestAsync<Unit>(ApplicationConstants.SubscribeKind, ApplicationConstants.SubscribeMessageType, default(Unit), (id, _) => new SubscribeEnvelope(id), cancellationToken);
+        => RequestAsync<Unit>(ApplicationConstants.SubscribeKind, ApplicationConstants.SubscribeMessageType, Unit.Instance, (id, _) => new SubscribeEnvelope(id), cancellationToken);
 
     /// <inheritdoc/>
     public void OnEvent<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
-        Result<Unit, IpcError> handle(object payload) => IpcJson.FromElement<TEvent>(payload) switch
+        Result<Unit, IpcError> handle(object payload) => IpcJson.FromElement<TEvent>(payload).Bind(@event => Try.Run(() =>
         {
-            Ok<TEvent> @event => Try.Run(() =>
-            {
-                handler(@event.Value);
-                return default(Unit);
-            }).ToResult(IpcErrors.AsHandlerFailed),
-            Fail<IpcError> fail => fail
-        };
+            handler(@event);
+            return Unit.Instance;
+        }).ToResult(IpcErrors.AsHandlerFailed));
 
         eventHandlers.AddOrUpdate(typeof(TEvent).Name, _ => ImmutableList.Create(handle), (_, existing) => existing.Add(handle));
     }
@@ -118,7 +110,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         IpcLog.ConnectionOpened(log, ApplicationConstants.ClientSide);
         readLoop = ReadLoopAsync(channel, closing.Token);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, IpcError>(Unit.Instance);
     }
 
     private async Task<Result<TResponse, IpcError>> RequestAsync<TResponse>(string kind, string type, object message, Func<long, object, RequestEnvelope> create, CancellationToken cancellationToken)
@@ -127,13 +119,9 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
 
         using var activity = IpcTelemetry.StartClientRequest(kind, type);
         var started = Stopwatch.GetTimestamp();
-        Result<TResponse, IpcError> result = await ExchangeAsync(id => IpcTelemetry.Inject(create(id, message), activity), cancellationToken) switch
-        {
-            Ok<object> response => IpcJson.FromElement<TResponse>(response.Value),
-            Fail<IpcError> exchangeFailure => exchangeFailure
-        };
+        var result = (await ExchangeAsync(id => IpcTelemetry.Inject(create(id, message), activity), cancellationToken)).Bind(IpcJson.FromElement<TResponse>);
         IpcTelemetry.CompleteRequest(activity, ApplicationConstants.ClientSide, kind, type, started, result);
-        if (result is Fail<IpcError> failed) IpcLog.RequestFailed(log, ApplicationConstants.ClientSide, kind, type, failed.Error.Describe(), failed.Error.Info().Code);
+        if (result is Fail<TResponse, IpcError> failed) IpcLog.RequestFailed(log, ApplicationConstants.ClientSide, kind, type, failed.Error.Describe(), failed.Error.Info().Code);
 
         return result;
     }
@@ -141,7 +129,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
     private async Task<Result<object, IpcError>> ExchangeAsync(Func<long, RequestEnvelope> create, CancellationToken cancellationToken)
     {
         if (channel is not { } openChannel)
-            return new Fail<IpcError>(new NotConnected());
+            return new Fail<object, IpcError>(new NotConnected());
 
         var id = Interlocked.Increment(ref lastId);
         var waiting = new TaskCompletionSource<Result<object, IpcError>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -149,13 +137,9 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         try
         {
             if (disconnected.Task.IsCompleted)
-                return new Fail<IpcError>(new ConnectionLost("The connection has ended."));
+                return new Fail<object, IpcError>(new ConnectionLost("The connection has ended."));
 
-            return await openChannel.SendAsync(create(id), cancellationToken) switch
-            {
-                Ok<Unit> => await waiting.Task.WaitAsync(cancellationToken),
-                Fail<IpcError> sendFailure => sendFailure
-            };
+            return await openChannel.SendAsync(create(id), cancellationToken).BindAsync(_ => waiting.Task.WaitAsync(cancellationToken));
         }
         finally
         {
@@ -171,10 +155,10 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
             {
                 switch (await channel.ReceiveAsync(closing))
                 {
-                    case Ok<Envelope> { Value: var envelope }:
+                    case Ok<Envelope, IpcError> { Value: var envelope }:
                         Dispatch(envelope);
                         break;
-                    case Fail<IpcError> failure:
+                    case Fail<Envelope, IpcError> failure:
                         if (failure.Error is not ConnectionLost)
                             report(failure.Error);
 
@@ -190,7 +174,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
             foreach (var id in pending.Keys)
             {
                 if (pending.TryRemove(id, out var waiting))
-                    waiting.TrySetResult(new Fail<IpcError>(new ConnectionLost("The connection ended before the server answered.")));
+                    waiting.TrySetResult(new Fail<object, IpcError>(new ConnectionLost("The connection ended before the server answered.")));
             }
         }
     }
@@ -200,10 +184,10 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         switch (envelope)
         {
             case ResponseEnvelope response when pending.TryRemove(response.Id, out var answered):
-                answered.TrySetResult(new Ok<object>(response.Payload));
+                answered.TrySetResult(new Ok<object, IpcError>(response.Payload));
                 break;
             case ErrorEnvelope error when pending.TryRemove(error.Id, out var refused):
-                refused.TrySetResult(new Fail<IpcError>(new HandlerFailed(error.Message, IpcErrorCodes.Read(error.Code))));
+                refused.TrySetResult(new Fail<object, IpcError>(new HandlerFailed(error.Message, IpcErrorCodes.Read(error.Code))));
                 break;
             case EventEnvelope @event when eventHandlers.TryGetValue(@event.Type, out var handlers):
                 Handle(@event, handlers);
@@ -216,7 +200,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         using var activity = IpcTelemetry.StartEventReceive(@event);
         foreach (var handle in handlers)
         {
-            if (handle(@event.Payload) is Fail<IpcError> failure)
+            if (handle(@event.Payload) is Fail<Unit, IpcError> failure)
                 report(failure.Error);
         }
     }

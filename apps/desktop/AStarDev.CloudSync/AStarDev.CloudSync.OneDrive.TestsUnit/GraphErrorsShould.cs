@@ -51,6 +51,6 @@ public sealed class GraphErrorsShould
 
         var result = await enumerator.GetSnapshotAsync(new RemoteItemId("root"), null, TestContext.Current.CancellationToken);
 
-        return result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value;
+        return result.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value;
     }
 }

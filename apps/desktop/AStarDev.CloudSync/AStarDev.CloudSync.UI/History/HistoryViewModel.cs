@@ -66,11 +66,11 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
 
         switch (await ListAsync(client, cancellationToken))
         {
-            case Ok<HistoryView> ok:
+            case Ok<HistoryView, ConnectFailure> ok:
                 Load([.. ok.Value.Entries.Select(HistoryEntries.ToEntry)]);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<HistoryView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -79,11 +79,7 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
     /// <summary>Saves the operations the current filters leave to a file the user chooses. A failure lands in <see cref="ErrorMessage"/>; a dismissed dialog changes nothing.</summary>
     /// <param name="cancellationToken">Cancelling abandons the dialog or the write and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task ExportAsync(CancellationToken cancellationToken)
-        => ErrorMessage = await exporter.RunAsync(new ExportHistory(CurrentFilter()), localisation.Get("History.ExportFileName"), cancellationToken) switch
-        {
-            Ok<Unit> => null,
-            Fail<ConnectFailure> fail => fail.Error.Message
-        };
+        => ErrorMessage = await exporter.RunAsync(new ExportHistory(CurrentFilter()), localisation.Get("History.ExportFileName"), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
 
     private GetHistory CurrentFilter()
         => new(SelectedProvider.Value, SelectedType.Value, SelectedStatus.Value, DateFrom is { } from ? new DateTimeOffset(from.Date, TimeSpan.Zero) : null, DateTo is { } to ? new DateTimeOffset(to.Date.AddDays(1), TimeSpan.Zero).AddTicks(-1) : null, PathText);
@@ -95,13 +91,5 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
     }
 
     private static async Task<Result<HistoryView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await client.QueryAsync(new GetHistory(), cancellationToken) switch
-            {
-                Ok<HistoryView> ok => ok,
-                Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-            },
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).BindAsync(_ => client.QueryAsync(new GetHistory(), cancellationToken)).MapErrorAsync(ConnectFailure.From);
 }

@@ -15,6 +15,6 @@ internal sealed class ClassifiableFileSource(IDbContextFactory<CloudSyncDbContex
             var lastText = after is { } last ? BulkSql.Text(last.Value) : string.Empty;
             var page = await context.Items.FromSql($"SELECT * FROM Items WHERE ItemType = 'File' AND Id > {lastText} ORDER BY Id LIMIT {pageSize}").AsNoTracking().ToListAsync(token).ConfigureAwait(false);
 
-            return new Ok<IReadOnlyList<ClassifiableFile>>([.. page.Select(item => new ClassifiableFile(item.Id, item.SyncJobId, item.RemoteItemId, item.LocalPath))]);
+            return new Ok<IReadOnlyList<ClassifiableFile>, ClassificationError>([.. page.Select(item => new ClassifiableFile(item.Id, item.SyncJobId, item.RemoteItemId, item.LocalPath))]);
         }, null, cancellationToken);
 }

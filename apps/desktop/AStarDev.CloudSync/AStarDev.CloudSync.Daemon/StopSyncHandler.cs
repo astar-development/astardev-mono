@@ -14,6 +14,6 @@ internal sealed class StopSyncHandler(SyncRunner runner)
     {
         await runner.StopAsync(new SyncJobId(command.SyncJobId), cancellationToken);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 }

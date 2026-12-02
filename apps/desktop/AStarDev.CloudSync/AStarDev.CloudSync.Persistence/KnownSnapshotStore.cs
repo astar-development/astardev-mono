@@ -64,7 +64,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
             context.StagedKnownSnapshots.Add(ToStaged(jobId, operationId, itemId, target));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default;
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -77,7 +77,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var staged = await context.StagedKnownSnapshots.SingleOrDefaultAsync(row => row.OperationId == operationId, token).ConfigureAwait(false);
-            if (staged is null) return default;
+            if (staged is null) return Unit.Instance;
 
             if (staged.Remove) await RemoveBaselineAndRowsAsync(context, staged.SyncJobId, staged.ItemId, token).ConfigureAwait(false);
             else await ReplaceBaselineAsync(context, staged, token).ConfigureAwait(false);
@@ -85,7 +85,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
             context.StagedKnownSnapshots.Remove(staged);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default;
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -107,7 +107,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
             await RemoveBaselineAndRowsAsync(context, jobId, itemId, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default;
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

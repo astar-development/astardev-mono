@@ -36,7 +36,7 @@ public sealed class ReauthenticationMarkerShould
     [Fact]
     public async Task not_throw_when_the_store_fails()
     {
-        var store = new FakeAccountStore(Stored) { UpdateResult = new Fail<StoreError>(new StorageFailed("disk")) };
+        var store = new FakeAccountStore(Stored) { UpdateResult = new Fail<Unit, StoreError>(new StorageFailed("disk")) };
 
         await Create(store).MarkAsync("one", TestContext.Current.CancellationToken);
 
@@ -55,7 +55,7 @@ public sealed class ReauthenticationMarkerShould
 
         var result = await provider.GetDriveInfoAsync("one", TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>();
+        result.ShouldBeOfType<Fail<ProviderDriveInfo, ProviderError>>();
         store.Accounts.Single().Status.ShouldBe(AccountStatus.ReauthenticationRequired);
     }
 }

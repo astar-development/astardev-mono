@@ -19,7 +19,7 @@ public sealed class IntegrityCheckShould
         var result = await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var state = host.Services.GetRequiredService<IDatabaseState>();
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         state.Mode.ShouldBe(DatabaseMode.Recovery);
         state.RecoveryReason.ShouldNotBeNullOrWhiteSpace();
         (await File.ReadAllTextAsync(host.DatabasePath, Token)).ShouldBe(corrupt);

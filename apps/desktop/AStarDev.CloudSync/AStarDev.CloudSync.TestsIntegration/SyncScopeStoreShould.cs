@@ -19,17 +19,17 @@ public sealed class SyncScopeStoreShould
         var notes = new SyncScope(job.Id, new RemoteItemId("notes"));
         await using var host = DatabaseTestHost.Create();
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(documents, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(notes, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(documents, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(notes, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await host.RestartAsync();
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var jobs = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
         var scopes = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        jobs.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBe([job]);
-        scopes.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBe([documents, notes]);
+        jobs.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBe([job]);
+        scopes.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([documents, notes]);
     }
 }

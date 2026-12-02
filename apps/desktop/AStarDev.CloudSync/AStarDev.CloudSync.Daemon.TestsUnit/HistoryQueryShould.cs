@@ -21,7 +21,7 @@ public sealed class HistoryQueryShould
         var job = await host.AddJobAsync(account, "/tmp/cloudsync-history", Token);
         var local = sourceArray.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
         await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, local, [], Stamp, Token);
-        var stored = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        var stored = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
         return (host, job, stored.ToDictionary(item => item.Path.Value, item => item.ItemId));
     }
@@ -44,7 +44,7 @@ public sealed class HistoryQueryShould
     {
         var result = await host.Services.GetRequiredService<HistoryQuery>().HandleAsync(query, Token);
 
-        return result.Value.ShouldBeOfType<Ok<HistoryView>>().Value.Entries;
+        return result.ShouldBeOfType<Ok<HistoryView, IpcError>>().Value.Entries;
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class HistoryQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportHistory(new GetHistory()), Token);
 
-        result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length.ShouldBe(total + 1);
+        result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length.ShouldBe(total + 1);
     }
 
     [Fact]

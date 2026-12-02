@@ -28,7 +28,7 @@ public sealed class ItemIndexStoreShould
         var applied = await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(scope, changes, null, Stamp, Token);
 
         var commands = counter.Commands;
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         commands.ShouldBeLessThanOrEqualTo(5);
         (await RemainingAsync(host)).ShouldBe(["kept"]);
     }
@@ -43,7 +43,7 @@ public sealed class ItemIndexStoreShould
 
         var applied = await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(scope, changes, null, Stamp, Token);
 
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await RemainingAsync(host)).ShouldBe(["file0", "folder0", "fresh", "kept"]);
         (await SnapshotCountAsync(host)).ShouldBe(2);
     }
@@ -58,7 +58,7 @@ public sealed class ItemIndexStoreShould
 
         var applied = await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(scope, changes, null, Stamp, Token);
 
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await RemainingAsync(host)).ShouldBe(["file0", "folder0", "kept"]);
         (await SnapshotCountAsync(host)).ShouldBe(1);
     }
@@ -74,8 +74,8 @@ public sealed class ItemIndexStoreShould
         var first = await store.SavePageAsync(scope, items, new CrawlCheckpoint(null, items.Count, true, null), Stamp, Token);
         var second = await store.SavePageAsync(scope, items, new CrawlCheckpoint(null, items.Count, true, null), Stamp.AddSeconds(1), Token);
 
-        first.Value.ShouldBeOfType<Ok<Unit>>();
-        second.Value.ShouldBeOfType<Ok<Unit>>();
+        first.ShouldBeOfType<Ok<Unit, StoreError>>();
+        second.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class ItemIndexStoreShould
 
         var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, items, CrawlCheckpoint.None, Stamp, Token);
 
-        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        saved.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await ParentsAsync(host)).ShouldBe(new Dictionary<string, string> { ["a"] = "docs", ["docs"] = "", ["loose"] = "" });
     }
 
@@ -100,7 +100,7 @@ public sealed class ItemIndexStoreShould
 
         var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [Reported("file0", "folder0/file0.txt", ItemType.File, "folder0")], CrawlCheckpoint.None, Stamp, Token);
 
-        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        saved.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await ParentsAsync(host))["file0"].ShouldBe("folder0");
     }
 
@@ -110,11 +110,11 @@ public sealed class ItemIndexStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var scope = await AddScopeAsync(host);
         var store = host.Services.GetRequiredService<IItemIndexStore>();
-        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         var applied = await store.ApplyDeltaPageAsync(scope, [Deleted("docs")], null, Stamp.AddHours(1), Token);
 
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await RemainingAsync(host)).ShouldBe(["other"]);
         (await SnapshotCountAsync(host)).ShouldBe(1);
     }
@@ -128,7 +128,7 @@ public sealed class ItemIndexStoreShould
 
         var applied = await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(scope, [Deleted("folder0")], null, Stamp, Token);
 
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await RemainingAsync(host)).ShouldBe(["file0", "kept"]);
     }
 
@@ -138,12 +138,12 @@ public sealed class ItemIndexStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var scope = await AddScopeAsync(host);
         var store = host.Services.GetRequiredService<IItemIndexStore>();
-        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var moved = Reported("b", "Other/b.txt", ItemType.File, "other");
 
         var applied = await store.ApplyDeltaPageAsync(scope, [Deleted("docs"), new ProviderChange(ChangeKind.Modified, moved.RemoteItemId, moved)], null, Stamp.AddHours(1), Token);
 
-        applied.Value.ShouldBeOfType<Ok<Unit>>();
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
         (await RemainingAsync(host)).ShouldBe(["b", "other"]);
         (await ParentsAsync(host))["b"].ShouldBe("other");
     }

@@ -38,7 +38,7 @@ public sealed class TelemetryMetricSamplerShould : IDisposable
         do
         {
             await Task.Delay(50, Token);
-            samples = (await query.HandleAsync(request, Token)).Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples;
+            samples = (await query.HandleAsync(request, Token)).ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples;
         }
         while (!ready(samples) && DateTimeOffset.UtcNow < deadline);
 
@@ -86,7 +86,7 @@ public sealed class TelemetryMetricSamplerShould : IDisposable
         }
 
         await using var restarted = CreateHost();
-        var stored = (await restarted.Services.GetRequiredService<MetricsQuery>().HandleAsync(new GetMetrics(Name: "cloudsync.tests.restart"), Token)).Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples;
+        var stored = (await restarted.Services.GetRequiredService<MetricsQuery>().HandleAsync(new GetMetrics(Name: "cloudsync.tests.restart"), Token)).ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples;
 
         stored.Select(sample => sample.Value).ShouldBe([4]);
     }

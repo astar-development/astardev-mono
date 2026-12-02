@@ -17,32 +17,32 @@ public sealed class AddLocalFolderScopeHandlerShould : IDisposable
     [Fact]
     public async Task create_the_remote_folder_for_the_job_account_and_add_it_as_a_scope()
     {
-        var provider = new StubCloudProvider { CreateFolderResult = new Ok<RemoteItemId>(new RemoteItemId("photos-1")) };
+        var provider = new StubCloudProvider { CreateFolderResult = new Ok<RemoteItemId, ProviderError>(new RemoteItemId("photos-1")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
 
         var result = await host.Services.GetRequiredService<AddLocalFolderScopeHandler>().HandleAsync(new AddLocalFolderScope(job.Id.Value, "Photos"), Token);
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         provider.CreatedFolders.ShouldBe([("id", new RelativePath("Photos"))]);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBe([new SyncScope(job.Id, new RemoteItemId("photos-1"), new RelativePath("Photos"))]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([new SyncScope(job.Id, new RemoteItemId("photos-1"), new RelativePath("Photos"))]);
     }
 
     [Fact]
     public async Task reject_the_folder_when_the_remote_folder_cannot_be_created()
     {
-        var provider = new StubCloudProvider { CreateFolderResult = new Fail<ProviderError>(new Transient("offline")) };
+        var provider = new StubCloudProvider { CreateFolderResult = new Fail<RemoteItemId, ProviderError>(new Transient("offline")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
 
         var result = await host.Services.GetRequiredService<AddLocalFolderScopeHandler>().HandleAsync(new AddLocalFolderScope(job.Id.Value, "Photos"), Token);
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("try again", Case.Insensitive);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class AddLocalFolderScopeHandlerShould : IDisposable
 
         var result = await host.Services.GetRequiredService<AddLocalFolderScopeHandler>().HandleAsync(new AddLocalFolderScope(Guid.NewGuid(), "Photos"), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("no longer exists");
         provider.CreatedFolders.ShouldBeEmpty();
@@ -72,7 +72,7 @@ public sealed class AddLocalFolderScopeHandlerShould : IDisposable
 
         var result = await host.Services.GetRequiredService<AddLocalFolderScopeHandler>().HandleAsync(new AddLocalFolderScope(job.Id.Value, name), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
         provider.CreatedFolders.ShouldBeEmpty();
     }
 
@@ -83,12 +83,12 @@ public sealed class AddLocalFolderScopeHandlerShould : IDisposable
         var job = await NewJobAsync(host);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new AddLocalFolderScope(job.Id.Value, "Photos"), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]

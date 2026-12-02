@@ -23,8 +23,8 @@ public sealed class SyncScopeHandlersShould : IDisposable
         var result = await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBe([new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs"))]);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs"))]);
     }
 
     [Fact]
@@ -36,8 +36,8 @@ public sealed class SyncScopeHandlersShould : IDisposable
         var result = await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "missing"), Token);
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var view = await host.Services.GetRequiredService<SyncScopesQuery>().HandleAsync(new GetSyncScopes(job.Id.Value), Token);
 
-        view.Value.ShouldBeOfType<Ok<SyncScopesView>>().Value.UnsyncedFolders.ShouldBe(["Archive", "stray"]);
+        view.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.UnsyncedFolders.ShouldBe(["Archive", "stray"]);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var view = await host.Services.GetRequiredService<SyncScopesQuery>().HandleAsync(new GetSyncScopes(job.Id.Value), Token);
 
-        view.Value.ShouldBeOfType<Ok<SyncScopesView>>().Value.UnsyncedFolders.ShouldBe(["stray"]);
+        view.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.UnsyncedFolders.ShouldBe(["stray"]);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var view = await host.Services.GetRequiredService<SyncScopesQuery>().HandleAsync(new GetSyncScopes(Guid.NewGuid()), Token);
 
-        view.Value.ShouldBeOfType<Ok<SyncScopesView>>().Value.UnsyncedFolders.ShouldBeEmpty();
+        view.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.UnsyncedFolders.ShouldBeEmpty();
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
         await host.Services.GetRequiredService<RemoveSyncScopeHandler>().HandleAsync(new RemoveSyncScope(job.Id.Value, "docs"), Token);
         var entries = await host.Services.GetRequiredService<IEventJournal>().ListAsync(job.Id.Value, Token);
 
-        var listed = entries.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value;
+        var listed = entries.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
         listed.Select(entry => entry.EventType).ShouldBe(["SyncScopeAdded", "SyncScopeRemoved"]);
         listed[0].PayloadJson.ShouldContain("docs");
     }
@@ -94,7 +94,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
     [Fact]
     public async Task start_the_crawl_when_the_first_scope_is_added()
     {
-        var provider = new StubCloudProvider { ChildrenResult = Folders(), SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { ChildrenResult = Folders(), SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
 
@@ -106,7 +106,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
     [Fact]
     public async Task crawl_a_scope_added_later_without_waiting_for_the_polling_interval()
     {
-        var provider = new StubCloudProvider { ChildrenResult = Folders(), SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { ChildrenResult = Folders(), SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
         var handler = host.Services.GetRequiredService<AddSyncScopeHandler>();
@@ -126,7 +126,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var result = await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(Guid.NewGuid(), "docs"), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("no longer exists");
     }
@@ -141,7 +141,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var result = await handler.HandleAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public sealed class SyncScopeHandlersShould : IDisposable
         var result = await host.Services.GetRequiredService<RemoveSyncScopeHandler>().HandleAsync(new RemoveSyncScope(job.Id.Value, "docs"), Token);
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
         var result = await host.Services.GetRequiredService<RemoveSyncScopeHandler>().HandleAsync(new RemoveSyncScope(job.Id.Value, "docs"), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("not selected");
     }
@@ -178,14 +178,14 @@ public sealed class SyncScopeHandlersShould : IDisposable
         var job = await NewJobAsync(host);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         await client.SendAsync(new AddSyncScope(job.Id.Value, "notes"), Token);
         await client.SendAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
         var scopes = await client.QueryAsync(new GetSyncScopes(job.Id.Value), Token);
         await host.StopAsync(Token);
 
-        scopes.Value.ShouldBeOfType<Ok<SyncScopesView>>().Value.Scopes.ShouldBe([new SyncScopeView("docs"), new SyncScopeView("notes")]);
+        scopes.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.Scopes.ShouldBe([new SyncScopeView("docs"), new SyncScopeView("notes")]);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
     private static StubCloudProvider Provider() => new() { ChildrenResult = Folders() };
 
-    private static Ok<IReadOnlyList<ProviderItem>> Folders()
+    private static Ok<IReadOnlyList<ProviderItem>, ProviderError> Folders()
         => new([new ProviderItem(new RemoteItemId("docs"), new RelativePath("docs"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch), new ProviderItem(new RemoteItemId("notes"), new RelativePath("notes"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch)]);
 
     private async Task<SyncJob> NewJobAsync(DaemonTestHost host)
@@ -222,7 +222,7 @@ public sealed class SyncScopeHandlersShould : IDisposable
         while (!checkpoint.Completed && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            checkpoint = (await store.GetCheckpointAsync(scope, Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+            checkpoint = (await store.GetCheckpointAsync(scope, Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         }
 
         return checkpoint;

@@ -112,11 +112,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
         var skip = restart ? 0 : Rows.Count;
         await using var client = createClient();
 
-        var result = await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ScanAsync(client, skip, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        };
+        var result = await ConnectAsync(client, cancellationToken).BindAsync(_ => ScanAsync(client, skip, cancellationToken));
         if (asked == version) Show(result, restart);
     }
 
@@ -124,7 +120,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     {
         switch (result)
         {
-            case Ok<ClassificationSuggestionsView> ok:
+            case Ok<ClassificationSuggestionsView, ConnectFailure> ok:
                 if (restart) Rows.Clear();
                 foreach (var suggestion in ok.Value.Suggestions) Rows.Add(Row(suggestion));
 
@@ -136,25 +132,17 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsLoaded));
                 OnPropertyChanged(nameof(IsEmpty));
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<ClassificationSuggestionsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<ClassificationSuggestionsView, ConnectFailure>> ScanAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetClassificationSuggestions(skip), cancellationToken) switch
-        {
-            Ok<ClassificationSuggestionsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetClassificationSuggestions(skip), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private Task PromoteAsync(SuggestionRowViewModel? row, CancellationToken cancellationToken)
         => ApplyAsync(row, chosen => new PromoteSuggestion(row!.Word, chosen.Id), cancellationToken);
@@ -175,7 +163,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
 
         switch (await ClassificationRequests.SendAsync(createClient, command(chosen), localisation.Get("Classifications.Editor.Refused"), cancellationToken))
         {
-            case Ok<Unit>:
+            case Ok<Unit, ConnectFailure>:
                 if (Rows.Remove(row)) total--;
 
                 ErrorMessage = null;
@@ -184,7 +172,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsEmpty));
                 Changed?.Invoke();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<Unit, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

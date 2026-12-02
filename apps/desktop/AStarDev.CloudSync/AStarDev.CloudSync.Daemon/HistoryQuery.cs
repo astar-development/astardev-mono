@@ -34,10 +34,10 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private async Task<Result<HistoryView, StoreError>> DescribeAsync(GetHistory query, int limit, IReadOnlyList<Operation> finished, CancellationToken cancellationToken)
         => finished.Count == 0
-            ? new Ok<HistoryView>(new HistoryView([]))
+            ? new Ok<HistoryView, StoreError>(new HistoryView([]))
             : await lookup.ProvidersAsync(cancellationToken)
-                .BindAsync(providerOf => lookup.ItemsAsync(finished, cancellationToken)
-                    .MapAsync(stateOf => new HistoryView(finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit).ToList())));
+                .BindAsync(async Task<Result<HistoryView, StoreError>> (providerOf) => (await lookup.ItemsAsync(finished, cancellationToken))
+                    .Map(stateOf => new HistoryView(finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit).ToList())));
 
     private static OperationStatus[] StatusesOf(GetHistory query)
         => Option.FromNullable(query.Status).Match(
@@ -45,7 +45,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
             () => Finished);
 
     private static bool IsNarrowedAfterRead(GetHistory query)
-        => query.Type is not null || query.From is not null || query.To is not null || query.Provider is not null || Option.FromNullable(query.Path).Bind(NonBlank).Value is Some<string>;
+        => query.Type is not null || query.From is not null || query.To is not null || query.Provider is not null || Option.FromNullable(query.Path).Bind(NonBlank) is Option<string>.Some;
 
     private static bool Keeps(GetHistory query, Operation operation)
         => Passes(Option.FromNullable(query.Type), type => string.Equals(type, operation.Type.ToString(), StringComparison.OrdinalIgnoreCase))

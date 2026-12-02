@@ -13,14 +13,16 @@ internal sealed class RootSummaryQuery(ICloudProvider provider, IAccountStore ac
     public async Task<Result<RemoteRootSummaryView, IpcError>> HandleAsync(GetRemoteRootSummary query, CancellationToken cancellationToken)
         => await AccountIdentifiers.FindAsync(accounts, query.AccountId, cancellationToken) switch
         {
-            Ok<string> account => await SummariseAsync(account.Value, cancellationToken),
-            Fail<IpcError> fail => fail
+            Ok<string, IpcError> account => await SummariseAsync(account.Value, cancellationToken),
+            Fail<string, IpcError> fail => new Fail<RemoteRootSummaryView, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<RemoteRootSummaryView, IpcError>> SummariseAsync(string account, CancellationToken cancellationToken)
         => await provider.GetSnapshotAsync(account, new RemoteItemId(ApplicationConstants.DriveRootItemId), null, cancellationToken) switch
         {
-            Ok<ProviderSnapshotPage> page => new Ok<RemoteRootSummaryView>(new RemoteRootSummaryView(page.Value.Items.Count)),
-            Fail<ProviderError> fail => new Fail<IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error)))
+            Ok<ProviderSnapshotPage, ProviderError> page => new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(page.Value.Items.Count)),
+            Fail<ProviderSnapshotPage, ProviderError> fail => new Fail<RemoteRootSummaryView, IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

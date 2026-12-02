@@ -22,10 +22,10 @@ internal sealed class ClassificationSuggestions(IClassifiableFileSource files, I
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ClassificationSuggestion>, ClassificationError>> GetSuggestionsAsync(CancellationToken cancellationToken)
-        => await terms.ListAsync(cancellationToken).MapErrorAsync(_ => Unreadable("terms"))
+        => (await terms.ListAsync(cancellationToken).MapErrorAsync(_ => Unreadable("terms"))
             .BindAsync(storedTerms => CountAsync(Option.None<ItemId>(), ImmutableDictionary.Create<string, int>(StringComparer.Ordinal), KnownTokens(storedTerms), cancellationToken))
-            .MapAsync(Rank)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false))
+            .Map(Rank);
 
     private static ImmutableHashSet<string> KnownTokens(IReadOnlyList<Term> storedTerms)
         => storedTerms.Select(term => ClassificationTokeniser.Tokenise(term.Text)).Where(tokens => tokens.Count == 1).Select(tokens => tokens[0]).ToImmutableHashSet(StringComparer.Ordinal);
@@ -33,7 +33,7 @@ internal sealed class ClassificationSuggestions(IClassifiableFileSource files, I
     private Task<Result<ImmutableDictionary<string, int>, ClassificationError>> CountAsync(Option<ItemId> after, ImmutableDictionary<string, int> counts, ImmutableHashSet<string> knownTokens, CancellationToken cancellationToken)
         => files.GetPageAsync(after.ToNullable(), PageSize, cancellationToken).MapErrorAsync(_ => Unreadable("files"))
             .BindAsync(loaded => loaded.Count < PageSize
-                ? Task.FromResult<Result<ImmutableDictionary<string, int>, ClassificationError>>(new Ok<ImmutableDictionary<string, int>>(Counted(counts, loaded, knownTokens)))
+                ? Task.FromResult<Result<ImmutableDictionary<string, int>, ClassificationError>>(new Ok<ImmutableDictionary<string, int>, ClassificationError>(Counted(counts, loaded, knownTokens)))
                 : CountAsync(Option.Some(loaded[^1].ItemId), Counted(counts, loaded, knownTokens), knownTokens, cancellationToken));
 
     private ImmutableDictionary<string, int> Counted(ImmutableDictionary<string, int> counts, IReadOnlyList<ClassifiableFile> page, ImmutableHashSet<string> knownTokens)
@@ -65,7 +65,7 @@ internal sealed class ClassificationSuggestions(IClassifiableFileSource files, I
 
     private async Task<Result<Term, ClassificationError>> WriteAsync(string word, CategoryId categoryId, Func<Option<Term>, Term, Option<Term>> decide, CancellationToken cancellationToken)
     {
-        if (ClassificationText.NormaliseTerm(word) is not Some<string> text) return new Fail<ClassificationError>(new InvalidTermText(word));
+        if (ClassificationText.NormaliseTerm(word) is not Option<string>.Some text) return new Fail<Term, ClassificationError>(new InvalidTermText(word));
 
         var candidate = new Term(new TermId(Guid.NewGuid()), text.Value, categoryId, TermSource.Suggested, TermStatus.Active);
         await writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -86,7 +86,7 @@ internal sealed class ClassificationSuggestions(IClassifiableFileSource files, I
     private Task<Result<Term, ClassificationError>> DecidedAsync(Option<Term> existing, Term candidate, Func<Option<Term>, Term, Option<Term>> decide, CancellationToken cancellationToken)
         => decide(existing, candidate).Match(
             changed => StoreAsync(existing, changed, cancellationToken),
-            () => Task.FromResult<Result<Term, ClassificationError>>(new Ok<Term>(existing.GetValueOrDefault(candidate))));
+            () => Task.FromResult<Result<Term, ClassificationError>>(new Ok<Term, ClassificationError>(existing.GetValueOrDefault(candidate))));
 
     private async Task<Result<Term, ClassificationError>> StoreAsync(Option<Term> existing, Term changed, CancellationToken cancellationToken)
     {

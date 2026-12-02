@@ -17,7 +17,7 @@ public sealed class NotificationRegistrationShould
         {
             Calls++;
 
-            return Task.FromResult<Result<bool, DesktopNotifierError>>(new Ok<bool>(false));
+            return Task.FromResult<Result<bool, DesktopNotifierError>>(new Ok<bool, DesktopNotifierError>(false));
         }
     }
 

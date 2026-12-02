@@ -101,9 +101,7 @@ internal static class UiServiceCollectionExtensions
         return services;
     }
 
-    private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly) switch
-    {
-        Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> ok => new LocalisationService(culture, ok.Value, LocalisationService.DefaultLanguage),
-        Fail<LocalisationError> fail => throw new InvalidOperationException($"The embedded localisation resources are invalid: {fail.Error.Value}").WithHelpLink(UiErrorCodes.LocalisationResourcesInvalid)
-    };
+    private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly).Match(
+        resources => new LocalisationService(culture, resources, LocalisationService.DefaultLanguage),
+        error => throw new InvalidOperationException($"The embedded localisation resources are invalid: {error.Value}").WithHelpLink(UiErrorCodes.LocalisationResourcesInvalid));
 }

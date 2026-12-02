@@ -58,9 +58,9 @@ internal static class LocalisationCatalogue
 
     private static Result<ImmutableDictionary<string, string>, LocalisationError> With(ImmutableDictionary<string, string> merged, string feature, string key, string text)
     {
-        if (!key.StartsWith($"{feature}.", StringComparison.Ordinal)) return new Fail<LocalisationError>(new ForeignKey(feature, key));
+        if (!key.StartsWith($"{feature}.", StringComparison.Ordinal)) return new Fail<ImmutableDictionary<string, string>, LocalisationError>(new ForeignKey(feature, key));
 
-        return merged.ContainsKey(key) ? new Fail<LocalisationError>(new DuplicateKey(key)) : new Ok<ImmutableDictionary<string, string>>(merged.Add(key, text));
+        return merged.ContainsKey(key) ? new Fail<ImmutableDictionary<string, string>, LocalisationError>(new DuplicateKey(key)) : new Ok<ImmutableDictionary<string, string>, LocalisationError>(merged.Add(key, text));
     }
 
     private static bool IsResourceOf(string resourceName, string prefix)

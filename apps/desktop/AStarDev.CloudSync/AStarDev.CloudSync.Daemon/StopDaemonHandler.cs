@@ -17,7 +17,7 @@ internal sealed class StopDaemonHandler(IHostApplicationLifetime lifetime, Daemo
         DaemonLog.StopRequested(logger, command.Restart);
         _ = StopAfterReplyAsync(lifetime.ApplicationStopping);
 
-        return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted)));
+        return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted)));
     }
 
     private async Task StopAfterReplyAsync(CancellationToken cancellationToken)

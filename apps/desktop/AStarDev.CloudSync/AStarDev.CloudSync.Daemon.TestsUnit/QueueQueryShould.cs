@@ -22,7 +22,7 @@ public sealed class QueueQueryShould
         var job = await host.AddJobAsync(account, "/tmp/cloudsync-queue", Token);
         var local = sourceArray.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
         await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, local, [], Stamp, Token);
-        var stored = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        var stored = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
         return (host, job, stored.ToDictionary(item => item.Path.Value, item => item.ItemId));
     }
@@ -45,7 +45,7 @@ public sealed class QueueQueryShould
     {
         var result = await host.Services.GetRequiredService<QueueQuery>().HandleAsync(new GetQueue(), Token);
 
-        return result.Value.ShouldBeOfType<Ok<QueueView>>().Value;
+        return result.ShouldBeOfType<Ok<QueueView, IpcError>>().Value;
     }
 
     [Fact]

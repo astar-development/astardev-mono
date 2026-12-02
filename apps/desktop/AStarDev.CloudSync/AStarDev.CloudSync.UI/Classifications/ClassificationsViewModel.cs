@@ -265,13 +265,9 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         var skip = restart ? 0 : Terms.Count;
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListTermsAsync(client, skip, cancellationToken)))
         {
-            Ok<Unit> => await ListTermsAsync(client, skip, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<ClassificationTermsView> ok when version == termsVersion:
+            case Ok<ClassificationTermsView, ConnectFailure> ok when version == termsVersion:
                 categoryNames = ok.Value.Categories.ToDictionary(category => category.Id, category => category.Name);
                 var suggestionCategory = Suggestions.Category?.Id;
                 Editor.SetCategories(ok.Value.Categories);
@@ -279,7 +275,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
                 ShowTerms(ok.Value, restart);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail when version == termsVersion:
+            case Fail<ClassificationTermsView, ConnectFailure> fail when version == termsVersion:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -295,38 +291,26 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
 
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListFilesAsync(client, term.Id, cancellationToken)))
         {
-            Ok<Unit> => await ListFilesAsync(client, term.Id, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<TermFilesView> ok when selectedTerm == term:
+            case Ok<TermFilesView, ConnectFailure> ok when selectedTerm == term:
                 foreach (var file in ok.Value.Files) Files.Add(new FileRowViewModel(file.Path, file.AccountName));
 
                 filesTotal = ok.Value.Total;
                 FilesErrorMessage = null;
                 NotifyFiles();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<TermFilesView, ConnectFailure> fail:
                 FilesErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<ClassificationTermsView, ConnectFailure>> ListTermsAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetClassificationTerms(filter, Order(sortColumn), sortDescending, skip, TermPageSize), cancellationToken) switch
-        {
-            Ok<ClassificationTermsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetClassificationTerms(filter, Order(sortColumn), sortDescending, skip, TermPageSize), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static ClassificationTermSort Order(TermSortColumn column) => column switch
     {
@@ -336,11 +320,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     };
 
     private async Task<Result<TermFilesView, ConnectFailure>> ListFilesAsync(IIpcClient client, Guid termId, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetTermFiles(termId, Files.Count, FilePageSize), cancellationToken) switch
-        {
-            Ok<TermFilesView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetTermFiles(termId, Files.Count, FilePageSize), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void ReadAgain() => RefreshCommand.Execute(null);
 

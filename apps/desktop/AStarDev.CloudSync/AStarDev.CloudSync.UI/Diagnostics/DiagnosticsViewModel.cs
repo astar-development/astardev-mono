@@ -102,32 +102,20 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => QueryAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<DiagnosticsView, ConnectFailure>> QueryAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetDiagnostics(), cancellationToken) switch
-        {
-            Ok<DiagnosticsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetDiagnostics(), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<DiagnosticsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<DiagnosticsView> ok:
+            case Ok<DiagnosticsView, ConnectFailure> ok:
                 Version = ok.Value.Version;
                 State = localisation.Get($"Diagnostics.State.{ok.Value.State}");
                 Uptime = UptimeText(time.GetUtcNow() - ok.Value.StartedUtc);
@@ -135,7 +123,7 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
                 foreach (var check in ok.Value.Checks) Checks.Add(new HealthCheckRowViewModel(check.Name, localisation.Get($"Diagnostics.Status.{check.Status}")));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DiagnosticsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

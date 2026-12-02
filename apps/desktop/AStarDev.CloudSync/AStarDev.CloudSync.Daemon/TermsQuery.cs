@@ -15,8 +15,8 @@ internal sealed class TermsQuery(ICategoryStore categories, ITermStore terms, IF
     public Task<Result<ClassificationTermsView, IpcError>> HandleAsync(GetClassificationTerms query, CancellationToken cancellationToken)
         => Read(categories.ListAsync(cancellationToken))
             .BindAsync(categoryList => Read(terms.ListAsync(cancellationToken))
-                .BindAsync(termList => Read(links.GetFileCountsAsync(cancellationToken))
-                    .MapAsync(countList => View(query, categoryList, termList, countList))));
+                .BindAsync(async Task<Result<ClassificationTermsView, IpcError>> (termList) => (await Read(links.GetFileCountsAsync(cancellationToken)))
+                    .Map(countList => View(query, categoryList, termList, countList))));
 
     private static Task<Result<T, IpcError>> Read<T>(Task<Result<T, ClassificationError>> read) => read.MapErrorAsync(Failed);
 

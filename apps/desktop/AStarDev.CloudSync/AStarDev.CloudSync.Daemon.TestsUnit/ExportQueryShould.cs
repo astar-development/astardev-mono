@@ -16,7 +16,7 @@ public sealed class ExportQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportAudit(Everything([])), Token);
 
-        var lines = result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var lines = result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         lines.Length.ShouldBe(2);
         lines[0].ShouldBe("Id,OccurredUtc,EventType,AggregateId,Details");
         lines[1].ShouldContain(",ConflictResolved,");
@@ -36,7 +36,7 @@ public sealed class ExportQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportAudit(Everything([])), Token);
 
-        result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)[1].ShouldEndWith("," + expected);
+        result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)[1].ShouldEndWith("," + expected);
     }
 
     [Fact]
@@ -50,8 +50,8 @@ public sealed class ExportQueryShould
         var exported = await query.HandleAsync(new ExportAudit(filter), Token);
         var listed = await audit.HandleAsync(filter, Token);
 
-        var rows = exported.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
-        rows.Count.ShouldBe(listed.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.Count);
+        var rows = exported.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
+        rows.Count.ShouldBe(listed.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.Count);
         rows.ShouldHaveSingleItem().ShouldContain("SyncScopeAdded");
     }
 
@@ -63,7 +63,7 @@ public sealed class ExportQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportHistory(new GetHistory(Status: "Failed")), Token);
 
-        result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.ShouldBe("OperationId,Timestamp,Provider,Type,Status,Path,SizeBytes\r\n");
+        result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.ShouldBe("OperationId,Timestamp,Provider,Type,Status,Path,SizeBytes\r\n");
     }
 
     [Fact]

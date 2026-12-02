@@ -23,8 +23,9 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     private async Task<Result<ProviderAccount, ProviderError>> ConnectCoreAsync(CancellationToken cancellationToken)
         => OneDriveOptions.Create(settings.Value.ClientId) switch
         {
-            Ok<OneDriveOptions> options => await new OneDriveConnector(store, accounts, new MsalBrowserSignIn(options.Value)).ConnectAsync(cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<OneDriveOptions, ProviderError> options => await new OneDriveConnector(store, accounts, new MsalBrowserSignIn(options.Value)).ConnectAsync(cancellationToken).ConfigureAwait(false),
+            Fail<OneDriveOptions, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <inheritdoc/>
@@ -35,8 +36,9 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     private async Task<Result<ProviderAccount, ProviderError>> ReconnectCoreAsync(string accountIdentifier, CancellationToken cancellationToken)
         => OneDriveOptions.Create(settings.Value.ClientId) switch
         {
-            Ok<OneDriveOptions> options => await new OneDriveReconnector(store, accounts, new MsalSilentSignIn(options.Value)).ReconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<OneDriveOptions, ProviderError> options => await new OneDriveReconnector(store, accounts, new MsalSilentSignIn(options.Value)).ReconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
+            Fail<OneDriveOptions, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <inheritdoc/>
@@ -47,8 +49,9 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     private async Task<Result<Unit, ProviderError>> DisconnectCoreAsync(string accountIdentifier, CancellationToken cancellationToken)
         => OneDriveOptions.Create(settings.Value.ClientId) switch
         {
-            Ok<OneDriveOptions> options => await new OneDriveDisconnector(store, accounts, new MsalSignOut(options.Value)).DisconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<OneDriveOptions, ProviderError> options => await new OneDriveDisconnector(store, accounts, new MsalSignOut(options.Value)).DisconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
+            Fail<OneDriveOptions, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <inheritdoc/>
@@ -110,10 +113,11 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     {
         Result<T, ProviderError> result = await refresher.EnsureFreshAsync(accountId, ReconnectCoreAsync, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Unit> => await invoke(cancellationToken).ConfigureAwait(false),
-            Fail<ProviderError> fail => fail
+            Ok<Unit, ProviderError> => await invoke(cancellationToken).ConfigureAwait(false),
+            Fail<Unit, ProviderError> fail => new Fail<T, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
-        if (result is Fail<ProviderError> { Error: AuthenticationFailed }) await marker.MarkAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (result is Fail<T, ProviderError> { Error: AuthenticationFailed }) await marker.MarkAsync(accountId, cancellationToken).ConfigureAwait(false);
 
         return result;
     }
@@ -122,7 +126,7 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     {
         using var scope = CorrelationScope.Begin(logger, accountId: accountId, remoteItemId: remoteItemId);
         var result = await invoke(cancellationToken).ConfigureAwait(false);
-        if (result is Fail<ProviderError> fail) OneDriveLog.CallFailed(logger, call, fail.Error);
+        if (result is Fail<T, ProviderError> fail) OneDriveLog.CallFailed(logger, call, fail.Error);
 
         return result;
     }

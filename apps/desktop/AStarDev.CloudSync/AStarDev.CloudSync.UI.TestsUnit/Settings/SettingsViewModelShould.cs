@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 public sealed class SettingsViewModelShould
 {
     private static LocalisationService RealLocalisation()
-        => new(new CultureService("en-GB"), LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>>().Value, "en-GB");
+        => new(new CultureService("en-GB"), LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).ShouldBeOfType<Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>, LocalisationError>>().Value, "en-GB");
 
     private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create() => Create(new FakeIpcClient([], available: true), new FakeThemeService(), new FakeNotificationService());
 
@@ -34,8 +34,8 @@ public sealed class SettingsViewModelShould
 
     private static FakeIpcClient TwoAccounts() => new([], available: true)
     {
-        AccountsReply = new Ok<AccountsView>(new AccountsView([new AccountView(FakeIpcClient.KnownAccount, "First", "OneDrive", AccountState.Connected), new AccountView(OtherAccount, "Second", "OneDrive", AccountState.Connected, 6)])),
-        JobsReply = new Ok<SyncJobsView>(new SyncJobsView([new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "First", "/home/first", SyncBootstrapMode.Merge), new SyncJobView(Guid.NewGuid(), OtherAccount, "Second", "/home/second", SyncBootstrapMode.Download)]))
+        AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([new AccountView(FakeIpcClient.KnownAccount, "First", "OneDrive", AccountState.Connected), new AccountView(OtherAccount, "Second", "OneDrive", AccountState.Connected, 6)])),
+        JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "First", "/home/first", SyncBootstrapMode.Merge), new SyncJobView(Guid.NewGuid(), OtherAccount, "Second", "/home/second", SyncBootstrapMode.Download)]))
     };
 
     private static async Task<SettingsViewModel> OpenedForAsync(FakeIpcClient client, string? targetId)
@@ -140,7 +140,7 @@ public sealed class SettingsViewModelShould
     {
         var client = TwoAccounts();
         var settings = await OpenedForAsync(client, OtherAccount.ToString());
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
 
         settings.ConcurrencyPosition = 0;
         await (settings.SendConcurrencyCommand.ExecutionTask ?? Task.CompletedTask);
@@ -168,7 +168,7 @@ public sealed class SettingsViewModelShould
         settings.AccountName.ShouldBe("First");
     }
 
-    private static FakeIpcClient WithSettings(params (string Name, string Value)[] values) => new([], available: true) { SettingsReply = new Ok<SettingsView>(new SettingsView(values.ToDictionary(value => value.Name, value => value.Value))) };
+    private static FakeIpcClient WithSettings(params (string Name, string Value)[] values) => new([], available: true) { SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(values.ToDictionary(value => value.Name, value => value.Value))) };
 
     [Fact]
     public void ask_for_confirmation_before_stopping_the_daemon_and_send_nothing_yet()
@@ -225,7 +225,7 @@ public sealed class SettingsViewModelShould
     [Fact]
     public async Task show_why_the_daemon_declined_to_stop()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "Busy.")) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "Busy.")) };
         var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
         settings.RequestStopDaemonCommand.Execute(null);
 
@@ -372,7 +372,7 @@ public sealed class SettingsViewModelShould
     public async Task list_every_account_with_its_folder_scanned_switch_from_the_saved_mute_list()
     {
         var client = TwoAccounts();
-        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = OtherAccount.ToString() }));
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = OtherAccount.ToString() }));
         var settings = await OpenedForAsync(client, null);
 
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -384,7 +384,7 @@ public sealed class SettingsViewModelShould
     public async Task save_and_apply_a_folder_scanned_switch_turned_off()
     {
         var client = TwoAccounts();
-        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = string.Empty }));
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = string.Empty }));
         var notifications = new FakeNotificationService();
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var accounts = new AccountsViewModel(() => client);
@@ -417,7 +417,7 @@ public sealed class SettingsViewModelShould
     public async Task show_the_daemon_message_and_apply_nothing_when_a_value_is_rejected()
     {
         var client = WithSettings();
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "Retention must be at least 1 day."));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "Retention must be at least 1 day."));
         var theme = new FakeThemeService();
         var (settings, _) = Create(client, theme, new FakeNotificationService());
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -487,7 +487,7 @@ public sealed class SettingsViewModelShould
         var client = WithSettings((SettingKeys.ExtraParallelOperations, "6"));
         var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
         await settings.LoadAsync(TestContext.Current.CancellationToken);
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
 
         settings.ExtraOperationsPosition = 1;
         await (settings.SendExtraOperationsCommand.ExecutionTask ?? Task.CompletedTask);

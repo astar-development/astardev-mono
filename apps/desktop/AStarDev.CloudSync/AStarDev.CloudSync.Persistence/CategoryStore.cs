@@ -14,7 +14,7 @@ internal sealed class CategoryStore(IDbContextFactory<CloudSyncDbContext> contex
         {
             var entities = await context.Categories.AsNoTracking().OrderBy(entity => entity.Name).ToListAsync(token).ConfigureAwait(false);
 
-            return new Ok<IReadOnlyList<Category>>([.. entities.Select(entity => entity.ToCategory())]);
+            return new Ok<IReadOnlyList<Category>, ClassificationError>([.. entities.Select(entity => entity.ToCategory())]);
         }, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -24,7 +24,7 @@ internal sealed class CategoryStore(IDbContextFactory<CloudSyncDbContext> contex
             context.Categories.Add(CategoryEntity.From(category));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, exception => ToError(exception, category.Name), cancellationToken);
 
     /// <inheritdoc/>
@@ -32,12 +32,12 @@ internal sealed class CategoryStore(IDbContextFactory<CloudSyncDbContext> contex
         => ClassificationStore.RunAsync<Category>(contextFactory, async (context, token) =>
         {
             var existing = await context.Categories.AsNoTracking().SingleOrDefaultAsync(row => row.Name == category.Name, token).ConfigureAwait(false);
-            if (existing is not null) return new Ok<Category>(existing.ToCategory());
+            if (existing is not null) return new Ok<Category, ClassificationError>(existing.ToCategory());
 
             context.Categories.Add(CategoryEntity.From(category));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Category>(category);
+            return new Ok<Category, ClassificationError>(category);
         }, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -45,12 +45,12 @@ internal sealed class CategoryStore(IDbContextFactory<CloudSyncDbContext> contex
         => ClassificationStore.RunAsync<Unit>(contextFactory, async (context, token) =>
         {
             var entity = await context.Categories.SingleOrDefaultAsync(row => row.Id == id, token).ConfigureAwait(false);
-            if (entity is null) return new Fail<ClassificationError>(new CategoryNotFound(id));
+            if (entity is null) return new Fail<Unit, ClassificationError>(new CategoryNotFound(id));
 
             entity.Name = name;
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, exception => ToError(exception, name), cancellationToken);
 
     /// <inheritdoc/>
@@ -58,13 +58,13 @@ internal sealed class CategoryStore(IDbContextFactory<CloudSyncDbContext> contex
         => ClassificationStore.RunAsync<Unit>(contextFactory, async (context, token) =>
         {
             var entity = await context.Categories.SingleOrDefaultAsync(row => row.Id == id, token).ConfigureAwait(false);
-            if (entity is null) return new Fail<ClassificationError>(new CategoryNotFound(id));
-            if (await context.Terms.AnyAsync(term => term.CategoryId == id, token).ConfigureAwait(false)) return new Fail<ClassificationError>(new CategoryNotEmpty(id));
+            if (entity is null) return new Fail<Unit, ClassificationError>(new CategoryNotFound(id));
+            if (await context.Terms.AnyAsync(term => term.CategoryId == id, token).ConfigureAwait(false)) return new Fail<Unit, ClassificationError>(new CategoryNotEmpty(id));
 
             context.Categories.Remove(entity);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, null, cancellationToken);
 
     private static ClassificationError ToError(Exception exception, string name)

@@ -25,6 +25,6 @@ internal sealed class StartupProgress(IIpcServer server, TimeProvider timeProvid
         cancellationToken.ThrowIfCancellationRequested();
 
         Current = status;
-        if (await server.PublishAsync(new DaemonStatusChanged(status), cancellationToken) is Fail<IpcError> fail) DaemonLog.PublishFailed(logger, nameof(DaemonStatusChanged), fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
+        if (await server.PublishAsync(new DaemonStatusChanged(status), cancellationToken) is Fail<Unit, IpcError> fail) DaemonLog.PublishFailed(logger, nameof(DaemonStatusChanged), fail.Error.Value, ErrorInfo.CodeOf(fail.Error.Value));
     }
 }

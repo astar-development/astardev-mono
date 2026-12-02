@@ -8,5 +8,5 @@ internal static class OneDriveErrorCodes
     public static readonly ErrorCode AccountNotSignedIn = Of("CS-ONEDRIVE-0001");
     public static readonly ErrorCode SecretToolDidNotStart = Of("CS-ONEDRIVE-0002");
 
-    private static ErrorCode Of(string value) => ErrorCode.Create(value).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    private static ErrorCode Of(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

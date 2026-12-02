@@ -15,8 +15,9 @@ internal sealed class ExportQuery(HistoryQuery history, AuditQuery audit)
     public async Task<Result<ExportView, IpcError>> HandleAsync(ExportHistory query, CancellationToken cancellationToken)
         => await history.ListAllAsync(query.Filter, cancellationToken) switch
         {
-            Ok<HistoryView> ok => new Ok<ExportView>(new ExportView(CsvRows.Write(HistoryHeader, ok.Value.Entries.Select(entry => (IReadOnlyList<string>)[entry.OperationId.ToString(), Stamp(entry.Timestamp), entry.Provider, entry.Type, entry.Status, entry.Path, entry.SizeBytes.ToString(CultureInfo.InvariantCulture)])))),
-            Fail<IpcError> fail => fail
+            Ok<HistoryView, IpcError> ok => new Ok<ExportView, IpcError>(new ExportView(CsvRows.Write(HistoryHeader, ok.Value.Entries.Select(entry => (IReadOnlyList<string>)[entry.OperationId.ToString(), Stamp(entry.Timestamp), entry.Provider, entry.Type, entry.Status, entry.Path, entry.SizeBytes.ToString(CultureInfo.InvariantCulture)])))),
+            Fail<HistoryView, IpcError> fail => new Fail<ExportView, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Exports the entries <see cref="AuditQuery"/> lists for the same filter, newest first, with the columns <c>Id, OccurredUtc, EventType, AggregateId, Details</c>.</summary>
@@ -24,8 +25,9 @@ internal sealed class ExportQuery(HistoryQuery history, AuditQuery audit)
     public async Task<Result<ExportView, IpcError>> HandleAsync(ExportAudit query, CancellationToken cancellationToken)
         => await audit.ListAllAsync(query.Filter, cancellationToken) switch
         {
-            Ok<IReadOnlyList<AuditEntryView>> ok => new Ok<ExportView>(new ExportView(CsvRows.Write(AuditHeader, ok.Value.Select(entry => (IReadOnlyList<string>)[entry.Id.ToString(), Stamp(entry.OccurredUtc), entry.EventType, entry.AggregateId.ToString(), entry.DetailsJson])))),
-            Fail<IpcError> fail => fail
+            Ok<IReadOnlyList<AuditEntryView>, IpcError> ok => new Ok<ExportView, IpcError>(new ExportView(CsvRows.Write(AuditHeader, ok.Value.Select(entry => (IReadOnlyList<string>)[entry.Id.ToString(), Stamp(entry.OccurredUtc), entry.EventType, entry.AggregateId.ToString(), entry.DetailsJson])))),
+            Fail<IReadOnlyList<AuditEntryView>, IpcError> fail => new Fail<ExportView, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static string Stamp(DateTimeOffset value) => value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);

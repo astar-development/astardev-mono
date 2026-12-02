@@ -42,9 +42,9 @@ public sealed class InitialCrawlShould
         var first = await SeedAsync(host, Docs);
         var other = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
         var second = new SyncJob(new SyncJobId(Guid.NewGuid()), other.Id, "OneDrive", "/home/bob/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, other.CreatedUtc, other.CreatedUtc);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(other, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(second, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(second.Id, Notes), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(other, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(second, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(second.Id, Notes), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await CrawlAsync(host, first);
         provider.AccountsSeen.ShouldBe(["acct-1"]);
@@ -88,7 +88,7 @@ public sealed class InitialCrawlShould
         await CrawlAsync(host, job);
         var checkpoint = await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, Docs), Token);
 
-        checkpoint.Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value.ShouldBe(new CrawlCheckpoint(null, 100, true, new DeltaToken("delta-docs")));
+        checkpoint.ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value.ShouldBe(new CrawlCheckpoint(null, 100, true, new DeltaToken("delta-docs")));
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public sealed class InitialCrawlShould
         var notes = await store.GetCheckpointAsync(new SyncScope(job.Id, Notes), Token);
 
         summary.ShouldBe(new CrawlSummary(1, 1));
-        docs.Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value.ShouldBe(CrawlCheckpoint.None);
-        notes.Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value.Completed.ShouldBeTrue();
+        docs.ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value.ShouldBe(CrawlCheckpoint.None);
+        notes.ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value.Completed.ShouldBeTrue();
         Count(host, "Items").ShouldBe(30);
         sink.Reports.ShouldContain(new CrawlProgress(job.Id, Docs, 0, false, Failed: true));
     }
@@ -221,16 +221,16 @@ public sealed class InitialCrawlShould
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", DateTimeOffset.UnixEpoch);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, account.CreatedUtc, account.CreatedUtc);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         foreach (var scope in scopes)
-            (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, scope), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+            (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, scope), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job;
     }
 
     private static async Task<CrawlSummary> CrawlAsync(DatabaseTestHost host, SyncJob job)
-        => (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<CrawlSummary>>().Value;
+        => (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job.Id, Token)).ShouldBeOfType<Ok<CrawlSummary, StoreError>>().Value;
 
     private static long Count(DatabaseTestHost host, string table)
     {

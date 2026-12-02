@@ -35,8 +35,8 @@ internal sealed class IdleTimeoutStream(Stream inner, TimeSpan idleTimeout) : St
 
         return await TimeoutGuard.UnlessTimedOutAsync(inner.ReadAsync(buffer, idle.Token).AsTask(), cancellationToken).ConfigureAwait(false) switch
         {
-            Some<int> read => read.Value,
-            None<int> => throw Stalled()
+            Option<int>.Some read => read.Value,
+            _ => throw Stalled()
         };
     }
 

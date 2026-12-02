@@ -12,21 +12,14 @@ internal sealed class EnvelopeChannel(Stream stream) : IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return IpcJson.Encode(envelope) switch
-        {
-            Ok<byte[]> encoded => await WriteExclusivelyAsync(encoded.Value, cancellationToken),
-            Fail<IpcError> fail => fail
-        };
+        return await IpcJson.Encode(envelope).BindAsync(encoded => WriteExclusivelyAsync(encoded, cancellationToken));
     }
 
     /// <summary>A peer that closed the connection is reported as <see cref="ConnectionLost"/>.</summary>
     public async Task<Result<Envelope, IpcError>> ReceiveAsync(CancellationToken cancellationToken)
-        => await FrameCodec.ReadAsync(stream, cancellationToken) switch
-        {
-            Ok<FrameRead> { Value: Frame frame } => IpcJson.Decode(frame.Payload),
-            Ok<FrameRead> => new Fail<IpcError>(new ConnectionLost("The peer closed the connection.")),
-            Fail<IpcError> fail => fail
-        };
+        => (await FrameCodec.ReadAsync(stream, cancellationToken)).Bind(read => read is Frame frame
+            ? IpcJson.Decode(frame.Payload)
+            : new Fail<Envelope, IpcError>(new ConnectionLost("The peer closed the connection.")));
 
     /// <summary>Closes the connection's stream. The channel owns the stream, so callers never dispose it themselves.</summary>
     public ValueTask DisposeAsync() => stream.DisposeAsync();

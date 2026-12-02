@@ -26,8 +26,8 @@ public sealed class ConflictsViewModelShould
 
     private static (IHost Host, ConflictsViewModel Screen, ConnectionViewModel Connection, FakeIpcClient Client) Create(params ConflictView[] conflicts)
     {
-        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])) };
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(conflicts.Length, conflicts));
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])) };
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(conflicts.Length, conflicts));
         var host = OperationScreensHost.Create(client, new FixedTimeProvider(Now));
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         connection.ReplaceConflicts(ConflictPages.Of(conflicts));
@@ -197,7 +197,7 @@ public sealed class ConflictsViewModelShould
         var second = View(path: "b.txt", age: TimeSpan.FromDays(1));
         var (host, screen, connection, client) = Create(first, second);
         using var lifetime = host;
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(1, [second]));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [second]));
         screen.SelectedConflict = screen.Rows[0];
 
         screen.RequestResolution(ConflictChoice.KeepLocal);
@@ -220,7 +220,7 @@ public sealed class ConflictsViewModelShould
         var views = new[] { View(path: "a.txt", age: TimeSpan.FromDays(3)), View(path: "b.txt", age: TimeSpan.FromDays(2)), View(path: "c.txt", age: TimeSpan.FromDays(1)) };
         var (host, screen, connection, client) = Create(views);
         using var lifetime = host;
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(1, [views[2]]));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [views[2]]));
         screen.Rows[0].IsSelected = true;
         screen.Rows[1].IsSelected = true;
 
@@ -239,7 +239,7 @@ public sealed class ConflictsViewModelShould
         var views = new[] { View(path: "a.txt"), View(path: "b.txt") };
         var (host, screen, _, client) = Create(views);
         using var lifetime = host;
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(0, []));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(0, []));
 
         screen.SelectAll();
         screen.RequestResolution(ConflictChoice.KeepBoth);
@@ -255,7 +255,7 @@ public sealed class ConflictsViewModelShould
         var open = View(path: "a.txt");
         var (host, screen, connection, client) = Create(open);
         using var lifetime = host;
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(1, [open with { Status = "Deferred" }]));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [open with { Status = "Deferred" }]));
         screen.SelectedConflict = screen.Rows[0];
 
         screen.RequestResolution(ConflictChoice.Defer);
@@ -273,7 +273,7 @@ public sealed class ConflictsViewModelShould
         var deferred = View(status: "Deferred");
         var (host, screen, connection, client) = Create(deferred);
         using var lifetime = host;
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(0, []));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(0, []));
         screen.SelectedConflict = screen.Rows[0];
 
         screen.RequestResolution(ConflictChoice.KeepRemote);
@@ -290,8 +290,8 @@ public sealed class ConflictsViewModelShould
         var second = View(path: "b.txt", age: TimeSpan.FromDays(1));
         var (host, screen, _, client) = Create(first, second);
         using var lifetime = host;
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "That conflict no longer exists."));
-        client.ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(1, [second]));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "That conflict no longer exists."));
+        client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [second]));
         screen.SelectAll();
 
         screen.RequestResolution(ConflictChoice.KeepLocal);
@@ -351,8 +351,8 @@ public sealed class ConflictsViewModelShould
         var existing = View(path: "a.txt", age: TimeSpan.FromDays(2));
         var client = new FakeIpcClient([], available: true)
         {
-            JobsReply = new Ok<SyncJobsView>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])),
-            ConflictsReply = _ => new Ok<ConflictsView>(new ConflictsView(1, [existing]))
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])),
+            ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [existing]))
         };
         using var host = OperationScreensHost.Create(client, new FixedTimeProvider(Now));
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
@@ -430,7 +430,7 @@ public sealed class ConflictsViewModelShould
         using var lifetime = host;
         connection.ReplaceConflicts(new Dictionary<Guid, ConflictsView> { [Job] = new(2, [first]) });
         var asked = new List<GetConflicts>();
-        client.ConflictsReply = query => { asked.Add(query); return new Ok<ConflictsView>(new ConflictsView(2, [second])); };
+        client.ConflictsReply = query => { asked.Add(query); return new Ok<ConflictsView, IpcError>(new ConflictsView(2, [second])); };
         screen.CanLoadMore.ShouldBeTrue();
 
         await screen.LoadMoreCommand.ExecuteAsync(null);

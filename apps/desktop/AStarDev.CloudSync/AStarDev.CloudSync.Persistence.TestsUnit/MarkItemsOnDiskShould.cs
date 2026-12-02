@@ -30,7 +30,7 @@ public sealed class MarkItemsOnDiskShould
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(job, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([present, deletedKnown, unseenKnown], ignoreOrder: true);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([present, deletedKnown, unseenKnown], ignoreOrder: true);
     }
 
     private static async Task<ItemId> AddFileAsync(PersistenceTestHost host, SyncJobId jobId, string remoteId, string path, long? localSize, bool known)

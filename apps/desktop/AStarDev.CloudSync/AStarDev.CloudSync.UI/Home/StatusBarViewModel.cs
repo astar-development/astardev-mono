@@ -60,7 +60,7 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     private void Refresh()
     {
         ConnectionText = source.StatusText;
-        if (source.State == ConnectionState.Connected && source.SyncStatus.Value is Some<SyncStatusView> status) Show(status.Value);
+        if (source.State == ConnectionState.Connected && source.SyncStatus is Option<SyncStatusView>.Some status) Show(status.Value);
         else ShowUnknown();
     }
 

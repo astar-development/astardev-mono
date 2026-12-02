@@ -21,10 +21,10 @@ internal sealed class StoreReadCache<T>(IDatabaseWrites writes)
         cancellationToken.ThrowIfCancellationRequested();
 
         var version = writes.Version;
-        if (CachedAt(version).Value is Some<T> hit) return new Ok<T>(hit.Value);
+        if (CachedAt(version) is Option<T>.Some hit) return new Ok<T, IpcError>(hit.Value);
 
         var result = await read(cancellationToken);
-        if (result.Value is Ok<T> ok) Keep(version, ok.Value);
+        if (result is Ok<T, IpcError> ok) Keep(version, ok.Value);
 
         return result;
     }
@@ -33,7 +33,7 @@ internal sealed class StoreReadCache<T>(IDatabaseWrites writes)
     {
         lock (gate)
         {
-            return cached.Value is Some<(long Version, T Value)> entry && entry.Value.Version == version ? Option.Some(entry.Value.Value) : Option.None<T>();
+            return cached is Option<(long Version, T Value)>.Some entry && entry.Value.Version == version ? Option.Some(entry.Value.Value) : Option.None<T>();
         }
     }
 

@@ -106,46 +106,30 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
         var skip = restart ? 0 : Entries.Count;
         await using var client = createClient();
 
-        var result = await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, skip, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        };
+        var result = await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, skip, cancellationToken));
         if (asked == version) Show(result, restart);
     }
 
     /// <summary>Saves every kept entry to a file the user chooses. A failure lands in <see cref="ErrorMessage"/>; a dismissed dialog changes nothing.</summary>
     /// <param name="cancellationToken">Cancelling abandons the dialog or the write and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task ExportAsync(CancellationToken cancellationToken)
-        => ErrorMessage = await exporter.RunAsync(new ExportAudit(Everything()), localisation.Get("Audit.ExportFileName"), cancellationToken) switch
-        {
-            Ok<Unit> => null,
-            Fail<ConnectFailure> fail => fail.Error.Message
-        };
+        => ErrorMessage = await exporter.RunAsync(new ExportAudit(Everything()), localisation.Get("Audit.ExportFileName"), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
 
     private GetAudit Everything() => new(DateTimeOffset.UnixEpoch, time.GetUtcNow().AddDays(1), []);
 
     private GetAudit Page(int skip) => Everything() with { Skip = skip };
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<AuditView, ConnectFailure>> ListAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(Page(skip), cancellationToken) switch
-        {
-            Ok<AuditView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(Page(skip), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<AuditView, ConnectFailure> result, bool restart)
     {
         switch (result)
         {
-            case Ok<AuditView> ok:
+            case Ok<AuditView, ConnectFailure> ok:
                 if (restart) Entries.Clear();
                 foreach (var entry in ok.Value.Entries) Entries.Add(Row(entry));
                 total = ok.Value.Total;
@@ -153,7 +137,7 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
                 OnPropertyChanged(nameof(CanLoadMore));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<AuditView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

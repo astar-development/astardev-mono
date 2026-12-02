@@ -20,12 +20,12 @@ internal sealed class OperationPruningService(IOperationStore store, ISettingsSt
         var days = await RetentionDaysAsync(cancellationToken).ConfigureAwait(false);
         var result = await store.PruneCompletedAsync(timeProvider.GetUtcNow().AddDays(-days), cancellationToken).ConfigureAwait(false);
 
-        switch (result.Value)
+        switch (result)
         {
-            case Ok<int> ok:
+            case Ok<int, StoreError> ok:
                 PersistenceLog.OperationsPruned(logger, ok.Value, days);
                 break;
-            case Fail<StoreError> failure:
+            case Fail<int, StoreError> failure:
                 PersistenceLog.OperationPruneFailed(logger, failure.Error.Value.ToString() ?? string.Empty, ErrorInfo.CodeOf(failure.Error.Value));
                 break;
         }
@@ -42,6 +42,6 @@ internal sealed class OperationPruningService(IOperationStore store, ISettingsSt
     {
         var saved = await settings.GetAllAsync(cancellationToken).ConfigureAwait(false);
 
-        return saved.Value is Ok<IReadOnlyDictionary<string, string>> ok && int.TryParse(ok.Value[SettingNames.OperationRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
+        return saved is Ok<IReadOnlyDictionary<string, string>, StoreError> ok && int.TryParse(ok.Value[SettingNames.OperationRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
     }
 }

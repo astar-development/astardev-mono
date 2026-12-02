@@ -16,7 +16,7 @@ public sealed class ProviderStateStoreShould
 
         var result = await host.Services.GetRequiredService<IProviderStateStore>().ListLastSyncAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, DateTimeOffset>>>().Value.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, DateTimeOffset>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]

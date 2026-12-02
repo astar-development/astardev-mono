@@ -18,7 +18,7 @@ public sealed class DeltaPollingShould : IDisposable
     [Fact]
     public async Task poll_after_the_crawl_completes()
     {
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         var configuration = new Dictionary<string, string?> { [$"{DeltaPollingOptions.ConfigurationSection}:{nameof(DeltaPollingOptions.Interval)}"] = "00:00:00.050" };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider), configuration: configuration);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);

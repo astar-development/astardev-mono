@@ -15,7 +15,7 @@ internal sealed class FakeStage(string name, List<string> ran, bool fails = fals
         ReceivedToken = cancellationToken;
         onExecute?.Invoke();
 
-        Result<Unit, StartupError> result = fails ? new Fail<StartupError>(new StartupError(Name, "boom")) : new Ok<Unit>(default);
+        Result<Unit, StartupError> result = fails ? new Fail<Unit, StartupError>(new StartupError(Name, "boom")) : new Ok<Unit, StartupError>(Unit.Instance);
         return Task.FromResult(result);
     }
 }

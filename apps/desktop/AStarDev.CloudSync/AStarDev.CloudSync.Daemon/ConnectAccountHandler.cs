@@ -21,22 +21,25 @@ internal sealed class ConnectAccountHandler(ICloudProvider provider, IAccountSto
     public async Task<Result<CommandResult, IpcError>> HandleAsync(ConnectAccount command, CancellationToken cancellationToken)
         => await provider.ConnectAsync(cancellationToken) switch
         {
-            Ok<ProviderAccount> account => await KeepAsync(account.Value, cancellationToken),
-            Fail<ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<ProviderAccount, ProviderError> account => await KeepAsync(account.Value, cancellationToken),
+            Fail<ProviderAccount, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> KeepAsync(ProviderAccount account, CancellationToken cancellationToken)
         => await StoreAsync(account, cancellationToken) switch
         {
-            Ok<AccountId> stored => await AnnounceAsync(account, stored.Value, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "saved"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<AccountId, StoreError> stored => await AnnounceAsync(account, stored.Value, cancellationToken),
+            Fail<AccountId, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "saved"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<AccountId, StoreError>> StoreAsync(ProviderAccount account, CancellationToken cancellationToken)
         => await store.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<Account>> list => await AddOrRestoreAsync(account, list.Value, cancellationToken),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyList<Account>, StoreError> list => await AddOrRestoreAsync(account, list.Value, cancellationToken),
+            Fail<IReadOnlyList<Account>, StoreError> fail => new Fail<AccountId, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<AccountId, StoreError>> AddOrRestoreAsync(ProviderAccount account, IReadOnlyList<Account> stored, CancellationToken cancellationToken)
@@ -56,8 +59,9 @@ internal sealed class ConnectAccountHandler(ICloudProvider provider, IAccountSto
     private static Result<AccountId, StoreError> Keep(AccountId id, Result<Unit, StoreError> stored)
         => stored switch
         {
-            Ok<Unit> => new Ok<AccountId>(id),
-            Fail<StoreError> fail => fail
+            Ok<Unit, StoreError> => new Ok<AccountId, StoreError>(id),
+            Fail<Unit, StoreError> fail => new Fail<AccountId, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> AnnounceAsync(ProviderAccount account, AccountId id, CancellationToken cancellationToken)
@@ -67,16 +71,17 @@ internal sealed class ConnectAccountHandler(ICloudProvider provider, IAccountSto
 
         return await server.PublishAsync(new AccountConnected(account.DisplayName), cancellationToken) switch
         {
-            Ok<Unit> => new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted, AccountId: id.Value)),
-            Fail<IpcError> fail => fail
+            Ok<Unit, IpcError> => new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted, AccountId: id.Value)),
+            Fail<Unit, IpcError> fail => new Fail<CommandResult, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         var traceId = Activity.Current?.TraceId.ToString();
         DaemonLog.ConnectAccountFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message, traceId));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message, traceId));
     }
 }

@@ -17,7 +17,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
     [Fact]
     public async Task resume_the_crawl_of_every_stored_job()
     {
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, localRoot, Token);
@@ -27,7 +27,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
         var result = await host.Services.GetServices<IStartupStage>().OfType<BackgroundServicesStage>().Single().ExecuteAsync(Token);
         var checkpoint = await CompletedAsync(host, scope);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         checkpoint.Completed.ShouldBeTrue();
     }
 
@@ -48,7 +48,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
         while (present.Count == 0 && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            present = [.. (await store.ListPresentAsync(job.Id, default, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>>>().Value];
+            present = [.. (await store.ListPresentAsync(job.Id, default, Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value];
         }
 
         present.Select(snapshot => snapshot.Path.Value).ShouldBe(["a.txt"]);
@@ -62,7 +62,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
 
         var result = await host.Services.GetServices<IStartupStage>().OfType<BackgroundServicesStage>().Single().ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
         while (status == OperationStatus.Pending && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            status = (await store.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Single(row => row.Id == operation.Id).Status;
+            status = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Single(row => row.Id == operation.Id).Status;
         }
 
         status.ShouldNotBe(OperationStatus.Pending);
@@ -95,7 +95,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
         while (!checkpoint.Completed && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            checkpoint = (await store.GetCheckpointAsync(scope, Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+            checkpoint = (await store.GetCheckpointAsync(scope, Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         }
 
         return checkpoint;

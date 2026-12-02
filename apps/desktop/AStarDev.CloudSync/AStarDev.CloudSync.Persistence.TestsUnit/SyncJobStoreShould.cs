@@ -18,8 +18,8 @@ public sealed class SyncJobStoreShould
         var found = await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(job.Id, Token);
         var listed = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
 
-        found.Value.ShouldBeOfType<Ok<SyncJob>>().Value.ShouldBe(job);
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBe([job]);
+        found.ShouldBeOfType<Ok<SyncJob, StoreError>>().Value.ShouldBe(job);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBe([job]);
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class SyncJobStoreShould
 
         var listed = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class SyncJobStoreShould
 
         var result = await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(second, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncJobAlreadyExists(first.Id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new SyncJobAlreadyExists(first.Id));
     }
 
     [Fact]
@@ -50,13 +50,13 @@ public sealed class SyncJobStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var first = await AddAccountAndJobAsync(host, BootstrapMode.Merge);
         var otherAccount = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(otherAccount, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(otherAccount, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var second = NewJob(otherAccount.Id, BootstrapMode.Merge);
 
         var result = await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(second, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBe([first, second]);
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBe([first, second]);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class SyncJobStoreShould
 
         var result = await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(NewJob(accountId, BootstrapMode.Merge), Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(accountId));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(accountId));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class SyncJobStoreShould
 
         var found = await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(id, Token);
 
-        found.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(id));
+        found.ShouldBeOfType<Fail<SyncJob, StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(id));
     }
 
     [Fact]
@@ -100,9 +100,9 @@ public sealed class SyncJobStoreShould
     internal static async Task<SyncJob> AddAccountAndJobAsync(PersistenceTestHost host, BootstrapMode mode)
     {
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", DateTimeOffset.UnixEpoch);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var job = NewJob(account.Id, mode);
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job;
     }

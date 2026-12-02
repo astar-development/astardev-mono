@@ -105,38 +105,26 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<TracesView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetTraces(WindowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - WindowSpans[windowIndex], traceId), cancellationToken) switch
-        {
-            Ok<TracesView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetTraces(WindowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - WindowSpans[windowIndex], traceId), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<TracesView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<TracesView> ok:
+            case Ok<TracesView, ConnectFailure> ok:
                 Spans.Clear();
                 foreach (var span in ok.Value.Spans) Spans.Add(Row(span));
                 OnPropertyChanged(nameof(IsEmpty));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<TracesView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

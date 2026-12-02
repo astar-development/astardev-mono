@@ -12,7 +12,7 @@ public sealed class ErrorInfoShould
 
     private sealed record CodedError : IErrorInfo
     {
-        public ErrorCode Code => ErrorCode.Create("CS-TEST-0001").Value is Ok<ErrorCode> ok ? ok.Value : default;
+        public ErrorCode Code => ErrorCode.Create("CS-TEST-0001") is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 
         public string HelpLink => ErrorLinks.For(Code);
     }

@@ -19,15 +19,17 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
     public async Task<Result<CommandResult, IpcError>> HandleAsync(AddSyncScope command, CancellationToken cancellationToken)
         => await jobAccounts.AccountIdentifierAsync(new SyncJobId(command.SyncJobId), cancellationToken) switch
         {
-            Ok<string> account => await FindPathAsync(account.Value, command, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<string, StoreError> account => await FindPathAsync(account.Value, command, cancellationToken),
+            Fail<string, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> FindPathAsync(string account, AddSyncScope command, CancellationToken cancellationToken)
         => await RemoteFolderPaths.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
         {
-            Ok<RelativePath> path => await AddAtPathAsync(command, path.Value, cancellationToken),
-            Fail<ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<RelativePath, ProviderError> path => await AddAtPathAsync(command, path.Value, cancellationToken),
+            Fail<RelativePath, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Stores the folder as a scope of the job with a path already known, skipping the walk of the drive; used when the daemon has just created the folder at that path.</summary>
@@ -38,18 +40,19 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
     public async Task<Result<CommandResult, IpcError>> AddAtPathAsync(AddSyncScope command, RelativePath path, CancellationToken cancellationToken)
         => await store.AddAsync(new SyncScope(new SyncJobId(command.SyncJobId), new RemoteItemId(command.RemoteRootId), path), cancellationToken) switch
         {
-            Ok<Unit> => await StartAsync(command, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "saved", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => await StartAsync(command, cancellationToken),
+            Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "saved", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> StartAsync(AddSyncScope command, CancellationToken cancellationToken)
     {
         var jobId = new SyncJobId(command.SyncJobId);
         var started = await runner.StartAsync(jobId, cancellationToken);
-        if (started.Value is Fail<StoreError> crawlFail) return Reject(StoreErrorMessages.Describe(crawlFail.Error, "read", "sync job"), ErrorInfo.CodeOf(crawlFail.Error.Value));
+        if (started is Fail<Unit, StoreError> crawlFail) return Reject(StoreErrorMessages.Describe(crawlFail.Error, "read", "sync job"), ErrorInfo.CodeOf(crawlFail.Error.Value));
 
         var observing = await observation.StartAsync(jobId, cancellationToken);
-        if (observing.Value is Fail<StoreError> observationFail) return Reject(StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
+        if (observing is Fail<Unit, StoreError> observationFail) return Reject(StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
 
         return await RecordAsync(command, cancellationToken);
     }
@@ -58,13 +61,13 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
     {
         await audit.RecordAsync("SyncScopeAdded", command.SyncJobId, new { syncJobId = command.SyncJobId, remoteRootId = command.RemoteRootId }, cancellationToken);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.AddSyncScopeFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

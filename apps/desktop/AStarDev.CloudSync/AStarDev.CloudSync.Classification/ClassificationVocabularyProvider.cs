@@ -28,7 +28,7 @@ internal sealed class ClassificationVocabularyProvider(ITermStore terms, ICatego
             if (load.IsCanceled) continue;
 
             var result = await load.ConfigureAwait(false);
-            if (result.Value is Fail<ClassificationError> || Generation != startedAt) Forget(load);
+            if (result is Fail<ClassificationVocabulary, ClassificationError> || Generation != startedAt) Forget(load);
 
             return result;
         }
@@ -67,14 +67,6 @@ internal sealed class ClassificationVocabularyProvider(ITermStore terms, ICatego
         var categoryResult = await categories.ListAsync(cancellationToken).ConfigureAwait(false);
         var termResult = await terms.ListAsync(cancellationToken).ConfigureAwait(false);
 
-        return categoryResult switch
-        {
-            Ok<IReadOnlyList<Category>> loadedCategories => termResult switch
-            {
-                Ok<IReadOnlyList<Term>> loadedTerms => new Ok<ClassificationVocabulary>(ClassificationVocabulary.Create(loadedCategories.Value, loadedTerms.Value)),
-                Fail<ClassificationError> failure => failure
-            },
-            Fail<ClassificationError> failure => failure
-        };
+        return categoryResult.Bind(loadedCategories => termResult.Map(loadedTerms => ClassificationVocabulary.Create(loadedCategories, loadedTerms)));
     }
 }

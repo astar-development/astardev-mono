@@ -13,7 +13,7 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task show_the_item_count_after_connecting()
     {
-        var client = new FakeIpcClient([], available: true) { SummaryReply = new Ok<RemoteRootSummaryView>(new RemoteRootSummaryView(42)) };
+        var client = new FakeIpcClient([], available: true) { SummaryReply = new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(42)) };
         var viewModel = new ConnectViewModel(() => client);
 
         await viewModel.ConnectAsync(Token);
@@ -28,7 +28,7 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task explain_when_the_keyring_is_unavailable()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, KeyringMessage)) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, KeyringMessage)) };
         var viewModel = new ConnectViewModel(() => client);
 
         await viewModel.ConnectAsync(Token);
@@ -42,7 +42,7 @@ public sealed class ConnectViewModelShould
     public async Task not_ask_for_the_count_when_connecting_is_rejected()
     {
         var calls = new List<string>();
-        var client = new FakeIpcClient(calls, available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "denied")) };
+        var client = new FakeIpcClient(calls, available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "denied")) };
         var viewModel = new ConnectViewModel(() => client);
 
         await viewModel.ConnectAsync(Token);
@@ -92,7 +92,7 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task show_the_daemon_message_when_the_count_cannot_be_read()
     {
-        var client = new FakeIpcClient([], available: true) { SummaryReply = new Fail<IpcError>(new HandlerFailed("Sign in first.")) };
+        var client = new FakeIpcClient([], available: true) { SummaryReply = new Fail<RemoteRootSummaryView, IpcError>(new HandlerFailed("Sign in first.")) };
         var viewModel = new ConnectViewModel(() => client);
 
         await viewModel.ConnectAsync(Token);

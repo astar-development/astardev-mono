@@ -27,7 +27,7 @@ public sealed class ConflictStoreCountShould : IDisposable
 
         var count = await store.CountOpenAsync(Token);
 
-        count.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(2);
+        count.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(2);
     }
 
     [Fact]

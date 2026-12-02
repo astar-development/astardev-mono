@@ -26,8 +26,8 @@ internal sealed class SettingsStore(IDbContextFactory<CloudSyncDbContext> contex
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!SettingDefinitions.IsKnown(name)) return new Fail<StoreError>(new UnknownSetting(name));
-        if (!SettingDefinitions.IsValid(name, value)) return new Fail<StoreError>(new InvalidSettingValue(name, value));
+        if (!SettingDefinitions.IsKnown(name)) return new Fail<Unit, StoreError>(new UnknownSetting(name));
+        if (!SettingDefinitions.IsValid(name, value)) return new Fail<Unit, StoreError>(new InvalidSettingValue(name, value));
 
         var outcome = await Try.RunAsync(async token =>
         {
@@ -38,7 +38,7 @@ internal sealed class SettingsStore(IDbContextFactory<CloudSyncDbContext> contex
 
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

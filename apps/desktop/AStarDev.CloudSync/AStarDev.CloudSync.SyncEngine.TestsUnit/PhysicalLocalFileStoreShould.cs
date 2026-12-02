@@ -25,7 +25,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a/b.txt"), content, modified, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         (await File.ReadAllTextAsync(Path.Combine(root, "a", "b.txt"), Token)).ShouldBe("data");
         File.GetLastWriteTimeUtc(Path.Combine(root, "a", "b.txt")).ShouldBe(modified.UtcDateTime);
         Directory.GetFiles(Path.Combine(root, "a")).Length.ShouldBe(1);
@@ -39,7 +39,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
         Directory.GetFileSystemEntries(root).Select(Path.GetFileName).ShouldBe(["a.txt"]);
     }
 
@@ -50,7 +50,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>().Message.ShouldBe("Connection reset by peer");
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>().Message.ShouldBe("Connection reset by peer");
         Directory.GetFileSystemEntries(root).ShouldBeEmpty();
     }
 
@@ -88,21 +88,21 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("../escape.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
         store.Exists(root, new RelativePath("../escape.txt")).ShouldBeFalse();
     }
 
     [Fact]
     public void name_the_help_link_in_the_failure_for_a_path_that_escapes_the_root()
-        => store.Delete(root, new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>().Message.ShouldContain(ErrorLinks.Root + "CS-SYNC-0012");
+        => store.Delete(root, new RelativePath("../escape.txt")).ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>().Message.ShouldContain(ErrorLinks.Root + "CS-SYNC-0012");
 
     [Fact]
     public void refuse_to_open_a_path_that_leaves_the_root()
-        => store.OpenRead(root, new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        => store.OpenRead(root, new RelativePath("../escape.txt")).ShouldBeOfType<Fail<Stream, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
 
     [Fact]
     public void refuse_to_move_a_file_to_a_path_that_leaves_the_root()
-        => store.Move(root, new RelativePath("a.txt"), new RelativePath("../escape.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        => store.Move(root, new RelativePath("a.txt"), new RelativePath("../escape.txt")).ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
 
     [Fact]
     public void report_a_locked_file_as_a_permanent_failure()
@@ -112,7 +112,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         File.WriteAllText(path, "x");
         using var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        store.OpenRead(root, new RelativePath("a.txt")).Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        store.OpenRead(root, new RelativePath("a.txt")).ShouldBeOfType<Fail<Stream, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = store.Move(root, new RelativePath("a.txt"), new RelativePath("b.txt"));
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
         File.ReadAllText(Path.Combine(root, "b.txt")).ShouldBe("b");
     }
 
@@ -134,10 +134,10 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, "a.txt"), "a");
 
-        store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).Value.ShouldBeOfType<Ok<Unit>>();
-        store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).Value.ShouldBeOfType<Ok<Unit>>();
-        store.Delete(root, new RelativePath("x/b.txt")).Value.ShouldBeOfType<Ok<Unit>>();
-        store.Delete(root, new RelativePath("x/b.txt")).Value.ShouldBeOfType<Ok<Unit>>();
+        store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        store.Delete(root, new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        store.Delete(root, new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
     }
 
     [Fact]
