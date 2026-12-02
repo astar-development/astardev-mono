@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Diagnostics.Views;
 public partial class DiagnosticsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>DiagnosticsView.axaml</c>.</summary>
-    public DiagnosticsView()
-    {
-        InitializeComponent();
-    }
+    public DiagnosticsView() => InitializeComponent();
 }

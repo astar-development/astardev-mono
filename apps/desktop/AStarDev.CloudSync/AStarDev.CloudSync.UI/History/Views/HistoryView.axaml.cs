@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.History.Views;
 public partial class HistoryView : UserControl
 {
     /// <summary>Builds the controls declared in <c>HistoryView.axaml</c>.</summary>
-    public HistoryView()
-    {
-        InitializeComponent();
-    }
+    public HistoryView() => InitializeComponent();
 }

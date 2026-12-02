@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Providers.Views;
 public partial class ProvidersView : UserControl
 {
     /// <summary>Builds the controls declared in <c>ProvidersView.axaml</c>.</summary>
-    public ProvidersView()
-    {
-        InitializeComponent();
-    }
+    public ProvidersView() => InitializeComponent();
 }

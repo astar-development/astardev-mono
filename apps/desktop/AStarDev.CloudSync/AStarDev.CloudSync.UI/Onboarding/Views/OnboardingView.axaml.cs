@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Onboarding.Views;
 public partial class OnboardingView : UserControl
 {
     /// <summary>Builds the controls declared in <c>OnboardingView.axaml</c>.</summary>
-    public OnboardingView()
-    {
-        InitializeComponent();
-    }
+    public OnboardingView() => InitializeComponent();
 }

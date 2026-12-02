@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Diagnostics.Views;
 public partial class LogsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>LogsView.axaml</c>.</summary>
-    public LogsView()
-    {
-        InitializeComponent();
-    }
+    public LogsView() => InitializeComponent();
 }

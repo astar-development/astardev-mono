@@ -10,10 +10,7 @@ namespace AStarDev.CloudSync.UI.Home.Views;
 public partial class StatusIndicatorView : UserControl
 {
     /// <summary>Builds the controls declared in <c>StatusIndicatorView.axaml</c>. Parameterless so the Avalonia designer and <see cref="ViewLocator"/> can create it.</summary>
-    public StatusIndicatorView()
-    {
-        InitializeComponent();
-    }
+    public StatusIndicatorView() => InitializeComponent();
 
     /// <summary>Binds the icon and text to the theme resources named by the new view model, so a later theme change recolours them. Another data context leaves them unbound.</summary>
     protected override void OnDataContextChanged(EventArgs e)

@@ -7,8 +7,5 @@ namespace AStarDev.CloudSync.UI.Home.Views;
 public partial class MainWindow : Window
 {
     /// <summary>Builds the controls declared in <c>MainWindow.axaml</c>. Parameterless so the Avalonia designer can create it.</summary>
-    public MainWindow()
-    {
-        InitializeComponent();
-    }
+    public MainWindow() => InitializeComponent();
 }

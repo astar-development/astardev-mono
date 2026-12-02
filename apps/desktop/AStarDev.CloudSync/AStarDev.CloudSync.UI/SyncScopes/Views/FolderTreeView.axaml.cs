@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.SyncScopes.Views;
 public partial class FolderTreeView : UserControl
 {
     /// <summary>Builds the controls declared in <c>FolderTreeView.axaml</c>.</summary>
-    public FolderTreeView()
-    {
-        InitializeComponent();
-    }
+    public FolderTreeView() => InitializeComponent();
 }
