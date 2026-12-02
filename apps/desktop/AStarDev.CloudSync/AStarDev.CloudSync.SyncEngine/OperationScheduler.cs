@@ -20,6 +20,8 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private readonly Lock gate = new();
     private readonly QueueMetrics metrics = new();
     private readonly HashSet<SyncJobId> held = [];
+    private readonly Dictionary<SyncJobId, PauseState> paused = [];
+    private readonly Dictionary<SyncJobId, SemaphoreSlim> pauseGates = [];
     private readonly Dictionary<OperationId, (SyncJobId Job, TaskCompletionSource Done)> executing = [];
     private readonly Dictionary<int, Task> workers = [];
     private CancellationTokenSource? cancellation;
@@ -74,6 +76,55 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         }
 
         await Task.WhenAll(running).WaitAsync(cancellationToken);
+    }
+
+    /// <summary>Pauses starting operations for one job and waits for its current operations to finish.</summary>
+    /// <param name="syncJobId">The job to pause.</param>
+    /// <param name="cancellationToken">Cancelling stops the wait and removes this pause request.</param>
+    public async Task PauseJobAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
+    {
+        SemaphoreSlim pauseGate;
+        lock (gate)
+        {
+            if (pauseGates.TryGetValue(syncJobId, out var current)) pauseGate = current;
+            else pauseGates.Add(syncJobId, pauseGate = new SemaphoreSlim(1, 1));
+        }
+
+        await pauseGate.WaitAsync(cancellationToken);
+
+        Task[] running;
+        lock (gate)
+        {
+            paused.Add(syncJobId, new PauseState());
+            running = [.. executing.Values.Where(entry => entry.Job == syncJobId).Select(entry => entry.Done.Task)];
+        }
+
+        try
+        {
+            await Task.WhenAll(running).WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            ResumeJob(syncJobId);
+            throw;
+        }
+    }
+
+    /// <summary>Resumes operations for a job paused by <see cref="PauseJobAsync"/>.</summary>
+    /// <param name="syncJobId">The job to resume.</param>
+    public void ResumeJob(SyncJobId syncJobId)
+    {
+        SemaphoreSlim pauseGate;
+        lock (gate)
+        {
+            if (!paused.TryGetValue(syncJobId, out var state)) return;
+
+            paused.Remove(syncJobId);
+            state.Resumed.TrySetResult();
+            pauseGate = pauseGates[syncJobId];
+        }
+
+        pauseGate.Release();
     }
 
     /// <summary>Lets operations of a job held by <see cref="HoldAsync"/> run again. Safe to call for a job that is not held.</summary>
@@ -185,11 +236,21 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private async Task<Result<bool, StoreError>> ExecuteUnlessHeldAsync(Operation operation, CancellationToken cancellationToken)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (gate)
+        while (true)
         {
-            if (held.Contains(operation.SyncJobId)) return new Ok<bool, StoreError>(true);
+            Task? resume;
+            lock (gate)
+            {
+                if (held.Contains(operation.SyncJobId)) return new Ok<bool, StoreError>(true);
+                if (paused.TryGetValue(operation.SyncJobId, out var state)) resume = state.Resumed.Task;
+                else
+                {
+                    executing[operation.Id] = (operation.SyncJobId, done);
+                    break;
+                }
+            }
 
-            executing[operation.Id] = (operation.SyncJobId, done);
+            await resume.WaitAsync(cancellationToken);
         }
 
         try
@@ -295,4 +356,9 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         };
 
     private bool IsOutOfAttempts(Operation operation) => operation.Attempts >= Math.Max(1, options.Value.MaxAttempts);
+
+    private sealed class PauseState
+    {
+        public TaskCompletionSource Resumed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }

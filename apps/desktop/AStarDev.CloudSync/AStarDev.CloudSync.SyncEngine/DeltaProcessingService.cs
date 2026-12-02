@@ -85,7 +85,7 @@ internal sealed class DeltaProcessingService(ICloudProvider provider, IJobAccoun
 
     private async Task<Result<Unit, StoreError>> ProcessScopesAsync(IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
     {
-        foreach (var scope in selected)
+        foreach (var scope in selected.Where(scope => !scope.IsExcluded))
         {
             if (await ProcessScopeAsync(scope, cancellationToken) is Fail<int, DeltaError> failed) EngineLog.DeltaProcessingStopped(logger, scope.RemoteRootId.Value, scope.SyncJobId.Value, failed.Error.Value, ErrorInfo.CodeOf(failed.Error.Value));
         }

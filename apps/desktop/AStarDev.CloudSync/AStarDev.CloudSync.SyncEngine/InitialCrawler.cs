@@ -20,7 +20,7 @@ internal sealed class InitialCrawler(ICloudProvider provider, IJobAccounts accou
     public async Task<Result<CrawlSummary, StoreError>> CrawlAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await scopes.ListAsync(syncJobId, cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncScope>, StoreError> ok => new Ok<CrawlSummary, StoreError>(await CrawlScopesAsync(ok.Value, cancellationToken)),
+            Ok<IReadOnlyList<SyncScope>, StoreError> ok => new Ok<CrawlSummary, StoreError>(await CrawlScopesAsync(ok.Value.Where(scope => !scope.IsExcluded).ToList(), cancellationToken)),
             Fail<IReadOnlyList<SyncScope>, StoreError> fail => new Fail<CrawlSummary, StoreError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };

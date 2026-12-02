@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>SQLite implementation of <see cref="IKnownSnapshotStore"/>. A commit applies the staged change and deletes it in one save, so a crash leaves either both or neither.</summary>
-internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IKnownSnapshotStore
+internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IKnownSnapshotStore, IStagedKnownSnapshotStore
 {
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken)
@@ -84,6 +84,20 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
 
             context.StagedKnownSnapshots.Remove(staged);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
+
+            return Unit.Instance;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToStorageFailure);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<Unit, StoreError>> DiscardAsync(OperationId operationId, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<Unit>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            await context.StagedKnownSnapshots.Where(row => row.OperationId == operationId).ExecuteDeleteAsync(token).ConfigureAwait(false);
 
             return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);

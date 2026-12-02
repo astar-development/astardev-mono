@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// </summary>
 internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConflictStore conflicts, IAccountStore accounts, ISyncJobStore jobs, ISyncScopeStore scopes, IEventJournal journal, CanonicalStateReader states, HealthCheckService health, ActivityTracker tracker, TransferRate transferRate, IIpcServer server, TimeProvider timeProvider, IDatabaseWrites writes)
 {
-    private static readonly string[] scopeEvents = ["SyncScopeAdded", "SyncScopeRemoved"];
+    private static readonly string[] scopeEvents = ["SyncScopeAdded", "SyncScopeExcluded", "SyncScopeRemoved"];
 
     private readonly StoreReadCache<DashboardReads> reads = new(writes);
     private readonly Lock gate = new();
@@ -162,7 +162,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     {
         foreach (var job in jobList)
         {
-            var selected = (await scopes.ListAsync(job.Id, cancellationToken)).Map(found => found.Count > 0);
+            var selected = (await scopes.ListAsync(job.Id, cancellationToken)).Map(found => found.Any(scope => !scope.IsExcluded));
             if (selected is not Ok<bool, StoreError> { Value: false }) return selected.Map(_ => DashboardSetup.Ready);
         }
 

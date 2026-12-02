@@ -41,4 +41,5 @@ public sealed class OperationSchedulerShould
     {
         public Task<Result<Unit, ProviderError>> ExecuteAsync(Operation operation, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
+
 }

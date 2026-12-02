@@ -202,11 +202,15 @@ The remote folders a sync job synchronises. Only selected scopes are indexed and
 | Column | Notes |
 | -------- | -------- |
 | SyncJobId | FK, part of the PK; deleting the job deletes its scopes |
-| RemoteRootId | Provider id of the selected folder, part of the PK |
+| RemoteRootId | Provider id of the included or excluded folder, part of the PK |
 | Path | The folder's path from the drive root, which is also where it sits below the local root. Decides which local paths the scope owns: nothing outside every scope is uploaded or deleted locally. The drive root alias `root` covers everything |
+| IsExcluded | Excludes this folder and its descendants from a selected ancestor. The most-specific matching scope decides coverage; a still-more-specific include can re-enable a subtree |
 
 ```csharp
-public sealed record SyncScope(SyncJobId SyncJobId, RemoteItemId RemoteRootId, RelativePath Path = default);
+public sealed record SyncScope(SyncJobId SyncJobId, RemoteItemId RemoteRootId, RelativePath Path = default)
+{
+    public bool IsExcluded { get; init; }
+}
 ```
 
 ### Items

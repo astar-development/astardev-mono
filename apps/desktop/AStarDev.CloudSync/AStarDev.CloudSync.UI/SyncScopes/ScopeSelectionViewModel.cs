@@ -40,6 +40,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             job = Option.None<SyncJobView>();
             localRoot = string.Empty;
             bootstrapMode = SyncBootstrapMode.Merge;
+            Scopes.Clear();
             SelectedFolderIds.Clear();
             UnsyncedFolders.Clear();
             OnPropertyChanged();
@@ -49,8 +50,12 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             OnPropertyChanged(nameof(JobSummary));
             OnPropertyChanged(nameof(HasUnsyncedFolders));
             OnPropertyChanged(nameof(CanCreateJob));
+            SelectionStateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>The selected and excluded folders with their paths, used to show inherited and partial selection.</summary>
+    public ObservableCollection<SyncScopeView> Scopes { get; } = [];
 
     /// <summary>The ticked folders, as the provider's ids, in the order they were ticked or listed. Empty until the user ticks something or a stored job is loaded.</summary>
     public ObservableCollection<string> SelectedFolderIds { get; } = [];
@@ -119,6 +124,25 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     /// <returns><see langword="true"/> when the folder is in <see cref="SelectedFolderIds"/>.</returns>
     public bool IsSelected(string folderId) => SelectedFolderIds.Contains(folderId);
 
+    /// <summary>Tells whether the most specific stored scope covering a path includes it.</summary>
+    /// <param name="path">A folder path from the drive root.</param>
+    /// <returns>True when the most specific matching scope includes the path.</returns>
+    public bool IsSelectedPath(string path)
+        => Scopes
+            .Where(scope => scope.RemoteRootId == "root" || Contains(scope.Path, path))
+            .OrderByDescending(scope => scope.Path.Length)
+            .ThenByDescending(scope => scope.IsExcluded)
+            .FirstOrDefault() is { IsExcluded: false };
+
+    /// <summary>Tells whether a more specific scope changes the effective selection below a path.</summary>
+    /// <param name="path">A folder path from the drive root.</param>
+    /// <returns>True when the path contains both selected and unselected content.</returns>
+    internal bool HasPartialSelection(string path)
+    {
+        var selected = IsSelectedPath(path);
+        return Scopes.Any(scope => IsStrictDescendant(path, scope.Path) && IsSelectedPath(scope.Path) != selected);
+    }
+
     /// <summary>Ticks or unticks a folder. Does nothing when the folder is already in that state. When a job exists the change is also sent to the daemon.</summary>
     /// <param name="folderId">The provider's id of the folder.</param>
     /// <param name="selected"><see langword="true"/> to tick, <see langword="false"/> to untick.</param>
@@ -126,10 +150,25 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     {
         if (selected == IsSelected(folderId)) return;
 
-        if (selected) SelectedFolderIds.Add(folderId);
-        else SelectedFolderIds.Remove(folderId);
-        OnPropertyChanged(nameof(CanCreateJob));
+        ReplaceScope(folderId, selected ? new SyncScopeView(folderId) : null);
         if (HasJob) ApplyCommand.Execute(new ScopeChange(folderId, selected));
+    }
+
+    /// <summary>Changes one folder's effective selection, adding or removing an exclusion when an ancestor scope covers it.</summary>
+    /// <param name="folderId">The provider's id for the folder.</param>
+    /// <param name="path">The folder's drive-relative path.</param>
+    /// <param name="parentPath">The folder's parent's drive-relative path, empty for a top-level folder.</param>
+    /// <param name="selected">True to include the folder; false to exclude it.</param>
+    public void SetFolderSelection(string folderId, string path, string parentPath, bool selected)
+    {
+        var current = IsSelected(folderId) || IsSelectedPath(path);
+        if (current == selected) return;
+
+        var next = selected
+            ? IsSelectedPath(parentPath) ? null : new SyncScopeView(folderId) { Path = path }
+            : IsSelectedPath(parentPath) ? new SyncScopeView(folderId) { Path = path, IsExcluded = true } : null;
+        ReplaceScope(folderId, next);
+        if (HasJob) ApplyCommand.Execute(new ScopeChange(folderId, selected) { Path = path });
     }
 
     /// <summary>Asks the user for a local folder and puts it in <see cref="LocalRoot"/>. A dismissed dialog leaves <see cref="LocalRoot"/> as it was. Also exposed to the view as <c>BrowseCommand</c>.</summary>
@@ -193,7 +232,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => CreateAsync(client, cancellationToken)))
             {
                 case Ok<CreatedJob, ConnectFailure> ok:
-                    Show(new StoredSelection(Option.Some(ok.Value.Job), [.. SelectedFolderIds], []));
+                    Show(new StoredSelection(Option.Some(ok.Value.Job), [.. Scopes], []));
                     StatusMessage = ok.Value.ScopeFailure.ToNullable();
                     break;
                 case Fail<CreatedJob, ConnectFailure> fail:
@@ -219,7 +258,10 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
 
         await using var client = createClient();
 
-        if (await ConnectAsync(client, cancellationToken).BindAsync(_ => SendScopeChangeAsync(client, current.Value, change, cancellationToken)) is Fail<Unit, ConnectFailure> failure)
+        var sent = await ConnectAsync(client, cancellationToken).BindAsync(_ => change.Path.Length == 0
+            ? SendScopeChangeAsync(client, current.Value, change, cancellationToken)
+            : SendSelectionAsync(client, current.Value, change, cancellationToken));
+        if (sent is Fail<Unit, ConnectFailure> failure)
         {
             await RefreshAsync(cancellationToken);
             StatusMessage = failure.Error.Message;
@@ -258,7 +300,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         => await client.QueryAsync(new GetSyncJobs(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(jobs => JobOfAccount(jobs).Match(stored => LoadScopesAsync(client, stored, cancellationToken), () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection, ConnectFailure>(new StoredSelection(Option.None<SyncJobView>(), [], [])))));
 
     private static async Task<Result<StoredSelection, ConnectFailure>> LoadScopesAsync(IIpcClient client, SyncJobView stored, CancellationToken cancellationToken)
-        => (await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(scopes => new StoredSelection(Option.Some(stored), [.. scopes.Scopes.Select(scope => scope.RemoteRootId)], scopes.UnsyncedFolders));
+        => (await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(scopes => new StoredSelection(Option.Some(stored), scopes.Scopes, scopes.UnsyncedFolders));
 
     private Option<SyncJobView> JobOfAccount(SyncJobsView view) => Option.FromNullable(accountId.Match(chosen => view.Jobs.FirstOrDefault(stored => stored.AccountId == chosen), () => view.Jobs.FirstOrDefault()));
 
@@ -275,13 +317,17 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
 
     private async Task<Result<CreatedJob, ConnectFailure>> AddScopesAsync(IIpcClient client, SyncJobView created, CancellationToken cancellationToken)
     {
-        var sent = await SelectedFolderIds.ToList().FoldAsync(Unit.Instance, (_, folderId) => SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken));
+        var sent = await SelectedFolderIds.ToList().FoldAsync(Unit.Instance, (_, folderId) => SendScopeChangeAsync(client, created, new ScopeChange(folderId, true), cancellationToken))
+            .BindAsync(_ => Scopes.Where(scope => scope.IsExcluded).ToList().FoldAsync(Unit.Instance, (_, scope) => SendSelectionAsync(client, created, new ScopeChange(scope.RemoteRootId, false) { Path = scope.Path }, cancellationToken)));
 
         return new Ok<CreatedJob, ConnectFailure>(new CreatedJob(created, sent.Match(_ => Option.None<string>(), failure => Option.Some(failure.Message))));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> SendScopeChangeAsync(IIpcClient client, SyncJobView target, ScopeChange change, CancellationToken cancellationToken)
         => AnswerOf(await client.SendAsync(change.Selected ? new AddSyncScope(target.Id, change.FolderId) : new RemoveSyncScope(target.Id, change.FolderId), cancellationToken));
+
+    private static async Task<Result<Unit, ConnectFailure>> SendSelectionAsync(IIpcClient client, SyncJobView target, ScopeChange change, CancellationToken cancellationToken)
+        => AnswerOf(await client.SendAsync(new SetSyncScopeSelection(target.Id, change.FolderId, change.Selected), cancellationToken));
 
     private static Result<Unit, ConnectFailure> AnswerOf(Result<CommandResult, IpcError> reply)
         => reply.MapError(ConnectFailure.From).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText)));
@@ -295,11 +341,11 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             OnPropertyChanged(nameof(AccountId));
             LocalRoot = found.Value.LocalRootPath;
             BootstrapMode = found.Value.BootstrapMode;
-            SelectedFolderIds.Clear();
-            foreach (var folderId in stored.FolderIds) SelectedFolderIds.Add(folderId);
+            ReplaceScopes(stored.Scopes);
             UnsyncedFolders.Clear();
             foreach (var name in stored.UnsyncedFolders) UnsyncedFolders.Add(name);
             OnPropertyChanged(nameof(HasUnsyncedFolders));
+            SelectionStateChanged?.Invoke(this, EventArgs.Empty);
         }
 
         OnPropertyChanged(nameof(HasJob));
@@ -307,7 +353,39 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         OnPropertyChanged(nameof(CanCreateJob));
     }
 
-    private sealed record StoredSelection(Option<SyncJobView> Job, IReadOnlyList<string> FolderIds, IReadOnlyList<string> UnsyncedFolders);
+    internal event EventHandler? SelectionStateChanged;
+
+    private void ReplaceScope(string folderId, SyncScopeView? next)
+    {
+        var current = Scopes.FirstOrDefault(scope => scope.RemoteRootId == folderId);
+        if (current is not null) Scopes.Remove(current);
+        if (next is not null) Scopes.Add(next);
+
+        RefreshFolderIds();
+    }
+
+    private void ReplaceScopes(IReadOnlyList<SyncScopeView> scopes)
+    {
+        Scopes.Clear();
+        foreach (var scope in scopes) Scopes.Add(scope);
+        RefreshFolderIds();
+    }
+
+    private void RefreshFolderIds()
+    {
+        SelectedFolderIds.Clear();
+        foreach (var scope in Scopes.Where(scope => !scope.IsExcluded)) SelectedFolderIds.Add(scope.RemoteRootId);
+        OnPropertyChanged(nameof(CanCreateJob));
+        SelectionStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static bool Contains(string folder, string path)
+        => !string.IsNullOrEmpty(folder) && (path == folder || path.StartsWith($"{folder}/", StringComparison.Ordinal));
+
+    private static bool IsStrictDescendant(string folder, string path)
+        => !string.IsNullOrEmpty(folder) && !string.IsNullOrEmpty(path) && path.StartsWith($"{folder}/", StringComparison.Ordinal);
+
+    private sealed record StoredSelection(Option<SyncJobView> Job, IReadOnlyList<SyncScopeView> Scopes, IReadOnlyList<string> UnsyncedFolders);
 
     private sealed record CreatedJob(SyncJobView Job, Option<string> ScopeFailure);
 }

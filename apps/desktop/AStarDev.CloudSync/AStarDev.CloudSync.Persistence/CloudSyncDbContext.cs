@@ -101,6 +101,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         modelBuilder.Entity<SyncScopeEntity>(scope =>
         {
             scope.ToTable("SyncScopes").HasKey(entity => new { entity.SyncJobId, entity.RemoteRootId });
+            scope.Property(entity => entity.IsExcluded).HasDefaultValue(false);
             scope.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
         });
 

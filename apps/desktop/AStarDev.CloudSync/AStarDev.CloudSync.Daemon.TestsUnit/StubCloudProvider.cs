@@ -18,6 +18,8 @@ internal sealed class StubCloudProvider : ICloudProvider
 
     public Result<IReadOnlyList<ProviderItem>, ProviderError> ChildrenResult { get; init; } = new Ok<IReadOnlyList<ProviderItem>, ProviderError>([]);
 
+    public Func<RemoteItemId, Result<IReadOnlyList<ProviderItem>, ProviderError>>? ChildrenByParent { get; init; }
+
     public Result<ProviderDeltaPage, ProviderError> DeltaResult { get; init; } = new Ok<ProviderDeltaPage, ProviderError>(new ProviderDeltaPage([]));
 
     public Result<ProviderDriveInfo, ProviderError> DriveInfoResult { get; init; } = new Ok<ProviderDriveInfo, ProviderError>(new ProviderDriveInfo(0, 0, 0, Option.None<long>()));
@@ -85,7 +87,7 @@ internal sealed class StubCloudProvider : ICloudProvider
         AccountsCalled.Add(accountIdentifier);
         Parents.Add(parent);
 
-        return Task.FromResult(ChildrenResult);
+        return Task.FromResult(ChildrenByParent?.Invoke(parent) ?? ChildrenResult);
     }
 
     public Task<Result<Stream, ProviderError>> DownloadAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)

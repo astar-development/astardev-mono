@@ -14,12 +14,15 @@ internal sealed class SyncScopeEntity
     /// <summary>Where the folder sits from the drive root; empty text when it is not known.</summary>
     public RelativePath Path { get; set; }
 
+    /// <summary>Whether this scope excludes the folder subtree from an included ancestor.</summary>
+    public bool IsExcluded { get; set; }
+
     /// <summary>Copies the domain scope into its stored form.</summary>
     /// <param name="scope">The scope to store.</param>
     /// <returns>A new, untracked entity.</returns>
-    public static SyncScopeEntity From(SyncScope scope) => new() { SyncJobId = scope.SyncJobId, RemoteRootId = scope.RemoteRootId, Path = new RelativePath(scope.Path.Value ?? string.Empty) };
+    public static SyncScopeEntity From(SyncScope scope) => new() { SyncJobId = scope.SyncJobId, RemoteRootId = scope.RemoteRootId, Path = new RelativePath(scope.Path.Value ?? string.Empty), IsExcluded = scope.IsExcluded };
 
     /// <summary>Builds the domain scope from the stored row.</summary>
     /// <returns>An immutable scope with the same values; an empty stored path becomes the default path, so a scope added without a path reads back equal.</returns>
-    public SyncScope ToScope() => new(SyncJobId, RemoteRootId, string.IsNullOrEmpty(Path.Value) ? default : Path);
+    public SyncScope ToScope() => new(SyncJobId, RemoteRootId, string.IsNullOrEmpty(Path.Value) ? default : Path) { IsExcluded = IsExcluded };
 }

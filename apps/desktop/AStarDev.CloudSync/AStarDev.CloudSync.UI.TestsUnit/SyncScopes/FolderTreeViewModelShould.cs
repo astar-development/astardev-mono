@@ -143,7 +143,7 @@ public sealed class FolderTreeViewModelShould
         tree.Roots[0].IsSelected = true;
 
         selection.SelectedFolderIds.ShouldBe(["docs"]);
-        tree.Roots[0].IsSelected.ShouldBeTrue();
+        tree.Roots[0].IsSelected.ShouldBe(true);
     }
 
     [Fact]
@@ -157,6 +157,77 @@ public sealed class FolderTreeViewModelShould
         await tree.RefreshAsync(Token);
 
         tree.Roots.Select(row => row.IsSelected).ShouldBe([false, true]);
+    }
+
+    [Fact]
+    public async Task show_a_parent_as_partially_selected_when_a_descendant_is_selected()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : Folders(("reports", "Reports"), ("taxes", "Taxes")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+
+        await tree.Roots[0].ExpandAsync(Token);
+
+        var parentStateChanged = false;
+        tree.Roots[0].PropertyChanged += (_, args) => parentStateChanged |= args.PropertyName == nameof(FolderNodeViewModel.IsSelected);
+        tree.Roots[0].Children[0].IsSelected = true;
+
+        tree.Roots[0].IsSelected.ShouldBeNull();
+        tree.Roots[0].Children[0].IsSelected.ShouldBe(true);
+        tree.Roots[0].Children[1].IsSelected.ShouldBe(false);
+        parentStateChanged.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task show_descendants_as_selected_when_their_parent_is_selected()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("photos", "Photos")) : Folders(("wallpapers", "Wallpapers"), ("albums", "Albums")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        selection.SetFolderSelection("photos", "Photos", string.Empty, true);
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+
+        await tree.Roots[0].ExpandAsync(Token);
+
+        tree.Roots[0].Children.Select(row => row.IsSelected).ShouldBe([true, true]);
+        tree.Roots[0].Children.Select(row => row.CanChangeSelection).ShouldBe([true, true]);
+    }
+
+    [Fact]
+    public async Task show_a_collapsed_parent_as_partially_selected_from_saved_scope_paths()
+    {
+        var storedJob = new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge);
+        var client = new FakeIpcClient([], available: true)
+        {
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([storedJob])),
+            ScopesReply = _ => new Ok<SyncScopesView, IpcError>(new SyncScopesView([new SyncScopeView("reports") { Path = "Documents/Reports" }], [])),
+            FoldersReply = _ => Folders(("documents", "Documents"), ("notes", "Notes"))
+        };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        await selection.RefreshAsync(Token);
+        var tree = new FolderTreeViewModel(() => client, selection);
+
+        await tree.RefreshAsync(Token);
+
+        tree.Roots.Select(row => row.IsSelected).ShouldBe([null, false]);
+    }
+
+    [Fact]
+    public async Task let_a_child_be_excluded_from_an_inherited_selection()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("photos", "Photos")) : Folders(("wallpapers", "Wallpapers"), ("albums", "Albums")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+        tree.Roots[0].IsSelected = true;
+        await tree.Roots[0].ExpandAsync(Token);
+
+        tree.Roots[0].Children[0].IsSelected = false;
+
+        selection.Scopes.ShouldContain(scope => scope.RemoteRootId == "wallpapers" && scope.IsExcluded);
+        tree.Roots[0].IsSelected.ShouldBeNull();
+        tree.Roots[0].Children.Select(row => row.IsSelected).ShouldBe([false, true]);
     }
 
     private static Ok<RemoteFoldersView, IpcError> Folders(params (string Id, string Name)[] folders)

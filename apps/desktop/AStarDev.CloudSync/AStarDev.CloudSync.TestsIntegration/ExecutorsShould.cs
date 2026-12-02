@@ -333,6 +333,61 @@ public sealed class ExecutorsShould : IDisposable
     }
 
     [Fact]
+    public async Task skip_a_queued_operation_when_its_path_is_excluded_before_execution()
+    {
+        var provider = new FakeCloudProvider(10);
+        provider.Contents[new RemoteItemId("r1")] = "hello"u8.ToArray();
+        await using var host = CreateHost(provider);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "excluded/a.txt", 5);
+        await PlanAsync(host, job);
+        var scopes = host.Services.GetRequiredService<ISyncScopeUpsertStore>();
+        await scopes.UpsertAsync(new SyncScope(job, new RemoteItemId("excluded"), new RelativePath("excluded")) { IsExcluded = true }, Token);
+
+        await RunAllAsync(host);
+
+        File.Exists(Path.Combine(localRoot, "excluded", "a.txt")).ShouldBeFalse();
+        (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
+        (await KnownAsync(host, job)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task wait_for_a_claimed_operation_before_pausing_its_job()
+    {
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
+        await using var host = DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton<TimeProvider>(new InstantTimeProvider());
+            services.AddSingleton<ICloudProvider>(new FakeCloudProvider(10));
+            services.AddSingleton<IOperationExecutor>(executor);
+            services.AddSyncEngine();
+        });
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await PlanAsync(host, job);
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+        await scheduler.PauseJobAsync(job, Token);
+
+        var work = scheduler.RunOnceAsync(Token);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (DateTimeOffset.UtcNow < deadline && (await Operations(host)).Single().Status != OperationStatus.Running)
+            await Task.Delay(10, Token);
+
+        try
+        {
+            (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Running);
+            executor.Executed.ShouldBeEmpty();
+        }
+        finally
+        {
+            scheduler.ResumeJob(job);
+        }
+
+        (await work).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBeTrue();
+        executor.Executed.ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         await using var host = CreateHost(new FakeCloudProvider(10));

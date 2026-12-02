@@ -6,12 +6,15 @@ namespace AStarDev.CloudSync.Daemon.TestsUnit;
 internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = null) : IIpcServer
 {
     private readonly Dictionary<Type, Delegate> queries = [];
+    private readonly Dictionary<Type, Delegate> commands = [];
 
     public bool Stopped { get; private set; }
 
     public List<IEvent> Published { get; } = [];
 
     public bool Answers<TQuery>() => queries.ContainsKey(typeof(TQuery));
+
+    public bool Handles<TCommand>() => commands.ContainsKey(typeof(TCommand));
 
     public Task<Result<TResult, IpcError>> QueryAsync<TQuery, TResult>(TQuery query, CancellationToken cancellationToken)
         where TQuery : IQuery<TResult>
@@ -22,6 +25,7 @@ internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = n
     public void MapCommand<TCommand>(Func<TCommand, CancellationToken, Task<Result<CommandResult, IpcError>>> handler)
         where TCommand : ICommand
     {
+        commands[typeof(TCommand)] = handler;
     }
 
     public void MapQuery<TQuery, TResult>(Func<TQuery, CancellationToken, Task<Result<TResult, IpcError>>> handler)

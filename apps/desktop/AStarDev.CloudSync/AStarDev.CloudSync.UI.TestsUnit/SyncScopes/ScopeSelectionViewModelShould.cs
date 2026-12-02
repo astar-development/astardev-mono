@@ -200,6 +200,18 @@ public sealed class ScopeSelectionViewModelShould
     }
 
     [Fact]
+    public async Task use_effective_selection_command_when_a_folder_path_is_known()
+    {
+        var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
+        var viewModel = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
+        await viewModel.RefreshAsync(Token);
+
+        await viewModel.ApplyAsync(new ScopeChange("reports", false) { Path = "docs/reports" }, Token);
+
+        client.Sent.ShouldBe([new SetSyncScopeSelection(Job.Id, "reports", false)]);
+    }
+
+    [Fact]
     public async Task send_every_tick_when_ticks_follow_each_other_quickly()
     {
         var hold = new TaskCompletionSource();

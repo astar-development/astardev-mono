@@ -185,7 +185,44 @@ public sealed class SyncScopeHandlersShould : IDisposable
         var scopes = await client.QueryAsync(new GetSyncScopes(job.Id.Value), Token);
         await host.StopAsync(Token);
 
-        scopes.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.Scopes.ShouldBe([new SyncScopeView("docs"), new SyncScopeView("notes")]);
+        scopes.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.Scopes.ShouldBe([new SyncScopeView("docs") { Path = "docs" }, new SyncScopeView("notes") { Path = "notes" }]);
+    }
+
+    [Fact]
+    public async Task exclude_and_reinclude_a_folder_under_an_included_parent()
+    {
+        var provider = new StubCloudProvider
+        {
+            ChildrenByParent = parent => parent.Value switch
+            {
+                "root" => ProviderFolders(("docs", "docs")),
+                "docs" => ProviderFolders(("reports", "docs/reports")),
+                _ => ProviderFolders()
+            }
+        };
+        await using var host = DaemonTestHost.CreateWith(provider);
+        var job = await NewJobAsync(host);
+        await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
+        var handler = host.Services.GetRequiredService<SetSyncScopeSelectionHandler>();
+
+        var excluded = await handler.HandleAsync(new SetSyncScopeSelection(job.Id.Value, "reports", false), Token);
+        var excludedScopes = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
+        var view = await host.Services.GetRequiredService<SyncScopesQuery>().HandleAsync(new GetSyncScopes(job.Id.Value), Token);
+
+        excluded.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        excludedScopes.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([
+            new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs")),
+            new SyncScope(job.Id, new RemoteItemId("reports"), new RelativePath("docs/reports")) { IsExcluded = true }
+        ]);
+        view.ShouldBeOfType<Ok<SyncScopesView, IpcError>>().Value.Scopes.ShouldContain(new SyncScopeView("reports") { Path = "docs/reports", IsExcluded = true });
+
+        var included = await handler.HandleAsync(new SetSyncScopeSelection(job.Id.Value, "reports", true), Token);
+        var includedScopes = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token);
+
+        included.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        includedScopes.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([
+            new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs"))
+        ]);
     }
 
     [Fact]
@@ -205,6 +242,9 @@ public sealed class SyncScopeHandlersShould : IDisposable
 
     private static Ok<IReadOnlyList<ProviderItem>, ProviderError> Folders()
         => new([new ProviderItem(new RemoteItemId("docs"), new RelativePath("docs"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch), new ProviderItem(new RemoteItemId("notes"), new RelativePath("notes"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch)]);
+
+    private static Ok<IReadOnlyList<ProviderItem>, ProviderError> ProviderFolders(params (string Id, string Path)[] folders)
+        => new([.. folders.Select(folder => StubCloudProvider.Folder(folder.Id, folder.Path))]);
 
     private async Task<SyncJob> NewJobAsync(DaemonTestHost host)
     {

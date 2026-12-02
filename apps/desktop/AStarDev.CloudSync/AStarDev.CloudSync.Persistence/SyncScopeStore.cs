@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>SQLite implementation of <see cref="ISyncScopeStore"/>. Each call uses its own short-lived context, so calls may overlap.</summary>
-internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : ISyncScopeStore
+internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : ISyncScopeUpsertStore
 {
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> AddAsync(SyncScope scope, CancellationToken cancellationToken)
@@ -17,6 +17,30 @@ internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> conte
             if (!await context.SyncJobs.AnyAsync(job => job.Id == scope.SyncJobId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncJobNotFound(scope.SyncJobId));
 
             context.SyncScopes.Add(SyncScopeEntity.From(scope));
+            await context.SaveChangesAsync(token).ConfigureAwait(false);
+
+            return new Ok<Unit, StoreError>(Unit.Instance);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(exception => ToStoreError(exception, scope)).Bind(static result => result);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<Unit, StoreError>> UpsertAsync(SyncScope scope, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            if (!await context.SyncJobs.AnyAsync(job => job.Id == scope.SyncJobId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncJobNotFound(scope.SyncJobId));
+
+            var entity = await context.SyncScopes.SingleOrDefaultAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false);
+            if (entity is null) context.SyncScopes.Add(SyncScopeEntity.From(scope));
+            else
+            {
+                entity.Path = new RelativePath(scope.Path.Value ?? string.Empty);
+                entity.IsExcluded = scope.IsExcluded;
+            }
+
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
             return new Ok<Unit, StoreError>(Unit.Instance);

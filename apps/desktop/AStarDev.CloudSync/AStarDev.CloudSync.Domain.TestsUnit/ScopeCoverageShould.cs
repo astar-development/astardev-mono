@@ -26,6 +26,33 @@ public sealed class ScopeCoverageShould
         => ScopeCoverage.Covers([Scope("folder", scopePath)], new RelativePath(path)).ShouldBe(expected);
 
     [Fact]
+    public void leave_an_excluded_subtree_out_of_an_included_parent()
+    {
+        var scopes = new[]
+        {
+            Scope("docs", "Docs"),
+            Scope("private", "Docs/Private") with { IsExcluded = true }
+        };
+
+        ScopeCoverage.Covers(scopes, new RelativePath("Docs/Private/secret.txt")).ShouldBeFalse();
+        ScopeCoverage.Covers(scopes, new RelativePath("Docs/Public/report.txt")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void allow_a_more_specific_included_scope_inside_an_exclusion()
+    {
+        var scopes = new[]
+        {
+            Scope("docs", "Docs"),
+            Scope("private", "Docs/Private") with { IsExcluded = true },
+            Scope("keep", "Docs/Private/Keep")
+        };
+
+        ScopeCoverage.Covers(scopes, new RelativePath("Docs/Private/Keep/important.txt")).ShouldBeTrue();
+        ScopeCoverage.Covers(scopes, new RelativePath("Docs/Private/secret.txt")).ShouldBeFalse();
+    }
+
+    [Fact]
     public void cover_nothing_for_a_scope_whose_path_is_unknown()
         => ScopeCoverage.Covers([new SyncScope(Job, new RemoteItemId("folder"))], new RelativePath("a.txt")).ShouldBeFalse();
 
