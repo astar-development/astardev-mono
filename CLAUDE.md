@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Repository overview
+
+.NET monorepo (`net11.0`, single solution `AStarDev.slnx`, central package versions in `Directory.Packages.props`). Contents:
+
+- `apps/desktop/AStarDev.CloudSync/` — OneDrive sync client: headless **Daemon** + Avalonia **UI**, talk over Unix socket IPC. Most code and architecture docs cover this.
+- `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon + UI together locally, with OTLP telemetry wiring.
+- `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
+- `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
+- `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`). Read relevant one before changing CloudSync behaviour; they are spec.
+- `docs/runbooks/` — manual procedures (fake provider, observability).
+
+## Commands
+
+```bash
+dotnet restore
+dotnet build
+dotnet test --solution AStarDev.slnx --filter-not-namespace "*Integration*"   # architecture + unit tests (what CI runs first)
+dotnet test --project <path/to/Tests.csproj>                                   # one test project
+dotnet test --project <path/to/Tests.csproj> --filter-class "<Namespace.ClassName>"
+dotnet test --project <path/to/Tests.csproj> --filter-method "<Namespace.ClassName.MethodName>"
+./code-coverage.sh   # clean build, full test run with coverage, opens ReportGenerator HTML report
+```
+
+Tests run on **Microsoft.Testing.Platform** (`global.json`), so use MTP filter flags (`--filter-class`, `--filter-namespace`, `--filter-not-namespace`, ...), not VSTest `--filter`.
+
+Run locally:
+
+```bash
+dotnet run --project apps/Aspire/AStarDev.AppHost                     # Daemon + UI with dashboard
+CloudSync__Provider=Fake CloudSync__FakeTreeSize=20000 Database__Path=/tmp/fake-cloudsync.db \
+  dotnet run --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon   # no OneDrive needed (Debug builds only)
+```
+
+Pre-commit hook (`git config core.hooksPath .githooks`) requires `graphify`, runs `graphify update .`.
+
+## CloudSync architecture
+
+Module boundaries defined in `docs/architecture/11 solution-structure-and-module-boundaries.md`, **enforced by NetArchTest** in `AStarDev.CloudSync.TestsArchitecture`. Breaking boundary fails build's test run.
+
+- **Domain** — identities, value objects, entities, rules. Depends on nothing, no I/O, never returns `Result`.
+- **Ports** — boundary contracts: `ICloudProvider`, provider models, `ProviderError`, state-store interfaces. Depends on Domain + FunctionalParadigm only.
+- **SyncEngine** — reconciliation, operation planning/execution, conflicts, crawl/delta.
+- **Classification** — file classification (Domain, Ports, Errors).
+- **Persistence** — SQLite/EF Core state store implementing Ports interfaces.
+- **OneDrive** — Graph-based `ICloudProvider`; no sync decisions. **FakeProvider** = in-memory alternative for testing.
+- **IPC** — Daemon/UI contract; must not depend on UI, Daemon or Persistence.
+- **Daemon** — runtime host; composes SyncEngine, Persistence, provider.
+- **UI** — Avalonia app; no database, sync or provider logic — talks to Daemon via IPC only.
+- **Errors** — single error-code + help-link contract. **Observability** — logging/metrics/tracing.
+
+Cross-module conventions:
+
+- Do composition (DI registration) only at edges: Daemon, AppHost, UI composition root, tests. Each module exposes `*ServiceCollectionExtensions` for registration.
+- I/O-crossing calls return FunctionalParadigm `Result`/`Option` types, not throw.
+- Logging must use source-generated `LoggerMessage` (`CA1848` is error); architecture tests check log event IDs.
+- Avoid module/folder names like `Common`, `Shared`, `Helpers`, `Utilities`, `Models` — name by responsibility.
+- Localise UI strings via `UI/Localisation/Strings/<culture>/` (`en-GB`, `es-ES`); add keys for every culture.
+
+## Code and test conventions
+
+- File-scoped namespaces, `using` outside namespace, no `this.` qualification (`.editorconfig`).
+- Public members need XML doc comments; async methods take `CancellationToken`; never use `.Result`/`.Wait()`.
+- Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
+- Do TDD (CONTRIBUTING.md): write failing test first.
+- Commits use Conventional Commits: `<type>(<scope>): <subject>`, imperative, lower-case subject.
