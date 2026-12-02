@@ -9,7 +9,6 @@ namespace AStarDev.CloudSync.UI.Activity;
 /// <param name="localisation">Supplies every text.</param>
 internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation)
 {
-
     /// <summary>The state and the job name, for example "Initial indexing: OneDrive".</summary>
     public string Title { get; } = FormatTitle(activity, localisation);
 
