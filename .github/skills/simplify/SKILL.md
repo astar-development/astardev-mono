@@ -29,7 +29,8 @@ Do not add capabilities or fix bugs. If simplification reveals a behavior change
 4. Extract private methods first. Extract private or internal classes only when a responsibility has meaningful state or dependencies.
 5. Prefer names based on responsibility, not implementation mechanics.
 6. Preserve evaluation order, collection sizes, async behavior, and resource lifetime.
-7. Build the smallest relevant project and run the relevant tests.
+7. Follow the applicable `.editorconfig` and existing naming conventions; private fields, including `static readonly` fields, are not constants.
+8. Build the smallest relevant project and run the relevant tests.
 
 ## Safe extraction patterns
 
@@ -38,6 +39,7 @@ Do not add capabilities or fix bugs. If simplification reveals a behavior change
 - Move cohesive state and behavior into a private nested or internal class.
 - Consolidate repeated resolution or disposal code only when all inputs and ordering remain identical.
 - Leave framework lifecycle overrides and public entry points intact.
+- For dependency-injection registration phases, prefer private methods that return the same `IServiceCollection` and chain registrations fluently when that makes the phase order easier to see. Keep registration order unchanged, and leave intervening imperative work such as loops in place.
 
 ## Avoid
 
