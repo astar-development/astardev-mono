@@ -96,7 +96,6 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<Func<INotificationService>>(provider => provider.GetRequiredService<INotificationService>);
 
         foreach (var screen in typeof(App).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IScreen).IsAssignableFrom(type))) services.AddSingleton(typeof(IScreen), screen);
-
         return services.AddSingleton<INavigationService, NavigationService>()
             .AddSingleton<SettingsStartup>()
             .AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()))
