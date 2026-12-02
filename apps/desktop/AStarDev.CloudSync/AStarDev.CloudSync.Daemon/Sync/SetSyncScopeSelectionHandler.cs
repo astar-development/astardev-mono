@@ -28,31 +28,13 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
         ScopeUpdate update;
         try
         {
-            switch (await RemoteFolderPaths.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken))
+            switch (await UpdateSelectionAsync(account, command, jobId, cancellationToken))
             {
-                case Ok<RelativePath, ProviderError> path:
-                    switch (await store.ListAsync(jobId, cancellationToken))
-                    {
-                        case Ok<IReadOnlyList<SyncScope>, StoreError> ok:
-                            switch (await ApplyAsync(command, path.Value, ok.Value, cancellationToken))
-                            {
-                                case Ok<ScopeUpdate, StoreError> changed:
-                                    update = changed.Value;
-                                    break;
-                                case Fail<ScopeUpdate, StoreError> failed:
-                                    return Reject(StoreErrorMessages.Describe(failed.Error, "updated", "folder selection"), ErrorInfo.CodeOf(failed.Error.Value));
-                                default:
-                                    throw new InvalidOperationException("Unexpected result type.");
-                            }
-                            break;
-                        case Fail<IReadOnlyList<SyncScope>, StoreError> fail:
-                            return Reject(StoreErrorMessages.Describe(fail.Error, "read", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value));
-                        default:
-                            throw new InvalidOperationException("Unexpected result type.");
-                    }
+                case Ok<ScopeUpdate, SelectionFailure> changed:
+                    update = changed.Value;
                     break;
-                case Fail<RelativePath, ProviderError> fail:
-                    return Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value));
+                case Fail<ScopeUpdate, SelectionFailure> failed:
+                    return Reject(failed.Error.Message, failed.Error.Code);
                 default:
                     throw new InvalidOperationException("Unexpected result type.");
             }
@@ -70,6 +52,31 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
         await audit.RecordAsync(update.EventName, command.SyncJobId, new { syncJobId = command.SyncJobId, remoteRootId = command.RemoteRootId, selected = command.Selected }, cancellationToken);
 
         return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
+    }
+
+    private async Task<Result<ScopeUpdate, SelectionFailure>> UpdateSelectionAsync(string account, SetSyncScopeSelection command, SyncJobId jobId, CancellationToken cancellationToken)
+    {
+        return await RemoteFolderPaths.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
+        {
+            Ok<RelativePath, ProviderError> path => await UpdateStoredSelectionAsync(command, jobId, path.Value, cancellationToken),
+            Fail<RelativePath, ProviderError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
+        };
+    }
+
+    private async Task<Result<ScopeUpdate, SelectionFailure>> UpdateStoredSelectionAsync(SetSyncScopeSelection command, SyncJobId jobId, RelativePath path, CancellationToken cancellationToken)
+    {
+        return await store.ListAsync(jobId, cancellationToken) switch
+        {
+            Ok<IReadOnlyList<SyncScope>, StoreError> ok => await ApplyAsync(command, path, ok.Value, cancellationToken) switch
+            {
+                Ok<ScopeUpdate, StoreError> changed => new Ok<ScopeUpdate, SelectionFailure>(changed.Value),
+                Fail<ScopeUpdate, StoreError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(StoreErrorMessages.Describe(fail.Error, "updated", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value))),
+                _ => throw new InvalidOperationException("Unexpected result type.")
+            },
+            Fail<IReadOnlyList<SyncScope>, StoreError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(StoreErrorMessages.Describe(fail.Error, "read", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
+        };
     }
 
     private async Task<Result<ScopeUpdate, StoreError>> ApplyAsync(SetSyncScopeSelection command, RelativePath path, IReadOnlyList<SyncScope> scopes, CancellationToken cancellationToken)
@@ -129,4 +136,5 @@ internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, 
     }
 
     private sealed record ScopeUpdate(bool Changed, string EventName);
+    private sealed record SelectionFailure(string Message, ErrorCode Code);
 }

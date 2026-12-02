@@ -27,34 +27,58 @@ internal static class DaemonServiceCollectionExtensions
     /// </code>
     /// </example>
     public static IServiceCollection AddCloudSyncDaemon(this IServiceCollection services)
+        => services
+            .AddTelemetryAndOptions()
+            .AddPersistenceAndClassification()
+            .AddProviderAndSyncEngine()
+            .AddStartupAndInfrastructure()
+            .AddIpcHandlers()
+            .AddHealthChecksAndHostedServices();
+
+    private static IServiceCollection AddTelemetryAndOptions(this IServiceCollection services)
+        => services
+            .AddCloudSyncTelemetry(ApplicationConstants.ServiceName)
+            .AddOptions<IpcOptions>().BindConfiguration(ApplicationConstants.IpcConfigurationSection)
+            .Services
+            .AddHealthChecks()
+            .Services;
+
+    private static IServiceCollection AddPersistenceAndClassification(this IServiceCollection services)
+        => services
+            .AddCloudSyncPersistence()
+            .AddClassification()
+            .AddOptions<TelemetrySamplingOptions>().BindConfiguration(ApplicationConstants.TelemetrySamplingConfigurationSection)
+            .Services
+            .AddSingleton<TelemetrySampler>()
+            .AddSingleton<ILoggerProvider, TelemetryLoggerProvider>()
+            .AddHostedService<TelemetrySpanListener>()
+            .AddSingleton<TelemetryMetricSampler>()
+            .AddHostedService(provider => provider.GetRequiredService<TelemetryMetricSampler>());
+
+    private static IServiceCollection AddProviderAndSyncEngine(this IServiceCollection services)
+        => services
+            .AddOneDriveProvider()
+            .AddSingleton<ActivityTracker>()
+            .AddSingleton<ICrawlProgressSink, IpcCrawlProgressSink>()
+            .AddSingleton<ConflictViewFactory>()
+            .AddSingleton<IConflictEventSink, IpcConflictEventSink>()
+            .AddSyncEngine()
+            .AddSingleInstance();
+
+    private static IServiceCollection AddStartupAndInfrastructure(this IServiceCollection services)
+        => services
+            .AddSingleton(provider => DaemonInstance.OptionsFor(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath))
+            .AddStartupStages()
+            .AddHostedService<StartupHostedService>()
+            .AddHostedService<ClassificationReclassifyService>()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton(provider => UnixSocketIpc.CreateServer(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath, logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger("AStarDev.CloudSync.IPC")))
+            .AddSingleton<AuditJournal>()
+            .AddSingleton<AuditQuery>()
+            .AddSingleton<ExportQuery>();
+
+    private static IServiceCollection AddIpcHandlers(this IServiceCollection services)
     {
-        services.AddCloudSyncTelemetry(ApplicationConstants.ServiceName);
-        services.AddOptions<IpcOptions>().BindConfiguration(ApplicationConstants.IpcConfigurationSection);
-        services.AddHealthChecks(); // checks are added by the slices that own database, provider, queue and IPC
-        services.AddCloudSyncPersistence();
-        services.AddClassification();
-        services.AddOptions<TelemetrySamplingOptions>().BindConfiguration(ApplicationConstants.TelemetrySamplingConfigurationSection);
-        services.AddSingleton<TelemetrySampler>();
-        services.AddSingleton<ILoggerProvider, TelemetryLoggerProvider>();
-        services.AddHostedService<TelemetrySpanListener>();
-        services.AddSingleton<TelemetryMetricSampler>();
-        services.AddHostedService(provider => provider.GetRequiredService<TelemetryMetricSampler>());
-        services.AddOneDriveProvider();
-        services.AddSingleton<ActivityTracker>();
-        services.AddSingleton<ICrawlProgressSink, IpcCrawlProgressSink>();
-        services.AddSingleton<ConflictViewFactory>();
-        services.AddSingleton<IConflictEventSink, IpcConflictEventSink>();
-        services.AddSyncEngine();
-        services.AddSingleInstance();
-        services.AddSingleton(provider => DaemonInstance.OptionsFor(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath));
-        services.AddStartupStages();
-        services.AddHostedService<StartupHostedService>();
-        services.AddHostedService<ClassificationReclassifyService>();
-        services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(provider => UnixSocketIpc.CreateServer(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath, logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger("AStarDev.CloudSync.IPC")));
-        services.AddSingleton<AuditJournal>();
-        services.AddSingleton<AuditQuery>();
-        services.AddSingleton<ExportQuery>();
         services.AddSingleton<ConnectAccountHandler>();
         services.AddSingleton<RootSummaryQuery>();
         services.AddSingleton<DriveInfoQuery>();
@@ -99,6 +123,11 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<StartReclassifyHandler>();
         services.AddSingleton<ReclassifyStatusQuery>();
         services.AddSingleton<ClassificationCommands>();
+        return services;
+    }
+
+    private static IServiceCollection AddHealthChecksAndHostedServices(this IServiceCollection services)
+    {
         services.AddHealthChecks().AddCheck<ProviderHealthCheck>(ApplicationConstants.ProviderHealthCheckName);
         services.AddHealthChecks().AddCheck<QueueHealthCheck>(ApplicationConstants.QueueHealthCheckName);
         services.AddHostedService<IpcHostedService>();
