@@ -25,7 +25,6 @@ public sealed class LocalisationServiceShould
 
     [Fact]
     public void list_every_language_with_texts() => Create("en-GB").Languages.ShouldBe(["en-GB", "it-IT"]);
-
     [Fact]
     public void switch_the_texts_to_the_chosen_language()
     {

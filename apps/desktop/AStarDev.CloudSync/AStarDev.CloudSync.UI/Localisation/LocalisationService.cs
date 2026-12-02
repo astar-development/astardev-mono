@@ -14,7 +14,6 @@ internal sealed partial class LocalisationService(ICultureService culture, IRead
 
     /// <inheritdoc/>
     public event PropertyChangedEventHandler? PropertyChanged;
-
     /// <inheritdoc/>
     public string Language { get; private set; } = language;
 
