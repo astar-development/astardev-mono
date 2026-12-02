@@ -12,7 +12,8 @@ internal sealed class TracesQuery(ITelemetryStore store)
     public async Task<Result<TracesView, IpcError>> HandleAsync(GetTraces query, CancellationToken cancellationToken)
         => await store.QueryAsync(new TelemetryQuery(TelemetryKind.Span) { Since = query.Since, Text = query.TraceId }, cancellationToken) switch
         {
-            Ok<IReadOnlyList<TelemetryEntry>> entries => new Ok<TracesView>(new TracesView([.. SpanText.ToViews(entries.Value)])),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "traces")))
+            Ok<IReadOnlyList<TelemetryEntry>, StoreError> entries => new Ok<TracesView, IpcError>(new TracesView([.. SpanText.ToViews(entries.Value)])),
+            Fail<IReadOnlyList<TelemetryEntry>, StoreError> fail => new Fail<TracesView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "traces"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

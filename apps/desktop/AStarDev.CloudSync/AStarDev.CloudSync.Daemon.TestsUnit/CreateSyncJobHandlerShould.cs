@@ -24,8 +24,8 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
         var result = await handler.HandleAsync(new CreateSyncJob(account.Id.Value, localRoot, SyncBootstrapMode.Download), Token);
         var stored = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        var job = stored.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldHaveSingleItem();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        var job = stored.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldHaveSingleItem();
         job.AccountId.ShouldBe(account.Id);
         job.LocalRootPath.ShouldBe(localRoot);
         job.BootstrapMode.ShouldBe(BootstrapMode.Download);
@@ -44,10 +44,10 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
         var result = await handler.HandleAsync(new CreateSyncJob(account.Id.Value, localRoot, SyncBootstrapMode.Merge), Token);
         var stored = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("already");
-        stored.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldHaveSingleItem();
+        stored.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -60,10 +60,10 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
         var result = await handler.HandleAsync(new CreateSyncJob(account.Id.Value, Path.Combine(localRoot, "missing"), SyncBootstrapMode.Merge), Token);
         var stored = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.ValidationError);
         reply.Message!.ShouldContain("does not exist");
-        stored.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBeEmpty();
+        stored.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
 
         var result = await handler.HandleAsync(new CreateSyncJob(account.Id.Value, ".", SyncBootstrapMode.Merge), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.ValidationError);
         reply.Message!.ShouldContain("absolute");
     }
@@ -89,7 +89,7 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
 
         var result = await handler.HandleAsync(new CreateSyncJob(Guid.NewGuid(), localRoot, SyncBootstrapMode.Merge), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("no longer connected");
     }
@@ -101,14 +101,14 @@ public sealed class CreateSyncJobHandlerShould : IDisposable
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new CreateSyncJob(account.Id.Value, localRoot, SyncBootstrapMode.Upload), Token);
         var jobs = await client.QueryAsync(new GetSyncJobs(), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        var view = jobs.Value.ShouldBeOfType<Ok<SyncJobsView>>().Value.Jobs.ShouldHaveSingleItem();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        var view = jobs.ShouldBeOfType<Ok<SyncJobsView, IpcError>>().Value.Jobs.ShouldHaveSingleItem();
         view.LocalRootPath.ShouldBe(localRoot);
         view.BootstrapMode.ShouldBe(SyncBootstrapMode.Upload);
         view.AccountId.ShouldBe(account.Id.Value);

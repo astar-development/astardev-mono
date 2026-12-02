@@ -17,7 +17,7 @@ public sealed class IpcLoggingShould
         var logger = new RecordingLogger();
         await using var server = UnixSocketIpc.CreateServer(socketPath, logger: logger);
         await using var client = UnixSocketIpc.CreateClient(socketPath);
-        server.MapQuery((FailingQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Fail<IpcError>(new HandlerFailed("nope"))));
+        server.MapQuery((FailingQuery _, CancellationToken _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new Fail<DaemonStatusView, IpcError>(new HandlerFailed("nope"))));
         (await server.StartAsync(Token)).ShouldSucceed();
         (await client.ConnectAsync(Token)).ShouldSucceed();
 

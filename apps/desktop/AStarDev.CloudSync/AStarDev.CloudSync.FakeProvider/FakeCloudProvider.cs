@@ -96,8 +96,8 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
 
         Result<ProviderAccount, ProviderError> result = scriptedFailures.TryDequeue(out var failure)
-            ? new Fail<ProviderError>(failure)
-            : new Ok<ProviderAccount>(new ProviderAccount("fake-account", "Fake Account"));
+            ? new Fail<ProviderAccount, ProviderError>(failure)
+            : new Ok<ProviderAccount, ProviderError>(new ProviderAccount("fake-account", "Fake Account"));
 
         return Task.FromResult(result);
     }
@@ -106,14 +106,14 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<ProviderAccount, ProviderError>>(new Ok<ProviderAccount>(new ProviderAccount(accountIdentifier, "Fake Account")));
+        return Task.FromResult<Result<ProviderAccount, ProviderError>>(new Ok<ProviderAccount, ProviderError>(new ProviderAccount(accountIdentifier, "Fake Account")));
     }
 
     public Task<Result<Unit, ProviderError>> DisconnectAsync(string accountIdentifier, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public Task<Result<ProviderDriveInfo, ProviderError>> GetDriveInfoAsync(string accountIdentifier, CancellationToken cancellationToken)
@@ -121,8 +121,8 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
 
         Result<ProviderDriveInfo, ProviderError> result = scriptedFailures.TryDequeue(out var failure)
-            ? new Fail<ProviderError>(failure)
-            : new Ok<ProviderDriveInfo>(DriveInfo);
+            ? new Fail<ProviderDriveInfo, ProviderError>(failure)
+            : new Ok<ProviderDriveInfo, ProviderError>(DriveInfo);
 
         return Task.FromResult(result);
     }
@@ -132,8 +132,8 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
 
         Result<IReadOnlyList<ProviderItem>, ProviderError> result = scriptedFailures.TryDequeue(out var failure)
-            ? new Fail<ProviderError>(failure)
-            : new Ok<IReadOnlyList<ProviderItem>>(children.TryGetValue(parent, out var list) ? list.ToList() : []);
+            ? new Fail<IReadOnlyList<ProviderItem>, ProviderError>(failure)
+            : new Ok<IReadOnlyList<ProviderItem>, ProviderError>(children.TryGetValue(parent, out var list) ? list.ToList() : []);
 
         return Task.FromResult(result);
     }
@@ -143,9 +143,9 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         BeforePage?.Invoke(PagesServed + 1);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (failingRoots.TryGetValue(root, out var rootFailure)) return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Fail<ProviderError>(rootFailure));
+        if (failingRoots.TryGetValue(root, out var rootFailure)) return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Fail<ProviderSnapshotPage, ProviderError>(rootFailure));
 
-        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Fail<ProviderError>(failure));
+        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Fail<ProviderSnapshotPage, ProviderError>(failure));
 
         var source = sources.GetValueOrDefault(root) ?? ItemSource.FromList([]);
         var offset = resumeToken is null ? 0 : int.Parse(resumeToken);
@@ -158,16 +158,16 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         AccountsSeen.Add(accountIdentifier);
         var token = last ? new DeltaToken(NextListingToken(root)) : (DeltaToken?)null;
 
-        return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage(page, last ? null : next.ToString(), token, source.Count)));
+        return Task.FromResult<Result<ProviderSnapshotPage, ProviderError>>(new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage(page, last ? null : next.ToString(), token, source.Count)));
     }
 
     public Task<Result<ProviderDeltaPage, ProviderError>> GetDeltasAsync(string accountIdentifier, RemoteItemId root, DeltaToken token, string? resumeToken, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Fail<ProviderError>(failure));
+        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Fail<ProviderDeltaPage, ProviderError>(failure));
 
-        if (expiredTokens.Contains(token)) return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Fail<ProviderError>(new InvalidDeltaToken($"token {token.Value} expired")));
+        if (expiredTokens.Contains(token)) return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Fail<ProviderDeltaPage, ProviderError>(new InvalidDeltaToken($"token {token.Value} expired")));
 
         var scripted = changes.GetValueOrDefault(root) ?? [];
         var offset = resumeToken is null ? 0 : int.Parse(resumeToken);
@@ -176,7 +176,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         var last = next >= scripted.Count;
         var newToken = last ? new DeltaToken($"delta-{root.Value}-{++tokensIssued}") : (DeltaToken?)null;
 
-        return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Ok<ProviderDeltaPage>(new ProviderDeltaPage(page, last ? null : next.ToString(), newToken)));
+        return Task.FromResult<Result<ProviderDeltaPage, ProviderError>>(new Ok<ProviderDeltaPage, ProviderError>(new ProviderDeltaPage(page, last ? null : next.ToString(), newToken)));
     }
 
     public Task<Result<Stream, ProviderError>> DownloadAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)
@@ -184,12 +184,12 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
 
         Result<Stream, ProviderError> result = TransientDownloads.Contains(itemId)
-            ? new Fail<ProviderError>(new Transient($"Try again for {itemId.Value}"))
+            ? new Fail<Stream, ProviderError>(new Transient($"Try again for {itemId.Value}"))
             : Contents.TryGetValue(itemId, out var bytes)
-                ? new Ok<Stream>(new MemoryStream(bytes))
+                ? new Ok<Stream, ProviderError>(new MemoryStream(bytes))
                 : ServeGeneratedContent && itemId.Value.StartsWith(GeneratedIdPrefix, StringComparison.Ordinal)
-                    ? new Ok<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(itemId.Value)))
-                    : new Fail<ProviderError>(new Permanent($"No content for {itemId.Value}"));
+                    ? new Ok<Stream, ProviderError>(new MemoryStream(Encoding.UTF8.GetBytes(itemId.Value)))
+                    : new Fail<Stream, ProviderError>(new Permanent($"No content for {itemId.Value}"));
 
         return Task.FromResult(result);
     }
@@ -201,7 +201,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         await request.Content.CopyToAsync(copy, cancellationToken);
         Uploads.Add((request.Path, copy.ToArray(), request.ModifiedUtc));
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 
     /// <inheritdoc/>
@@ -210,11 +210,11 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<RemoteItemId, ProviderError>>(new Fail<ProviderError>(failure));
+        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<RemoteItemId, ProviderError>>(new Fail<RemoteItemId, ProviderError>(failure));
 
         if (!CreatedFolders.TryGetValue(path, out var folder)) CreatedFolders[path] = folder = new RemoteItemId($"folder-{path.Value}");
 
-        return Task.FromResult<Result<RemoteItemId, ProviderError>>(new Ok<RemoteItemId>(folder));
+        return Task.FromResult<Result<RemoteItemId, ProviderError>>(new Ok<RemoteItemId, ProviderError>(folder));
     }
 
     public Task<Result<Unit, ProviderError>> RenameAsync(string accountIdentifier, RemoteItemId itemId, RelativePath path, CancellationToken cancellationToken)
@@ -222,7 +222,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
         Renames.Add((itemId, path));
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public Task<Result<Unit, ProviderError>> DeleteAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)
@@ -230,7 +230,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
         Deletes.Add(itemId);
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     private string NextListingToken(RemoteItemId root)

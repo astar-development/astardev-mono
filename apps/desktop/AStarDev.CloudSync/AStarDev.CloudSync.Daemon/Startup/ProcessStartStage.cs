@@ -36,8 +36,8 @@ internal sealed class ProcessStartStage(ISingleInstanceGuard guard, SingleInstan
     {
         held = Option.Some(primary.Instance);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 
-    private Result<Unit, StartupError> Refuse(string cause) => new Fail<StartupError>(new StartupError(Name, cause));
+    private Result<Unit, StartupError> Refuse(string cause) => new Fail<Unit, StartupError>(new StartupError(Name, cause));
 }

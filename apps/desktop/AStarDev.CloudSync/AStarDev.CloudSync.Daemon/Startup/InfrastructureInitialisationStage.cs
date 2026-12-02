@@ -23,8 +23,9 @@ internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser dat
 
         return result switch
         {
-            Ok<Unit> => await SeedClassificationAsync(cancellationToken),
-            Fail<DatabaseError> { Error: var error } => new Fail<StartupError>(new StartupError(Name, Describe(error))),
+            Ok<Unit, DatabaseError> => await SeedClassificationAsync(cancellationToken),
+            Fail<Unit, DatabaseError> { Error: var error } => new Fail<Unit, StartupError>(new StartupError(Name, Describe(error))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -36,7 +37,7 @@ internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser dat
             await classification.RunAsync(cancellationToken);
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 
     private static string Describe(DatabaseError error)

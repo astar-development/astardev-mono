@@ -46,7 +46,7 @@ public sealed class ScopeBoundaryShould
         await using var host = CreateHost();
         var job = await SeedAsync(host);
         await RecordLocalAsync(host, job, "docs/a.txt");
-        (await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(new SyncScope(job, DocsId), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(new SyncScope(job, DocsId), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await PlanAsync(host, job);
 
@@ -87,7 +87,7 @@ public sealed class ScopeBoundaryShould
         var job = await SeedAsync(host);
         await RecordLocalAsync(host, job, "docs/a.txt");
         await CommitKnownAsync(host, job, "docs/a.txt");
-        (await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(new SyncScope(job, DocsId), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(new SyncScope(job, DocsId), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         await PlanAsync(host, job);
 
@@ -101,7 +101,7 @@ public sealed class ScopeBoundaryShould
         var job = await SeedAsync(host);
 
         await host.RestartAsync();
-        var scopes = (await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value;
+        var scopes = (await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value;
 
         scopes.ShouldBe([new SyncScope(job, DocsId, new RelativePath("docs"))]);
     }
@@ -121,7 +121,7 @@ public sealed class ScopeBoundaryShould
         => DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new InstantTimeProvider());
-            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
             services.AddSyncEngine();
         });
 
@@ -130,9 +130,9 @@ public sealed class ScopeBoundaryShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, DocsId, new RelativePath("docs")), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, DocsId, new RelativePath("docs")), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -140,21 +140,21 @@ public sealed class ScopeBoundaryShould
     private static async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, string path)
     {
         var snapshot = new LocalSnapshot(new RelativePath(path), 10, Stamp.AddHours(1), null, new ContentFingerprint("fp10"));
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, string path)
     {
-        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Single(row => row.Path.Value == path).ItemId;
+        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Single(row => row.Path.Value == path).ItemId;
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await store.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath(path), 10, Stamp.AddHours(1), null, new ContentFingerprint("fp10")), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath(path), 10, Stamp.AddHours(1), null, new ContentFingerprint("fp10")), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task<PlanSummary> PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>().Value;
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<Operation>> Operations(DatabaseTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 }

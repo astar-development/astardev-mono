@@ -6,7 +6,7 @@ namespace AStarDev.CloudSync.OneDrive;
 /// <summary>Renews an account's access token from the stored sign-in shortly before it expires, so calls never go out with a stale token.</summary>
 internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider time)
 {
-    private static readonly TimeSpan RenewMargin = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan renewMargin = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim renewalGate = new(1, 1);
 
@@ -18,12 +18,12 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
     public async Task<Result<Unit, ProviderError>> EnsureFreshAsync(string accountIdentifier, Func<string, CancellationToken, Task<Result<ProviderAccount, ProviderError>>> renew, CancellationToken cancellationToken)
     {
         var holder = accounts.For(accountIdentifier).Holder;
-        if (!IsDue(holder)) return new Ok<Unit>(default);
+        if (!IsDue(holder)) return new Ok<Unit, ProviderError>(Unit.Instance);
 
         await renewalGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return IsDue(holder) ? Renewed(await renew(accountIdentifier, cancellationToken).ConfigureAwait(false), holder) : new Ok<Unit>(default);
+            return IsDue(holder) ? Renewed(await renew(accountIdentifier, cancellationToken).ConfigureAwait(false), holder) : new Ok<Unit, ProviderError>(Unit.Instance);
         }
         finally
         {
@@ -31,13 +31,14 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
         }
     }
 
-    private bool IsDue(AccessTokenHolder holder) => holder.IsDue(time.GetUtcNow(), RenewMargin);
+    private bool IsDue(AccessTokenHolder holder) => holder.IsDue(time.GetUtcNow(), renewMargin);
 
     private Result<Unit, ProviderError> Renewed(Result<ProviderAccount, ProviderError> result, AccessTokenHolder holder)
         => result switch
         {
-            Ok<ProviderAccount> => new Ok<Unit>(default),
-            Fail<ProviderError> when !holder.IsDue(time.GetUtcNow(), TimeSpan.Zero) => new Ok<Unit>(default),
-            Fail<ProviderError> fail => fail
+            Ok<ProviderAccount, ProviderError> => new Ok<Unit, ProviderError>(Unit.Instance),
+            Fail<ProviderAccount, ProviderError> when !holder.IsDue(time.GetUtcNow(), TimeSpan.Zero) => new Ok<Unit, ProviderError>(Unit.Instance),
+            Fail<ProviderAccount, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

@@ -6,7 +6,7 @@ namespace AStarDev.Web.Components.Common;
 
 public partial class ThemeSwitcher : ComponentBase, IDisposable
 {
-    private static readonly IReadOnlyList<ThemeOption> Options =
+    private static readonly IReadOnlyList<ThemeOption> options =
     [
         ThemeOptionFactory.Create(Theme.Dark, "\U0001F319", "Switch to dark theme"),
         ThemeOptionFactory.Create(Theme.Light, "☀", "Switch to light theme"),

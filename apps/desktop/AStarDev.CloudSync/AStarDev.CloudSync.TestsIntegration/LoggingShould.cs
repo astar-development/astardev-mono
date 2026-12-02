@@ -18,7 +18,7 @@ public sealed class LoggingShould
     public async Task carry_correlation_ids_on_operation_logs()
     {
         var logs = new CapturingLoggerProvider();
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = await CreateHostAsync(logs, executor);
         var job = await AddJobAsync(host);
         var operation = Queued(job, 0);
@@ -42,10 +42,10 @@ public sealed class LoggingShould
         var logs = new CapturingLoggerProvider();
         var outcomes = new Dictionary<int, Result<Unit, ProviderError>>
         {
-            [0] = new Ok<Unit>(default),
-            [1] = new Fail<ProviderError>(new Transient("network dropped")),
-            [2] = new Fail<ProviderError>(new Permanent("forbidden")),
-            [3] = new Fail<ProviderError>(new AuthenticationFailed("expired"))
+            [0] = new Ok<Unit, ProviderError>(Unit.Instance),
+            [1] = new Fail<Unit, ProviderError>(new Transient("network dropped")),
+            [2] = new Fail<Unit, ProviderError>(new Permanent("forbidden")),
+            [3] = new Fail<Unit, ProviderError>(new AuthenticationFailed("expired"))
         };
         var ranks = new Dictionary<ItemId, int>();
         var executor = new ScriptedOperationExecutor(operation => outcomes[ranks[operation.ItemId]]);
@@ -77,10 +77,10 @@ public sealed class LoggingShould
         var logs = new CapturingLoggerProvider();
         var outcomes = new Dictionary<int, Result<Unit, ProviderError>>
         {
-            [0] = new Fail<ProviderError>(new Transient("network dropped")),
-            [1] = new Fail<ProviderError>(new Permanent("forbidden")),
-            [2] = new Fail<ProviderError>(new AuthenticationFailed("expired")),
-            [3] = new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30)))
+            [0] = new Fail<Unit, ProviderError>(new Transient("network dropped")),
+            [1] = new Fail<Unit, ProviderError>(new Permanent("forbidden")),
+            [2] = new Fail<Unit, ProviderError>(new AuthenticationFailed("expired")),
+            [3] = new Fail<Unit, ProviderError>(new RateLimited(TimeSpan.FromSeconds(30)))
         };
         var ranks = new Dictionary<ItemId, int>();
         var executor = new ScriptedOperationExecutor(operation => outcomes[ranks[operation.ItemId]]);
@@ -108,7 +108,7 @@ public sealed class LoggingShould
     public async Task log_rate_limit_as_a_warning()
     {
         var logs = new CapturingLoggerProvider();
-        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))));
+        var executor = new ScriptedOperationExecutor(_ => new Fail<Unit, ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))));
         await using var host = await CreateHostAsync(logs, executor);
         var job = await AddJobAsync(host);
         await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(Queued(job, 0), Token);
@@ -124,7 +124,7 @@ public sealed class LoggingShould
     public async Task honour_cancellation_when_running_an_operation()
     {
         var logs = new CapturingLoggerProvider();
-        await using var host = await CreateHostAsync(logs, new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+        await using var host = await CreateHostAsync(logs, new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 

@@ -5,8 +5,11 @@ namespace AStarDev.CloudSync.UI.Localisation;
 /// <summary>Owns date, time and number formatting, so view models hand over raw values and never format them.</summary>
 internal interface ICultureService
 {
-    /// <summary>The culture every value is formatted with. Independent of the language of the texts.</summary>
+    /// <summary>The culture every value is formatted with. It follows the language of the texts.</summary>
     public CultureInfo Culture { get; }
+
+    /// <summary>Formats every later value with the culture named <paramref name="cultureName"/>, such as <c>es-ES</c>. Values already formatted keep their text.</summary>
+    public void Use(string cultureName);
 
     /// <summary>Formats the calendar date of <paramref name="value"/> in the short date pattern of <see cref="Culture"/>. The offset of the value is kept, not converted to local time.</summary>
     public string FormatDate(DateTimeOffset value);

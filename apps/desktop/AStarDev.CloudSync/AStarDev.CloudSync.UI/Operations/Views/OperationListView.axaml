@@ -9,7 +9,7 @@
         <StackPanel DockPanel.Dock="Top" IsVisible="{Binding ShowTools}" Spacing="8" Margin="0,0,0,8">
             <WrapPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.Provider}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Provider}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <ComboBox ItemsSource="{Binding ProviderChoices}" SelectedItem="{Binding SelectedProvider}" MinWidth="150">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
@@ -17,7 +17,7 @@
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.Type}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Type}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <ComboBox ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" MinWidth="150">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
@@ -25,7 +25,7 @@
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.Status}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Status}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <ComboBox ItemsSource="{Binding StatusChoices}" SelectedItem="{Binding SelectedStatus}" MinWidth="150">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
@@ -33,18 +33,18 @@
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.From}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_From}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <CalendarDatePicker SelectedDate="{Binding DateFrom}" />
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.To}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_To}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <CalendarDatePicker SelectedDate="{Binding DateTo}" />
                 </StackPanel>
                 <StackPanel Margin="0,0,12,8">
-                    <TextBlock Text="{loc:Loc Operations.Filter.Path}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Path}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBox Text="{Binding PathText}" MinWidth="200" />
                 </StackPanel>
-                <Button Content="{loc:Loc Operations.Filter.Clear}" Command="{Binding ClearFilters}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                <Button Content="{loc:Loc {x:Static loc:OperationsText.Filter_Clear}}" Command="{Binding ClearFilters}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
             </WrapPanel>
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button Content="{Binding ExportText}" Command="{Binding Export}" IsEnabled="{Binding CanExport}" />
@@ -53,27 +53,27 @@
         </StackPanel>
         <Border DockPanel.Dock="Right" IsVisible="{Binding Details.IsOpen}" Width="300" Margin="12,0,0,0" Padding="12" Background="{DynamicResource Surface.Raised.Brush}" BorderBrush="{DynamicResource Border.Brush}" BorderThickness="1">
             <StackPanel Spacing="6" x:DataType="vm:OperationDetailsViewModel" DataContext="{Binding Details}">
-                <TextBlock Text="{loc:Loc Operations.Details.Title}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Details_Title}}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
                 <StackPanel DataContext="{Binding Row}" x:DataType="vm:OperationRowViewModel" Spacing="6">
-                    <TextBlock Text="{loc:Loc Operations.Details.Id}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Details_Id}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding Entry.Id}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc Operations.Filter.Provider}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Provider}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding Entry.Provider}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc Operations.Filter.Type}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Type}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding TypeText}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc Operations.Filter.Status}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Status}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <views:StatusIndicatorView DataContext="{Binding Status}" />
-                    <TextBlock Text="{loc:Loc Operations.Details.When}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Details_When}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="{Binding Date}" Foreground="{DynamicResource Text.Primary.Brush}" />
                         <TextBlock Text="{Binding Time}" Foreground="{DynamicResource Text.Primary.Brush}" />
                     </StackPanel>
-                    <TextBlock Text="{loc:Loc Operations.Filter.Path}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Filter_Path}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding Entry.Path}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc Operations.Details.Size}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Details_Size}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Text.Primary.Brush}" />
                 </StackPanel>
-                <Button Content="{loc:Loc Operations.Details.Close}" Click="OnCloseDetails" />
+                <Button Content="{loc:Loc {x:Static loc:OperationsText.Details_Close}}" Click="OnCloseDetails" />
             </StackPanel>
         </Border>
         <TextBlock DockPanel.Dock="Top" Text="{Binding NoMatchesText}" IsVisible="{Binding HasNoRows}" Foreground="{DynamicResource Text.Secondary.Brush}" />

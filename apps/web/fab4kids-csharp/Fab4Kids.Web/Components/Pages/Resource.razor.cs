@@ -10,7 +10,7 @@ public sealed partial class Resource : ComponentBase
     private const int MaxRelatedResources = 4;
     private const string DefaultFormat = "PDF";
 
-    private static readonly TimeSpan AddedFeedbackDuration = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan addedFeedbackDuration = TimeSpan.FromMilliseconds(1500);
 
     private PdfFileLookup? lookup;
     private SubjectAccent? accent;
@@ -59,7 +59,7 @@ public sealed partial class Resource : ComponentBase
         await CartState.AddItemAsync(lookup!.File.Id, lookup.File.Name, lookup.File.Price, lookup.File.Url);
         added = true;
 
-        await Task.Delay(AddedFeedbackDuration, HttpContext?.RequestAborted ?? CancellationToken.None);
+        await Task.Delay(addedFeedbackDuration, HttpContext?.RequestAborted ?? CancellationToken.None);
         added = false;
     }
 }

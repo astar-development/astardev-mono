@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Dashboard.Views;
 public partial class DashboardView : UserControl
 {
     /// <summary>Builds the controls declared in <c>DashboardView.axaml</c>.</summary>
-    public DashboardView()
-    {
-        InitializeComponent();
-    }
+    public DashboardView() => InitializeComponent();
 }

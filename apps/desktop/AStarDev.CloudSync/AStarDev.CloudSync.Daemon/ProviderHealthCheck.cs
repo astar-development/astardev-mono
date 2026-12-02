@@ -13,8 +13,9 @@ internal sealed class ProviderHealthCheck(IAccountStore store) : IHealthCheck
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
         => await store.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<Account>> accounts => Describe(accounts.Value),
-            Fail<StoreError> fail => HealthCheckResult.Unhealthy(StoreErrorMessages.Describe(fail.Error, "read"))
+            Ok<IReadOnlyList<Account>, StoreError> accounts => Describe(accounts.Value),
+            Fail<IReadOnlyList<Account>, StoreError> fail => HealthCheckResult.Unhealthy(StoreErrorMessages.Describe(fail.Error, "read")),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static HealthCheckResult Describe(IReadOnlyList<Account> accounts)

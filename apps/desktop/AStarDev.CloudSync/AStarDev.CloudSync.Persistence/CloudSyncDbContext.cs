@@ -101,6 +101,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         modelBuilder.Entity<SyncScopeEntity>(scope =>
         {
             scope.ToTable("SyncScopes").HasKey(entity => new { entity.SyncJobId, entity.RemoteRootId });
+            scope.Property(entity => entity.IsExcluded).HasDefaultValue(false);
             scope.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -216,7 +217,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         {
             foreach (var property in entityType.ClrType.GetProperties())
             {
-                if (StronglyTypedIdConverters.Find(property.PropertyType).Value is Some<ValueConverter> converter) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter.Value);
+                if (StronglyTypedIdConverters.Find(property.PropertyType) is Option<ValueConverter>.Some converter) modelBuilder.Entity(entityType.ClrType).Property(property.Name).HasConversion(converter.Value);
             }
         }
     }

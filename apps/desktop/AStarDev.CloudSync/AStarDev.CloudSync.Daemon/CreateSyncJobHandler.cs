@@ -19,22 +19,24 @@ internal sealed class CreateSyncJobHandler(IAccountStore accounts, ISyncJobStore
     public async Task<Result<CommandResult, IpcError>> HandleAsync(CreateSyncJob command, CancellationToken cancellationToken)
         => ValidateLocalRoot(command.LocalRootPath) switch
         {
-            Ok<Unit> => await FindAccountAsync(command, cancellationToken),
-            Fail<string> fail => Respond(CommandOutcome.ValidationError, fail.Error)
+            Ok<Unit, string> => await FindAccountAsync(command, cancellationToken),
+            Fail<Unit, string> fail => Respond(CommandOutcome.ValidationError, fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static Result<Unit, string> ValidateLocalRoot(string path)
         => !Path.IsPathFullyQualified(path)
-            ? new Fail<string>("The local folder must be an absolute path.")
+            ? new Fail<Unit, string>("The local folder must be an absolute path.")
             : !Directory.Exists(path)
-                ? new Fail<string>("The local folder does not exist.")
-                : new Ok<Unit>(default);
+                ? new Fail<Unit, string>("The local folder does not exist.")
+                : new Ok<Unit, string>(Unit.Instance);
 
     private async Task<Result<CommandResult, IpcError>> FindAccountAsync(CreateSyncJob command, CancellationToken cancellationToken)
         => await accounts.GetAsync(new AccountId(command.AccountId), cancellationToken) switch
         {
-            Ok<Account> account => await StoreAsync(account.Value, command, cancellationToken),
-            Fail<StoreError> fail => Respond(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "saved", "sync job"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Account, StoreError> account => await StoreAsync(account.Value, command, cancellationToken),
+            Fail<Account, StoreError> fail => Respond(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "saved", "sync job"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> StoreAsync(Account account, CreateSyncJob command, CancellationToken cancellationToken)
@@ -44,22 +46,23 @@ internal sealed class CreateSyncJobHandler(IAccountStore accounts, ISyncJobStore
 
         return await jobs.AddAsync(job, cancellationToken) switch
         {
-            Ok<Unit> => Accept(job),
-            Fail<StoreError> fail => Respond(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "saved", "sync job"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => Accept(job),
+            Fail<Unit, StoreError> fail => Respond(CommandOutcome.Rejected, StoreErrorMessages.Describe(fail.Error, "saved", "sync job"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private Ok<CommandResult> Accept(SyncJob job)
+    private Ok<CommandResult, IpcError> Accept(SyncJob job)
     {
         DaemonLog.SyncJobCreated(logger, job.Id.Value, job.BootstrapMode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 
-    private Ok<CommandResult> Respond(CommandOutcome outcome, string message, ErrorCode errorCode = default)
+    private Ok<CommandResult, IpcError> Respond(CommandOutcome outcome, string message, ErrorCode errorCode = default)
     {
         DaemonLog.CreateSyncJobFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(outcome, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(outcome, message));
     }
 }

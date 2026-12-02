@@ -59,7 +59,7 @@ public static class SyncEngineServiceCollectionExtensions
         services.AddSingleton(provider => new OperationScheduler(
             provider.GetRequiredService<IOperationStore>(),
             provider.GetRequiredService<ISettingsStore>(),
-            new KnownSnapshotCommitter(provider.GetRequiredService<IOperationExecutor>(), provider.GetRequiredService<IKnownSnapshotStore>()),
+            new KnownSnapshotCommitter(provider.GetRequiredService<IOperationExecutor>(), provider.GetRequiredService<IKnownSnapshotStore>(), provider.GetRequiredService<IStagedKnownSnapshotStore>(), provider.GetRequiredService<ISyncScopeStore>(), provider.GetRequiredService<IItemStateStore>()),
             provider.GetRequiredService<IOptions<OperationSchedulerOptions>>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<OperationScheduler>>()));

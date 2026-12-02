@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.UI.Conflicts;
 /// </summary>
 internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 {
-    private static readonly ConflictChoice[] Choices = [ConflictChoice.KeepLocal, ConflictChoice.KeepRemote, ConflictChoice.KeepBoth, ConflictChoice.Defer];
+    private static readonly ConflictChoice[] choices = [ConflictChoice.KeepLocal, ConflictChoice.KeepRemote, ConflictChoice.KeepBoth, ConflictChoice.Defer];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -41,7 +41,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         this.createClient = createClient;
         this.connection = connection;
         this.time = time;
-        Actions = Choices.Select(choice => new ConflictActionViewModel(choice, localisation.Get($"Conflicts.Action.{choice}"))).ToList();
+        Actions = [.. choices.Select(choice => new ConflictActionViewModel(choice, localisation))];
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync);
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.Conflicts.CollectionChanged += (_, _) => Rebuild();
@@ -56,10 +56,10 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Conflicts;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Conflicts.Title");
+    public string Title => localisation.Get(ConflictsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Conflicts.Glyph");
+    public string Glyph => localisation.Get(ConflictsText.Glyph);
 
     /// <summary>The conflicts that wait for the user loaded so far, oldest first, deferred ones included.</summary>
     public ObservableCollection<ConflictRowViewModel> Rows { get; } = [];
@@ -77,7 +77,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public IReadOnlyList<ConflictActionViewModel> Actions { get; }
 
     /// <summary>The always-visible statement that resolving never destroys the other version at once.</summary>
-    public string RecoveryText => localisation.Get("Conflicts.Recovery");
+    public string RecoveryText => localisation.Get(ConflictsText.Recovery);
 
     /// <summary>The conflict whose detail panel is open, or <see langword="null"/> for none.</summary>
     public ConflictRowViewModel? SelectedConflict
@@ -96,7 +96,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public bool HasSelection => SelectedCount > 0;
 
     /// <summary>The localised "n selected" text.</summary>
-    public string SelectedCountText => localisation.Format("Conflicts.SelectedCount", ("count", SelectedCount));
+    public string SelectedCountText => localisation.Format(ConflictsText.SelectedCount, ("count", SelectedCount));
 
     /// <summary>True while waiting for the user to confirm or cancel a requested resolution.</summary>
     public bool IsConfirming => pendingChoice is not null;
@@ -106,7 +106,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 
     /// <summary>The question shown while <see cref="IsConfirming"/>, naming the action and how many conflicts it covers; empty otherwise.</summary>
     public string ConfirmationText => pendingChoice is { } choice
-        ? localisation.Format("Conflicts.Confirm", ("action", localisation.Get($"Conflicts.Action.{choice}")), ("count", Targets().Count))
+        ? localisation.Format(ConflictsText.Confirm, ("action", localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"))), ("count", Targets().Count))
         : string.Empty;
 
     /// <summary>Applies the pending resolution; the Confirm button runs it.</summary>
@@ -175,11 +175,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await SendAndListAsync(client, new ResolveConflict(ids, choice), cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, new ResolveConflict(ids, choice), cancellationToken)));
     }
 
     /// <summary>Reads the page after those shown of each job's conflicts and adds them to the list. A failure keeps the conflicts shown and lands in <see cref="ErrorMessage"/>.</summary>
@@ -188,60 +184,40 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListMoreAsync(client, cancellationToken)))
         {
-            Ok<Unit> => await ListMoreAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<IReadOnlyDictionary<Guid, ConflictsView>> ok:
+            case Ok<IReadOnlyDictionary<Guid, ConflictsView>, ConnectFailure> ok:
                 connection.AddConflicts(ok.Value);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<IReadOnlyDictionary<Guid, ConflictsView>, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, ConnectFailure>> ListMoreAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await ConflictListing.ListAsync(client, connection.LoadedConflicts, cancellationToken) switch
-        {
-            Ok<IReadOnlyDictionary<Guid, ConflictsView>> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await ConflictListing.ListAsync(client, connection.LoadedConflicts, cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<Decision, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken) switch
-        {
-            Ok<CommandResult> sent => await ListAsync(client, sent.Value, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => ListAsync(client, sent, cancellationToken));
 
     private static async Task<Result<Decision, ConnectFailure>> ListAsync(IIpcClient client, CommandResult sent, CancellationToken cancellationToken)
-        => await ConflictListing.ListAsync(client, cancellationToken) switch
-        {
-            Ok<IReadOnlyDictionary<Guid, ConflictsView>> ok => new Ok<Decision>(new Decision(ok.Value, sent.Outcome == CommandOutcome.Accepted ? null : sent.Message ?? ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => (await ConflictListing.ListAsync(client, cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(conflicts => new Decision(conflicts, sent.Outcome == CommandOutcome.Accepted ? null : sent.Message ?? ApplicationConstants.RequestRejectedText));
 
     private void Show(Result<Decision, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<Decision> ok:
+            case Ok<Decision, ConnectFailure> ok:
                 connection.ReplaceConflicts(ok.Value.Remaining);
                 ClearSelection();
                 ErrorMessage = ok.Value.Problem;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<Decision, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -282,6 +258,15 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedCountText));
         UpdateActions();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Also refreshes the action buttons.</remarks>
+    public override void RefreshTexts()
+    {
+        foreach (var action in Actions)
+            action.RefreshTexts();
+        base.RefreshTexts();
     }
 
     private void UpdateActions()

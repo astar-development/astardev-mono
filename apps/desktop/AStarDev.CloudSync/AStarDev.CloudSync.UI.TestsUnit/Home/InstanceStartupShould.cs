@@ -20,7 +20,7 @@ public sealed class InstanceStartupShould : IDisposable
         var claim = await ClaimAsync(folder);
 
         await using var primary = claim.Value.ShouldBeOfType<Primary>().Instance;
-        InstanceStartup.ExitCodeFor(claim).Value.ShouldBeOfType<None<int>>();
+        InstanceStartup.ExitCodeFor(claim).ShouldBeOfType<Option<int>.None>();
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class InstanceStartupShould : IDisposable
 
         var second = await ClaimAsync(folder);
 
-        InstanceStartup.ExitCodeFor(second).Value.ShouldBeOfType<Some<int>>().Value.ShouldBe(0);
+        InstanceStartup.ExitCodeFor(second).ShouldBeOfType<Option<int>.Some>().Value.ShouldBe(0);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class InstanceStartupShould : IDisposable
 
         var claim = await ClaimAsync(Path.Combine(blocker, "data"));
 
-        InstanceStartup.ExitCodeFor(claim).Value.ShouldBeOfType<Some<int>>().Value.ShouldBe(1);
+        InstanceStartup.ExitCodeFor(claim).ShouldBeOfType<Option<int>.Some>().Value.ShouldBe(1);
     }
 
     public void Dispose()

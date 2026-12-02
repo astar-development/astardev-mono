@@ -49,13 +49,13 @@ internal sealed partial class AddProviderViewModel(ConnectViewModel connect, IPr
     public bool IsSelecting => Step == AddProviderStep.SelectProvider;
 
     /// <summary>The heading of <see cref="Step"/>.</summary>
-    public string StepTitle => localisation.Get($"Providers.Add.Step.{Step}.Title");
+    public string StepTitle => localisation.Get(LocalisationKey.From($"Providers.Add.Step.{Step}.Title"));
 
     /// <summary>The explanation of <see cref="Step"/>, including the verified item count at the verify step.</summary>
-    public string StepText => localisation.Format($"Providers.Add.Step.{Step}.Text", ("provider", SelectedProvider?.DisplayName), ("items", connect.ItemCountText));
+    public string StepText => localisation.Format(LocalisationKey.From($"Providers.Add.Step.{Step}.Text"), ("provider", SelectedProvider?.DisplayName), ("items", connect.ItemCountText));
 
     /// <summary>The label of the button that moves past <see cref="Step"/>.</summary>
-    public string ActionText => localisation.Get($"Providers.Add.Step.{Step}.Action");
+    public string ActionText => localisation.Get(LocalisationKey.From($"Providers.Add.Step.{Step}.Action"));
 
     /// <summary>Opens the journey at the first step with nothing chosen. Also exposed to the view as <c>BeginCommand</c>.</summary>
     [RelayCommand]

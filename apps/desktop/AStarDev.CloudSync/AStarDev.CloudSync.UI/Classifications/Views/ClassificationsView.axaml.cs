@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Classifications.Views;
 public partial class ClassificationsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>ClassificationsView.axaml</c>.</summary>
-    public ClassificationsView()
-    {
-        InitializeComponent();
-    }
+    public ClassificationsView() => InitializeComponent();
 }

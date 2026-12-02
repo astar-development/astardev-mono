@@ -26,7 +26,7 @@ internal sealed partial class StartupMessagesViewModel : ViewModelBase, IDisposa
         this.localisation = localisation;
         var postToUi = post ?? (action => action());
         timer = time.CreateTimer(_ => postToUi(ShowNext), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        Message = localisation.Get("Startup.Waiting");
+        Message = localisation.Get(StartupText.Waiting);
         connection.PropertyChanged += Follow;
     }
 
@@ -53,11 +53,11 @@ internal sealed partial class StartupMessagesViewModel : ViewModelBase, IDisposa
 
         finished = true;
         connection.PropertyChanged -= Follow;
-        Show(localisation.Get("Startup.Connected"));
+        Show(localisation.Get(StartupText.Connected));
     }
 
     private string TextOf(DaemonStatusView status)
-        => status.Detail is { } detail ? localisation.Format($"Startup.Step.{status.Step}", ("detail", detail)) : localisation.Get($"Startup.Step.{status.Step}");
+        => status.Detail is { } detail ? localisation.Format(LocalisationKey.From($"Startup.Step.{status.Step}"), ("detail", detail)) : localisation.Get(LocalisationKey.From($"Startup.Step.{status.Step}"));
 
     private void Show(string message)
     {

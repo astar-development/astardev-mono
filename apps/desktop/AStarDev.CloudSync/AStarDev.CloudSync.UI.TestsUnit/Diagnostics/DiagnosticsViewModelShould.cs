@@ -28,7 +28,7 @@ public sealed class DiagnosticsViewModelShould
     {
         var client = new FakeIpcClient([], available: true)
         {
-            DiagnosticsReply = new Ok<DiagnosticsView>(new DiagnosticsView(DaemonState.Running, "1.2.3", Now - new TimeSpan(2, 3, 4, 5), [new HealthCheckView("provider", ProviderHealthState.Degraded), new HealthCheckView("queue", ProviderHealthState.Healthy)]))
+            DiagnosticsReply = new Ok<DiagnosticsView, IpcError>(new DiagnosticsView(DaemonState.Running, "1.2.3", Now - new TimeSpan(2, 3, 4, 5), [new HealthCheckView("provider", ProviderHealthState.Degraded), new HealthCheckView("queue", ProviderHealthState.Healthy)]))
         };
         var (host, screen) = Create(client);
         using var lifetime = host;
@@ -49,7 +49,7 @@ public sealed class DiagnosticsViewModelShould
         var (host, screen) = Create(reachable);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
-        reachable.DiagnosticsReply = new Fail<IpcError>(new HandlerFailed("The diagnostics could not be read."));
+        reachable.DiagnosticsReply = new Fail<DiagnosticsView, IpcError>(new HandlerFailed("The diagnostics could not be read."));
 
         await screen.RefreshAsync(Token);
 

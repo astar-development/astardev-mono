@@ -23,7 +23,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, itemIds, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([wanted]);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListIdsAsync(job.Id, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ItemId>>>().Value.ShouldBe([file]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<ItemId>, StoreError>>().Value.ShouldBe([file]);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, [wanted, new ItemId(Guid.NewGuid())], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.ShouldBe((await ListAsync(host, job.Id)).Where(item => item.ItemId == wanted).ToList());
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldBe([.. (await ListAsync(host, job.Id)).Where(item => item.ItemId == wanted)]);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, [], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAtPathsAsync(job.Id, [new RelativePath("a.txt"), new RelativePath("c.txt")], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([remote, local], ignoreOrder: true);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([remote, local], ignoreOrder: true);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(job.Id, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([deletedKnown, unseenKnown, created], ignoreOrder: true);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([deletedKnown, unseenKnown, created], ignoreOrder: true);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, [wanted, foreign], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Select(item => item.ItemId).ShouldBe([wanted]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([wanted]);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class ItemStateStoreShould
     }
 
     private static async Task<IReadOnlyList<StoredItem>> ListAsync(PersistenceTestHost host, SyncJobId jobId)
-        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(jobId, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(jobId, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
     private static ItemSnapshotEntity Local(long size, string? hash, string? identity)
         => new() { Size = size, ModifiedUtc = Stamp, Hash = hash, LocalIdentity = identity, ObservedUtc = Stamp, SnapshotSource = SnapshotSource.Local };

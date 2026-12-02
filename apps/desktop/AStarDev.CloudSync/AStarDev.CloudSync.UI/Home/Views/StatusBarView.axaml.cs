@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Home.Views;
 public partial class StatusBarView : UserControl
 {
     /// <summary>Builds the controls declared in <c>StatusBarView.axaml</c>.</summary>
-    public StatusBarView()
-    {
-        InitializeComponent();
-    }
+    public StatusBarView() => InitializeComponent();
 }

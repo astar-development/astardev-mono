@@ -58,7 +58,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
         var saved = await store.SaveAsync(cache, TestContext.Current.CancellationToken);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        saved.ShouldBeOfType<Ok<Unit, ProviderError>>();
         StoredCache(loaded).ShouldBe(cache);
         Directory.GetFiles(Vault).Length.ShouldBeGreaterThan(1);
     }
@@ -118,7 +118,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
 
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
 
-        loaded.Value.ShouldBeOfType<Ok<LoadedTokenCache>>().Value.Value.ShouldBeOfType<CorruptTokenCache>();
+        loaded.ShouldBeOfType<Ok<LoadedTokenCache, ProviderError>>().Value.Value.ShouldBeOfType<CorruptTokenCache>();
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
 
         var cleared = await store.ClearAsync(TestContext.Current.CancellationToken);
 
-        cleared.Value.ShouldBeOfType<Ok<Unit>>();
+        cleared.ShouldBeOfType<Ok<Unit, ProviderError>>();
         Directory.GetFiles(Vault).ShouldBeEmpty();
     }
 
@@ -152,7 +152,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
 
         var saved = await store.SaveAsync(RandomBytes(500), TestContext.Current.CancellationToken);
 
-        saved.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        saved.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
     {
         var started = SecretToolTokenCacheStore.Started(null, "secret-tool");
 
-        started.Value.ShouldBeOfType<Failure<Process>>().Exception.HelpLink.ShouldBe(ErrorLinks.Root + "CS-ONEDRIVE-0002");
+        started.ShouldBeOfType<Failure<Process>>().Exception.HelpLink.ShouldBe(ErrorLinks.Root + "CS-ONEDRIVE-0002");
     }
 
     private static byte[] RandomBytes(int length)
@@ -172,5 +172,5 @@ public sealed class SecretToolTokenCacheStoreShould : IDisposable
     }
 
     private static byte[] StoredCache(Result<LoadedTokenCache, ProviderError> loaded)
-        => loaded.Value.ShouldBeOfType<Ok<LoadedTokenCache>>().Value.Value.ShouldBeOfType<StoredTokenCache>().Cache;
+        => loaded.ShouldBeOfType<Ok<LoadedTokenCache, ProviderError>>().Value.Value.ShouldBeOfType<StoredTokenCache>().Cache;
 }

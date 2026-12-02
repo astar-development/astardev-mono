@@ -7,7 +7,7 @@ namespace AStarDev.Web.Contact;
 public sealed class ContactRateLimiter(TimeProvider timeProvider) : IContactRateLimiter
 {
     private const int MaxRequestsPerWindow = 10;
-    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan window = TimeSpan.FromMinutes(15);
     private readonly ConcurrentDictionary<string, RateLimitEntry> entries = new();
 
     public bool TryAcquire(string ipAddress)
@@ -16,8 +16,8 @@ public sealed class ContactRateLimiter(TimeProvider timeProvider) : IContactRate
 
         var entry = entries.AddOrUpdate(
             ipAddress,
-            _ => new RateLimitEntry(1, now + Window),
-            (_, existing) => now > existing.ResetAt ? new RateLimitEntry(1, now + Window) : existing with { Count = existing.Count + 1 });
+            _ => new RateLimitEntry(1, now + window),
+            (_, existing) => now > existing.ResetAt ? new RateLimitEntry(1, now + window) : existing with { Count = existing.Count + 1 });
 
         return entry.Count <= MaxRequestsPerWindow;
     }

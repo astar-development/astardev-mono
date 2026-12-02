@@ -10,7 +10,7 @@ internal sealed class OneDriveReconnector(ITokenCacheStore store, OneDriveAccoun
     /// <returns>The account, or a <see cref="ProviderError"/>. Nothing is saved and no token is kept after a failure.</returns>
     public async Task<Result<ProviderAccount, ProviderError>> ReconnectAsync(string accountIdentifier, CancellationToken cancellationToken)
         => await store.LoadAsync(cancellationToken)
-            .BindAsync(StoredTokenCaches.Required)
+            .BindAsync(loaded => Task.FromResult(StoredTokenCaches.Required(loaded)))
             .BindAsync(cache => AcquireAsync(cache, accountIdentifier, cancellationToken))
             .ConfigureAwait(false);
 
@@ -20,14 +20,15 @@ internal sealed class OneDriveReconnector(ITokenCacheStore store, OneDriveAccoun
     private async Task<Result<ProviderAccount, ProviderError>> SaveAsync(SignInOutcome outcome, CancellationToken cancellationToken)
         => await store.SaveAsync(outcome.Cache, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Unit> => Authorised(outcome),
-            Fail<ProviderError> fail => fail
+            Ok<Unit, ProviderError> => Authorised(outcome),
+            Fail<Unit, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private Ok<ProviderAccount> Authorised(SignInOutcome outcome)
+    private Ok<ProviderAccount, ProviderError> Authorised(SignInOutcome outcome)
     {
         accounts.Set(outcome.Account.AccountIdentifier, outcome.AccessToken, outcome.ExpiresOn);
 
-        return new Ok<ProviderAccount>(outcome.Account);
+        return new Ok<ProviderAccount, ProviderError>(outcome.Account);
     }
 }

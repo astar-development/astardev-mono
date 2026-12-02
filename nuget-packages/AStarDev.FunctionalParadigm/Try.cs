@@ -1,57 +1,82 @@
 namespace AStarDev.FunctionalParadigm;
 
-/// <summary>
-/// Where exceptions are captured. Wrap the code that can throw, and everything after it is a value pipeline
-/// (see <see cref="ExceptionalExtensions" />) instead of a try/catch.
-/// </summary>
+/// <summary>Bridges throwing operations into <see cref="Exceptional{T}" />, capturing thrown exceptions into a <see cref="Failure{T}" /> instead of letting them propagate.</summary>
 /// <remarks>
-/// <see cref="OperationCanceledException" /> is never captured: cancellation is not a failure, so it propagates.
+///     <see cref="OperationCanceledException" /> (including <see cref="TaskCanceledException" />) is never
+///     captured — it always rethrows, so <see cref="CancellationToken.ThrowIfCancellationRequested" /> semantics
+///     survive.
 /// </remarks>
+#pragma warning disable CA1031 // Do not catch general exception types - this is the point of the methods
 public static class Try
 {
-    /// <summary>Runs <paramref name="operation" /> and captures any exception it throws, except cancellation.</summary>
-    /// <param name="operation">The code that may throw.</param>
-    /// <returns>A <see cref="Success{T}" /> with the return value, or a <see cref="Failure{T}" /> with the exception.</returns>
-    /// <example>
-    /// <code>
-    /// var parsed = Try.Run(() => JsonSerializer.Deserialize&lt;Settings&gt;(json));
-    /// </code>
-    /// </example>
+    /// <summary>Runs the specified operation, capturing any thrown exception (other than <see cref="OperationCanceledException" />) into a <see cref="Failure{T}" />.</summary>
     public static Exceptional<T> Run<T>(Func<T> operation)
     {
         try
         {
             return new Success<T>(operation());
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            return new Failure<T>(exception);
+        }
+    }
+
+    /// <summary>Runs the specified asynchronous operation, capturing any thrown exception (other than <see cref="OperationCanceledException" />) into a <see cref="Failure{T}" />.</summary>
+    public static async Task<Exceptional<T>> RunAsync<T>(Func<Task<T>> operation)
+    {
+        try
+        {
+            var value = await operation().ConfigureAwait(false);
+
+            return new Success<T>(value);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
         {
             return new Failure<T>(exception);
         }
     }
 
     /// <summary>
-    /// Asynchronous <see cref="Run{T}" />. Throws <see cref="OperationCanceledException" /> without running
-    /// <paramref name="operation" /> when the token is already cancelled.
+    ///     Runs an asynchronous operation that takes <paramref name="cancellationToken" />, throwing immediately if it
+    ///     is cancelled, and otherwise capturing any thrown exception (other than
+    ///     <see cref="OperationCanceledException" />) into a <see cref="Failure{T}" />.
     /// </summary>
-    /// <param name="operation">The code that may throw. It receives <paramref name="cancellationToken" />; honour it.</param>
-    /// <param name="cancellationToken">Passed to the operation. Cancellation propagates; it is never captured.</param>
-    /// <returns>A <see cref="Success{T}" /> with the result, or a <see cref="Failure{T}" /> with the exception.</returns>
-    /// <example>
-    /// <code>
-    /// var response = await Try.RunAsync(token => client.GetStringAsync(url, token), cancellationToken);
-    /// </code>
-    /// </example>
-    public static async Task<Exceptional<T>> RunAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken)
+    /// <param name="operation">The operation; receives <paramref name="cancellationToken" />.</param>
+    /// <param name="cancellationToken">Passed to <paramref name="operation" />.</param>
+    public static Task<Exceptional<T>> RunAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken)
+        => RunAsync(() => operation(cancellationToken), cancellationToken);
+
+    /// <summary>
+    ///     Runs the specified asynchronous operation, throwing immediately if <paramref name="cancellationToken" />
+    ///     is cancelled, and otherwise capturing any thrown exception (other than
+    ///     <see cref="OperationCanceledException" />) into a <see cref="Failure{T}" />.
+    /// </summary>
+    public static async Task<Exceptional<T>> RunAsync<T>(Func<Task<T>> operation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        try
-        {
-            return new Success<T>(await operation(cancellationToken).ConfigureAwait(false));
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return new Failure<T>(exception);
-        }
+        return await RunAsync(operation).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs the specified operation, executing <paramref name="finallyAction" /> after the operation completes,</summary>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="result">The result of the operation.</param>
+    /// <param name="finallyAction">The action to execute after the operation completes.</param>
+    /// <returns>The original result.</returns>
+    public static Exceptional<T> Ensure<T>(this Exceptional<T> result, Action finallyAction)
+    {
+        finallyAction();
+
+        return result;
     }
 }
+#pragma warning restore CA1031 // Do not catch general exception types

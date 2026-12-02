@@ -28,7 +28,7 @@ internal sealed class InvalidatingTermStore(ITermStore inner, IServiceProvider s
     private async Task<Result<Unit, ClassificationError>> ChangedAsync(Task<Result<Unit, ClassificationError>> write)
     {
         var result = await write.ConfigureAwait(false);
-        if (result.Value is Ok<Unit>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
+        if (result is Ok<Unit, ClassificationError>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
 
         return result;
     }

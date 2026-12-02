@@ -13,7 +13,8 @@ internal static class AccountIdentifiers
     public static async Task<Result<string, IpcError>> FindAsync(IAccountStore store, Guid accountId, CancellationToken cancellationToken)
         => await store.GetAsync(new AccountId(accountId), cancellationToken) switch
         {
-            Ok<Account> account => new Ok<string>(account.Value.AccountIdentifier),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "account")))
+            Ok<Account, StoreError> account => new Ok<string, IpcError>(account.Value.AccountIdentifier),
+            Fail<Account, StoreError> fail => new Fail<string, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "account"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

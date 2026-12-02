@@ -25,15 +25,15 @@ public sealed class LoggingShould : IDisposable
         var logs = new TraceCapturingLoggerProvider();
         var provider = new StubCloudProvider
         {
-            ConnectResult = new Ok<ProviderAccount>(new ProviderAccount("ada-id", DisplayName)),
-            ReconnectResult = new Fail<ProviderError>(new AuthenticationFailed("expired"))
+            ConnectResult = new Ok<ProviderAccount, ProviderError>(new ProviderAccount("ada-id", DisplayName)),
+            ReconnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("expired"))
         };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider).AddSingleton<ILoggerProvider>(logs));
         await host.InitialiseDatabaseAsync(Token);
 
         await host.Services.GetRequiredService<ConnectAccountHandler>().HandleAsync(new ConnectAccount(), Token);
         var stored = await host.Services.GetRequiredService<IAccountStore>().ListAsync(Token);
-        var account = stored.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value.ShouldHaveSingleItem();
+        var account = stored.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value.ShouldHaveSingleItem();
         await host.Services.GetServices<IStartupStage>().OfType<StateRecoveryStage>().Single().ExecuteAsync(Token);
         await host.Services.GetRequiredService<DisconnectAccountHandler>().HandleAsync(new DisconnectAccount(account.Id.Value), Token);
 
@@ -45,7 +45,7 @@ public sealed class LoggingShould : IDisposable
     public async Task log_through_the_generated_messages()
     {
         var logs = new EventCapturingLoggerProvider();
-        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderError>(new AuthenticationFailed("expired")) };
+        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("expired")) };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider).AddSingleton<ILoggerProvider>(logs));
         await host.InitialiseDatabaseAsync(Token);
 
@@ -59,7 +59,7 @@ public sealed class LoggingShould : IDisposable
     public async Task include_the_error_code_when_logging_an_error()
     {
         var logs = new EventCapturingLoggerProvider();
-        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderError>(new AuthenticationFailed("expired")) };
+        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("expired")) };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider).AddSingleton<ILoggerProvider>(logs));
         await host.InitialiseDatabaseAsync(Token);
 
@@ -73,7 +73,7 @@ public sealed class LoggingShould : IDisposable
     public async Task keep_personal_data_out_of_logs()
     {
         var logs = new EventCapturingLoggerProvider();
-        var provider = new StubCloudProvider { ConnectResult = new Ok<ProviderAccount>(new ProviderAccount("ada-id", DisplayName)) };
+        var provider = new StubCloudProvider { ConnectResult = new Ok<ProviderAccount, ProviderError>(new ProviderAccount("ada-id", DisplayName)) };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider).AddSingleton<ILoggerProvider>(logs));
         await host.InitialiseDatabaseAsync(Token);
 

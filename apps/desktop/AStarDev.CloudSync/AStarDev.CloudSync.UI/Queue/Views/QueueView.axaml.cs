@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Queue.Views;
 public partial class QueueView : UserControl
 {
     /// <summary>Builds the controls declared in <c>QueueView.axaml</c>.</summary>
-    public QueueView()
-    {
-        InitializeComponent();
-    }
+    public QueueView() => InitializeComponent();
 }

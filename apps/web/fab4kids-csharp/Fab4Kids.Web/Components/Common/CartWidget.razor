@@ -34,14 +34,14 @@
                         <li class="cart-widget__item">
                             <span class="cart-widget__item-name">@item.Name</span>
                             <span class="cart-widget__item-qty">&times;@item.Quantity</span>
-                            <span class="cart-widget__item-price">@((item.Price * item.Quantity).ToString("C", PriceCulture))</span>
+                            <span class="cart-widget__item-price">@((item.Price * item.Quantity).ToString("C", priceCulture))</span>
                             <button type="button" class="cart-widget__remove" aria-label="Remove @item.Name" @onclick="() => RemoveAsync(item.ProductId)">
                                 Remove
                             </button>
                         </li>
                     }
                 </ul>
-                <p class="cart-widget__total">Total: @CartState.TotalPrice.ToString("C", PriceCulture)</p>
+                <p class="cart-widget__total">Total: @CartState.TotalPrice.ToString("C", priceCulture)</p>
                 @if (checkoutError is not null)
                 {
                     <p class="cart-widget__error" role="alert">@checkoutError</p>

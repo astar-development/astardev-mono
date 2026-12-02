@@ -43,7 +43,7 @@ public sealed class ErrorsArchitectureTestsShouldEnsure
             .ShouldBeEmpty();
 
     private static bool IsComplete(ErrorFacts found) =>
-        ErrorCode.Create(found.Code).Value is Ok<ErrorCode> && found.Link == ErrorLinks.Root + found.Code;
+        ErrorCode.Create(found.Code) is Ok<ErrorCode, InvalidErrorCode> && found.Link == ErrorLinks.Root + found.Code;
 
     private static IEnumerable<ErrorFacts> Facts() => CaseFacts().Concat(ExceptionTypes().Select(FromException));
 

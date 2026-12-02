@@ -26,8 +26,9 @@ internal static class ItemNeighbourhood
     public static async Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
         => await ReadCandidatesAsync(items, known, jobId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<ItemRows> candidates => await ReadAsync(items, known, jobId, candidates.Value, [itemId], cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => fail
+            Ok<ItemRows, StoreError> candidates => await ReadAsync(items, known, jobId, candidates.Value, [itemId], cancellationToken).ConfigureAwait(false),
+            Fail<ItemRows, StoreError> fail => fail,
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Reads the job's rename candidates with every row and baseline they depend on, so several reads can start from them without reading them again.</summary>
@@ -55,22 +56,22 @@ internal static class ItemNeighbourhood
         var rowIds = reach.BaselineIds.Concat(itemIds).Where(id => !reach.RowIds.Contains(id) && !reach.ReadRows.Contains(id)).Distinct().ToList();
         var baselineIds = reach.RowIds.Concat(itemIds).Where(id => !reach.BaselineIds.Contains(id) && !reach.ReadBaselines.Contains(id)).Distinct().ToList();
         var paths = reach.Rows.Select(row => row.Path).Concat(reach.Baselines.Select(entry => entry.Snapshot.Path)).Where(path => !reach.ReadPaths.Contains(path)).Distinct().ToList();
-        if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows>(new ItemRows(reach.Rows, reach.Baselines)));
+        if (rowIds.Count == 0 && baselineIds.Count == 0 && paths.Count == 0) return Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows, StoreError>(new ItemRows(reach.Rows, reach.Baselines)));
 
         var asked = reach with { ReadRows = reach.ReadRows.Union(rowIds), ReadBaselines = reach.ReadBaselines.Union(baselineIds), ReadPaths = reach.ReadPaths.Union(paths) };
 
         return ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
-            .BindAsync(found => ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
-                .MapAsync(foundBaselines => asked.With(found, foundBaselines)))
+            .BindAsync(async Task<Result<Reach, StoreError>> (found) => (await ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
+                .ConfigureAwait(false)).Map(foundBaselines => asked.With(found, foundBaselines)))
             .BindAsync(grown => ExpandAsync(items, known, jobId, grown, itemIds, cancellationToken));
     }
 
     private static Task<Result<IReadOnlyList<T>, StoreError>> ReadIfAnyAsync<TKey, T>(IReadOnlyCollection<TKey> keys, Func<IReadOnlyCollection<TKey>, Task<Result<IReadOnlyList<T>, StoreError>>> read)
-        => keys.Count == 0 ? Task.FromResult<Result<IReadOnlyList<T>, StoreError>>(new Ok<IReadOnlyList<T>>([])) : read(keys);
+        => keys.Count == 0 ? Task.FromResult<Result<IReadOnlyList<T>, StoreError>>(new Ok<IReadOnlyList<T>, StoreError>([])) : read(keys);
 
     private static async Task<Result<IReadOnlyList<T>, StoreError>> ReadEachAsync<T>(IReadOnlyList<Func<Task<Result<IReadOnlyList<T>, StoreError>>>> reads)
     {
-        var all = await reads.FoldAsync(ImmutableList<T>.Empty, (found, read) => read().MapAsync(outcome => found.AddRange(outcome))).ConfigureAwait(false);
+        var all = await reads.FoldAsync(ImmutableList<T>.Empty, async (found, read) => (await read().ConfigureAwait(false)).Map(outcome => found.AddRange(outcome))).ConfigureAwait(false);
 
         return all.Map(found => (IReadOnlyList<T>)found);
     }

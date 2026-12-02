@@ -12,8 +12,9 @@ internal sealed class AuditQuery(IEventJournal journal, ISettingsStore settings,
     public async Task<Result<AuditView, IpcError>> HandleAsync(GetAudit query, CancellationToken cancellationToken)
         => await PruneAsync(cancellationToken) switch
         {
-            Ok<int> => await ReadPageAsync(query, cancellationToken),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<int, StoreError> => await ReadPageAsync(query, cancellationToken),
+            Fail<int, StoreError> fail => Failed<AuditView>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Prunes like <see cref="HandleAsync"/>, then lists every entry in the range, for an export that is written to a file and never sent as one IPC frame.</summary>
@@ -21,32 +22,36 @@ internal sealed class AuditQuery(IEventJournal journal, ISettingsStore settings,
     public async Task<Result<IReadOnlyList<AuditEntryView>, IpcError>> ListAllAsync(GetAudit query, CancellationToken cancellationToken)
         => await PruneAsync(cancellationToken) switch
         {
-            Ok<int> => await ReadAllAsync(query, cancellationToken),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<int, StoreError> => await ReadAllAsync(query, cancellationToken),
+            Fail<int, StoreError> fail => Failed<IReadOnlyList<AuditEntryView>>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private static Fail<IpcError> Failed(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "audit trail")));
+    private static Fail<T, IpcError> Failed<T>(StoreError error) => new(new HandlerFailed(StoreErrorMessages.Describe(error, "read", "audit trail")));
 
     private static AuditEntryView View(JournalEntry entry) => new(entry.Id, entry.OccurredUtc, entry.EventType, entry.AggregateId, entry.PayloadJson);
 
     private async Task<Result<int, StoreError>> PruneAsync(CancellationToken cancellationToken)
         => await settings.GetAllAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyDictionary<string, string>> all => await journal.PruneAsync(timeProvider.GetUtcNow().AddDays(-int.Parse(all.Value[SettingNames.AuditRetentionDays])), cancellationToken),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyDictionary<string, string>, StoreError> all => await journal.PruneAsync(timeProvider.GetUtcNow().AddDays(-int.Parse(all.Value[SettingNames.AuditRetentionDays])), cancellationToken),
+            Fail<IReadOnlyDictionary<string, string>, StoreError> fail => new Fail<int, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<AuditView, IpcError>> ReadPageAsync(GetAudit query, CancellationToken cancellationToken)
         => await journal.PageAsync(query.FromUtc, query.ToUtc, query.EventTypes, Paging.Skip(query.Skip), Paging.Take(query.Take), cancellationToken) switch
         {
-            Ok<Page<JournalEntry>> page => new Ok<AuditView>(new AuditView(page.Value.Total, [.. page.Value.Items.Select(View)])),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<Page<JournalEntry>, StoreError> page => new Ok<AuditView, IpcError>(new AuditView(page.Value.Total, [.. page.Value.Items.Select(View)])),
+            Fail<Page<JournalEntry>, StoreError> fail => Failed<AuditView>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<IReadOnlyList<AuditEntryView>, IpcError>> ReadAllAsync(GetAudit query, CancellationToken cancellationToken)
         => await journal.ListAsync(query.FromUtc, query.ToUtc, query.EventTypes, cancellationToken) switch
         {
-            Ok<IReadOnlyList<JournalEntry>> entries => new Ok<IReadOnlyList<AuditEntryView>>([.. entries.Value.Reverse().Select(View)]),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<IReadOnlyList<JournalEntry>, StoreError> entries => new Ok<IReadOnlyList<AuditEntryView>, IpcError>([.. entries.Value.Reverse().Select(View)]),
+            Fail<IReadOnlyList<JournalEntry>, StoreError> fail => Failed<IReadOnlyList<AuditEntryView>>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

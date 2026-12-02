@@ -33,10 +33,10 @@ public sealed class LogsQueryShould
         var recent = await query.HandleAsync(new GetLogs(Since: Noon.AddMinutes(-5)), Token);
         var text = await query.HandleAsync(new GetLogs(Text: "OLD"), Token);
 
-        all.Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Recent error", "Recent information", "Old information"]);
-        errors.Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries.ShouldBe([new LogEntryView(Noon.AddMinutes(1), 4, "Sync", "Recent error")]);
-        recent.Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Recent error", "Recent information"]);
-        text.Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Old information"]);
+        all.ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Recent error", "Recent information", "Old information"]);
+        errors.ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries.ShouldBe([new LogEntryView(Noon.AddMinutes(1), 4, "Sync", "Recent error")]);
+        recent.ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Recent error", "Recent information"]);
+        text.ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries.Select(entry => entry.Message).ShouldBe(["Old information"]);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class LogsQueryShould
 
         var result = await host.Services.GetRequiredService<LogsQuery>().HandleAsync(new GetLogs(), Token);
 
-        result.Value.ShouldBeOfType<Ok<LogsView>>().Value.Entries.Single().Message.Length.ShouldBe(ApplicationConstants.LogMessageLimit);
+        result.ShouldBeOfType<Ok<LogsView, IpcError>>().Value.Entries.Single().Message.Length.ShouldBe(ApplicationConstants.LogMessageLimit);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class LogsQueryShould
 
         var result = await host.Services.GetRequiredService<LogsQuery>().HandleAsync(new GetLogs(), Token);
 
-        var error = result.Value.ShouldBeOfType<Fail<IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>();
+        var error = result.ShouldBeOfType<Fail<LogsView, IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>();
         error.Message.ShouldContain("logs could not be read");
     }
 

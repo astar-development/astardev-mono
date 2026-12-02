@@ -57,18 +57,18 @@ public sealed class ReclassifyTrackerShould
         await held;
         var accepted = await handler.HandleAsync(new StartReclassify(), Token);
 
-        rejected.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
-        accepted.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        rejected.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        accepted.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
     public async Task report_the_status_with_the_last_finished_run()
     {
         await using var host = await SeededHostAsync(Token);
-        var before = (await host.Services.GetRequiredService<ReclassifyStatusQuery>().HandleAsync(new GetReclassifyStatus(), Token)).Value.ShouldBeOfType<Ok<ReclassifyStatusView>>().Value;
+        var before = (await host.Services.GetRequiredService<ReclassifyStatusQuery>().HandleAsync(new GetReclassifyStatus(), Token)).ShouldBeOfType<Ok<ReclassifyStatusView, IpcError>>().Value;
         await host.Services.GetRequiredService<IClassificationReclassifier>().StartAsync(new Progress<ReclassifyProgress>(), Token);
 
-        var after = (await host.Services.GetRequiredService<ReclassifyStatusQuery>().HandleAsync(new GetReclassifyStatus(), Token)).Value.ShouldBeOfType<Ok<ReclassifyStatusView>>().Value;
+        var after = (await host.Services.GetRequiredService<ReclassifyStatusQuery>().HandleAsync(new GetReclassifyStatus(), Token)).ShouldBeOfType<Ok<ReclassifyStatusView, IpcError>>().Value;
 
         before.LastCompletedUtc.ShouldBeNull();
         after.LastCompletedUtc.ShouldNotBeNull();

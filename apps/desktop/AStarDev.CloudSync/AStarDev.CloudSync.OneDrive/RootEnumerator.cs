@@ -18,12 +18,14 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     public async Task<Result<ProviderSnapshotPage, ProviderError>> GetSnapshotAsync(RemoteItemId root, string? resumeToken, CancellationToken cancellationToken)
         => await GetPageAsync(resumeToken ?? $"me/drive/items/{Uri.EscapeDataString(root.Value)}/delta?{PageSizeQuery}", cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<GraphChildrenPage> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
+            Ok<GraphChildrenPage, ProviderError> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
             {
-                Ok<IReadOnlyDictionary<string, string>> paths => new Ok<ProviderSnapshotPage>(DeltaMapping.ToSnapshotPage(root, ok.Value, paths.Value)),
-                Fail<ProviderError> fail => fail
+                Ok<IReadOnlyDictionary<string, string>, ProviderError> paths => new Ok<ProviderSnapshotPage, ProviderError>(DeltaMapping.ToSnapshotPage(root, ok.Value, paths.Value)),
+                Fail<IReadOnlyDictionary<string, string>, ProviderError> fail => new Fail<ProviderSnapshotPage, ProviderError>(fail.Error),
+                _ => throw new InvalidOperationException("Unexpected result type.")
             },
-            Fail<ProviderError> fail => fail
+            Fail<GraphChildrenPage, ProviderError> fail => new Fail<ProviderSnapshotPage, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Fetches one page of changes. Graph's delta links and next links are absolute URLs, so the delta token and resume token are used as the request URL.</summary>
@@ -31,12 +33,14 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     public async Task<Result<ProviderDeltaPage, ProviderError>> GetDeltasAsync(RemoteItemId root, DeltaToken token, string? resumeToken, CancellationToken cancellationToken)
         => await GetPageAsync(CountDelta(resumeToken ?? token.Value), cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<GraphChildrenPage> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
+            Ok<GraphChildrenPage, ProviderError> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
             {
-                Ok<IReadOnlyDictionary<string, string>> paths => new Ok<ProviderDeltaPage>(DeltaMapping.ToDeltaPage(ok.Value, paths.Value)),
-                Fail<ProviderError> fail => fail
+                Ok<IReadOnlyDictionary<string, string>, ProviderError> paths => new Ok<ProviderDeltaPage, ProviderError>(DeltaMapping.ToDeltaPage(ok.Value, paths.Value)),
+                Fail<IReadOnlyDictionary<string, string>, ProviderError> fail => new Fail<ProviderDeltaPage, ProviderError>(fail.Error),
+                _ => throw new InvalidOperationException("Unexpected result type.")
             },
-            Fail<ProviderError> fail => fail
+            Fail<GraphChildrenPage, ProviderError> fail => new Fail<ProviderDeltaPage, ProviderError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private string CountDelta(string url)
@@ -60,10 +64,11 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
         Result<ProviderDriveInfo, ProviderError> info = outcome switch
         {
             Success<Result<ProviderDriveInfo, ProviderError>> success => success.Value,
-            Failure<Result<ProviderDriveInfo, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
+            Failure<Result<ProviderDriveInfo, ProviderError>> failure => new Fail<ProviderDriveInfo, ProviderError>(AuthenticationErrors.From(failure.Exception)),
+            _ => throw new InvalidOperationException("Unexpected exceptional type.")
         };
 
-        if (info.Value is Fail<ProviderError> failed) RecordFailure(failed.Error);
+        if (info is Fail<ProviderDriveInfo, ProviderError> failed) RecordFailure(failed.Error);
 
         return info;
     }
@@ -72,12 +77,12 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     {
         using var response = await client.GetAsync("me/drive?$select=quota", cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<ProviderDriveInfo, ProviderError>(GraphErrors.From(response));
 
         var drive = await response.Content.ReadFromJsonAsync<GraphDrive>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
         var quota = drive?.Quota ?? new GraphQuota(0, 0, 0);
 
-        return new Ok<ProviderDriveInfo>(new ProviderDriveInfo(quota.Used, quota.Remaining, quota.Total, Option.None<long>()));
+        return new Ok<ProviderDriveInfo, ProviderError>(new ProviderDriveInfo(quota.Used, quota.Remaining, quota.Total, Option.None<long>()));
     }
 
     private async Task<Result<IReadOnlyList<ProviderItem>, ProviderError>> CollectAsync(string url, CancellationToken cancellationToken)
@@ -85,20 +90,20 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
         var items = new List<ProviderItem>();
         var next = Option.Some(url);
 
-        while (next.Value is Some<string> current)
+        while (next is Option<string>.Some current)
         {
             switch (await GetPageAsync(current.Value, cancellationToken).ConfigureAwait(false))
             {
-                case { Value: Fail<ProviderError> fail }:
-                    return fail;
-                case { Value: Ok<GraphChildrenPage> ok }:
+                case Fail<GraphChildrenPage, ProviderError> fail:
+                    return new Fail<IReadOnlyList<ProviderItem>, ProviderError>(fail.Error);
+                case Ok<GraphChildrenPage, ProviderError> ok:
                     items.AddRange((ok.Value.Value ?? []).Select(DriveItemMapping.ToProviderItem));
                     next = Option.FromNullable(ok.Value.NextLink);
                     break;
             }
         }
 
-        return new Ok<IReadOnlyList<ProviderItem>>(items);
+        return new Ok<IReadOnlyList<ProviderItem>, ProviderError>(items);
     }
 
     private async Task<Result<GraphChildrenPage, ProviderError>> GetPageAsync(string url, CancellationToken cancellationToken)
@@ -109,10 +114,11 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
         Result<GraphChildrenPage, ProviderError> page = outcome switch
         {
             Success<Result<GraphChildrenPage, ProviderError>> success => success.Value,
-            Failure<Result<GraphChildrenPage, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
+            Failure<Result<GraphChildrenPage, ProviderError>> failure => new Fail<GraphChildrenPage, ProviderError>(AuthenticationErrors.From(failure.Exception)),
+            _ => throw new InvalidOperationException("Unexpected exceptional type.")
         };
 
-        if (page.Value is Fail<ProviderError> failed) RecordFailure(failed.Error);
+        if (page is Fail<GraphChildrenPage, ProviderError> failed) RecordFailure(failed.Error);
 
         return page;
     }
@@ -121,11 +127,11 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     {
         using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<GraphChildrenPage, ProviderError>(GraphErrors.From(response));
 
         var page = await response.Content.ReadFromJsonAsync<GraphChildrenPage>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
-        return new Ok<GraphChildrenPage>(page ?? new GraphChildrenPage(null, null));
+        return new Ok<GraphChildrenPage, ProviderError>(page ?? new GraphChildrenPage(null, null));
     }
 
     private void RecordFailure(ProviderError error)

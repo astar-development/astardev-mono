@@ -12,32 +12,29 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
 {
     private const string Program = "notify-send";
     private const string ActivateAction = "default";
-    private static readonly TimeSpan ClickTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan clickTimeout = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc/>
     public async Task<Result<bool, DesktopNotifierError>> ShowAsync(Notification notification, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!OperatingSystem.IsLinux()) return new Fail<DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
+        if (!OperatingSystem.IsLinux()) return new Fail<bool, DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
 
-        var run = await RunAsync(StartInfo(notification), ClickTimeout, cancellationToken);
+        var run = await RunAsync(StartInfo(notification), clickTimeout, cancellationToken);
 
-        return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)) switch
-        {
-            Ok<(int ExitCode, string Output)> { Value.ExitCode: 0 } ok => new Ok<bool>(ok.Value.Output.Trim() == ActivateAction),
-            Ok<(int ExitCode, string Output)> failed => new Fail<DesktopNotifierError>(new NotifierFailed($"{Program} exited with code {failed.Value.ExitCode}.")),
-            Fail<DesktopNotifierError> fail => fail
-        };
+        return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)).Bind(ran => ran.ExitCode == 0
+            ? Result.Success<bool, DesktopNotifierError>(ran.Output.Trim() == ActivateAction)
+            : Result.Failure<bool, DesktopNotifierError>(new NotifierFailed($"{Program} exited with code {ran.ExitCode}.")));
     }
 
     internal ProcessStartInfo StartInfo(Notification notification)
     {
         var start = new ProcessStartInfo(Program) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
-        start.ArgumentList.Add($"--app-name={localisation.Get("Tray.ToolTip")}");
-        start.ArgumentList.Add($"--action={ActivateAction}={localisation.Get("Notifications.OpenAction")}");
+        start.ArgumentList.Add($"--app-name={localisation.Get(TrayText.ToolTip)}");
+        start.ArgumentList.Add($"--action={ActivateAction}={localisation.Get(NotificationsText.OpenAction)}");
         start.ArgumentList.Add($"--urgency={UrgencyOf(notification.Category)}");
         start.ArgumentList.Add(notification.Title);
-        start.ArgumentList.Add(localisation.Format("Notifications.Body", ("message", notification.Message), ("nextStep", notification.NextStep)));
+        start.ArgumentList.Add(localisation.Format(NotificationsText.Body, ("message", notification.Message), ("nextStep", notification.NextStep)));
 
         return start;
     }

@@ -5,23 +5,23 @@ namespace AStarDev.FunctionalParadigm;
 ///     <typeparamref name="T" /> value or fail with a captured <see cref="Exception" />.
 ///     Use the <see cref="Exceptional" /> factory class to construct instances.
 /// </summary>
-/// <remarks>
-///     Produce one with <see cref="Try.Run{T}" /> rather than a try/catch, and consume it with the operators in
-///     <see cref="ExceptionalExtensions" /> or a <c>switch</c> over <see cref="Success{T}" /> and <see cref="Failure{T}" />.
-/// </remarks>
-/// <example>
-/// <code>
-/// Exceptional&lt;int&gt; fromValue = new Success&lt;int&gt;(42);
-/// Exceptional&lt;int&gt; fromException = new Failure&lt;int&gt;(new InvalidOperationException("no value"));
-/// </code>
-/// </example>
 /// <typeparam name="T">The type of the success value.</typeparam>
-public union Exceptional<T>(Success<T>, Failure<T>);
+public abstract record Exceptional<T>
+{
+    /// <summary>Restricts derivation of <see cref="Exceptional{T}" /> to <see cref="Success{T}" /> and <see cref="Failure{T}" />, both declared in this assembly.</summary>
+    private protected Exceptional()
+    {
+    }
 
-/// <summary>The success case of <see cref="Exceptional{T}" />.</summary>
-/// <param name="Value">What the operation produced.</param>
-public sealed record Success<T>(T Value);
+    /// <summary>Implicitly lifts a success value into an <see cref="Exceptional{T}" />.</summary>
+    public static implicit operator Exceptional<T>(T value) => new Success<T>(value);
 
-/// <summary>The failure case of <see cref="Exceptional{T}" />.</summary>
-/// <param name="Exception">The captured exception. Rethrow it with <c>GetOrThrow</c> to keep its original stack trace.</param>
-public sealed record Failure<T>(Exception Exception);
+    /// <summary>Implicitly lifts a captured exception into an <see cref="Exceptional{T}" />.</summary>
+    public static implicit operator Exceptional<T>(Exception exception) => new Failure<T>(exception);
+}
+
+/// <summary>Represents a successful <see cref="Exceptional{T}" /> carrying a value.</summary>
+public sealed record Success<T>(T Value) : Exceptional<T>;
+
+/// <summary>Represents a failed <see cref="Exceptional{T}" /> carrying the captured exception.</summary>
+public sealed record Failure<T>(Exception Exception) : Exceptional<T>;

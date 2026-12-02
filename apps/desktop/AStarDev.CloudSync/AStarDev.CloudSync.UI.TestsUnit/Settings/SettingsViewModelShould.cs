@@ -16,28 +16,26 @@ namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 public sealed class SettingsViewModelShould
 {
     private static LocalisationService RealLocalisation()
-    {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
-
-        return new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
-    }
+        => new(new CultureService("en-GB"), LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).ShouldBeOfType<Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>, LocalisationError>>().Value, "en-GB");
 
     private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create() => Create(new FakeIpcClient([], available: true), new FakeThemeService(), new FakeNotificationService());
 
-    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications)
+    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications) => Create(client, theme, notifications, RealLocalisation());
+
+    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications, LocalisationService localisation)
     {
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var navigation = new FakeNavigationService();
 
-        return (new SettingsViewModel(RealLocalisation(), () => navigation, new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, theme, () => notifications), navigation);
+        return (new SettingsViewModel(localisation, () => navigation, new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, theme, () => notifications), navigation);
     }
 
     private static readonly Guid OtherAccount = new("22222222-2222-2222-2222-222222222222");
 
     private static FakeIpcClient TwoAccounts() => new([], available: true)
     {
-        AccountsReply = new Ok<AccountsView>(new AccountsView([new AccountView(FakeIpcClient.KnownAccount, "First", "OneDrive", AccountState.Connected), new AccountView(OtherAccount, "Second", "OneDrive", AccountState.Connected, 6)])),
-        JobsReply = new Ok<SyncJobsView>(new SyncJobsView([new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "First", "/home/first", SyncBootstrapMode.Merge), new SyncJobView(Guid.NewGuid(), OtherAccount, "Second", "/home/second", SyncBootstrapMode.Download)]))
+        AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([new AccountView(FakeIpcClient.KnownAccount, "First", "OneDrive", AccountState.Connected), new AccountView(OtherAccount, "Second", "OneDrive", AccountState.Connected, 6)])),
+        JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "First", "/home/first", SyncBootstrapMode.Merge), new SyncJobView(Guid.NewGuid(), OtherAccount, "Second", "/home/second", SyncBootstrapMode.Download)]))
     };
 
     private static async Task<SettingsViewModel> OpenedForAsync(FakeIpcClient client, string? targetId)
@@ -142,7 +140,7 @@ public sealed class SettingsViewModelShould
     {
         var client = TwoAccounts();
         var settings = await OpenedForAsync(client, OtherAccount.ToString());
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
 
         settings.ConcurrencyPosition = 0;
         await (settings.SendConcurrencyCommand.ExecutionTask ?? Task.CompletedTask);
@@ -170,7 +168,7 @@ public sealed class SettingsViewModelShould
         settings.AccountName.ShouldBe("First");
     }
 
-    private static FakeIpcClient WithSettings(params (string Name, string Value)[] values) => new([], available: true) { SettingsReply = new Ok<SettingsView>(new SettingsView(values.ToDictionary(value => value.Name, value => value.Value))) };
+    private static FakeIpcClient WithSettings(params (string Name, string Value)[] values) => new([], available: true) { SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(values.ToDictionary(value => value.Name, value => value.Value))) };
 
     [Fact]
     public void ask_for_confirmation_before_stopping_the_daemon_and_send_nothing_yet()
@@ -227,7 +225,7 @@ public sealed class SettingsViewModelShould
     [Fact]
     public async Task show_why_the_daemon_declined_to_stop()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "Busy.")) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "Busy.")) };
         var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
         settings.RequestStopDaemonCommand.Execute(null);
 
@@ -278,6 +276,67 @@ public sealed class SettingsViewModelShould
     }
 
     [Fact]
+    public void offer_every_language_with_texts_named_in_its_own_language()
+    {
+        var (settings, _) = Create();
+
+        settings.Languages.ShouldContain(new LanguageChoice("en-GB", "English (United Kingdom)"));
+        settings.Languages.ShouldContain(new LanguageChoice("es-ES", "español (España)"));
+        settings.Language.Code.ShouldBe("en-GB");
+    }
+
+    [Fact]
+    public async Task apply_the_loaded_language()
+    {
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(WithSettings((SettingKeys.Language, "es-ES")), new FakeThemeService(), new FakeNotificationService(), localisation);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language.Code.ShouldBe("es-ES");
+        localisation.Language.ShouldBe("es-ES");
+    }
+
+    [Fact]
+    public async Task show_the_default_language_for_a_loaded_language_without_texts()
+    {
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(WithSettings((SettingKeys.Language, "fr-FR")), new FakeThemeService(), new FakeNotificationService(), localisation);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language.Code.ShouldBe("en-GB");
+        localisation.Language.ShouldBe("en-GB");
+    }
+
+    [Fact]
+    public async Task save_and_apply_a_changed_language()
+    {
+        var client = WithSettings((SettingKeys.Language, "en-GB"));
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService(), localisation);
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language = settings.Languages.Single(choice => choice.Code == "es-ES");
+        await settings.SaveAsync(TestContext.Current.CancellationToken);
+
+        client.Sent.ShouldBe([new SetSetting(SettingKeys.Language, "es-ES")]);
+        localisation.Language.ShouldBe("es-ES");
+    }
+
+    [Fact]
+    public void keep_the_shown_section_when_the_texts_are_refreshed()
+    {
+        var (settings, _) = Create();
+        settings.SelectedCategory = settings.Categories.Single(category => category.Category == SettingsCategory.Notifications);
+
+        settings.RefreshTexts();
+
+        settings.SelectedCategory.Category.ShouldBe(SettingsCategory.Notifications);
+        settings.IsNotifications.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task save_a_changed_theme()
     {
         var client = WithSettings((SettingKeys.Theme, "Dark"));
@@ -313,7 +372,7 @@ public sealed class SettingsViewModelShould
     public async Task list_every_account_with_its_folder_scanned_switch_from_the_saved_mute_list()
     {
         var client = TwoAccounts();
-        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = OtherAccount.ToString() }));
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = OtherAccount.ToString() }));
         var settings = await OpenedForAsync(client, null);
 
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -325,7 +384,7 @@ public sealed class SettingsViewModelShould
     public async Task save_and_apply_a_folder_scanned_switch_turned_off()
     {
         var client = TwoAccounts();
-        client.SettingsReply = new Ok<SettingsView>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = string.Empty }));
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { [SettingKeys.FolderScannedMutedAccounts] = string.Empty }));
         var notifications = new FakeNotificationService();
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var accounts = new AccountsViewModel(() => client);
@@ -358,7 +417,7 @@ public sealed class SettingsViewModelShould
     public async Task show_the_daemon_message_and_apply_nothing_when_a_value_is_rejected()
     {
         var client = WithSettings();
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "Retention must be at least 1 day."));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "Retention must be at least 1 day."));
         var theme = new FakeThemeService();
         var (settings, _) = Create(client, theme, new FakeNotificationService());
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -428,7 +487,7 @@ public sealed class SettingsViewModelShould
         var client = WithSettings((SettingKeys.ExtraParallelOperations, "6"));
         var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
         await settings.LoadAsync(TestContext.Current.CancellationToken);
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "not allowed"));
 
         settings.ExtraOperationsPosition = 1;
         await (settings.SendExtraOperationsCommand.ExecutionTask ?? Task.CompletedTask);

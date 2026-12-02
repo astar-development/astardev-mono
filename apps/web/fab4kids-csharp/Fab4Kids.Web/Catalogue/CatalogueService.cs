@@ -11,7 +11,7 @@ namespace Fab4Kids.Web.Catalogue;
 /// </summary>
 public sealed class CatalogueService : ICatalogueService
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions serializerOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IReadOnlyList<PdfCategory> categories;
 
@@ -19,22 +19,18 @@ public sealed class CatalogueService : ICatalogueService
     {
         string catalogueFilePath = hostEnvironment.ContentRootPath.CombinePath("Data", "pdfs.json");
         string json = File.ReadAllText(catalogueFilePath);
-        var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, SerializerOptions)
+        var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, serializerOptions)
             ?? throw new InvalidOperationException($"Catalogue file '{catalogueFilePath}' could not be parsed.");
 
-        categories = (document.Categories ?? [])
+        categories = [.. (document.Categories ?? [])
             .Select(category => PdfCategoryFactory.Create(
                 category.Id,
                 category.Name,
-                (category.Subcategories ?? [])
+                [.. (category.Subcategories ?? [])
                     .Select(subcategory => PdfSubcategoryFactory.Create(
                         subcategory.Id,
                         subcategory.Name,
-                        (subcategory.Files ?? [])
-                            .Select(file => PdfFileFactory.Create(file.Id, file.Name, file.Url, file.Price))
-                            .ToList()))
-                    .ToList()))
-            .ToList();
+                        [.. (subcategory.Files ?? []).Select(file => PdfFileFactory.Create(file.Id, file.Name, file.Url, file.Price))]))]))];
     }
 
     public IReadOnlyList<PdfCategory> GetAllCategories() => categories;
@@ -66,12 +62,11 @@ public sealed class CatalogueService : ICatalogueService
     {
         if (query.IsNullOrWhiteSpace()) return [];
 
-        return categories
+        return [.. categories
             .SelectMany(category => category.Subcategories.SelectMany(subcategory => subcategory.Files
                 .Where(file => file.Name.CaseInsensitiveContains(query)
                     || category.Name.CaseInsensitiveContains(query)
                     || subcategory.Name.CaseInsensitiveContains(query))
-                .Select(file => PdfSearchResultFactory.Create(category.Name, category.Name.ToSlug(), subcategory.Name, subcategory.Name.ToSlug(), file))))
-            .ToList();
+                .Select(file => PdfSearchResultFactory.Create(category.Name, category.Name.ToSlug(), subcategory.Name, subcategory.Name.ToSlug(), file))))];
     }
 }

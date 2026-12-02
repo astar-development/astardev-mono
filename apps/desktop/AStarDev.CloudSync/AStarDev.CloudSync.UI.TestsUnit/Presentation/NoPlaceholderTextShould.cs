@@ -17,7 +17,7 @@ public sealed class NoPlaceholderTextShould
     [Fact]
     public void not_appear_in_any_localisation_value()
     {
-        var catalogue = LocalisationCatalogue.Load(typeof(App).Assembly, LocalisationService.DefaultLanguage).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var catalogue = LocalisationCatalogue.Load(typeof(App).Assembly, LocalisationService.DefaultLanguage).ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         catalogue.Where(entry => IsPlaceholderText(entry.Value)).Select(entry => entry.Key).ShouldBeEmpty();
     }

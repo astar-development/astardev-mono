@@ -13,7 +13,7 @@ public sealed class TokenRefresherShould
     {
         calls[0]++;
 
-        return Task.FromResult<Result<ProviderAccount, ProviderError>>(new Ok<ProviderAccount>(Account));
+        return Task.FromResult<Result<ProviderAccount, ProviderError>>(new Ok<ProviderAccount, ProviderError>(Account));
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public sealed class TokenRefresherShould
 
         var result = await new TokenRefresher(accounts, time).EnsureFreshAsync(Id, (id, token) => Succeed(calls, id, token), TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         calls[0].ShouldBe(1);
     }
 
@@ -64,7 +64,7 @@ public sealed class TokenRefresherShould
 
         var result = await new TokenRefresher(accounts, time).EnsureFreshAsync(Id, (_, _) => Refused(), TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>();
     }
 
     [Fact]
@@ -76,11 +76,11 @@ public sealed class TokenRefresherShould
 
         var result = await new TokenRefresher(accounts, time).EnsureFreshAsync(Id, (_, _) => Refused(), TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
     }
 
     private static Task<Result<ProviderAccount, ProviderError>> Refused()
-        => Task.FromResult<Result<ProviderAccount, ProviderError>>(new Fail<ProviderError>(new AuthenticationFailed("refused")));
+        => Task.FromResult<Result<ProviderAccount, ProviderError>>(new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("refused")));
 
     [Fact]
     public async Task renew_once_when_calls_overlap()
@@ -118,7 +118,7 @@ public sealed class TokenRefresherShould
 
         await Should.ThrowAsync<OperationCanceledException>(() => refresher.EnsureFreshAsync("two", (_, _) => throw new InvalidOperationException(), cancelled.Token));
 
-        release.SetResult(new Ok<ProviderAccount>(Account));
+        release.SetResult(new Ok<ProviderAccount, ProviderError>(Account));
         await first;
     }
 }

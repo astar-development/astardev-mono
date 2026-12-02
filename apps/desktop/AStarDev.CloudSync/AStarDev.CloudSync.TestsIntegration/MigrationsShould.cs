@@ -17,7 +17,7 @@ public sealed class MigrationsShould
         var result = await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var tables = await TableNamesAsync(host.DatabasePath);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
         tables.ShouldBe(["Accounts", "Categories", "ClassificationState", "Conflicts", "CrawlCheckpoints", "DeltaStates", "EventJournal", "FileLinks", "ItemSnapshots", "Items", "KnownSnapshots", "Operations", "ProviderState", "Settings", "StagedKnownSnapshots", "SyncJobs", "SyncScopes", "Terms"]);
     }
@@ -31,7 +31,7 @@ public sealed class MigrationsShould
 
         var second = await initialiser.InitialiseAsync(Token);
 
-        second.Value.ShouldBeOfType<Ok<Unit>>();
+        second.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(18);
     }
 
@@ -46,7 +46,7 @@ public sealed class MigrationsShould
 
         var result = await initialiser.InitialiseAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         (await TableNamesAsync(host.DatabasePath)).ShouldContain("Settings");
     }
 
@@ -60,7 +60,7 @@ public sealed class MigrationsShould
 
         var result = await initialiser.InitialiseAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         (await QueryAsync(host.DatabasePath, "SELECT ItemId || '|' || SnapshotSource || '|' || Size FROM ItemSnapshots ORDER BY ItemId, SnapshotSource")).ShouldBe(["A|Local|3", "A|Remote|2", "B|Local|5"]);
     }
 

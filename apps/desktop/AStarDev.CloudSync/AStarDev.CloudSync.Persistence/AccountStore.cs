@@ -17,7 +17,7 @@ internal sealed class AccountStore(IDbContextFactory<CloudSyncDbContext> context
             context.Accounts.Add(AccountEntity.From(account));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(exception => ToStoreError(exception, account.Id));
@@ -33,12 +33,9 @@ internal sealed class AccountStore(IDbContextFactory<CloudSyncDbContext> context
             return await context.Accounts.AsNoTracking().SingleOrDefaultAsync(entity => entity.Id == id, token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<AccountEntity> { Value: { } entity } => new Ok<Account>(entity.ToAccount()),
-            Ok<AccountEntity> => new Fail<StoreError>(new AccountNotFound(id)),
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(Result<Account, StoreError> (entity) => entity is { } found
+            ? new Ok<Account, StoreError>(found.ToAccount())
+            : new Fail<Account, StoreError>(new AccountNotFound(id)));
     }
 
     /// <inheritdoc/>
@@ -112,12 +109,9 @@ internal sealed class AccountStore(IDbContextFactory<CloudSyncDbContext> context
     }
 
     private static Result<Unit, StoreError> ToUnitResult(Exceptional<bool> outcome, AccountId id)
-        => outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<bool> { Value: true } => new Ok<Unit>(default),
-            Ok<bool> => new Fail<StoreError>(new AccountNotFound(id)),
-            Fail<StoreError> fail => fail
-        };
+        => outcome.ToResult(ToStorageFailure).Bind(Result<Unit, StoreError> (found) => found
+            ? new Ok<Unit, StoreError>(Unit.Instance)
+            : new Fail<Unit, StoreError>(new AccountNotFound(id)));
 
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);
 

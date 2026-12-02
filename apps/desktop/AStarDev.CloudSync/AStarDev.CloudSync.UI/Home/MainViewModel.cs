@@ -11,6 +11,7 @@ public sealed class MainViewModel : ViewModelBase
 {
     private readonly INavigationService navigation;
     private readonly ConnectionViewModel connection;
+    private readonly Dictionary<ScreenId, IScreen> screensById;
 
     /// <summary>Creates the view model and follows the navigation service.</summary>
     /// <param name="navigation">Decides the content. Navigating from anywhere updates <see cref="Content"/> and <see cref="SelectedDestination"/>.</param>
@@ -34,8 +35,8 @@ public sealed class MainViewModel : ViewModelBase
         this.navigation = navigation;
         StatusBar = statusBar;
         Onboarding = onboarding;
-        var byId = screens.ToDictionary(screen => screen.Id);
-        Destinations = ScreenIds.Primary.Select(id => new DestinationViewModel(id, byId[id].Title, byId[id].Glyph)).ToList();
+        screensById = screens.ToDictionary(screen => screen.Id);
+        Destinations = DestinationsOf(screensById);
         BackCommand = new RelayCommand(() => _ = navigation.Navigate(ScreenId.Settings));
         navigation.Navigated += (_, _) =>
         {
@@ -46,7 +47,17 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     /// <summary>The rail entries in display order: Dashboard, Queue, Conflicts, Activity, History, Providers, Settings.</summary>
-    public IReadOnlyList<DestinationViewModel> Destinations { get; }
+    public IReadOnlyList<DestinationViewModel> Destinations { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>Also rebuilds <see cref="Destinations"/> from the screens' titles.</remarks>
+    public override void RefreshTexts()
+    {
+        Destinations = DestinationsOf(screensById);
+        base.RefreshTexts();
+    }
+
+    private static List<DestinationViewModel> DestinationsOf(Dictionary<ScreenId, IScreen> screens) => [.. ScreenIds.Primary.Select(id => new DestinationViewModel(id, screens[id].Title, screens[id].Glyph))];
 
     /// <summary>The screen shown in the content area.</summary>
     public IScreen Content => navigation.Current;

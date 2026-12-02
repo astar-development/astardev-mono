@@ -13,7 +13,8 @@ internal sealed class DeadLettersQuery(IOperationStore store)
     public async Task<Result<DeadLettersView, IpcError>> HandleAsync(GetDeadLetters query, CancellationToken cancellationToken)
         => await store.ListDeadLettersAsync(Paging.Skip(query.Skip), Paging.Take(query.Take), cancellationToken) switch
         {
-            Ok<Page<Operation>> ok => new Ok<DeadLettersView>(new DeadLettersView(ok.Value.Total, [.. ok.Value.Items.Select(operation => new DeadLetterView(operation.Id.Value, operation.ItemId.Value, operation.Type.ToString(), operation.Attempts, operation.LastError, operation.CreatedUtc))])),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "dead-lettered operations")))
+            Ok<Page<Operation>, StoreError> ok => new Ok<DeadLettersView, IpcError>(new DeadLettersView(ok.Value.Total, [.. ok.Value.Items.Select(operation => new DeadLetterView(operation.Id.Value, operation.ItemId.Value, operation.Type.ToString(), operation.Attempts, operation.LastError, operation.CreatedUtc))])),
+            Fail<Page<Operation>, StoreError> fail => new Fail<DeadLettersView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "dead-lettered operations"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

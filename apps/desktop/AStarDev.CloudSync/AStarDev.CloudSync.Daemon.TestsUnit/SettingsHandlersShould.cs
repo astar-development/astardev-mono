@@ -17,8 +17,9 @@ public sealed class SettingsHandlersShould
 
         var result = await host.Services.GetRequiredService<SettingsQuery>().HandleAsync(new GetSettings(), Token);
 
-        var values = result.Value.ShouldBeOfType<Ok<SettingsView>>().Value.Values;
+        var values = result.ShouldBeOfType<Ok<SettingsView, IpcError>>().Value.Values;
         values[SettingNames.Theme].ShouldBe("Dark");
+        values[SettingNames.Language].ShouldBe("en-GB");
         values[SettingNames.AuditRetentionDays].ShouldBe("90");
         values[SettingNames.TelemetryRetentionDays].ShouldBe("7");
         values[SettingNames.ExtraParallelOperations].ShouldBe("4");
@@ -38,7 +39,7 @@ public sealed class SettingsHandlersShould
 
         var result = await host.Services.GetRequiredService<SetSettingHandler>().HandleAsync(new SetSetting(SettingNames.ExtraParallelOperations, extra), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
@@ -50,13 +51,14 @@ public sealed class SettingsHandlersShould
         var set = await host.Services.GetRequiredService<SetSettingHandler>().HandleAsync(new SetSetting(SettingNames.Theme, "Light"), Token);
         var read = await host.Services.GetRequiredService<SettingsQuery>().HandleAsync(new GetSettings(), Token);
 
-        set.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        read.Value.ShouldBeOfType<Ok<SettingsView>>().Value.Values[SettingNames.Theme].ShouldBe("Light");
+        set.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        read.ShouldBeOfType<Ok<SettingsView, IpcError>>().Value.Values[SettingNames.Theme].ShouldBe("Light");
     }
 
     [Theory]
     [InlineData("colour", "red", "does not exist")]
     [InlineData(SettingNames.Theme, "Purple", "not allowed")]
+    [InlineData(SettingNames.Language, "spanish", "not allowed")]
     [InlineData(SettingNames.ExtraParallelOperations, "3", "not allowed")]
     [InlineData(SettingNames.ExtraParallelOperations, "16", "not allowed")]
     public async Task reject_a_setting_that_cannot_be_stored(string name, string value, string reason)
@@ -66,7 +68,7 @@ public sealed class SettingsHandlersShould
 
         var result = await host.Services.GetRequiredService<SetSettingHandler>().HandleAsync(new SetSetting(name, value), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain(reason);
     }

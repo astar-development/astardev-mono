@@ -17,12 +17,12 @@ public sealed class ClassificationCommandsShould
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Photos/a.txt");
         var jpg = await TermAsync(host, "jpg");
-        var file = (await host.Services.GetRequiredService<IClassifiableFileSource>().GetPageAsync(null, 10, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<ClassifiableFile>>>().Value.Single();
+        var file = (await host.Services.GetRequiredService<IClassifiableFileSource>().GetPageAsync(null, 10, Token)).ShouldBeOfType<Ok<IReadOnlyList<ClassifiableFile>, ClassificationError>>().Value.Single();
 
         var outcome = await Commands(host).AssignAsync(new AssignTerm(file.ItemId.Value, jpg.Id.Value), Token);
 
         Accepted(outcome);
-        (await host.Services.GetRequiredService<IFileClassificationStore>().GetTermsForItemAsync(file.ItemId, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<TermId>>>().Value.ShouldContain(jpg.Id);
+        (await host.Services.GetRequiredService<IFileClassificationStore>().GetTermsForItemAsync(file.ItemId, Token)).ShouldBeOfType<Ok<IReadOnlyList<TermId>, ClassificationError>>().Value.ShouldContain(jpg.Id);
     }
 
     [Fact]
@@ -121,13 +121,13 @@ public sealed class ClassificationCommandsShould
 
     private static void Accepted(Result<CommandResult, IpcError> result) => Outcome(result).ShouldBe(CommandOutcome.Accepted);
 
-    private static CommandOutcome Outcome(Result<CommandResult, IpcError> result) => result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome;
+    private static CommandOutcome Outcome(Result<CommandResult, IpcError> result) => result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome;
 
-    private static async Task<IReadOnlyList<Term>> Terms(DaemonTestHost host) => (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value;
+    private static async Task<IReadOnlyList<Term>> Terms(DaemonTestHost host) => (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
 
     private static async Task<Term> TermAsync(DaemonTestHost host, string text) => (await Terms(host)).Single(term => term.Text == text);
 
-    private static async Task<IReadOnlyList<Category>> Categories(DaemonTestHost host) => (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Category>>>().Value;
+    private static async Task<IReadOnlyList<Category>> Categories(DaemonTestHost host) => (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Category>, ClassificationError>>().Value;
 
     private static async Task<Category> FirstCategoryAsync(DaemonTestHost host) => (await Categories(host)).First();
 }

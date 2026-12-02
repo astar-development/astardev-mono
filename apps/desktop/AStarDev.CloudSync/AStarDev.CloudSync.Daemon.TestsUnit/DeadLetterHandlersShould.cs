@@ -19,14 +19,14 @@ public sealed class DeadLetterHandlersShould
         var first = await SeedDeadLetterAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
         var others = new[] { await SeedPendingAsync(host, first.SyncJobId), await SeedPendingAsync(host, first.SyncJobId) };
-        (await store.ClaimNextAsync(Start.AddHours(1), 2, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Count.ShouldBe(2);
+        (await store.ClaimNextAsync(Start.AddHours(1), 2, Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Count.ShouldBe(2);
         foreach (var other in others)
-            (await store.FailAsync(other.Id, "access denied", null, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+            (await store.FailAsync(other.Id, "access denied", null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var query = host.Services.GetRequiredService<DeadLettersQuery>();
 
         var pages = new List<DeadLettersView>();
         foreach (var skip in new[] { 0, 1, 2 })
-            pages.Add((await query.HandleAsync(new GetDeadLetters(skip, 1), Token)).Value.ShouldBeOfType<Ok<DeadLettersView>>().Value);
+            pages.Add((await query.HandleAsync(new GetDeadLetters(skip, 1), Token)).ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value);
 
         pages.Select(page => (page.Total, page.DeadLetters.Count)).ShouldBe([(3, 1), (3, 1), (3, 1)]);
         pages.Select(page => page.DeadLetters[0].OperationId).ShouldBe([first.Id.Value, .. others.Select(other => other.Id.Value)], ignoreOrder: true);
@@ -41,7 +41,7 @@ public sealed class DeadLetterHandlersShould
 
         var result = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
 
-        var view = result.Value.ShouldBeOfType<Ok<DeadLettersView>>().Value.DeadLetters.ShouldHaveSingleItem();
+        var view = result.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.ShouldHaveSingleItem();
         view.OperationId.ShouldBe(dead.Id.Value);
         view.ItemId.ShouldBe(dead.ItemId.Value);
         view.Type.ShouldBe(nameof(OperationType.UploadFile));
@@ -58,7 +58,7 @@ public sealed class DeadLetterHandlersShould
 
         var result = await host.Services.GetRequiredService<RetryOperationHandler>().HandleAsync(new RetryOperation(dead.Id.Value), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         var stored = await StoredAsync(host, dead.Id);
         stored.Status.ShouldBe(OperationStatus.Pending);
         stored.Attempts.ShouldBe(0);
@@ -72,8 +72,8 @@ public sealed class DeadLetterHandlersShould
 
         var result = await host.Services.GetRequiredService<IgnoreOperationHandler>().HandleAsync(new IgnoreOperation(dead.Id.Value), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public sealed class DeadLetterHandlersShould
         var retry = await host.Services.GetRequiredService<RetryOperationHandler>().HandleAsync(new RetryOperation(pending.Id.Value), Token);
         var ignore = await host.Services.GetRequiredService<IgnoreOperationHandler>().HandleAsync(new IgnoreOperation(Guid.NewGuid()), Token);
 
-        retry.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
-        ignore.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        retry.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        ignore.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public sealed class DeadLetterHandlersShould
         var job = await host.AddJobAsync(account, "/home/ada/OneDrive", Token);
         var operation = await SeedPendingAsync(host, job.Id);
         var store = host.Services.GetRequiredService<IOperationStore>();
-        (await store.ClaimNextAsync(Start.AddHours(1), 1, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.ShouldHaveSingleItem();
-        (await store.FailAsync(operation.Id, "access denied", null, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.ClaimNextAsync(Start.AddHours(1), 1, Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldHaveSingleItem();
+        (await store.FailAsync(operation.Id, "access denied", null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return operation;
     }
@@ -118,11 +118,11 @@ public sealed class DeadLetterHandlersShould
     private static async Task<Operation> SeedPendingAsync(DaemonTestHost host, SyncJobId job)
     {
         var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, Start, null, Start);
-        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return operation;
     }
 
     private static async Task<Operation> StoredAsync(DaemonTestHost host, OperationId id)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Single(operation => operation.Id == id);
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Single(operation => operation.Id == id);
 }

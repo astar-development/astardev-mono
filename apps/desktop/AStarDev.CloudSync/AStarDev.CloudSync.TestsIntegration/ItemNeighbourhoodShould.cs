@@ -90,7 +90,7 @@ public sealed class ItemNeighbourhoodShould
     private static async Task<CanonicalItemState?> TargetedStateAsync(DatabaseTestHost host, SyncJobId job, ItemId itemId)
     {
         var read = await ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), job, itemId, Token);
-        var rows = read.Value.ShouldBeOfType<Ok<ItemRows>>().Value;
+        var rows = read.ShouldBeOfType<Ok<ItemRows, StoreError>>().Value;
 
         return CanonicalStateBuilder.Build(rows.Items, rows.Known).FirstOrDefault(state => state.ItemId == itemId);
     }
@@ -102,9 +102,9 @@ public sealed class ItemNeighbourhoodShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", Path.GetTempPath(), Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -112,29 +112,29 @@ public sealed class ItemNeighbourhoodShould
     private static async Task AddRemoteAsync(DatabaseTestHost host, SyncJobId job, string id, string path, long size)
     {
         var item = new ProviderItem(new RemoteItemId(id), new RelativePath(path), ItemType.File, size, Stamp);
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, string path, long size)
     {
         var snapshot = new LocalSnapshot(new RelativePath(path), size, Stamp, null, new ContentFingerprint("fp" + size));
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task RecordDeletedAsync(DatabaseTestHost host, SyncJobId job, string path)
-        => (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath(path)], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        => (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath(path)], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, string path, long size)
     {
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await store.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath(path), size, Stamp, null, new ContentFingerprint("fp" + size)), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath(path), size, Stamp, null, new ContentFingerprint("fp" + size)), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task<IReadOnlyList<StoredItem>> ItemsAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<KnownEntry>> KnownAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value;
 }

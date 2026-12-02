@@ -8,10 +8,7 @@ namespace AStarDev.CloudSync.UI.Conflicts.Views;
 public partial class ConflictsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>ConflictsView.axaml</c>.</summary>
-    public ConflictsView()
-    {
-        InitializeComponent();
-    }
+    public ConflictsView() => InitializeComponent();
 
     private ConflictsViewModel? Model => DataContext as ConflictsViewModel;
 

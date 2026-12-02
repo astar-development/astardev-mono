@@ -36,7 +36,7 @@ internal static class ClassificationTestData
         return ids;
     }
 
-    internal static T Ok<T>(Result<T, ClassificationError> result) => result.Value.ShouldBeOfType<Ok<T>>().Value;
+    internal static T Ok<T>(Result<T, ClassificationError> result) => result.ShouldBeOfType<Ok<T, ClassificationError>>().Value;
 
-    internal static ClassificationError Error<T>(Result<T, ClassificationError> result) => result.Value.ShouldBeOfType<Fail<ClassificationError>>().Error;
+    internal static ClassificationError Error<T>(Result<T, ClassificationError> result) => result.ShouldBeOfType<Fail<T, ClassificationError>>().Error;
 }

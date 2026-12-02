@@ -15,8 +15,8 @@ namespace AStarDev.CloudSync.UI.Diagnostics;
 /// </summary>
 internal sealed class LogsViewModel : ViewModelBase, IScreen
 {
-    private static readonly TimeSpan[] WindowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
-    private static readonly string[] WindowNames = ["All", "Hour", "Day"];
+    private static readonly TimeSpan[] windowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
+    private static readonly string[] windowNames = ["All", "Hour", "Day"];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -38,8 +38,8 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Levels = Enumerable.Range(0, 6).Select(level => localisation.Get($"Logs.Level.{level}")).ToList();
-        Windows = WindowNames.Select(name => localisation.Get($"Logs.Window.{name}")).ToList();
+        Levels = [.. Enumerable.Range(0, 6).Select(level => localisation.Get(LocalisationKey.From($"Logs.Level.{level}")))];
+        Windows = [.. windowNames.Select(name => localisation.Get(LocalisationKey.From($"Logs.Window.{name}")))];
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 
@@ -47,10 +47,10 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Logs;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Logs.Title");
+    public string Title => localisation.Get(LogsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Logs.Glyph");
+    public string Glyph => localisation.Get(LogsText.Glyph);
 
     /// <summary>The stored entries that match the filters, newest first.</summary>
     public ObservableCollection<LogRowViewModel> Entries { get; } = [];
@@ -77,7 +77,7 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         get => windowIndex;
         set
         {
-            if (value >= 0 && value < WindowSpans.Length) SetProperty(ref windowIndex, value);
+            if (value >= 0 && value < windowSpans.Length) SetProperty(ref windowIndex, value);
         }
     }
 
@@ -99,19 +99,19 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the level filter.</summary>
-    public string LevelLabel => localisation.Get("Logs.Level.Label");
+    public string LevelLabel => localisation.Get(LogsText.Level_Label);
 
     /// <summary>Label of the period filter.</summary>
-    public string WindowLabel => localisation.Get("Logs.Window.Label");
+    public string WindowLabel => localisation.Get(LogsText.Window_Label);
 
     /// <summary>Label of the text filter.</summary>
-    public string TextLabel => localisation.Get("Logs.Text.Label");
+    public string TextLabel => localisation.Get(LogsText.Text_Label);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Logs.Refresh");
+    public string RefreshText => localisation.Get(LogsText.Refresh);
 
     /// <summary>Text shown when no entry matches.</summary>
-    public string EmptyText => localisation.Get("Logs.Empty");
+    public string EmptyText => localisation.Get(LogsText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -122,43 +122,31 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<LogsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetLogs(minimumLevel, WindowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - WindowSpans[windowIndex], text), cancellationToken) switch
-        {
-            Ok<LogsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetLogs(minimumLevel, windowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - windowSpans[windowIndex], text), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<LogsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<LogsView> ok:
+            case Ok<LogsView, ConnectFailure> ok:
                 Entries.Clear();
                 foreach (var entry in ok.Value.Entries) Entries.Add(Row(entry));
                 OnPropertyChanged(nameof(IsEmpty));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<LogsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private LogRowViewModel Row(LogEntryView entry)
-        => new(localisation.Format("Logs.Row", ("date", culture.FormatDate(entry.TimestampUtc)), ("time", culture.FormatTime(entry.TimestampUtc)), ("level", localisation.Get($"Logs.Level.Name.{Math.Clamp(entry.Level, 0, 5)}")), ("source", entry.Source)), entry.Message);
+        => new(localisation.Format(LogsText.Row, ("date", culture.FormatDate(entry.TimestampUtc)), ("time", culture.FormatTime(entry.TimestampUtc)), ("level", localisation.Get(LocalisationKey.From($"Logs.Level.Name.{Math.Clamp(entry.Level, 0, 5)}"))), ("source", entry.Source)), entry.Message);
 }

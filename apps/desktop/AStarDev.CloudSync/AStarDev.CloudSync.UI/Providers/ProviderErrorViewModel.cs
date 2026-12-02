@@ -20,16 +20,16 @@ internal sealed partial class ProviderErrorViewModel(string message, Option<stri
     public string Message => message;
 
     /// <summary>What the user can try, for example retrying after checking the daemon.</summary>
-    public string RetryGuidance => localisation.Get("Providers.Error.Retry");
+    public string RetryGuidance => localisation.Get(ProvidersText.Error_Retry);
 
     /// <summary>The daemon trace id to quote when reporting the failure, or text saying the daemon sent none.</summary>
-    public string CorrelationText => traceId.Match(id => localisation.Format("Providers.Error.Correlation", ("id", id)), () => localisation.Get("Providers.Error.CorrelationNone"));
+    public string CorrelationText => traceId.Match(id => localisation.Format(ProvidersText.Error_Correlation, ("id", id)), () => localisation.Get(ProvidersText.Error_CorrelationNone));
 
     /// <summary>True when the failure has a code, and so a help link to show and open.</summary>
     public bool HasLink => !string.IsNullOrEmpty(code.Value);
 
     /// <summary>The error code to quote when reporting the failure, or empty when it has none.</summary>
-    public string CodeText => HasLink ? localisation.Format("Providers.Error.Code", ("code", code.Value)) : string.Empty;
+    public string CodeText => HasLink ? localisation.Format(ProvidersText.Error_Code, ("code", code.Value)) : string.Empty;
 
     /// <summary>The help page for the error code, or empty when it has none.</summary>
     public string HelpLink => HasLink ? ErrorLinks.For(code) : string.Empty;

@@ -74,7 +74,7 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         return slash < 0 ? RootParent : $"{RootParent}:/{path.Value[..slash]}";
     }
 
-    private static Result<Unit, ProviderError> Done() => new Ok<Unit>(default);
+    private static Result<Unit, ProviderError> Done() => new Ok<Unit, ProviderError>(Unit.Instance);
 
     private static async Task<Result<T, ProviderError>> GuardAsync<T>(Func<CancellationToken, Task<Result<T, ProviderError>>> operation, CancellationToken cancellationToken)
     {
@@ -82,15 +82,16 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
 
         return outcome switch
         {
-            Some<Exceptional<Result<T, ProviderError>>> some => Unwrapped(some.Value),
-            None<Exceptional<Result<T, ProviderError>>> => new Fail<ProviderError>(new Transient(TimedOutMessage))
+            Option<Exceptional<Result<T, ProviderError>>>.Some some => Unwrapped(some.Value),
+            _ => new Fail<T, ProviderError>(new Transient(TimedOutMessage))
         };
     }
 
     private static Result<T, ProviderError> Unwrapped<T>(Exceptional<Result<T, ProviderError>> outcome) => outcome switch
     {
         Success<Result<T, ProviderError>> success => success.Value,
-        Failure<Result<T, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
+        Failure<Result<T, ProviderError>> failure => new Fail<T, ProviderError>(AuthenticationErrors.From(failure.Exception)),
+        _ => throw new InvalidOperationException("Unexpected exceptional type.")
     };
 
     private async Task<Result<Stream, ProviderError>> OpenAsync(RemoteItemId itemId, CancellationToken cancellationToken)
@@ -98,9 +99,9 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         metrics?.CountDownload();
         var response = await graph.GetAsync($"{ItemUrl(itemId)}/content", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
 
-        if (response.IsSuccessStatusCode) return new Ok<Stream>(new IdleTimeoutStream(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), stallTimeout));
+        if (response.IsSuccessStatusCode) return new Ok<Stream, ProviderError>(new IdleTimeoutStream(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), stallTimeout));
 
-        using (response) return new Fail<ProviderError>(GraphErrors.From(response));
+        using (response) return new Fail<Stream, ProviderError>(GraphErrors.From(response));
     }
 
     private async Task<Result<Unit, ProviderError>> PutAsync(UploadRequest request, CancellationToken cancellationToken)
@@ -109,12 +110,12 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         using var content = new StreamContent(request.Content);
         using var response = await graph.PutAsync($"{PathUrl(request.Path)}:/content?@microsoft.graph.conflictBehavior={ReplaceExisting}", content, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
 
         var created = await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
         return created is null
-            ? new Fail<ProviderError>(new Permanent("Graph did not describe the uploaded item."))
+            ? new Fail<Unit, ProviderError>(new Permanent("Graph did not describe the uploaded item."))
             : await PatchAsync(ItemUrl(new RemoteItemId(created.Id)), new { fileSystemInfo = new { lastModifiedDateTime = request.ModifiedUtc } }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -128,12 +129,12 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         };
         using var response = await graph.PostAsJsonAsync($"{PathUrl(request.Path)}:/createUploadSession", new { item }, GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
 
         var session = await response.Content.ReadFromJsonAsync<GraphUploadSession>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
         return session is null
-            ? new Fail<ProviderError>(new Permanent("Graph did not open an upload session."))
+            ? new Fail<Unit, ProviderError>(new Permanent("Graph did not open an upload session."))
             : await SendChunksAsync(session.UploadUrl, request.Content, cancellationToken).ConfigureAwait(false);
     }
 
@@ -158,10 +159,10 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         for (long offset = 0; offset < total;)
         {
             var read = await content.ReadAtLeastAsync(buffer.AsMemory(0, chunkSize), (int)Math.Min(chunkSize, total - offset), false, cancellationToken).ConfigureAwait(false);
-            if (read == 0) return new Fail<ProviderError>(new Permanent("The file ended before its announced length."));
+            if (read == 0) return new Fail<Unit, ProviderError>(new Permanent("The file ended before its announced length."));
 
             using var response = await PutChunkAsync(uploadUrl, buffer.AsMemory(0, read), offset, total, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+            if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
 
             offset += read;
         }
@@ -203,15 +204,15 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
 
     private static async Task<Result<RemoteItemId, ProviderError>> FolderIdOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<RemoteItemId, ProviderError>(GraphErrors.From(response));
 
         var item = await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
         return item switch
         {
-            null => new Fail<ProviderError>(new Permanent("Graph did not describe the folder.")),
-            { Folder: null } => new Fail<ProviderError>(new Permanent("A file already has the folder's name.")),
-            { } folder => new Ok<RemoteItemId>(new RemoteItemId(folder.Id))
+            null => new Fail<RemoteItemId, ProviderError>(new Permanent("Graph did not describe the folder.")),
+            { Folder: null } => new Fail<RemoteItemId, ProviderError>(new Permanent("A file already has the folder's name.")),
+            { } folder => new Ok<RemoteItemId, ProviderError>(new RemoteItemId(folder.Id))
         };
     }
 
@@ -220,13 +221,13 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         using var request = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(body, options: GraphJson.Options) };
         using var response = await graph.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        return response.IsSuccessStatusCode ? Done() : new Fail<ProviderError>(GraphErrors.From(response));
+        return response.IsSuccessStatusCode ? Done() : new Fail<Unit, ProviderError>(GraphErrors.From(response));
     }
 
     private async Task<Result<Unit, ProviderError>> RemoveAsync(RemoteItemId itemId, CancellationToken cancellationToken)
     {
         using var response = await graph.DeleteAsync(ItemUrl(itemId), cancellationToken).ConfigureAwait(false);
 
-        return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound ? Done() : new Fail<ProviderError>(GraphErrors.From(response));
+        return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound ? Done() : new Fail<Unit, ProviderError>(GraphErrors.From(response));
     }
 }

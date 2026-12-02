@@ -17,24 +17,16 @@ internal sealed class IpcProvidersSource(Func<IIpcClient> createClient)
     {
         await using var client = createClient();
 
-        return await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, cancellationToken),
-            Fail<IpcError> fail => fail
-        };
+        return await client.ConnectAsync(cancellationToken).BindAsync(_ => QueryAsync(client, cancellationToken));
     }
 
     private async Task<Result<Unit, IpcError>> QueryAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetProviders(), cancellationToken) switch
-        {
-            Ok<ProvidersView> view => Keep(view.Value),
-            Fail<IpcError> fail => fail
-        };
+        => (await client.QueryAsync(new GetProviders(), cancellationToken)).Map(Keep);
 
-    private Ok<Unit> Keep(ProvidersView view)
+    private Unit Keep(ProvidersView view)
     {
         Current = view;
 
-        return new Ok<Unit>(default);
+        return Unit.Instance;
     }
 }

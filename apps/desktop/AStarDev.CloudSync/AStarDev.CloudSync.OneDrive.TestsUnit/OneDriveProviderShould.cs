@@ -20,7 +20,7 @@ public sealed class OneDriveProviderShould
 
         var result = await provider.ConnectAsync(Token);
 
-        var error = result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        var error = result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
         error.Message.ShouldContain("client id");
         accounts.For("id").Holder.Current.ShouldBeNull();
     }
@@ -35,7 +35,7 @@ public sealed class OneDriveProviderShould
 
         var result = await provider.GetSnapshotAsync("id", new RemoteItemId("root"), null, Token);
 
-        result.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value.Items.Count.ShouldBe(1);
+        result.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items.Count.ShouldBe(1);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class OneDriveProviderShould
 
         var result = await provider.ReconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("client id");
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("client id");
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class OneDriveProviderShould
 
         var result = await provider.DisconnectAsync("id", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("client id");
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain("client id");
         accounts.For("id").Holder.Current.ShouldBe("token");
     }
 
@@ -95,17 +95,17 @@ public sealed class OneDriveProviderShould
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            return Task.FromResult<Result<LoadedTokenCache, ProviderError>>(new Ok<LoadedTokenCache>(new StoredTokenCache([])));
+            return Task.FromResult<Result<LoadedTokenCache, ProviderError>>(new Ok<LoadedTokenCache, ProviderError>(new StoredTokenCache([])));
         }
 
         public Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+            return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
         }
 
         public Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
-            => Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+            => Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 }

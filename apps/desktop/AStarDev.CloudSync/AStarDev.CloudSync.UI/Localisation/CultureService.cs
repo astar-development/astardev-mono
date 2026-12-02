@@ -2,12 +2,15 @@ using System.Globalization;
 
 namespace AStarDev.CloudSync.UI.Localisation;
 
-/// <summary>Formats with one fixed <see cref="CultureInfo"/>, chosen when the service is created.</summary>
-/// <param name="cultureName">A culture name such as <c>en-GB</c>. An unknown name gives the invariant culture rather than failing.</param>
+/// <summary>Formats with one <see cref="CultureInfo"/>, chosen when the service is created and changed by <see cref="Use"/> when the language changes.</summary>
+/// <param name="cultureName">The starting culture, a name such as <c>en-GB</c>.</param>
 internal sealed class CultureService(string cultureName) : ICultureService
 {
     /// <inheritdoc/>
-    public CultureInfo Culture { get; } = CultureInfo.GetCultureInfo(cultureName);
+    public CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo(cultureName);
+
+    /// <inheritdoc/>
+    public void Use(string cultureName) => Culture = CultureInfo.GetCultureInfo(cultureName);
 
     /// <inheritdoc/>
     public string FormatDate(DateTimeOffset value) => value.ToString("d", Culture);

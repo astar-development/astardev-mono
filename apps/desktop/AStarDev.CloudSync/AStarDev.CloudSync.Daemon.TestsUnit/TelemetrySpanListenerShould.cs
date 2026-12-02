@@ -38,7 +38,7 @@ public sealed class TelemetrySpanListenerShould : IDisposable
         do
         {
             await Task.Delay(50, Token);
-            view = (await query.HandleAsync(new GetTraces(), Token)).Value.ShouldBeOfType<Ok<TracesView>>().Value;
+            view = (await query.HandleAsync(new GetTraces(), Token)).ShouldBeOfType<Ok<TracesView, IpcError>>().Value;
         }
         while (!ready(view) && DateTimeOffset.UtcNow < deadline);
 
@@ -64,7 +64,7 @@ public sealed class TelemetrySpanListenerShould : IDisposable
         }
 
         await using var restarted = CreateHost();
-        var stored = (await restarted.Services.GetRequiredService<TracesQuery>().HandleAsync(new GetTraces(TraceId: traceId), Token)).Value.ShouldBeOfType<Ok<TracesView>>().Value.Spans;
+        var stored = (await restarted.Services.GetRequiredService<TracesQuery>().HandleAsync(new GetTraces(TraceId: traceId), Token)).ShouldBeOfType<Ok<TracesView, IpcError>>().Value.Spans;
 
         stored.Select(span => span.Name).Order().ShouldBe(["daemon.handle", "ui.request"]);
         stored.Select(span => span.TraceId).Distinct().ShouldBe([traceId]);

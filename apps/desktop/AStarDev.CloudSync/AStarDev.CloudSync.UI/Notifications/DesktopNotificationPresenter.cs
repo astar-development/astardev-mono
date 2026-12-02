@@ -22,6 +22,6 @@ internal sealed class DesktopNotificationPresenter(InAppNotificationPresenter in
     private async Task ShowAsync(Notification notification)
     {
         var shown = await notifier.ShowAsync(notification, lifetime.ApplicationStopping);
-        if (shown.Value is Ok<bool> { Value: true }) post(() => service().Open(notification));
+        if (shown is Ok<bool, DesktopNotifierError> { Value: true }) post(() => service().Open(notification));
     }
 }

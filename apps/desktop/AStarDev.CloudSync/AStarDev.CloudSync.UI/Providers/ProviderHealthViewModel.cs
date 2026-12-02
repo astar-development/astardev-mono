@@ -20,5 +20,5 @@ internal sealed class ProviderHealthViewModel(ProviderHealth health, string text
     /// <summary>The resource key of the icon geometry. Each state has its own shape, so colour is never the only signal.</summary>
     public string IconKey => $"Icon.Providers.Health.{health}";
 
-    internal static ProviderHealthViewModel For(ProviderHealth health, ILocalisationService localisation) => new(health, localisation.Get($"Providers.Health.{health}"));
+    internal static ProviderHealthViewModel For(ProviderHealth health, ILocalisationService localisation) => new(health, localisation.Get(LocalisationKey.From($"Providers.Health.{health}")));
 }

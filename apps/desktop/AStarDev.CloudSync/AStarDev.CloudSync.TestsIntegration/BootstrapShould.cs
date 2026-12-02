@@ -101,7 +101,7 @@ public sealed class BootstrapShould
         => DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new InstantTimeProvider());
-            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+            services.AddSingleton<IOperationExecutor>(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
             services.AddSyncEngine();
         });
 
@@ -110,9 +110,9 @@ public sealed class BootstrapShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", Root, mode, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -121,29 +121,29 @@ public sealed class BootstrapShould
     {
         var item = new ProviderItem(new RemoteItemId(id), new RelativePath(path), ItemType.File, size, Stamp);
         var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token);
-        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        saved.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, string path, long size)
     {
         var snapshot = new LocalSnapshot(new RelativePath(path), size, Stamp.AddHours(1), null, new ContentFingerprint("fp" + size));
         var recorded = await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token);
-        recorded.Value.ShouldBeOfType<Ok<Unit>>();
+        recorded.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task<PlanSummary> PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>().Value;
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<Operation>> Operations(DatabaseTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<Conflict>> Conflicts(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value;
+        => (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<string>> ItemPaths(DatabaseTestHost host, SyncJobId job, IReadOnlyList<Operation> operations)
     {
-        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
-        return operations.Select(operation => items.First(item => item.ItemId == operation.ItemId).Path.Value).ToList();
+        return [.. operations.Select(operation => items.First(item => item.ItemId == operation.ItemId).Path.Value)];
     }
 }

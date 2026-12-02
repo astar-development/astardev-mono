@@ -66,10 +66,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Classifications;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Classifications.Title");
+    public string Title => localisation.Get(ClassificationsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Classifications.Glyph");
+    public string Glyph => localisation.Get(ClassificationsText.Glyph);
 
     /// <summary>The forms that add, edit and remove categories and terms.</summary>
     public ClassificationEditorViewModel Editor { get; }
@@ -113,10 +113,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IRelayCommand ShowSuggestionsCommand { get; }
 
     /// <summary>Label of the terms tab.</summary>
-    public string TermsTabText => localisation.Get("Classifications.Tab.Terms");
+    public string TermsTabText => localisation.Get(ClassificationsText.Tab_Terms);
 
     /// <summary>Label of the suggestions tab.</summary>
-    public string SuggestionsTabText => localisation.Get("Classifications.Tab.Suggestions");
+    public string SuggestionsTabText => localisation.Get(ClassificationsText.Tab_Suggestions);
 
     /// <summary>The terms that match <see cref="Filter"/>, in the chosen order.</summary>
     public ObservableCollection<TermRowViewModel> Terms { get; } = [];
@@ -162,10 +162,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public bool HasSelection => selectedTerm is not null;
 
     /// <summary>"Files for" and the selected term; empty when none is selected.</summary>
-    public string FilesHeading => selectedTerm is null ? string.Empty : localisation.Format("Classifications.Files.Heading", ("text", selectedTerm.Header));
+    public string FilesHeading => selectedTerm is null ? string.Empty : localisation.Format(ClassificationsText.Files_Heading, ("text", selectedTerm.Header));
 
     /// <summary>How many files of the selected term are shown and how many it has in all.</summary>
-    public string FilesSummary => localisation.Format("Classifications.Files.Summary", ("shown", Files.Count), ("total", filesTotal));
+    public string FilesSummary => localisation.Format(ClassificationsText.Files_Summary, ("shown", Files.Count), ("total", filesTotal));
 
     /// <summary>True when the selected term has more files than are shown, so the screen offers "show more".</summary>
     public bool CanLoadMoreFiles => Files.Count < filesTotal;
@@ -194,13 +194,13 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand LoadMoreTermsCommand { get; }
 
     /// <summary>How many terms are shown and how many match the filter in all.</summary>
-    public string TermsSummary => localisation.Format("Classifications.Terms.Summary", ("shown", Terms.Count), ("total", termsTotal));
+    public string TermsSummary => localisation.Format(ClassificationsText.Terms_Summary, ("shown", Terms.Count), ("total", termsTotal));
 
     /// <summary>True when more terms match than are shown, so the screen offers "show more".</summary>
     public bool CanLoadMoreTerms => Terms.Count < termsTotal;
 
     /// <summary>Label of the show more terms button.</summary>
-    public string MoreTermsText => localisation.Get("Classifications.Terms.More");
+    public string MoreTermsText => localisation.Get(ClassificationsText.Terms_More);
 
     /// <summary>Loads the next page of files of the selected term.</summary>
     public IAsyncRelayCommand LoadMoreFilesCommand { get; }
@@ -218,31 +218,31 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IRelayCommand SortByFilesCommand { get; }
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Classifications.Refresh");
+    public string RefreshText => localisation.Get(ClassificationsText.Refresh);
 
     /// <summary>Hint inside the filter box.</summary>
-    public string FilterHint => localisation.Get("Classifications.Filter.Hint");
+    public string FilterHint => localisation.Get(ClassificationsText.Filter_Hint);
 
     /// <summary>Label of the sort by term button.</summary>
-    public string SortTextLabel => localisation.Get("Classifications.Sort.Text");
+    public string SortTextLabel => localisation.Get(ClassificationsText.Sort_Text);
 
     /// <summary>Label of the sort by category button.</summary>
-    public string SortCategoryLabel => localisation.Get("Classifications.Sort.Category");
+    public string SortCategoryLabel => localisation.Get(ClassificationsText.Sort_Category);
 
     /// <summary>Label of the sort by file count button.</summary>
-    public string SortFilesLabel => localisation.Get("Classifications.Sort.Files");
+    public string SortFilesLabel => localisation.Get(ClassificationsText.Sort_Files);
 
     /// <summary>Text shown when no term matches.</summary>
-    public string EmptyText => localisation.Get("Classifications.Empty");
+    public string EmptyText => localisation.Get(ClassificationsText.Empty);
 
     /// <summary>Text shown while no term is selected.</summary>
-    public string NoSelectionText => localisation.Get("Classifications.Files.None");
+    public string NoSelectionText => localisation.Get(ClassificationsText.Files_None);
 
     /// <summary>Text shown when the selected term has no files.</summary>
-    public string NoFilesText => localisation.Get("Classifications.Files.Empty");
+    public string NoFilesText => localisation.Get(ClassificationsText.Files_Empty);
 
     /// <summary>Label of the show more files button.</summary>
-    public string MoreFilesText => localisation.Get("Classifications.Files.More");
+    public string MoreFilesText => localisation.Get(ClassificationsText.Files_More);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId)
@@ -265,21 +265,12 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         var skip = restart ? 0 : Terms.Count;
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListTermsAsync(client, skip, cancellationToken)))
         {
-            Ok<Unit> => await ListTermsAsync(client, skip, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<ClassificationTermsView> ok when version == termsVersion:
-                categoryNames = ok.Value.Categories.ToDictionary(category => category.Id, category => category.Name);
-                var suggestionCategory = Suggestions.Category?.Id;
-                Editor.SetCategories(ok.Value.Categories);
-                Suggestions.Category = Editor.Categories.FirstOrDefault(category => category.Id == suggestionCategory);
-                ShowTerms(ok.Value, restart);
-                ErrorMessage = null;
+            case Ok<ClassificationTermsView, ConnectFailure> ok when version == termsVersion:
+                ShowTermsPage(ok.Value, restart);
                 break;
-            case Fail<ConnectFailure> fail when version == termsVersion:
+            case Fail<ClassificationTermsView, ConnectFailure> fail when version == termsVersion:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -295,38 +286,22 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
 
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListFilesAsync(client, term.Id, cancellationToken)))
         {
-            Ok<Unit> => await ListFilesAsync(client, term.Id, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<TermFilesView> ok when selectedTerm == term:
-                foreach (var file in ok.Value.Files) Files.Add(new FileRowViewModel(file.Path, file.AccountName));
-
-                filesTotal = ok.Value.Total;
-                FilesErrorMessage = null;
-                NotifyFiles();
+            case Ok<TermFilesView, ConnectFailure> ok when selectedTerm == term:
+                ShowFilesPage(ok.Value);
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<TermFilesView, ConnectFailure> fail:
                 FilesErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<ClassificationTermsView, ConnectFailure>> ListTermsAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetClassificationTerms(filter, Order(sortColumn), sortDescending, skip, TermPageSize), cancellationToken) switch
-        {
-            Ok<ClassificationTermsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetClassificationTerms(filter, Order(sortColumn), sortDescending, skip, TermPageSize), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static ClassificationTermSort Order(TermSortColumn column) => column switch
     {
@@ -336,11 +311,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     };
 
     private async Task<Result<TermFilesView, ConnectFailure>> ListFilesAsync(IIpcClient client, Guid termId, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetTermFiles(termId, Files.Count, FilePageSize), cancellationToken) switch
-        {
-            Ok<TermFilesView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetTermFiles(termId, Files.Count, FilePageSize), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void ReadAgain() => RefreshCommand.Execute(null);
 
@@ -367,10 +338,29 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         if (restart && selectedId is { } id) SelectedTerm = Terms.FirstOrDefault(row => row.Id == id);
     }
 
+    private void ShowTermsPage(ClassificationTermsView view, bool restart)
+    {
+        categoryNames = view.Categories.ToDictionary(category => category.Id, category => category.Name);
+        var suggestionCategory = Suggestions.Category?.Id;
+        Editor.SetCategories(view.Categories);
+        Suggestions.Category = Editor.Categories.FirstOrDefault(category => category.Id == suggestionCategory);
+        ShowTerms(view, restart);
+        ErrorMessage = null;
+    }
+
+    private void ShowFilesPage(TermFilesView view)
+    {
+        foreach (var file in view.Files) Files.Add(new FileRowViewModel(file.Path, file.AccountName));
+
+        filesTotal = view.Total;
+        FilesErrorMessage = null;
+        NotifyFiles();
+    }
+
     private string CategoryOf(ClassificationTermView term) => categoryNames.GetValueOrDefault(term.CategoryId, string.Empty);
 
     private TermRowViewModel Row(ClassificationTermView term)
-        => new(term.Id, localisation.Format(term.Ignored ? "Classifications.Term.HeaderIgnored" : "Classifications.Term.Header", ("text", term.Text)), localisation.Format("Classifications.Term.Detail", ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
+        => new(term.Id, localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)), localisation.Format(ClassificationsText.Term_Detail, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
 
     private void ClearFiles()
     {

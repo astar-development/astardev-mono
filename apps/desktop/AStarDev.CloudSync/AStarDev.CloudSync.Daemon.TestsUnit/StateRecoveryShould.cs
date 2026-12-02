@@ -20,7 +20,7 @@ public sealed class StateRecoveryShould
 
         var result = await Stage(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         provider.Reconnected.ShouldBe(["acct-1"]);
         (await StatusOf(host, account)).ShouldBe(AccountStatus.Connected);
     }
@@ -28,13 +28,13 @@ public sealed class StateRecoveryShould
     [Fact]
     public async Task require_reauthentication_when_the_silent_token_fails()
     {
-        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderError>(new AuthenticationFailed("expired")) };
+        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("expired")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("acct-1", AccountStatus.Connected, Token);
 
         var result = await Stage(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         (await StatusOf(host, account)).ShouldBe(AccountStatus.ReauthenticationRequired);
     }
 
@@ -53,13 +53,13 @@ public sealed class StateRecoveryShould
     [Fact]
     public async Task leave_the_status_alone_when_the_provider_cannot_be_reached()
     {
-        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderError>(new Transient("offline")) };
+        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderAccount, ProviderError>(new Transient("offline")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("acct-1", AccountStatus.Connected, Token);
 
         var result = await Stage(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         (await StatusOf(host, account)).ShouldBe(AccountStatus.Connected);
     }
 
@@ -72,7 +72,7 @@ public sealed class StateRecoveryShould
 
         var result = await Stage(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         provider.Reconnected.ShouldBeEmpty();
     }
 
@@ -83,7 +83,7 @@ public sealed class StateRecoveryShould
 
         var result = await Stage(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<StartupError>>().Error.StageName.ShouldBe("State recovery");
+        result.ShouldBeOfType<Fail<Unit, StartupError>>().Error.StageName.ShouldBe("State recovery");
     }
 
     [Fact]
@@ -111,5 +111,5 @@ public sealed class StateRecoveryShould
     private static IStartupStage Stage(DaemonTestHost host) => host.Services.GetServices<IStartupStage>().OfType<StateRecoveryStage>().Single();
 
     private static async Task<AccountStatus> StatusOf(DaemonTestHost host, Account account)
-        => (await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token)).Value.ShouldBeOfType<Ok<Account>>().Value.Status;
+        => (await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token)).ShouldBeOfType<Ok<Account, StoreError>>().Value.Status;
 }

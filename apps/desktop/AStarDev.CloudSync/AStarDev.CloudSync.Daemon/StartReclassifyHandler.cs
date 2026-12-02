@@ -17,10 +17,10 @@ internal sealed class StartReclassifyHandler(IClassificationReclassifier reclass
     /// <returns><see cref="CommandOutcome.Accepted"/> once the run goes on in the background, or <see cref="CommandOutcome.Rejected"/> with a message for the user when a run is already active.</returns>
     public Task<Result<CommandResult, IpcError>> HandleAsync(StartReclassify command, CancellationToken cancellationToken)
     {
-        if (tracker.Running) return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, AlreadyRunning)));
+        if (tracker.Running) return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, AlreadyRunning)));
 
         _ = tracker.RunAsync(progress => reclassifier.StartAsync(progress, lifetime.ApplicationStopping), lifetime.ApplicationStopping);
 
-        return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted)));
+        return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted)));
     }
 }

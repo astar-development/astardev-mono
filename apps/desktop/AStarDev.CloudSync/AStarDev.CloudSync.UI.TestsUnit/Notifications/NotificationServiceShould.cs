@@ -46,7 +46,7 @@ public sealed class NotificationServiceShould
 
     private static LocalisationService RealLocalisation()
     {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         return new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
     }
@@ -149,7 +149,7 @@ public sealed class NotificationServiceShould
 
         notification.Category.ShouldBe(NotificationCategory.Conflict);
         notification.Target.ShouldBe(new NotificationTarget(ScreenId.Conflicts, "c-7"));
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, NavigationError>>();
         shell.Shown.ShouldBe(1);
         navigation.Current.Id.ShouldBe(ScreenId.Conflicts);
         navigation.CurrentTargetId.ShouldBe("c-7");

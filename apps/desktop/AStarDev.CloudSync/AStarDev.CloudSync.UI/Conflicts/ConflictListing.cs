@@ -19,9 +19,9 @@ internal static class ConflictListing
     /// <param name="cancellationToken">Cancelling abandons the reads and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>One page of each job's open and deferred conflicts, oldest first, keyed by job id with the job's total, empty when there are no jobs; or the first failure.</returns>
     public static Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> ListAsync(IIpcClient client, Func<Guid, int> skip, CancellationToken cancellationToken)
-        => client.QueryAsync(new GetSyncJobs(), cancellationToken).BindAsync(jobs => PagesAsync(client, jobs.Jobs.Select(job => job.Id).ToList(), skip, cancellationToken));
+        => client.QueryAsync(new GetSyncJobs(), cancellationToken).BindAsync(jobs => PagesAsync(client, [.. jobs.Jobs.Select(job => job.Id)], skip, cancellationToken));
 
-    private static Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
-        => jobIds.FoldAsync(ImmutableDictionary<Guid, ConflictsView>.Empty, (found, jobId) => client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken).MapAsync(listed => found.SetItem(jobId, listed)))
-            .MapAsync(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
+    private static async Task<Result<IReadOnlyDictionary<Guid, ConflictsView>, IpcError>> PagesAsync(IIpcClient client, IReadOnlyList<Guid> jobIds, Func<Guid, int> skip, CancellationToken cancellationToken)
+        => (await jobIds.FoldAsync(ImmutableDictionary<Guid, ConflictsView>.Empty, async (found, jobId) => (await client.QueryAsync(new GetConflicts(jobId, skip(jobId)), cancellationToken)).Map(listed => found.SetItem(jobId, listed))))
+            .Map(found => (IReadOnlyDictionary<Guid, ConflictsView>)found);
 }

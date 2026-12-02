@@ -106,7 +106,7 @@ internal static class IpcJson
             .Bind(envelope => Present(envelope, "The frame holds JSON null instead of an envelope."));
 
     private static Result<T, IpcError> Present<T>(T? value, string reason)
-        => value is { } present ? new Ok<T>(present) : new Fail<IpcError>(new MalformedFrame($"{reason} See {ErrorLinks.For(IpcErrorCodes.MalformedFrame)}"));
+        => value is { } present ? new Ok<T, IpcError>(present) : new Fail<T, IpcError>(new MalformedFrame($"{reason} See {ErrorLinks.For(IpcErrorCodes.MalformedFrame)}"));
 
     private static JsonElement Element(object payload) => payload is JsonElement element ? element : JsonSerializer.SerializeToElement(payload, payload.GetType(), Options);
 }

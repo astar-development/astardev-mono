@@ -26,7 +26,7 @@ public sealed class LogsViewModelShould
     [Fact]
     public async Task show_the_entries_from_the_daemon()
     {
-        var client = new FakeIpcClient([], available: true) { LogsReply = _ => new Ok<LogsView>(new LogsView([new LogEntryView(Now, 3, "Sync", "Queued 3 operations"), new LogEntryView(Now.AddMinutes(-1), 2, "IPC", "Opened a connection")])) };
+        var client = new FakeIpcClient([], available: true) { LogsReply = _ => new Ok<LogsView, IpcError>(new LogsView([new LogEntryView(Now, 3, "Sync", "Queued 3 operations"), new LogEntryView(Now.AddMinutes(-1), 2, "IPC", "Opened a connection")])) };
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -43,7 +43,7 @@ public sealed class LogsViewModelShould
     public async Task send_the_filters_to_the_daemon()
     {
         GetLogs? asked = null;
-        var client = new FakeIpcClient([], available: true) { LogsReply = query => { asked = query; return new Ok<LogsView>(new LogsView([])); } };
+        var client = new FakeIpcClient([], available: true) { LogsReply = query => { asked = query; return new Ok<LogsView, IpcError>(new LogsView([])); } };
         var (host, screen) = Create(client);
         using var lifetime = host;
         screen.MinimumLevel = 3;
@@ -59,11 +59,11 @@ public sealed class LogsViewModelShould
     [Fact]
     public async Task keep_the_entries_and_say_why_when_the_daemon_is_unreachable()
     {
-        var reachable = new FakeIpcClient([], available: true) { LogsReply = _ => new Ok<LogsView>(new LogsView([new LogEntryView(Now, 2, "Sync", "Kept")])) };
+        var reachable = new FakeIpcClient([], available: true) { LogsReply = _ => new Ok<LogsView, IpcError>(new LogsView([new LogEntryView(Now, 2, "Sync", "Kept")])) };
         var (host, screen) = Create(reachable);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
-        reachable.LogsReply = _ => new Fail<IpcError>(new HandlerFailed("The logs could not be read because the database failed."));
+        reachable.LogsReply = _ => new Fail<LogsView, IpcError>(new HandlerFailed("The logs could not be read because the database failed."));
 
         await screen.RefreshAsync(Token);
 

@@ -9,11 +9,11 @@ internal static class IpcTelemetry
 {
     private const string RpcSystem = "cloudsync-ipc";
 
-    private static readonly ActivitySource Source = new(ApplicationConstants.TelemetryName);
-    private static readonly Meter Meter = new(ApplicationConstants.TelemetryName);
-    private static readonly Counter<long> Requests = Meter.CreateCounter<long>("cloudsync.ipc.requests", "{request}", "Requests sent by the client or handled by the server, successful or not.");
-    private static readonly Histogram<double> RequestDuration = Meter.CreateHistogram<double>("cloudsync.ipc.request.duration", "s", "How long a request took, from sending to answer on the client and from receipt to handler result on the server.");
-    private static readonly UpDownCounter<long> Connections = Meter.CreateUpDownCounter<long>("cloudsync.ipc.connections", "{connection}", "Open IPC connections.");
+    private static readonly ActivitySource source = new(ApplicationConstants.TelemetryName);
+    private static readonly Meter meter = new(ApplicationConstants.TelemetryName);
+    private static readonly Counter<long> requests = meter.CreateCounter<long>("cloudsync.ipc.requests", "{request}", "Requests sent by the client or handled by the server, successful or not.");
+    private static readonly Histogram<double> requestDuration = meter.CreateHistogram<double>("cloudsync.ipc.request.duration", "s", "How long a request took, from sending to answer on the client and from receipt to handler result on the server.");
+    private static readonly UpDownCounter<long> connections = meter.CreateUpDownCounter<long>("cloudsync.ipc.connections", "{connection}", "Open IPC connections.");
 
     /// <summary>Starts the client span of a request. Its identity travels in the envelope so the daemon's span becomes its child.</summary>
     /// <param name="kind">The envelope kind: command, query or subscribe.</param>
@@ -51,11 +51,11 @@ internal static class IpcTelemetry
     /// <param name="kind">The envelope kind.</param>
     /// <param name="type">The message type name.</param>
     /// <param name="started">The <see cref="Stopwatch.GetTimestamp"/> value taken when the request began.</param>
-    /// <param name="result">The outcome. A <see cref="Fail{TError}"/> sets the span status and the <c>error.type</c> tag to the <see cref="IpcError"/> case name.</param>
+    /// <param name="result">The outcome. A <see cref="Fail{TResult, TError}"/> sets the span status and the <c>error.type</c> tag to the <see cref="IpcError"/> case name.</param>
     public static void CompleteRequest<T>(Activity? activity, string side, string kind, string type, long started, Result<T, IpcError> result)
     {
         var tags = new TagList { { "rpc.system", RpcSystem }, { "rpc.method", type }, { "cloudsync.ipc.message.kind", kind }, { "cloudsync.ipc.side", side } };
-        if (result is Fail<IpcError> fail)
+        if (result is Fail<T, IpcError> fail)
         {
             var errorType = fail.Error.Value?.GetType().Name ?? nameof(IpcError);
             tags.Add("error.type", errorType);
@@ -63,24 +63,24 @@ internal static class IpcTelemetry
             activity?.SetTag("error.type", errorType);
         }
 
-        Requests.Add(1, tags);
-        RequestDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, tags);
+        requests.Add(1, tags);
+        requestDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, tags);
     }
 
     /// <summary>Adds one to the open connection count of a side. Pair every call with <see cref="ConnectionClosed"/>.</summary>
     /// <param name="side">Whether the client or the server holds the connection.</param>
-    public static void ConnectionOpened(string side) => Connections.Add(1, new KeyValuePair<string, object?>("cloudsync.ipc.side", side));
+    public static void ConnectionOpened(string side) => connections.Add(1, new KeyValuePair<string, object?>("cloudsync.ipc.side", side));
 
     /// <summary>Takes one off the open connection count of a side.</summary>
     /// <param name="side">Whether the client or the server held the connection.</param>
-    public static void ConnectionClosed(string side) => Connections.Add(-1, new KeyValuePair<string, object?>("cloudsync.ipc.side", side));
+    public static void ConnectionClosed(string side) => connections.Add(-1, new KeyValuePair<string, object?>("cloudsync.ipc.side", side));
 
     private static ActivityContext ParentOf(TracedEnvelope envelope)
         => ActivityContext.TryParse(envelope.Traceparent, envelope.Tracestate, isRemote: true, out var context) ? context : default;
 
     private static Activity? Start(string name, ActivityKind kind, string messageKind, string type, ActivityContext parent)
     {
-        var activity = parent == default ? Source.StartActivity(name, kind) : Source.StartActivity(name, kind, parent);
+        var activity = parent == default ? source.StartActivity(name, kind) : source.StartActivity(name, kind, parent);
         activity?.SetTag("rpc.system", RpcSystem);
         activity?.SetTag("rpc.method", type);
         activity?.SetTag("cloudsync.ipc.message.kind", messageKind);

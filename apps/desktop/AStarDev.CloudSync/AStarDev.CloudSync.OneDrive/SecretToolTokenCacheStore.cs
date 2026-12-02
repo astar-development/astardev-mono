@@ -13,7 +13,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
 
     private const int ChunkSize = 4096;
 
-    private static readonly string[] Attributes = ["service", "astardev-cloudsync", "account", "onedrive"];
+    private static readonly string[] attributes = ["service", "astardev-cloudsync", "account", "onedrive"];
 
     /// <inheritdoc/>
     /// <remarks>The cache is read from chunk entries 0, 1, 2 and so on until one is missing. No chunk 0, including an old unchunked entry, means nothing stored, so it only costs one fresh sign-in. Text that is not valid base64 is <see cref="CorruptTokenCache"/>.</remarks>
@@ -26,13 +26,13 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
 
             switch (run.ToResult(AuthenticationErrors.From))
             {
-                case Ok<ToolRun> { Value.ExitCode: 0 } ok:
+                case Ok<ToolRun, ProviderError> { Value.ExitCode: 0 } ok:
                     text.Append(ok.Value.StdOut.Trim());
                     continue;
-                case Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } }:
-                    return new Ok<LoadedTokenCache>(Decode(text.ToString()));
-                case Ok<ToolRun> or Fail<ProviderError>:
-                    return new Fail<ProviderError>(new AuthenticationFailed(Unavailable));
+                case Ok<ToolRun, ProviderError> { Value: { ExitCode: 1, StdErr: "" } }:
+                    return new Ok<LoadedTokenCache, ProviderError>(Decode(text.ToString()));
+                default:
+                    return new Fail<LoadedTokenCache, ProviderError>(new AuthenticationFailed(Unavailable));
             }
         }
     }
@@ -42,7 +42,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     public async Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
     {
         var cleared = await ClearAsync(cancellationToken).ConfigureAwait(false);
-        if (cleared.Value is Fail<ProviderError>) return cleared;
+        if (cleared is Fail<Unit, ProviderError>) return cleared;
 
         var text = Convert.ToBase64String(cache);
         for (var index = 0; index * ChunkSize < text.Length; index++)
@@ -50,27 +50,27 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
             var chunk = text.Substring(index * ChunkSize, Math.Min(ChunkSize, text.Length - index * ChunkSize));
             var run = await RunAsync(["store", "--label=AStarDev CloudSync OneDrive", .. ChunkAttributes(index)], chunk, cancellationToken).ConfigureAwait(false);
 
-            if (run.ToResult(AuthenticationErrors.From).Value is not Ok<ToolRun> { Value.ExitCode: 0 }) return new Fail<ProviderError>(new AuthenticationFailed(Unavailable));
+            if (run.ToResult(AuthenticationErrors.From) is not Ok<ToolRun, ProviderError> { Value.ExitCode: 0 }) return new Fail<Unit, ProviderError>(new AuthenticationFailed(Unavailable));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 
     /// <inheritdoc/>
     /// <remarks>Exit code 1 with nothing on stderr means there was no entry, which counts as cleared.</remarks>
     public async Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
     {
-        var run = await RunAsync(["clear", .. Attributes], string.Empty, cancellationToken).ConfigureAwait(false);
+        var run = await RunAsync(["clear", .. attributes], string.Empty, cancellationToken).ConfigureAwait(false);
 
         return run.ToResult(AuthenticationErrors.From) switch
         {
-            Ok<ToolRun> { Value.ExitCode: 0 } => new Ok<Unit>(default),
-            Ok<ToolRun> { Value: { ExitCode: 1, StdErr: "" } } => new Ok<Unit>(default),
-            Ok<ToolRun> or Fail<ProviderError> => new Fail<ProviderError>(new AuthenticationFailed(Unavailable))
+            Ok<ToolRun, ProviderError> { Value.ExitCode: 0 } => new Ok<Unit, ProviderError>(Unit.Instance),
+            Ok<ToolRun, ProviderError> { Value: { ExitCode: 1, StdErr: "" } } => new Ok<Unit, ProviderError>(Unit.Instance),
+            _ => new Fail<Unit, ProviderError>(new AuthenticationFailed(Unavailable))
         };
     }
 
-    private static string[] ChunkAttributes(int index) => [.. Attributes, "chunk", index.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    private static string[] ChunkAttributes(int index) => [.. attributes, "chunk", index.ToString(System.Globalization.CultureInfo.InvariantCulture)];
 
     private static LoadedTokenCache Decode(string text)
         => Try.Run(() => Convert.FromBase64String(text.Trim())).Match(LoadedTokenCache (cache) => new StoredTokenCache(cache), exception => new CorruptTokenCache(exception.Message));

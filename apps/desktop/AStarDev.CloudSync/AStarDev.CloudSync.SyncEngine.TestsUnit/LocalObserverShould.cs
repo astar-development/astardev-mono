@@ -35,7 +35,7 @@ public sealed class LocalObserverShould
 
         var result = await Observer().ScanAsync(Job, default, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, LocalObservationError>>();
         store.Recorded.SelectMany(recorded => recorded.Present).Select(snapshot => (snapshot.Path.Value, snapshot.Size, snapshot.Fingerprint!.Value.Value)).ShouldBe([("new.txt", 3, "fp-new.txt"), ("changed.txt", 9, "fp-changed.txt")], ignoreOrder: true);
         store.Recorded.SelectMany(recorded => recorded.Deleted).ShouldBe([new RelativePath("gone.txt")]);
     }
@@ -48,7 +48,7 @@ public sealed class LocalObserverShould
 
         var result = await Observer(new SyncScope(Job.Id, new RemoteItemId("docs-id"), new RelativePath("docs"))).ScanAsync(Job, default, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, LocalObservationError>>();
         store.Recorded.SelectMany(recorded => recorded.Present).Select(snapshot => snapshot.Path.Value).ShouldBe(["docs/a.txt"]);
         fileSystem.Fingerprinted.ShouldBe(1);
     }
@@ -186,7 +186,7 @@ public sealed class LocalObserverShould
 
         var result = await Observer().RunAsync(Job, Token);
 
-        result.Value.ShouldBeOfType<Fail<LocalObservationError>>().Error.Value.ShouldBeOfType<FileSystemFailed>();
+        result.ShouldBeOfType<Fail<Unit, LocalObservationError>>().Error.Value.ShouldBeOfType<FileSystemFailed>();
     }
 
     [Fact]

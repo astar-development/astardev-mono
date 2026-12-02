@@ -23,6 +23,7 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<RemoteFoldersQuery>(),
             services.GetRequiredService<CreateSyncJobHandler>(),
             services.GetRequiredService<AddSyncScopeHandler>(),
+            services.GetRequiredService<SetSyncScopeSelectionHandler>(),
             services.GetRequiredService<AddLocalFolderScopeHandler>(),
             services.GetRequiredService<RemoveSyncScopeHandler>(),
             services.GetRequiredService<SyncJobsQuery>(),
@@ -110,5 +111,6 @@ public sealed class IpcHostedServiceShould
         await service.StartAsync(Token);
 
         server.Answers<GetSettings>().ShouldBeTrue();
+        server.Handles<SetSyncScopeSelection>().ShouldBeTrue();
     }
 }

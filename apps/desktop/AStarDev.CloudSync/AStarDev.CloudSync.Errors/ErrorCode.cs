@@ -19,8 +19,8 @@ public readonly partial record struct ErrorCode
     /// <returns>The code, or <see cref="InvalidErrorCode"/> when the text does not match the format.</returns>
     public static Result<ErrorCode, InvalidErrorCode> Create(string? value) =>
         value is not null && Format().IsMatch(value)
-            ? new Ok<ErrorCode>(new ErrorCode(value))
-            : new Fail<InvalidErrorCode>(new InvalidErrorCode(value ?? string.Empty));
+            ? new Ok<ErrorCode, InvalidErrorCode>(new ErrorCode(value))
+            : new Fail<ErrorCode, InvalidErrorCode>(new InvalidErrorCode(value ?? string.Empty));
 
     /// <summary>The code text.</summary>
     public override string ToString() => Value;

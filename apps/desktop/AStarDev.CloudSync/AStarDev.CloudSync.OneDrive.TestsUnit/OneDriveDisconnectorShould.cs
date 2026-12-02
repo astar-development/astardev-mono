@@ -17,7 +17,7 @@ public sealed class OneDriveDisconnectorShould
 
         var result = await disconnector.DisconnectAsync("one", Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         store.Cache.ShouldBeEmpty();
         accounts.For("one").Holder.Current.ShouldBeNull();
     }
@@ -34,7 +34,7 @@ public sealed class OneDriveDisconnectorShould
 
         var result = await disconnector.DisconnectAsync("one", Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         signOut.Removed.ShouldBe("one");
         store.Cache.ShouldBe([7]);
         accounts.For("one").Holder.Current.ShouldBeNull();
@@ -46,12 +46,12 @@ public sealed class OneDriveDisconnectorShould
     {
         var accounts = TestAccounts.Create();
         accounts.Set("one", "token");
-        var failure = new Fail<ProviderError>(new AuthenticationFailed("no keyring"));
+        var failure = new Fail<Unit, ProviderError>(new AuthenticationFailed("no keyring"));
         var disconnector = new OneDriveDisconnector(new FakeTokenCacheStore { ClearResult = failure }, accounts, new FakeSignOut(new RemainingCache([], false)));
 
         var result = await disconnector.DisconnectAsync("one", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>();
         accounts.For("one").Holder.Current.ShouldBe("token");
     }
 
@@ -60,11 +60,11 @@ public sealed class OneDriveDisconnectorShould
     {
         var accounts = TestAccounts.Create();
         accounts.Set("one", "token");
-        var disconnector = new OneDriveDisconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache>(new CorruptTokenCache("bad base64")) }, accounts, new FakeSignOut(new RemainingCache([], false)));
+        var disconnector = new OneDriveDisconnector(new FakeTokenCacheStore { LoadResult = new Ok<LoadedTokenCache, ProviderError>(new CorruptTokenCache("bad base64")) }, accounts, new FakeSignOut(new RemainingCache([], false)));
 
         var result = await disconnector.DisconnectAsync("one", Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
         accounts.For("one").Holder.Current.ShouldBe("token");
     }
 

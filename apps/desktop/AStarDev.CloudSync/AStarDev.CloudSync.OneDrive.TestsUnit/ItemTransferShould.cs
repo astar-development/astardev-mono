@@ -30,7 +30,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a 1"), Token);
 
-        await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
+        await using var stream = result.ShouldBeOfType<Ok<Stream, ProviderError>>().Value;
         (await new StreamReader(stream).ReadToEndAsync(Token)).ShouldBe("hello");
         handler.Calls.Single().Uri.AbsolutePath.ShouldEndWith("me/drive/items/a%201/content");
     }
@@ -46,7 +46,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType(expected);
+        result.ShouldBeOfType<Fail<Stream, ProviderError>>().Error.Value.ShouldBeOfType(expected);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<Stream, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("Docs/b c.txt"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         handler.Calls[0].Method.ShouldBe(HttpMethod.Put);
         handler.Calls[0].Uri.AbsolutePath.ShouldEndWith("me/drive/root:/Docs/b%20c.txt:/content");
         handler.Calls[0].Body.ShouldBe("abc");
@@ -94,7 +94,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(graph, uploads, Stall, chunkSize: 3 * 1024 * 1024).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         handler.Calls[0].Method.ShouldBe(HttpMethod.Post);
         handler.Calls[0].Uri.AbsolutePath.ShouldEndWith("me/drive/root:/big.bin:/createUploadSession");
         handler.Calls[0].Body.ShouldContain("2026-03-04T05:06:07");
@@ -113,7 +113,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall, chunkSize).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         handler.Calls.Skip(1).Select(call => call.ContentRange).ShouldBe(["bytes 0-3145727/7864320", "bytes 3145728-6291455/7864320", "bytes 6291456-7864319/7864320"]);
     }
 
@@ -148,7 +148,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).RenameAsync(new RemoteItemId("a1"), new RelativePath("Docs/Sub/new.txt"), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Patch);
         handler.Calls.Single().Uri.AbsolutePath.ShouldEndWith("me/drive/items/a1");
         handler.Calls.Single().Body.ShouldContain("\"name\":\"new.txt\"");
@@ -185,7 +185,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DeleteAsync(new RemoteItemId("a1"), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Delete);
         handler.Calls.Single().Uri.AbsolutePath.ShouldEndWith("me/drive/items/a1");
     }
@@ -197,7 +197,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DeleteAsync(new RemoteItemId("a1"), Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Docs/Sub Dir"), Token);
 
-        result.Value.ShouldBeOfType<Ok<RemoteItemId>>().Value.ShouldBe(new RemoteItemId("folder-1"));
+        result.ShouldBeOfType<Ok<RemoteItemId, ProviderError>>().Value.ShouldBe(new RemoteItemId("folder-1"));
         handler.Calls.Single().Method.ShouldBe(HttpMethod.Post);
         handler.Calls.Single().Uri.AbsolutePath.ShouldEndWith("me/drive/root:/Docs:/children");
         handler.Calls.Single().Body.ShouldContain("\"name\":\"Sub Dir\"");
@@ -236,7 +236,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Photos"), Token);
 
-        result.Value.ShouldBeOfType<Ok<RemoteItemId>>().Value.ShouldBe(new RemoteItemId("existing-1"));
+        result.ShouldBeOfType<Ok<RemoteItemId, ProviderError>>().Value.ShouldBe(new RemoteItemId("existing-1"));
         handler.Calls[1].Method.ShouldBe(HttpMethod.Get);
         handler.Calls[1].Uri.AbsolutePath.ShouldEndWith("me/drive/root:/Photos");
     }
@@ -251,7 +251,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Photos"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<RemoteItemId, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).CreateFolderAsync(new RelativePath("Missing/Photos"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<RemoteItemId, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("b.txt"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -298,7 +298,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<Stream, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(graph, uploads, Short).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) }));
         var result = await new ItemTransfer(client, client, Short).DownloadAsync(new RemoteItemId("a"), Token);
-        await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
+        await using var stream = result.ShouldBeOfType<Ok<Stream, ProviderError>>().Value;
 
         await Should.ThrowAsync<IOException>(() => stream.ReadAsync(new byte[16], Token).AsTask());
     }
@@ -352,7 +352,7 @@ public sealed class ItemTransferShould
     {
         using var client = Client(new FakeGraphHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) }));
         var result = await new ItemTransfer(client, client, Stall).DownloadAsync(new RemoteItemId("a"), Token);
-        await using var stream = result.Value.ShouldBeOfType<Ok<Stream>>().Value;
+        await using var stream = result.ShouldBeOfType<Ok<Stream, ProviderError>>().Value;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         cancellation.CancelAfter(Short);
 

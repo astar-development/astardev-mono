@@ -17,7 +17,7 @@ public sealed class ClassificationVocabularyProviderShould
 
         var result = await host.Services.GetRequiredService<IClassificationVocabularyProvider>().GetAsync(Token);
 
-        var vocabulary = result.Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var vocabulary = result.ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
         vocabulary.Terms.ShouldNotBeEmpty();
         vocabulary.CategoriesById.ShouldNotBeEmpty();
     }
@@ -27,11 +27,11 @@ public sealed class ClassificationVocabularyProviderShould
     {
         await using var host = await ClassificationTestHost.CreateAsync(Token);
         var provider = host.Services.GetRequiredService<IClassificationVocabularyProvider>();
-        var first = (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var first = (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
 
-        var second = (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var second = (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
         provider.Invalidate();
-        var third = (await provider.GetAsync(Token)).Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value;
+        var third = (await provider.GetAsync(Token)).ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value;
 
         second.ShouldBeSameAs(first);
         third.ShouldNotBeSameAs(first);
@@ -59,7 +59,7 @@ public sealed class ClassificationVocabularyProviderShould
 
         var result = await host.Services.GetRequiredService<IClassificationVocabularyProvider>().GetAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<ClassificationVocabulary>>().Value.Terms.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<ClassificationVocabulary, ClassificationError>>().Value.Terms.ShouldBeEmpty();
     }
 
     [Fact]

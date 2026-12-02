@@ -24,7 +24,7 @@ public sealed class NavigationServiceShould
 
         var result = navigation.Navigate(ScreenId.Conflicts, "conflict-7");
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, NavigationError>>();
         navigation.Current.Id.ShouldBe(ScreenId.Conflicts);
         navigation.CurrentTargetId.ShouldBe("conflict-7");
         screens.Single(screen => screen.Id == ScreenId.Conflicts).LastTargetId.ShouldBe("conflict-7");
@@ -37,7 +37,7 @@ public sealed class NavigationServiceShould
 
         var result = navigation.Navigate(ScreenId.Audit);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, NavigationError>>();
         navigation.Current.Id.ShouldBe(ScreenId.Audit);
     }
 
@@ -70,7 +70,7 @@ public sealed class NavigationServiceShould
 
         var result = navigation.Navigate(ScreenId.Logs);
 
-        result.Value.ShouldBeOfType<Fail<NavigationError>>().Error.Value.ShouldBeOfType<ScreenNotRegistered>().Screen.ShouldBe(ScreenId.Logs);
+        result.ShouldBeOfType<Fail<Unit, NavigationError>>().Error.Value.ShouldBeOfType<ScreenNotRegistered>().Screen.ShouldBe(ScreenId.Logs);
         navigation.Current.Id.ShouldBe(ScreenId.Dashboard);
     }
 }

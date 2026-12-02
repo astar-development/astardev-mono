@@ -24,7 +24,7 @@ public sealed class AccountsQueryShould
     [Fact]
     public async Task list_an_account_whose_sign_in_was_refused_as_needing_reauthentication()
     {
-        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderError>(new AuthenticationFailed("expired")) };
+        var provider = new StubCloudProvider { ReconnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("expired")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("two", AccountStatus.Connected, Token);
 
@@ -39,12 +39,12 @@ public sealed class AccountsQueryShould
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.QueryAsync(new GetAccounts(), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<AccountsView>>().Value.Accounts.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<AccountsView, IpcError>>().Value.Accounts.ShouldBeEmpty();
     }
 
     [Fact]
@@ -62,11 +62,11 @@ public sealed class AccountsQueryShould
     {
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.QueryAsync(new GetAccounts(), Token);
         await host.StopAsync(Token);
 
-        return result.Value.ShouldBeOfType<Ok<AccountsView>>().Value.Accounts;
+        return result.ShouldBeOfType<Ok<AccountsView, IpcError>>().Value.Accounts;
     }
 }

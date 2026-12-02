@@ -28,7 +28,7 @@ public sealed class GetDeltasShould
         do
         {
             var result = await provider.GetDeltasAsync("account", Scope, Token, resumeToken, TestContext.Current.CancellationToken);
-            last = result.Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+            last = result.ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>().Value;
             pageSizes.Add(last.Changes.Count);
             kinds.AddRange(last.Changes.Select(change => change.Kind));
             resumeToken = last.ResumeToken;
@@ -48,7 +48,7 @@ public sealed class GetDeltasShould
 
         var result = await provider.GetDeltasAsync("account", Scope, Token, null, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<InvalidDeltaToken>();
+        result.ShouldBeOfType<Fail<ProviderDeltaPage, ProviderError>>().Error.Value.ShouldBeOfType<InvalidDeltaToken>();
     }
 
     [Fact]

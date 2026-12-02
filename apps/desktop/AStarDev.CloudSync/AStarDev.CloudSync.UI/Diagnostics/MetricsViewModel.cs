@@ -7,6 +7,7 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 
@@ -14,15 +15,14 @@ namespace AStarDev.CloudSync.UI.Diagnostics;
 /// The Metrics screen: for each instrument the daemon sampled in the last hour, its current value and its recent history. The daemon keeps the samples across restarts, so the history spans daemon runs.
 /// Samples load each time the screen is opened and whenever <see cref="RefreshCommand"/> runs.
 /// </summary>
-internal sealed class MetricsViewModel : ViewModelBase, IScreen
+internal sealed partial class MetricsViewModel : ViewModelBase, IScreen
 {
     private const int HistoryLength = 20;
-    private static readonly TimeSpan HistoryPeriod = TimeSpan.FromHours(1);
+    private static readonly TimeSpan historyPeriod = TimeSpan.FromHours(1);
 
     private readonly ILocalisationService localisation;
     private readonly Func<IIpcClient> createClient;
     private readonly TimeProvider time;
-    private string? errorMessage;
 
     /// <summary>Creates the screen with no instruments until the first refresh.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -40,10 +40,10 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Metrics;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Metrics.Title");
+    public string Title => localisation.Get(MetricsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Metrics.Glyph");
+    public string Glyph => localisation.Get(MetricsText.Glyph);
 
     /// <summary>One row per instrument sampled in the last hour, ordered by name.</summary>
     public ObservableCollection<MetricRowViewModel> Rows { get; } = [];
@@ -52,20 +52,17 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     public bool IsEmpty => Rows.Count == 0;
 
     /// <summary>Why the last refresh failed, worded for the user. <see langword="null"/> after a refresh that worked.</summary>
-    public string? ErrorMessage
-    {
-        get => errorMessage;
-        private set => SetProperty(ref errorMessage, value);
-    }
+    [ObservableProperty]
+    public partial string? ErrorMessage { get; private set; }
 
     /// <summary>Reads the samples again.</summary>
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Metrics.Refresh");
+    public string RefreshText => localisation.Get(MetricsText.Refresh);
 
     /// <summary>Text shown when no sample exists.</summary>
-    public string EmptyText => localisation.Get("Metrics.Empty");
+    public string EmptyText => localisation.Get(MetricsText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -76,40 +73,28 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.CurrentCulture);
 
     private async Task<Result<MetricsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - HistoryPeriod), cancellationToken) switch
-        {
-            Ok<MetricsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - historyPeriod), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<MetricsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<MetricsView> ok:
+            case Ok<MetricsView, ConnectFailure> ok:
                 Rows.Clear();
                 foreach (var row in ok.Value.Samples.GroupBy(sample => sample.Name).OrderBy(group => group.Key, StringComparer.Ordinal).Select(Row)) Rows.Add(row);
                 OnPropertyChanged(nameof(IsEmpty));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<MetricsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -119,6 +104,6 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     {
         var newestFirst = samples.OrderByDescending(sample => sample.TimestampUtc).ToList();
 
-        return new MetricRowViewModel(samples.Key, localisation.Format("Metrics.Row.Current", ("value", Number(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => Number(sample.Value))));
+        return new MetricRowViewModel(samples.Key, localisation.Format(MetricsText.Row_Current, ("value", Number(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => Number(sample.Value))));
     }
 }

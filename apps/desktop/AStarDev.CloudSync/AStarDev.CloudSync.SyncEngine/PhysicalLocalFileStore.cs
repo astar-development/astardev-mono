@@ -44,16 +44,16 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
 
     private static Result<string, ProviderError> Inside(string root, RelativePath path)
         => Resolve(root, path).Match(
-            Result<string, ProviderError> (full) => new Ok<string>(full),
-            () => new Fail<ProviderError>(new Permanent($"'{path.Value}' is outside the sync root. See {ErrorLinks.For(SyncEngineErrorCodes.PathOutsideRoot)}")));
+            Result<string, ProviderError> (full) => new Ok<string, ProviderError>(full),
+            () => new Fail<string, ProviderError>(new Permanent($"'{path.Value}' is outside the sync root. See {ErrorLinks.For(SyncEngineErrorCodes.PathOutsideRoot)}")));
 
     private static Result<string, ProviderError> FolderOf(string full)
         => Option.FromNullable(Path.GetDirectoryName(full)).Match(
-            Result<string, ProviderError> (folder) => new Ok<string>(folder),
-            () => new Fail<ProviderError>(new Permanent($"'{full}' has no folder.")));
+            Result<string, ProviderError> (folder) => new Ok<string, ProviderError>(folder),
+            () => new Fail<string, ProviderError>(new Permanent($"'{full}' has no folder.")));
 
     private static Task<Result<Unit, ProviderError>> WriteInsideAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
-        => FolderOf(target).BindAsync(folder => Try.RunAsync(token => ReplaceAsync(target, folder, content, modifiedUtc, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(written => written));
+        => FolderOf(target).BindAsync(folder => Try.RunAsync(token => ReplaceAsync(target, folder, content, modifiedUtc, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(written => Task.FromResult(written)));
 
     private static async Task<Result<Unit, ProviderError>> ReplaceAsync(string target, string folder, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
@@ -66,7 +66,7 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, useAsync: true))
                 copied = await CopyAsync(content, output, cancellationToken).ConfigureAwait(false);
 
-            if (copied.Value is not Ok<Unit>) return copied;
+            if (copied is not Ok<Unit, ProviderError>) return copied;
 
             File.SetLastWriteTimeUtc(temporary, modifiedUtc.UtcDateTime);
             File.Move(temporary, target, overwrite: true);
@@ -76,7 +76,7 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
             if (File.Exists(temporary)) File.Delete(temporary);
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 
     private static async Task<Result<Unit, ProviderError>> CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
@@ -103,12 +103,12 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
 
             switch (read.ToResult(exception => (ProviderError)new Transient(exception.Message)))
             {
-                case Fail<ProviderError> fail:
-                    return fail;
-                case Ok<int> { Value: 0 }:
+                case Fail<int, ProviderError> fail:
+                    return new Fail<Unit, ProviderError>(fail.Error);
+                case Ok<int, ProviderError> { Value: 0 }:
                     await destination.WriteAsync(buffer.AsMemory(0, filled), cancellationToken).ConfigureAwait(false);
-                    return new Ok<Unit>(default);
-                case Ok<int> ok:
+                    return new Ok<Unit, ProviderError>(Unit.Instance);
+                case Ok<int, ProviderError> ok:
                     filled += ok.Value;
                     if (filled < buffer.Length) break;
                     await destination.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -120,19 +120,19 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
 
     private static Unit MoveFile(string from, string to, string folder)
     {
-        if (!File.Exists(from) && File.Exists(to)) return default;
+        if (!File.Exists(from) && File.Exists(to)) return Unit.Instance;
 
         Directory.CreateDirectory(folder);
         File.Move(from, to, overwrite: false);
 
-        return default;
+        return Unit.Instance;
     }
 
     private static Unit DeleteFile(string path)
     {
         if (File.Exists(path)) File.Delete(path);
 
-        return default;
+        return Unit.Instance;
     }
 
     private static ProviderError ToFailure(Exception exception) => new Permanent(exception.Message);

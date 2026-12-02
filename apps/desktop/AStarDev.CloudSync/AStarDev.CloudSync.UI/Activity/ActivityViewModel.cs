@@ -38,14 +38,14 @@ internal sealed class ActivityViewModel : OperationListViewModel, IScreen
     public bool HasDaemonActivities => DaemonActivities.Count > 0;
 
     /// <summary>Heading of the daemon activity section.</summary>
-    public string DaemonActivitiesHeading => localisation.Get("Activity.Daemon.Heading");
+    public string DaemonActivitiesHeading => localisation.Get(ActivityText.Daemon_Heading);
 
     /// <inheritdoc/>
     public ScreenId Id => ScreenId.Activity;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Activity.Title");
+    public string Title => localisation.Get(ActivityText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Activity.Glyph");
+    public string Glyph => localisation.Get(ActivityText.Glyph);
 }

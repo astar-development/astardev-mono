@@ -15,7 +15,8 @@ internal sealed class TermFilesQuery(IFileClassificationStore links)
     public async Task<Result<TermFilesView, IpcError>> HandleAsync(GetTermFiles query, CancellationToken cancellationToken)
         => await links.GetFilesForTermAsync(new TermId(query.TermId), Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxTake), cancellationToken) switch
         {
-            Ok<TermFilesPage> page => new Ok<TermFilesView>(new TermFilesView(page.Value.Total, [.. page.Value.Files.Select(file => new TermFileView(file.ItemId.Value, file.Path.Value, file.AccountName))])),
-            Fail<ClassificationError> fail => new Fail<IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "read", "files of the term")))
+            Ok<TermFilesPage, ClassificationError> page => new Ok<TermFilesView, IpcError>(new TermFilesView(page.Value.Total, [.. page.Value.Files.Select(file => new TermFileView(file.ItemId.Value, file.Path.Value, file.AccountName))])),
+            Fail<TermFilesPage, ClassificationError> fail => new Fail<TermFilesView, IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "read", "files of the term"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

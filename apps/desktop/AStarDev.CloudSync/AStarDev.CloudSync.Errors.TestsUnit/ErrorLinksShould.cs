@@ -4,7 +4,7 @@ namespace AStarDev.CloudSync.Errors.TestsUnit;
 
 public sealed class ErrorLinksShould
 {
-    private static ErrorCode Code => ErrorCode.Create("CS-IPC-0003").Value.ShouldBeOfType<Ok<ErrorCode>>().Value;
+    private static ErrorCode Code => ErrorCode.Create("CS-IPC-0003").ShouldBeOfType<Ok<ErrorCode, InvalidErrorCode>>().Value;
 
     [Fact]
     public void build_the_link_under_the_documented_root()

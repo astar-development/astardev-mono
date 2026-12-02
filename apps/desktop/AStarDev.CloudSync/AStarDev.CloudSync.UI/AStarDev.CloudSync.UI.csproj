@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
-    <EmbeddedResource Include="Localisation\Strings\*.json" WithCulture="false" />
+    <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

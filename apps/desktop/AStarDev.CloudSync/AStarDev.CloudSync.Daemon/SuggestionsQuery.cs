@@ -13,7 +13,8 @@ internal sealed class SuggestionsQuery(IClassificationSuggestions suggestions)
     public async Task<Result<ClassificationSuggestionsView, IpcError>> HandleAsync(GetClassificationSuggestions query, CancellationToken cancellationToken)
         => await suggestions.GetSuggestionsAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<ClassificationSuggestion>> found => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([.. found.Value.Skip(Paging.Skip(query.Skip)).Take(Paging.Take(query.Take)).Select(suggestion => new ClassificationSuggestionView(suggestion.Word, suggestion.FileCount, suggestion.Hint == SuggestionHint.FirstName))], found.Value.Count)),
-            Fail<ClassificationError> fail => new Fail<IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "scanned", "file paths")))
+            Ok<IReadOnlyList<ClassificationSuggestion>, ClassificationError> found => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([.. found.Value.Skip(Paging.Skip(query.Skip)).Take(Paging.Take(query.Take)).Select(suggestion => new ClassificationSuggestionView(suggestion.Word, suggestion.FileCount, suggestion.Hint == SuggestionHint.FirstName))], found.Value.Count)),
+            Fail<IReadOnlyList<ClassificationSuggestion>, ClassificationError> fail => new Fail<ClassificationSuggestionsView, IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "scanned", "file paths"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

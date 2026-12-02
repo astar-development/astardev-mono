@@ -9,11 +9,21 @@ using AStarDev.CloudSync.UI.Application;
 namespace AStarDev.CloudSync.UI.SyncScopes;
 
 /// <summary>The remote folder tree: the folders at the top of the drive, each listing its subfolders only when it is first expanded.</summary>
-/// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
-/// <param name="selection">Holds which folders are ticked and which account's drive the tree shows. When <see langword="null"/>, or while it has no account, the tree shows a connect-first row and cannot be ticked.</param>
-public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, ScopeSelectionViewModel? selection = null) : ViewModelBase
+public sealed partial class FolderTreeViewModel : ViewModelBase
 {
+    private readonly Func<IIpcClient> createClient;
+    private readonly ScopeSelectionViewModel? selection;
     private int refreshes;
+
+    /// <summary>Creates a tree that loads folders on demand and shows the current selection state.</summary>
+    /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
+    /// <param name="selection">Holds which folders are ticked and which account's drive the tree shows. When <see langword="null"/>, or while it has no account, the tree shows a connect-first row and cannot be ticked.</param>
+    public FolderTreeViewModel(Func<IIpcClient> createClient, ScopeSelectionViewModel? selection = null)
+    {
+        this.createClient = createClient;
+        this.selection = selection;
+        if (selection is not null) selection.SelectionStateChanged += OnSelectionStateChanged;
+    }
 
     internal ScopeSelectionViewModel? Selection => selection;
 
@@ -29,40 +39,42 @@ public sealed partial class FolderTreeViewModel(Func<IIpcClient> createClient, S
         var generation = Interlocked.Increment(ref refreshes);
         Roots.Clear();
         Roots.Add(FolderNodeViewModel.Loading());
-        var rows = await ListAsync(Option.None<string>(), 0, Roots, cancellationToken);
+        var rows = await ListAsync(Option.None<string>(), 0, Roots, null, cancellationToken);
         if (generation != Volatile.Read(ref refreshes)) return;
 
         Roots.Clear();
         foreach (var row in rows) Roots.Add(row);
+        RefreshSelectionStates();
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task Refresh() => RefreshAsync(CancellationToken.None);
 
-    internal async Task<IReadOnlyList<FolderNodeViewModel>> ListAsync(Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<FolderNodeViewModel>> ListAsync(Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent, CancellationToken cancellationToken)
     {
         if (selection?.AccountId is not { } accountId) return [FolderNodeViewModel.Failure(ApplicationConstants.ConnectAccountFirstText)];
 
         await using var client = createClient();
 
-        return await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, accountId, parentId, skip, level, cancellationToken),
-            Fail<IpcError> fail => [FolderNodeViewModel.Failure(ConnectFailure.From(fail.Error).Message)]
-        };
+        return await (await client.ConnectAsync(cancellationToken)).MatchAsync(_ => QueryAsync(client, accountId, parentId, skip, level, parent, cancellationToken), error => Task.FromResult(Failed(error)));
     }
 
-    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken) switch
-        {
-            Ok<RemoteFoldersView> ok => Rows(ok.Value, parentId, skip, level),
-            Fail<IpcError> fail => [FolderNodeViewModel.Failure(ConnectFailure.From(fail.Error).Message)]
-        };
+    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent, CancellationToken cancellationToken)
+        => (await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken)).Match(page => Rows(page, parentId, skip, level, parent), Failed);
 
-    private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level)
+    private static IReadOnlyList<FolderNodeViewModel> Failed(IpcError error) => [FolderNodeViewModel.Failure(ConnectFailure.From(error).Message)];
+
+    private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent)
     {
-        var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this)).ToList();
+        var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this, parent)).ToList();
 
-        return skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(parentId.GetValueOrDefault(string.Empty), this, level)] : rows;
+        return skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(parentId.GetValueOrDefault(string.Empty), this, level, parent)] : rows;
     }
+
+    internal void RefreshSelectionStates()
+    {
+        foreach (var root in Roots) root.RefreshSelectionState();
+    }
+
+    private void OnSelectionStateChanged(object? sender, EventArgs e) => RefreshSelectionStates();
 }

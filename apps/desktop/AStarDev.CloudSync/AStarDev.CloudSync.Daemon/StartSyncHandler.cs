@@ -19,14 +19,15 @@ internal sealed class StartSyncHandler(SyncRunner runner, ILogger<StartSyncHandl
     public async Task<Result<CommandResult, IpcError>> HandleAsync(StartSync command, CancellationToken cancellationToken)
         => await runner.StartAsync(new SyncJobId(command.SyncJobId), cancellationToken) switch
         {
-            Ok<Unit> => new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted)),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted)),
+            Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.StartSyncFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

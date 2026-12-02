@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Activity.Views;
 public partial class ActivityView : UserControl
 {
     /// <summary>Builds the controls declared in <c>ActivityView.axaml</c>.</summary>
-    public ActivityView()
-    {
-        InitializeComponent();
-    }
+    public ActivityView() => InitializeComponent();
 }

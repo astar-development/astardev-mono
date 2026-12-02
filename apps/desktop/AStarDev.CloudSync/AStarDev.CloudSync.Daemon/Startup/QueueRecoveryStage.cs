@@ -16,15 +16,16 @@ internal sealed class QueueRecoveryStage(IOperationStore operations, IDatabaseSt
     /// <remarks>A database in recovery mode is skipped, because its queue cannot be trusted. Dead-lettered operations are left as they are. A queue that cannot be written is a <see cref="StartupError"/>.</remarks>
     public async Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
     {
-        if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit>(default);
+        if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit, StartupError>(Unit.Instance);
 
         await progress.ReportAsync(StartupStep.RecoveringOperations, cancellationToken);
         var requeued = await operations.RequeueRunningAsync(ApplicationConstants.InterruptedOperationReason, cancellationToken);
 
         return requeued switch
         {
-            Ok<int> ok => Log(ok.Value),
-            Fail<StoreError> fail => new Fail<StartupError>(new StartupError(Name, StoreErrorMessages.Describe(fail.Error, "requeued", "interrupted operations")))
+            Ok<int, StoreError> ok => Log(ok.Value),
+            Fail<int, StoreError> fail => new Fail<Unit, StartupError>(new StartupError(Name, StoreErrorMessages.Describe(fail.Error, "requeued", "interrupted operations"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -32,6 +33,6 @@ internal sealed class QueueRecoveryStage(IOperationStore operations, IDatabaseSt
     {
         if (requeued > 0) StartupLog.OperationsRequeued(logger, requeued);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 }

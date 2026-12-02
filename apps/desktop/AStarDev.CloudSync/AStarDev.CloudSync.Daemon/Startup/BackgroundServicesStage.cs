@@ -22,16 +22,17 @@ internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner run
     /// </remarks>
     public async Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
     {
-        if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit>(default);
+        if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit, StartupError>(Unit.Instance);
 
         scheduler.Start();
         await progress.ReportAsync(StartupStep.CountingConflicts, cancellationToken);
-        if (await conflictResolver.RefreshOpenConflictCountAsync(cancellationToken) is Fail<StoreError> countFail) StartupLog.ConflictCountUnreadable(logger, StoreErrorMessages.Describe(countFail.Error, "count", "conflict"), ErrorInfo.CodeOf(countFail.Error.Value));
+        if (await conflictResolver.RefreshOpenConflictCountAsync(cancellationToken) is Fail<Unit, StoreError> countFail) StartupLog.ConflictCountUnreadable(logger, StoreErrorMessages.Describe(countFail.Error, "count", "conflict"), ErrorInfo.CodeOf(countFail.Error.Value));
 
         return await jobs.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncJob>> listed => await ResumeAllAsync(listed.Value, cancellationToken),
-            Fail<StoreError> fail => new Fail<StartupError>(new StartupError(Name, StoreErrorMessages.Describe(fail.Error, "read", "sync job")))
+            Ok<IReadOnlyList<SyncJob>, StoreError> listed => await ResumeAllAsync(listed.Value, cancellationToken),
+            Fail<IReadOnlyList<SyncJob>, StoreError> fail => new Fail<Unit, StartupError>(new StartupError(Name, StoreErrorMessages.Describe(fail.Error, "read", "sync job"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -40,10 +41,10 @@ internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner run
         foreach (var job in listed.Where(job => job.Enabled))
         {
             await progress.ReportAsync(StartupStep.ResumingSync, job.Name, cancellationToken);
-            if (await runner.StartAsync(job.Id, cancellationToken) is Fail<StoreError> fail) StartupLog.JobResumeFailed(logger, job.Id.Value, StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value));
-            if (await observation.StartAsync(job.Id, cancellationToken) is Fail<StoreError> observationFail) StartupLog.JobObservationFailed(logger, job.Id.Value, StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
+            if (await runner.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> fail) StartupLog.JobResumeFailed(logger, job.Id.Value, StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value));
+            if (await observation.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> observationFail) StartupLog.JobObservationFailed(logger, job.Id.Value, StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 }

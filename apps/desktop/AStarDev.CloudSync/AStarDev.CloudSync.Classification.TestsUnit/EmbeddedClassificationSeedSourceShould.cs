@@ -11,7 +11,7 @@ public sealed class EmbeddedClassificationSeedSourceShould
     {
         var result = await new EmbeddedClassificationSeedSource(Assembly, "AStarDev.CloudSync.Classification.Seed.").LoadAsync(TestContext.Current.CancellationToken);
 
-        var seed = result.Value.ShouldBeOfType<Ok<ClassificationSeed>>().Value;
+        var seed = result.ShouldBeOfType<Ok<ClassificationSeed, InvalidSeed>>().Value;
         seed.Version.ShouldNotBeNullOrWhiteSpace();
         seed.Categories.ShouldNotBeEmpty();
         seed.Terms.ShouldNotBeEmpty();
@@ -22,7 +22,7 @@ public sealed class EmbeddedClassificationSeedSourceShould
     {
         var result = await new EmbeddedClassificationSeedSource(Assembly, "AStarDev.CloudSync.Classification.Seed.").LoadAsync(TestContext.Current.CancellationToken);
 
-        var seed = result.Value.ShouldBeOfType<Ok<ClassificationSeed>>().Value;
+        var seed = result.ShouldBeOfType<Ok<ClassificationSeed, InvalidSeed>>().Value;
         seed.Terms.Select(term => term.CategoryName).Distinct(StringComparer.OrdinalIgnoreCase).Except(seed.Categories, StringComparer.OrdinalIgnoreCase).ShouldBeEmpty();
     }
 
@@ -31,6 +31,6 @@ public sealed class EmbeddedClassificationSeedSourceShould
     {
         var result = await new EmbeddedClassificationSeedSource(Assembly, "No.Such.Prefix.").LoadAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<InvalidSeed>>();
+        result.ShouldBeOfType<Fail<ClassificationSeed, InvalidSeed>>();
     }
 }

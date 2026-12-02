@@ -7,13 +7,13 @@ internal static partial class ClassificationTokeniser
 {
     private const int StackWordLength = 128;
 
-    private static readonly HashSet<string> InvariantWords = new(StringComparer.Ordinal) { "news", "lens", "series", "species", "chess", "gas", "plus", "bus" };
+    private static readonly HashSet<string> invariantWords = new(StringComparer.Ordinal) { "news", "lens", "series", "species", "chess", "gas", "plus", "bus" };
 
-    private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal) { "a", "an", "and", "the", "of", "in", "on", "at", "to", "for", "with", "by", "from", "or", "is", "my", "our" };
+    private static readonly HashSet<string> stopWords = new(StringComparer.Ordinal) { "a", "an", "and", "the", "of", "in", "on", "at", "to", "for", "with", "by", "from", "or", "is", "my", "our" };
 
-    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> InvariantWordLookup = InvariantWords.GetAlternateLookup<ReadOnlySpan<char>>();
+    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> invariantWordLookup = invariantWords.GetAlternateLookup<ReadOnlySpan<char>>();
 
-    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> StopWordLookup = StopWords.GetAlternateLookup<ReadOnlySpan<char>>();
+    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> stopWordLookup = stopWords.GetAlternateLookup<ReadOnlySpan<char>>();
 
     /// <summary>Tokenises the text on separators and camelCase boundaries, dropping pure digit runs, stop words and one-letter words. A word keeps one or two digits next to its letters (mp3, 4k). Plural folding reduces a word and its plural to the same match key (movie and movies both give movy), so tokens are match keys, not words to show a user.</summary>
     /// <param name="text">The text to split.</param>
@@ -43,9 +43,9 @@ internal static partial class ClassificationTokeniser
         var buffer = word.Length <= StackWordLength ? stackalloc char[StackWordLength] : new char[word.Length];
         var lower = buffer[..word.Length];
         word.ToLowerInvariant(lower);
-        if (StopWordLookup.Contains(lower)) return;
+        if (stopWordLookup.Contains(lower)) return;
 
-        var key = InvariantWordLookup.Contains(lower) ? lower : lower[..Canonical(lower[..FoldPlural(lower)])];
+        var key = invariantWordLookup.Contains(lower) ? lower : lower[..Canonical(lower[..FoldPlural(lower)])];
         if (seen.Contains(key)) return;
 
         var token = new string(key);

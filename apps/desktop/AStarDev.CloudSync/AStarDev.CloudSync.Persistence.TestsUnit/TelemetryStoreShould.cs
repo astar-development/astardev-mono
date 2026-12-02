@@ -27,10 +27,10 @@ public sealed class TelemetryStoreShould
         var text = await store.QueryAsync(new TelemetryQuery(TelemetryKind.Log) { Text = "STARTED" }, Token);
         var recent = await store.QueryAsync(new TelemetryQuery(TelemetryKind.Log) { Since = Noon.AddSeconds(1), Limit = 1 }, Token);
 
-        all.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([second, first]);
-        errors.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([second]);
-        text.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([first]);
-        recent.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([second]);
+        all.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([second, first]);
+        errors.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([second]);
+        text.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([first]);
+        recent.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([second]);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class TelemetryStoreShould
         var pruned = await store.PruneAsync(Noon.AddDays(-7), Token);
         var left = await store.QueryAsync(new TelemetryQuery(TelemetryKind.Metric), Token);
 
-        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
-        left.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([fresh]);
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
+        left.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([fresh]);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class TelemetryStoreShould
 
         var pruned = await store.PruneAsync(Noon.AddDays(-7), Token);
 
-        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(2000);
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(2000);
         new FileInfo(path).Length.ShouldBeLessThan(before / 10);
     }
 
@@ -73,7 +73,7 @@ public sealed class TelemetryStoreShould
 
         var result = await store.AppendAsync([new TelemetryEntry(TelemetryKind.Log, Noon, 2, "Sync", "x")], Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class TelemetryStoreShould
         await batcher.FlushAsync(Token);
         var stored = await host.Services.GetRequiredService<ITelemetryStore>().QueryAsync(new TelemetryQuery(TelemetryKind.Log), Token);
 
-        stored.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([entry]);
+        stored.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([entry]);
         batcher.DroppedCount.ShouldBe(0);
     }
 
@@ -131,6 +131,6 @@ public sealed class TelemetryStoreShould
         await host.Services.GetServices<IHostedService>().OfType<TelemetryPruningService>().Single().PruneOnceAsync(Token);
         var left = await store.QueryAsync(new TelemetryQuery(TelemetryKind.Log), Token);
 
-        left.Value.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>>>().Value.ShouldBe([fresh]);
+        left.ShouldBeOfType<Ok<IReadOnlyList<TelemetryEntry>, StoreError>>().Value.ShouldBe([fresh]);
     }
 }

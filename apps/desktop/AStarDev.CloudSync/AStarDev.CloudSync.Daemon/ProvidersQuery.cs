@@ -18,7 +18,7 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
         => Read(accounts.ListAsync(cancellationToken), "accounts")
             .BindAsync(known => Read(jobs.ListAsync(cancellationToken), "sync jobs")
                 .BindAsync(jobList => Read(operations.CountByJobAndStatusAsync(cancellationToken), "operation queue")
-                    .BindAsync(counts => Read(states.ListLastSyncAsync(cancellationToken), "last syncs")
+                    .BindAsync(async Task<Result<ProvidersView, IpcError>> (counts) => await (await Read(states.ListLastSyncAsync(cancellationToken), "last syncs"))
                         .MapAsync(lastSyncs => ViewAsync(known, jobList.ToLookup(job => job.AccountId), counts, lastSyncs, cancellationToken)))));
 
     private async Task<ProvidersView> ViewAsync(IReadOnlyList<Account> known, ILookup<AccountId, SyncJob> jobsByAccount, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts, IReadOnlyDictionary<SyncJobId, DateTimeOffset> lastSyncs, CancellationToken cancellationToken)
@@ -34,7 +34,7 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
         if (account.Status == AccountStatus.ReauthenticationRequired) return Option.None<ProviderDriveInfo>();
 
         var info = await provider.GetDriveInfoAsync(account.AccountIdentifier, cancellationToken);
-        if (info.Value is Fail<ProviderError> failure) DaemonLog.DriveInfoUnavailable(logger, ProviderErrorMessages.Describe(failure.Error), ErrorInfo.CodeOf(failure.Error.Value));
+        if (info is Fail<ProviderDriveInfo, ProviderError> failure) DaemonLog.DriveInfoUnavailable(logger, ProviderErrorMessages.Describe(failure.Error), ErrorInfo.CodeOf(failure.Error.Value));
 
         return info.Match(Option.Some, _ => Option.None<ProviderDriveInfo>());
     }
@@ -46,8 +46,8 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
         return new ProviderInsightsView(
             account.Id.Value,
             synced,
-            drive.Value is Some<ProviderDriveInfo> used ? used.Value.UsedBytes : null,
-            drive.Value is Some<ProviderDriveInfo> total ? total.Value.TotalBytes : null,
+            drive is Option<ProviderDriveInfo>.Some used ? used.Value.UsedBytes : null,
+            drive is Option<ProviderDriveInfo>.Some total ? total.Value.TotalBytes : null,
             Count(own, OperationStatus.Pending),
             Count(own, OperationStatus.Running),
             Count(own, OperationStatus.Failed) + Count(own, OperationStatus.DeadLetter),

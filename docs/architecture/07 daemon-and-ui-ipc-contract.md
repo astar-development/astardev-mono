@@ -111,6 +111,7 @@ DisconnectAccount
 CreateSyncJob
 DeleteSyncJob
 AddSyncScope
+SetSyncScopeSelection
 RemoveSyncScope
 StartSync
 StopSync
@@ -216,7 +217,9 @@ Answered with a `CommandResult` (`Accepted`, `Rejected` or `ValidationError`, an
 
 ```text
 ConnectAccount, DisconnectAccount
-CreateSyncJob, AddSyncScope, RemoveSyncScope
+CreateSyncJob, AddSyncScope, SetSyncScopeSelection, RemoveSyncScope
+                       (SetSyncScopeSelection changes effective folder selection; an unchecked child of
+                       an included folder is stored as an exclusion)
 AddLocalFolderScope   (one name from GetSyncScopes' UnsyncedFolders: the daemon creates the remote
                        folder of that name at the top of the job account's drive, reusing one already
                        there, then adds it as AddSyncScope does)

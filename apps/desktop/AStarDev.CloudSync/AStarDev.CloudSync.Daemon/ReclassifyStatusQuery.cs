@@ -12,7 +12,8 @@ internal sealed class ReclassifyStatusQuery(ReclassifyTracker tracker, IReclassi
     public async Task<Result<ReclassifyStatusView, IpcError>> HandleAsync(GetReclassifyStatus query, CancellationToken cancellationToken)
         => await runs.GetLastCompletedAsync(cancellationToken) switch
         {
-            Ok<Option<ReclassifyRun>> last => new Ok<ReclassifyStatusView>(new ReclassifyStatusView(tracker.Running, tracker.FilesDone, last.Value.Value is Some<ReclassifyRun> run ? run.Value.CompletedUtc : null)),
-            Fail<ClassificationError> fail => new Fail<IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "read", "last reclassify run")))
+            Ok<Option<ReclassifyRun>, ClassificationError> last => new Ok<ReclassifyStatusView, IpcError>(new ReclassifyStatusView(tracker.Running, tracker.FilesDone, last.Value is Option<ReclassifyRun>.Some run ? run.Value.CompletedUtc : null)),
+            Fail<Option<ReclassifyRun>, ClassificationError> fail => new Fail<ReclassifyStatusView, IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "read", "last reclassify run"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 }

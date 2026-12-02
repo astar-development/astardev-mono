@@ -25,7 +25,7 @@ public sealed class DeltaMappingShould
 
         var result = await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=old"), null, TestContext.Current.CancellationToken);
 
-        var page = result.Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+        var page = result.ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>().Value;
         page.Changes.Select(change => (change.Kind, change.RemoteItemId.Value)).ShouldBe(
         [
             (ChangeKind.Created, "new"),
@@ -50,7 +50,7 @@ public sealed class DeltaMappingShould
 
         var result = await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=old"), "https://graph.test/delta?page=1", TestContext.Current.CancellationToken);
 
-        var page = result.Value.ShouldBeOfType<Ok<ProviderDeltaPage>>().Value;
+        var page = result.ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>().Value;
         page.ResumeToken.ShouldBe("https://graph.test/delta?page=2");
         page.DeltaToken.ShouldBeNull();
         handler.Requests.Single().AbsoluteUri.ShouldBe("https://graph.test/delta?page=1");
@@ -65,7 +65,7 @@ public sealed class DeltaMappingShould
 
         var result = await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=old"), null, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<InvalidDeltaToken>();
+        result.ShouldBeOfType<Fail<ProviderDeltaPage, ProviderError>>().Error.Value.ShouldBeOfType<InvalidDeltaToken>();
     }
 
     [Fact]

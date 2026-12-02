@@ -16,8 +16,8 @@ namespace AStarDev.CloudSync.UI.Diagnostics;
 /// </summary>
 internal sealed class TracesViewModel : ViewModelBase, IScreen
 {
-    private static readonly TimeSpan[] WindowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
-    private static readonly string[] WindowNames = ["All", "Hour", "Day"];
+    private static readonly TimeSpan[] windowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
+    private static readonly string[] windowNames = ["All", "Hour", "Day"];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -38,7 +38,7 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Windows = WindowNames.Select(name => localisation.Get($"Traces.Window.{name}")).ToList();
+        Windows = [.. windowNames.Select(name => localisation.Get(LocalisationKey.From($"Traces.Window.{name}")))];
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 
@@ -46,10 +46,10 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Traces;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Traces.Title");
+    public string Title => localisation.Get(TracesText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Traces.Glyph");
+    public string Glyph => localisation.Get(TracesText.Glyph);
 
     /// <summary>The stored spans that match the filters, newest first.</summary>
     public ObservableCollection<SpanRowViewModel> Spans { get; } = [];
@@ -66,7 +66,7 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
         get => windowIndex;
         set
         {
-            if (value >= 0 && value < WindowSpans.Length) SetProperty(ref windowIndex, value);
+            if (value >= 0 && value < windowSpans.Length) SetProperty(ref windowIndex, value);
         }
     }
 
@@ -88,13 +88,13 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the trace id filter.</summary>
-    public string TraceIdLabel => localisation.Get("Traces.TraceId.Label");
+    public string TraceIdLabel => localisation.Get(TracesText.TraceId_Label);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Traces.Refresh");
+    public string RefreshText => localisation.Get(TracesText.Refresh);
 
     /// <summary>Text shown when no span matches.</summary>
-    public string EmptyText => localisation.Get("Traces.Empty");
+    public string EmptyText => localisation.Get(TracesText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -105,46 +105,34 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<TracesView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetTraces(WindowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - WindowSpans[windowIndex], traceId), cancellationToken) switch
-        {
-            Ok<TracesView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetTraces(windowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - windowSpans[windowIndex], traceId), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<TracesView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<TracesView> ok:
+            case Ok<TracesView, ConnectFailure> ok:
                 Spans.Clear();
                 foreach (var span in ok.Value.Spans) Spans.Add(Row(span));
                 OnPropertyChanged(nameof(IsEmpty));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<TracesView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private SpanRowViewModel Row(SpanView span)
-        => new(Header(span), localisation.Format("Traces.Row.Ids", ("trace", span.TraceId), ("span", span.SpanId), ("parent", span.ParentSpanId.Length == 0 ? localisation.Get("Traces.Root") : span.ParentSpanId)), span.Detail);
+        => new(Header(span), localisation.Format(TracesText.Row_Ids, ("trace", span.TraceId), ("span", span.SpanId), ("parent", span.ParentSpanId.Length == 0 ? localisation.Get(TracesText.Root) : span.ParentSpanId)), span.Detail);
 
     private string Header(SpanView span)
-        => localisation.Format(span.Failed ? "Traces.Row.Failed" : "Traces.Row", ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", span.DurationMilliseconds.ToString("0.##", CultureInfo.CurrentCulture)));
+        => localisation.Format(span.Failed ? TracesText.Row_Failed : TracesText.Row, ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", span.DurationMilliseconds.ToString("0.##", CultureInfo.CurrentCulture)));
 }

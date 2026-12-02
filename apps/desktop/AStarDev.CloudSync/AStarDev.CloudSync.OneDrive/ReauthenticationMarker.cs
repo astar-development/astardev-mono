@@ -16,17 +16,18 @@ internal sealed class ReauthenticationMarker(IAccountStore store, ILogger<Reauth
     {
         var outcome = await store.ListAsync(cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<IReadOnlyList<Account>> list => await UpdateAsync([.. list.Value.Where(account => account.AccountIdentifier == accountIdentifier)], cancellationToken).ConfigureAwait(false),
-            Fail<StoreError> fail => fail
+            Ok<IReadOnlyList<Account>, StoreError> list => await UpdateAsync([.. list.Value.Where(account => account.AccountIdentifier == accountIdentifier)], cancellationToken).ConfigureAwait(false),
+            Fail<IReadOnlyList<Account>, StoreError> fail => new Fail<Unit, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-        if (outcome is Fail<StoreError> failed) OneDriveLog.AccountNotMarked(logger, ErrorInfo.CodeOf(failed.Error.Value));
+        if (outcome is Fail<Unit, StoreError> failed) OneDriveLog.AccountNotMarked(logger, ErrorInfo.CodeOf(failed.Error.Value));
     }
 
     private async Task<Result<Unit, StoreError>> UpdateAsync(List<Account> matches, CancellationToken cancellationToken)
         => matches switch
         {
             [{ Status: not AccountStatus.ReauthenticationRequired } account] => await store.UpdateStatusAsync(account.Id, AccountStatus.ReauthenticationRequired, cancellationToken).ConfigureAwait(false),
-            _ => new Ok<Unit>(default)
+            _ => new Ok<Unit, StoreError>(Unit.Instance)
         };
 }

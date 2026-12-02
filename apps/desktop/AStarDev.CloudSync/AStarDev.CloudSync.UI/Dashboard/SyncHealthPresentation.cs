@@ -13,8 +13,8 @@ internal sealed record SyncHealthPresentation(string Headline, string Summary, S
     /// <param name="health">The state to present.</param>
     /// <param name="localisation">Supplies the texts. A missing text shows as <c>!key!</c> rather than failing.</param>
     public static SyncHealthPresentation For(SyncHealth health, ILocalisationService localisation) => new(
-        localisation.Get($"Dashboard.Health.{health}.Headline"),
-        localisation.Get($"Dashboard.Health.{health}.Summary"),
+        localisation.Get(LocalisationKey.From($"Dashboard.Health.{health}.Headline")),
+        localisation.Get(LocalisationKey.From($"Dashboard.Health.{health}.Summary")),
         StatusIndicatorViewModel.For(LevelOf(health), localisation));
 
     /// <summary>The trust level, and so the colour and icon, that <paramref name="health"/> maps to. Each state maps to a different level.</summary>

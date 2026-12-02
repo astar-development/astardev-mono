@@ -25,6 +25,6 @@ internal sealed class BlockingOperationExecutor : IOperationExecutor
         lock (gate) waiting = release.Task;
         await waiting.WaitAsync(cancellationToken);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 }

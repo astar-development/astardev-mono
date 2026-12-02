@@ -13,8 +13,9 @@ internal sealed class QueueHealthCheck(IOperationStore operations) : IHealthChec
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
         => await operations.CountByStatusAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyDictionary<OperationStatus, int>> counts => Describe(counts.Value.GetValueOrDefault(OperationStatus.DeadLetter)),
-            Fail<StoreError> fail => HealthCheckResult.Unhealthy(StoreErrorMessages.Describe(fail.Error, "read", "operation queue"))
+            Ok<IReadOnlyDictionary<OperationStatus, int>, StoreError> counts => Describe(counts.Value.GetValueOrDefault(OperationStatus.DeadLetter)),
+            Fail<IReadOnlyDictionary<OperationStatus, int>, StoreError> fail => HealthCheckResult.Unhealthy(StoreErrorMessages.Describe(fail.Error, "read", "operation queue")),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static HealthCheckResult Describe(int deadLettered)

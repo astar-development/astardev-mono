@@ -12,7 +12,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// </summary>
 internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts, TimeProvider timeProvider)
 {
-    private static readonly TimeSpan RateWindow = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan rateWindow = TimeSpan.FromSeconds(60);
 
     private readonly Dictionary<SyncJobId, JobState> states = [];
 
@@ -50,8 +50,9 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
     private async Task<bool> MustSignInAgainAsync(SyncJobId id, CancellationToken cancellationToken)
         => await jobs.GetAsync(id, cancellationToken) switch
         {
-            Ok<SyncJob> job => await accounts.GetAsync(job.Value.AccountId, cancellationToken) is Ok<Account> { Value.Status: AccountStatus.ReauthenticationRequired },
-            Fail<StoreError> => false
+            Ok<SyncJob, StoreError> job => await accounts.GetAsync(job.Value.AccountId, cancellationToken) is Ok<Account, StoreError> { Value.Status: AccountStatus.ReauthenticationRequired },
+            Fail<SyncJob, StoreError> => false,
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<string> NameOfAsync(SyncJobId id, CancellationToken cancellationToken)
@@ -60,8 +61,9 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
 
         return await jobs.GetAsync(id, cancellationToken) switch
         {
-            Ok<SyncJob> job => job.Value.Name,
-            Fail<StoreError> => string.Empty
+            Ok<SyncJob, StoreError> job => job.Value.Name,
+            Fail<SyncJob, StoreError> => string.Empty,
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -120,7 +122,7 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
         private void Sample(DateTimeOffset now)
         {
             samples.Enqueue((now, scopes.Values.Sum(scope => scope.Items - scope.Baseline)));
-            while (samples.Count > 2 && now - samples.Peek().At > RateWindow) samples.Dequeue();
+            while (samples.Count > 2 && now - samples.Peek().At > rateWindow) samples.Dequeue();
         }
 
         private Option<double> ItemsPerSecond()

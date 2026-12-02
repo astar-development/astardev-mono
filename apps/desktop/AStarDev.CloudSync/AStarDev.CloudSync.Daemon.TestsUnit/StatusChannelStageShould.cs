@@ -18,9 +18,9 @@ public sealed class StatusChannelStageShould
         var server = new FakeIpcServer(ran);
 
         var result = await Create(server).ExecuteAsync(Token);
-        var status = (await server.QueryAsync<GetDaemonStatus, DaemonStatusView>(new GetDaemonStatus(), Token)).Value.ShouldBeOfType<Ok<DaemonStatusView>>().Value;
+        var status = (await server.QueryAsync<GetDaemonStatus, DaemonStatusView>(new GetDaemonStatus(), Token)).ShouldBeOfType<Ok<DaemonStatusView, IpcError>>().Value;
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         ran.ShouldBe(["ipc"]);
         (status.State, status.Step).ShouldBe((DaemonState.Starting, StartupStep.StartingServices));
         server.Answers<GetSettings>().ShouldBeFalse();
@@ -31,7 +31,7 @@ public sealed class StatusChannelStageShould
     {
         var result = await Create(new FakeIpcServer([], new ListenFailed("address in use"))).ExecuteAsync(Token);
 
-        var error = result.Value.ShouldBeOfType<Fail<StartupError>>().Error;
+        var error = result.ShouldBeOfType<Fail<Unit, StartupError>>().Error;
         error.StageName.ShouldBe("Open status channel");
         error.Cause.ShouldContain("address in use");
     }
@@ -48,7 +48,7 @@ public sealed class StatusChannelStageShould
         {
             var result = await Create(new FakeIpcServer([], failure)).ExecuteAsync(Token);
 
-            result.Value.ShouldBeOfType<Fail<StartupError>>().Error.Cause.ShouldNotBeNullOrWhiteSpace();
+            result.ShouldBeOfType<Fail<Unit, StartupError>>().Error.Cause.ShouldNotBeNullOrWhiteSpace();
         }
     }
 

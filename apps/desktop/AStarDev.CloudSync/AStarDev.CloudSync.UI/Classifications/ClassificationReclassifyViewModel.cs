@@ -44,10 +44,10 @@ internal sealed class ClassificationReclassifyViewModel : ViewModelBase
 
     /// <summary>The state of the last or the active run as text: how far it has got, when the last one finished, or that none finished yet.</summary>
     public string StatusText => running
-        ? localisation.Format("Classifications.Reclassify.Running", ("count", culture.FormatNumber(filesDone)))
+        ? localisation.Format(ClassificationsText.Reclassify_Running, ("count", culture.FormatNumber(filesDone)))
         : lastCompleted is { } at
-            ? localisation.Format("Classifications.Reclassify.Done", ("count", culture.FormatNumber(filesDone)), ("date", culture.FormatDate(at)), ("time", culture.FormatTime(at)))
-            : localisation.Get("Classifications.Reclassify.Never");
+            ? localisation.Format(ClassificationsText.Reclassify_Done, ("count", culture.FormatNumber(filesDone)), ("date", culture.FormatDate(at)), ("time", culture.FormatTime(at)))
+            : localisation.Get(ClassificationsText.Reclassify_Never);
 
     /// <summary>Why the last request failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
@@ -60,7 +60,7 @@ internal sealed class ClassificationReclassifyViewModel : ViewModelBase
     public IAsyncRelayCommand StartCommand { get; }
 
     /// <summary>Label of the start button.</summary>
-    public string StartText => localisation.Get("Classifications.Reclassify.Start");
+    public string StartText => localisation.Get(ClassificationsText.Reclassify_Start);
 
     /// <summary>Asks the daemon whether a run is active and when the last one finished. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
@@ -68,43 +68,35 @@ internal sealed class ClassificationReclassifyViewModel : ViewModelBase
     {
         await using var client = createClient();
 
-        switch (await client.ConnectAsync(cancellationToken) switch
+        switch (await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => StatusAsync(client, cancellationToken)))
         {
-            Ok<Unit> => await StatusAsync(client, cancellationToken),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        })
-        {
-            case Ok<ReclassifyStatusView> ok:
+            case Ok<ReclassifyStatusView, ConnectFailure> ok:
                 running = ok.Value.Running;
                 filesDone = ok.Value.FilesDone;
                 lastCompleted = ok.Value.LastCompletedUtc;
                 ErrorMessage = null;
                 Notify();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<ReclassifyStatusView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private static async Task<Result<ReclassifyStatusView, ConnectFailure>> StatusAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetReclassifyStatus(), cancellationToken) switch
-        {
-            Ok<ReclassifyStatusView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetReclassifyStatus(), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task StartAsync(CancellationToken cancellationToken)
     {
-        switch (await ClassificationRequests.SendAsync(createClient, new StartReclassify(), localisation.Get("Classifications.Editor.Refused"), cancellationToken))
+        switch (await ClassificationRequests.SendAsync(createClient, new StartReclassify(), localisation.Get(ClassificationsText.Editor_Refused), cancellationToken))
         {
-            case Ok<Unit>:
+            case Ok<Unit, ConnectFailure>:
                 running = true;
                 filesDone = 0;
                 ErrorMessage = null;
                 Notify();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<Unit, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

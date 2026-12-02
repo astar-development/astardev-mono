@@ -19,7 +19,7 @@ public sealed class ActivitiesQueryShould
         await host.Services.GetRequiredService<ICrawlProgressSink>().ReportAsync(new CrawlProgress(job, new RemoteItemId("docs"), 40, false, 100), Token);
         var result = await host.Services.GetRequiredService<ActivitiesQuery>().HandleAsync(new GetActivities(), Token);
 
-        var activity = result.Value.ShouldBeOfType<Ok<ActivitiesView>>().Value.Activities.ShouldHaveSingleItem();
+        var activity = result.ShouldBeOfType<Ok<ActivitiesView, IpcError>>().Value.Activities.ShouldHaveSingleItem();
         activity.SyncJobId.ShouldBe(job.Value);
         activity.Percent.ShouldBe(40);
     }

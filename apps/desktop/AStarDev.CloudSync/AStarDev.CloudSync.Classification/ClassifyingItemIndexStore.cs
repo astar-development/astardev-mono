@@ -28,7 +28,7 @@ internal sealed class ClassifyingItemIndexStore(IItemIndexStore inner, FileClass
     public async Task<Result<Unit, StoreError>> SavePageAsync(SyncScope scope, IReadOnlyList<ProviderItem> items, CrawlCheckpoint checkpoint, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
         var result = await inner.SavePageAsync(scope, items, checkpoint, observedUtc, cancellationToken).ConfigureAwait(false);
-        if (result.Value is Ok<Unit>) await ClassifyAsync(scope.SyncJobId, items, cancellationToken).ConfigureAwait(false);
+        if (result is Ok<Unit, StoreError>) await ClassifyAsync(scope.SyncJobId, items, cancellationToken).ConfigureAwait(false);
 
         return result;
     }
@@ -37,7 +37,7 @@ internal sealed class ClassifyingItemIndexStore(IItemIndexStore inner, FileClass
     public async Task<Result<Unit, StoreError>> ApplyDeltaPageAsync(SyncScope scope, IReadOnlyList<ProviderChange> changes, DeltaToken? newToken, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
         var result = await inner.ApplyDeltaPageAsync(scope, changes, newToken, observedUtc, cancellationToken).ConfigureAwait(false);
-        if (result.Value is Ok<Unit>) await ClassifyAsync(scope.SyncJobId, changes.Where(change => change.Kind != ChangeKind.Deleted).Select(change => change.Item).OfType<ProviderItem>(), cancellationToken).ConfigureAwait(false);
+        if (result is Ok<Unit, StoreError>) await ClassifyAsync(scope.SyncJobId, changes.Where(change => change.Kind != ChangeKind.Deleted).Select(change => change.Item).OfType<ProviderItem>(), cancellationToken).ConfigureAwait(false);
 
         return result;
     }
@@ -58,7 +58,7 @@ internal sealed class ClassifyingItemIndexStore(IItemIndexStore inner, FileClass
     private async Task ClassifyOnceAsync(SyncJobId jobId, List<ProviderItem> files, CancellationToken cancellationToken)
     {
         var loaded = await vocabulary.GetAsync(cancellationToken).ConfigureAwait(false);
-        if (loaded.Value is not Ok<ClassificationVocabulary> current)
+        if (loaded is not Ok<ClassificationVocabulary, ClassificationError> current)
         {
             ClassificationLog.VocabularyUnavailable(logger);
 
@@ -67,7 +67,7 @@ internal sealed class ClassifyingItemIndexStore(IItemIndexStore inner, FileClass
 
         var updates = files.Select(file => new RemoteItemTermLinks(file.RemoteItemId, [.. classifier.Classify(file.Path, current.Value).Candidates.Select(candidate => candidate.Term.Id)])).ToList();
         var stored = await links.ReplaceAutoLinksAsync(jobId, updates, cancellationToken).ConfigureAwait(false);
-        if (stored.Value is Fail<ClassificationError> failed) ClassificationLog.LinksNotUpdated(logger, failed.Error.Value.GetType().Name);
+        if (stored is Fail<Unit, ClassificationError> failed) ClassificationLog.LinksNotUpdated(logger, failed.Error.Value.GetType().Name);
     }
 
     private static List<ProviderItem> LastFilePerRemoteId(IEnumerable<ProviderItem> items) =>

@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Diagnostics.Views;
 public partial class MetricsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>MetricsView.axaml</c>.</summary>
-    public MetricsView()
-    {
-        InitializeComponent();
-    }
+    public MetricsView() => InitializeComponent();
 }

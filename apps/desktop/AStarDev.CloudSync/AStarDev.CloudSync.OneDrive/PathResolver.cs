@@ -33,15 +33,16 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         var start = new Lookup(ImmutableDictionary<string, Option<string>>.Empty, folders);
         var before = pageFolders.Keys.Where(start.Folders.ContainsKey).ToDictionary(id => id, id => start.Folders[id]);
 
-        return await SettleFoldersAsync(pageFolders, start, cancellationToken)
-            .BindAsync(settled => Moved(before, settled) ? SettleFoldersAsync(pageFolders, Lookup.Empty, cancellationToken) : Task.FromResult<Result<Lookup, ProviderError>>(new Ok<Lookup>(settled)))
+        var outcome = await SettleFoldersAsync(pageFolders, start, cancellationToken)
+            .BindAsync(settled => Moved(before, settled) ? SettleFoldersAsync(pageFolders, Lookup.Empty, cancellationToken) : Task.FromResult<Result<Lookup, ProviderError>>(new Ok<Lookup, ProviderError>(settled)))
             .BindAsync(settled => RootPathAsync(root, pageFolders, settled, cancellationToken))
             .BindAsync(rooted => rooted.Path.Match(
                 path => ResolveBelowAsync(path, live, pageFolders, rooted.Lookup, cancellationToken),
-                () => Task.FromResult<Result<Resolved, ProviderError>>(new Ok<Resolved>(new Resolved(ImmutableDictionary<string, string>.Empty, rooted.Lookup)))))
+                () => Task.FromResult<Result<Resolved, ProviderError>>(new Ok<Resolved, ProviderError>(new Resolved(ImmutableDictionary<string, string>.Empty, rooted.Lookup)))))
             .TapAsync(resolved => folders = resolved.Lookup.Folders)
-            .MapAsync(resolved => (IReadOnlyDictionary<string, string>)resolved.Paths)
             .ConfigureAwait(false);
+
+        return outcome.Map(resolved => (IReadOnlyDictionary<string, string>)resolved.Paths);
     }
 
     private static bool Moved(Dictionary<string, string> before, Lookup settled) => before.Any(pair => settled.Memo[pair.Key].Match(path => path != pair.Value, () => true));
@@ -50,24 +51,25 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         => root.Value == DriveRootAlias ? Task.FromResult(Found(string.Empty, lookup)) : FolderPathAsync(root.Value, pageFolders, lookup, cancellationToken);
 
     private Task<Result<Resolved, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
-        => live.FoldAsync(new Resolved(ImmutableDictionary<string, string>.Empty, lookup), (resolved, item) => ItemPathAsync(item, pageFolders, resolved.Lookup, cancellationToken).MapAsync(located => new Resolved(WithPath(resolved.Paths, item.Id, rootPath, located.Path), located.Lookup)));
+        => live.FoldAsync(new Resolved(ImmutableDictionary<string, string>.Empty, lookup), async (resolved, item) => (await ItemPathAsync(item, pageFolders, resolved.Lookup, cancellationToken).ConfigureAwait(false)).Map(located => new Resolved(WithPath(resolved.Paths, item.Id, rootPath, located.Path), located.Lookup)));
 
     private static ImmutableDictionary<string, string> WithPath(ImmutableDictionary<string, string> resolved, string id, string rootPath, Option<string> path)
-        => path.Value is Some<string> full && IsBelow(rootPath, full.Value) ? resolved.SetItem(id, full.Value) : resolved;
+        => path is Option<string>.Some full && IsBelow(rootPath, full.Value) ? resolved.SetItem(id, full.Value) : resolved;
 
     private Task<Result<Lookup, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
-        => pageFolders.Keys.FoldAsync(lookup with { Memo = ImmutableDictionary<string, Option<string>>.Empty }, (current, id) => FolderPathAsync(id, pageFolders, current, cancellationToken).MapAsync(located => located.Lookup));
+        => pageFolders.Keys.FoldAsync(lookup with { Memo = ImmutableDictionary<string, Option<string>>.Empty }, async (current, id) => (await FolderPathAsync(id, pageFolders, current, cancellationToken).ConfigureAwait(false)).Map(located => located.Lookup));
 
     private async Task<Result<Located, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
     {
-        if (lookup.Memo.TryGetValue(id, out var known)) return new Ok<Located>(new Located(known, lookup));
-        if (pageFolders.TryGetValue(id, out var listed)) return await ItemPathAsync(listed, pageFolders, lookup, cancellationToken).MapAsync(located => Remembered(id, located)).ConfigureAwait(false);
+        if (lookup.Memo.TryGetValue(id, out var known)) return new Ok<Located, ProviderError>(new Located(known, lookup));
+        if (pageFolders.TryGetValue(id, out var listed)) return (await ItemPathAsync(listed, pageFolders, lookup, cancellationToken).ConfigureAwait(false)).Map(located => Remembered(id, located));
         if (lookup.Folders.TryGetValue(id, out var cached)) return Found(cached, lookup);
 
-        return await FetchAsync(id, cancellationToken)
-            .BindAsync(item => item.Match(found => ItemPathAsync(found, pageFolders, lookup, cancellationToken), () => Task.FromResult<Result<Located, ProviderError>>(new Ok<Located>(new Located(Option.None<string>(), lookup)))))
-            .MapAsync(located => Remembered(id, located))
+        var fetched = await FetchAsync(id, cancellationToken)
+            .BindAsync(item => item.Match(found => ItemPathAsync(found, pageFolders, lookup, cancellationToken), () => Task.FromResult<Result<Located, ProviderError>>(new Ok<Located, ProviderError>(new Located(Option.None<string>(), lookup)))))
             .ConfigureAwait(false);
+
+        return fetched.Map(located => Remembered(id, located));
     }
 
     private async Task<Result<Located, ProviderError>> ItemPathAsync(GraphDriveItem item, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
@@ -86,7 +88,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 
     private static Located Remembered(string id, Located located) => located with { Lookup = located.Lookup.Remember(id, located.Path) };
 
-    private static Result<Located, ProviderError> Found(string path, Lookup lookup) => new Ok<Located>(new Located(Option.Some(path), lookup));
+    private static Result<Located, ProviderError> Found(string path, Lookup lookup) => new Ok<Located, ProviderError>(new Located(Option.Some(path), lookup));
 
     private async Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
     {
@@ -96,7 +98,8 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         Result<Option<GraphDriveItem>, ProviderError> item = outcome switch
         {
             Success<Result<Option<GraphDriveItem>, ProviderError>> success => success.Value,
-            Failure<Result<Option<GraphDriveItem>, ProviderError>> failure => new Fail<ProviderError>(AuthenticationErrors.From(failure.Exception))
+            Failure<Result<Option<GraphDriveItem>, ProviderError>> failure => new Fail<Option<GraphDriveItem>, ProviderError>(AuthenticationErrors.From(failure.Exception)),
+            _ => throw new InvalidOperationException("Unexpected exceptional type.")
         };
 
         return item.TapError(_ => telemetry.RecordFailure());
@@ -106,10 +109,10 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     {
         using var response = await client.GetAsync($"me/drive/items/{Uri.EscapeDataString(id)}?$select=id,name,parentReference,folder", cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.NotFound) return new Ok<Option<GraphDriveItem>>(Option.None<GraphDriveItem>());
-        if (!response.IsSuccessStatusCode) return new Fail<ProviderError>(GraphErrors.From(response));
+        if (response.StatusCode == HttpStatusCode.NotFound) return new Ok<Option<GraphDriveItem>, ProviderError>(Option.None<GraphDriveItem>());
+        if (!response.IsSuccessStatusCode) return new Fail<Option<GraphDriveItem>, ProviderError>(GraphErrors.From(response));
 
-        return new Ok<Option<GraphDriveItem>>(Option.FromNullable(await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false)));
+        return new Ok<Option<GraphDriveItem>, ProviderError>(Option.FromNullable(await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false)));
     }
 
     private static Option<string> FromPath(string parentPath)
@@ -135,7 +138,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         /// <param name="path">Its path, or none when Graph no longer knows it; none is settled but not remembered.</param>
         /// <returns>A new lookup; this one is unchanged.</returns>
         public Lookup Remember(string id, Option<string> path)
-            => path.Value is Some<string> known
+            => path is Option<string>.Some known
                 ? new Lookup(Memo.SetItem(id, path), (Folders.Count >= MaxRememberedFolders ? ImmutableDictionary<string, string>.Empty : Folders).SetItem(id, known.Value))
                 : this with { Memo = Memo.SetItem(id, path) };
     }

@@ -28,7 +28,7 @@ public sealed class MetricsViewModelShould
     {
         var client = new FakeIpcClient([], available: true)
         {
-            MetricsReply = _ => new Ok<MetricsView>(new MetricsView(
+            MetricsReply = _ => new Ok<MetricsView, IpcError>(new MetricsView(
             [
                 new MetricSampleView("cloudsync.queue.pending", Now, 2.5, "{operation}"),
                 new MetricSampleView("cloudsync.queue.running", Now, 1, "{operation}"),
@@ -53,7 +53,7 @@ public sealed class MetricsViewModelShould
     public async Task ask_for_the_last_hour()
     {
         GetMetrics? asked = null;
-        var client = new FakeIpcClient([], available: true) { MetricsReply = query => { asked = query; return new Ok<MetricsView>(new MetricsView([])); } };
+        var client = new FakeIpcClient([], available: true) { MetricsReply = query => { asked = query; return new Ok<MetricsView, IpcError>(new MetricsView([])); } };
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -66,11 +66,11 @@ public sealed class MetricsViewModelShould
     [Fact]
     public async Task keep_the_rows_and_say_why_when_the_daemon_is_unreachable()
     {
-        var client = new FakeIpcClient([], available: true) { MetricsReply = _ => new Ok<MetricsView>(new MetricsView([new MetricSampleView("cloudsync.queue.pending", Now, 1, "{operation}")])) };
+        var client = new FakeIpcClient([], available: true) { MetricsReply = _ => new Ok<MetricsView, IpcError>(new MetricsView([new MetricSampleView("cloudsync.queue.pending", Now, 1, "{operation}")])) };
         var (host, screen) = Create(client);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
-        client.MetricsReply = _ => new Fail<IpcError>(new HandlerFailed("The metrics could not be read because the database failed: disk full"));
+        client.MetricsReply = _ => new Fail<MetricsView, IpcError>(new HandlerFailed("The metrics could not be read because the database failed: disk full"));
 
         await screen.RefreshAsync(Token);
 

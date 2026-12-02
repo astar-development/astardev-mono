@@ -15,9 +15,10 @@ public sealed class SettingsStoreShould
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().GetAllAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value.ShouldBe(new Dictionary<string, string>
+        result.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, StoreError>>().Value.ShouldBe(new Dictionary<string, string>
         {
             [SettingNames.Theme] = "Dark",
+            [SettingNames.Language] = "en-GB",
             [SettingNames.NotifyOnConflict] = "true",
             [SettingNames.NotifyOnError] = "true",
             [SettingNames.NotifyOnCompletion] = "false",
@@ -39,7 +40,7 @@ public sealed class SettingsStoreShould
         await store.SetAsync(SettingNames.AuditRetentionDays, "45", Token);
         var result = await store.GetAllAsync(Token);
 
-        var settings = result.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var settings = result.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, StoreError>>().Value;
         settings[SettingNames.AuditRetentionDays].ShouldBe("45");
         settings[SettingNames.TelemetryRetentionDays].ShouldBe("7");
     }
@@ -54,7 +55,20 @@ public sealed class SettingsStoreShould
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.Theme, theme, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+    }
+
+    [Theory]
+    [InlineData("en-GB")]
+    [InlineData("es-ES")]
+    [InlineData("fil-PH")]
+    public async Task accept_a_language_tag(string language)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+
+        var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.Language, language, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Theory]
@@ -70,7 +84,7 @@ public sealed class SettingsStoreShould
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.ExtraParallelOperations, extra, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Theory]
@@ -83,7 +97,7 @@ public sealed class SettingsStoreShould
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.FolderScannedMutedAccounts, accounts, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Fact]
@@ -93,11 +107,14 @@ public sealed class SettingsStoreShould
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync("colour", "red", Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new UnknownSetting("colour"));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new UnknownSetting("colour"));
     }
 
     [Theory]
     [InlineData(SettingNames.Theme, "Purple")]
+    [InlineData(SettingNames.Language, "")]
+    [InlineData(SettingNames.Language, "english")]
+    [InlineData(SettingNames.Language, "en-gb")]
     [InlineData(SettingNames.NotifyOnError, "yes")]
     [InlineData(SettingNames.AuditRetentionDays, "0")]
     [InlineData(SettingNames.AuditRetentionDays, "-3")]
@@ -116,8 +133,8 @@ public sealed class SettingsStoreShould
         var result = await store.SetAsync(name, value, Token);
         var settings = await store.GetAllAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new InvalidSettingValue(name, value));
-        settings.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value[name].ShouldNotBe(value);
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new InvalidSettingValue(name, value));
+        settings.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, StoreError>>().Value[name].ShouldNotBe(value);
     }
 
     [Fact]

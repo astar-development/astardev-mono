@@ -28,7 +28,7 @@ public sealed class OperationQueueShould
         var claims = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => store.ClaimNextAsync(Start.AddHours(1), 5, Token)));
         var claimed = claims.SelectMany(Claimed).ToList();
         var whileRunning = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 5, Token));
-        (await store.CompleteAsync(first.Id, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.CompleteAsync(first.Id, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var afterComplete = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 5, Token));
 
         claimed.Select(operation => operation.Id).ShouldBe([first.Id]);
@@ -76,7 +76,7 @@ public sealed class OperationQueueShould
         var before = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 5, Token));
         var accounts = host.Services.GetRequiredService<IAccountStore>();
         var account = Claimed(await accounts.ListAsync(Token)).Single();
-        (await accounts.UpdateConcurrencyAsync(account.Id, 4, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await accounts.UpdateConcurrencyAsync(account.Id, 4, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         var after = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 5, Token));
 
@@ -265,7 +265,7 @@ public sealed class OperationQueueShould
         var listed = Claimed(await restarted.ListAsync(Token));
         var claimedAgain = Claimed(await restarted.ClaimNextAsync(Start.AddHours(1), 5, Token));
 
-        requeued.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
+        requeued.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
         listed.ShouldBe([interrupted with { Attempts = 1, LastError = "interrupted by a restart" }, waiting]);
         claimedAgain.Select(operation => operation.Id).ShouldBe([interrupted.Id, waiting.Id]);
     }
@@ -281,9 +281,9 @@ public sealed class OperationQueueShould
         var pending = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, 2);
         await EnqueueAsync(store, dead, running, pending);
         Claimed(await store.ClaimNextAsync(Start.AddHours(1), 2, Token)).Count.ShouldBe(2);
-        (await store.FailAsync(dead.Id, "no", null, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.FailAsync(dead.Id, "no", null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
-        var counts = (await store.CountByStatusAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<OperationStatus, int>>>().Value;
+        var counts = (await store.CountByStatusAsync(Token)).ShouldBeOfType<Ok<IReadOnlyDictionary<OperationStatus, int>, StoreError>>().Value;
 
         counts[OperationStatus.DeadLetter].ShouldBe(1);
         counts[OperationStatus.Running].ShouldBe(1);
@@ -315,8 +315,8 @@ public sealed class OperationQueueShould
         await EnqueueAsync(store, retried, abandoned);
         Claimed(await store.ClaimNextAsync(Start.AddHours(1), 2, Token)).Count.ShouldBe(2);
 
-        (await store.FailAsync(retried.Id, "timeout", Start.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.FailAsync(abandoned.Id, "access denied", null, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.FailAsync(retried.Id, "timeout", Start.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.FailAsync(abandoned.Id, "access denied", null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var tooSoon = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 2, Token));
         var due = Claimed(await store.ClaimNextAsync(Start.AddHours(2), 2, Token));
         var listed = Claimed(await store.ListAsync(Token));
@@ -339,8 +339,8 @@ public sealed class OperationQueueShould
         var completed = await store.CompleteAsync(pending.Id, Token);
         var failed = await store.FailAsync(new OperationId(Guid.NewGuid()), "x", null, Token);
 
-        completed.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new OperationNotRunning(pending.Id));
-        failed.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<OperationNotRunning>();
+        completed.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new OperationNotRunning(pending.Id));
+        failed.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBeOfType<OperationNotRunning>();
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class OperationQueueShould
 
         var result = await store.EnqueueAsync(orphan, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<SyncJobNotFound>();
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBeOfType<SyncJobNotFound>();
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public sealed class OperationQueueShould
     {
         var time = new ManualTimeProvider(Start);
         var poisoned = new ItemId(Guid.NewGuid());
-        var executor = new ScriptedOperationExecutor(operation => operation.ItemId == poisoned ? new Fail<ProviderError>(new Permanent("forbidden")) : new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(operation => operation.ItemId == poisoned ? new Fail<Unit, ProviderError>(new Permanent("forbidden")) : new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(time, executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -403,7 +403,7 @@ public sealed class OperationQueueShould
     public async Task retry_with_back_off_before_dead_lettering()
     {
         var time = new ManualTimeProvider(Start);
-        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new Transient("network drop")));
+        var executor = new ScriptedOperationExecutor(_ => new Fail<Unit, ProviderError>(new Transient("network drop")));
         await using var host = SchedulerHost(time, executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -439,7 +439,7 @@ public sealed class OperationQueueShould
     public async Task wait_the_provider_requested_time_when_rate_limited()
     {
         var time = new ManualTimeProvider(Start);
-        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new RateLimited(TimeSpan.FromMinutes(7))));
+        var executor = new ScriptedOperationExecutor(_ => new Fail<Unit, ProviderError>(new RateLimited(TimeSpan.FromMinutes(7))));
         await using var host = SchedulerHost(time, executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -455,7 +455,7 @@ public sealed class OperationQueueShould
     {
         var time = new ManualTimeProvider(Start);
         var throttled = new ItemId(Guid.NewGuid());
-        var executor = new ScriptedOperationExecutor(operation => operation.ItemId == throttled ? new Fail<ProviderError>(new RateLimited(TimeSpan.FromMinutes(7))) : new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(operation => operation.ItemId == throttled ? new Fail<Unit, ProviderError>(new RateLimited(TimeSpan.FromMinutes(7))) : new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(time, executor);
         var job = await SeedJobAsync(host);
         var otherAccount = await SeedJobAsync(host);
@@ -478,7 +478,7 @@ public sealed class OperationQueueShould
     public async Task keep_retrying_without_using_up_attempts_when_rate_limited()
     {
         var time = new ManualTimeProvider(Start);
-        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))));
+        var executor = new ScriptedOperationExecutor(_ => new Fail<Unit, ProviderError>(new RateLimited(TimeSpan.FromSeconds(30))));
         await using var host = SchedulerHost(time, executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -501,7 +501,7 @@ public sealed class OperationQueueShould
     [Fact]
     public async Task honour_cancellation_in_the_scheduler()
     {
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(new ManualTimeProvider(Start), executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -519,7 +519,7 @@ public sealed class OperationQueueShould
     [Fact]
     public async Task stop_cleanly_after_working_through_the_queue()
     {
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(TimeProvider.System, executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -538,7 +538,7 @@ public sealed class OperationQueueShould
     [Fact]
     public async Task skip_the_claimed_operations_of_a_held_job()
     {
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(new ManualTimeProvider(Start), executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -554,7 +554,7 @@ public sealed class OperationQueueShould
     [Fact]
     public async Task run_the_operations_of_a_job_again_once_released()
     {
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = SchedulerHost(new ManualTimeProvider(Start), executor);
         var job = await SeedJobAsync(host);
         var store = host.Services.GetRequiredService<IOperationStore>();
@@ -576,7 +576,7 @@ public sealed class OperationQueueShould
         {
             gate.Wait(Token);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ProviderError>(Unit.Instance);
         });
         await using var host = SchedulerHost(new ManualTimeProvider(Start), executor);
         var job = await SeedJobAsync(host);
@@ -605,7 +605,7 @@ public sealed class OperationQueueShould
         {
             gate.Wait(Token);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ProviderError>(Unit.Instance);
         });
         await using var host = SchedulerHost(new ManualTimeProvider(Start), executor);
         var job = await SeedJobAsync(host);
@@ -645,7 +645,7 @@ public sealed class OperationQueueShould
     }
 
     private static async Task SetExtraBudgetAsync(DatabaseTestHost host, int extra)
-        => (await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.ExtraParallelOperations, extra.ToString(System.Globalization.CultureInfo.InvariantCulture), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        => (await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.ExtraParallelOperations, extra.ToString(System.Globalization.CultureInfo.InvariantCulture), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
     private static async Task<IReadOnlyDictionary<SyncJobId, int>> SettledRunningAsync(DatabaseTestHost host, int total)
     {
@@ -660,13 +660,13 @@ public sealed class OperationQueueShould
 
     private static async Task<IReadOnlyDictionary<SyncJobId, int>> RunningByJobAsync(IOperationStore store, CancellationToken cancellationToken)
     {
-        var counts = (await store.CountByJobAndStatusAsync(cancellationToken)).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>>().Value;
+        var counts = (await store.CountByJobAndStatusAsync(cancellationToken)).ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>().Value;
 
         return counts.ToDictionary(pair => pair.Key, pair => pair.Value.GetValueOrDefault(OperationStatus.Running));
     }
 
     private static async Task RunOnceAsync(OperationScheduler scheduler, bool expectProcessed)
-        => (await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>().Value.ShouldBe(expectProcessed);
+        => (await scheduler.RunOnceAsync(Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBe(expectProcessed);
 
     private static async Task WaitUntilAllCompletedAsync(IOperationStore store)
     {
@@ -677,7 +677,7 @@ public sealed class OperationQueueShould
 
     private static async Task DrainAsync(OperationScheduler scheduler)
     {
-        while ((await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>().Value) { }
+        while ((await scheduler.RunOnceAsync(Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value) { }
     }
 
     private static async Task<Operation> OnlyAsync(IOperationStore store) => Claimed(await store.ListAsync(Token)).Single();
@@ -686,14 +686,14 @@ public sealed class OperationQueueShould
         => new(new OperationId(Guid.NewGuid()), job, item, OperationType.UploadFile, priority, OperationStatus.Pending, 0, Start, null, Start.AddMinutes(ageRank));
 
     private static IReadOnlyList<Operation> Claimed(Result<IReadOnlyList<Operation>, StoreError> result)
-        => result.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => result.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static IReadOnlyList<Account> Claimed(Result<IReadOnlyList<Account>, StoreError> result)
-        => result.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value;
+        => result.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value;
 
     private static async Task EnqueueAsync(IOperationStore store, params Operation[] operations)
     {
-        foreach (var operation in operations) (await store.EnqueueAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        foreach (var operation in operations) (await store.EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task<SyncJobId> SeedJobAsync(DatabaseTestHost host, int maxConcurrentOperations = 4)
@@ -702,8 +702,8 @@ public sealed class OperationQueueShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", identifier, Start, MaxConcurrentOperations: maxConcurrentOperations);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, Start, Start);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }

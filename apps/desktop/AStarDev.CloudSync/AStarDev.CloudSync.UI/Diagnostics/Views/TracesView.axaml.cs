@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Diagnostics.Views;
 public partial class TracesView : UserControl
 {
     /// <summary>Builds the controls declared in <c>TracesView.axaml</c>.</summary>
-    public TracesView()
-    {
-        InitializeComponent();
-    }
+    public TracesView() => InitializeComponent();
 }

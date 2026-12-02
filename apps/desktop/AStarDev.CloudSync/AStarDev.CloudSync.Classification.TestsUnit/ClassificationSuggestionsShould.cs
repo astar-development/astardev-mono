@@ -57,7 +57,7 @@ public sealed class ClassificationSuggestionsShould
 
         var promoted = await host.Services.GetRequiredService<IClassificationSuggestions>().PromoteAsync(" Zorblax ", category.Id, Token);
 
-        var term = promoted.Value.ShouldBeOfType<Ok<Term>>().Value;
+        var term = promoted.ShouldBeOfType<Ok<Term, ClassificationError>>().Value;
         (term.Text, term.Source, term.Status).ShouldBe(("zorblax", TermSource.User, TermStatus.Active));
         (await SuggestionsAsync(host)).Select(suggestion => suggestion.Word).ShouldNotContain("zorblax");
     }
@@ -71,7 +71,7 @@ public sealed class ClassificationSuggestionsShould
 
         await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => suggestions.PromoteAsync("zorblax", category.Id, Token)));
 
-        (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Term>>>().Value.Count(term => term.Text == "zorblax").ShouldBe(1);
+        (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Count(term => term.Text == "zorblax").ShouldBe(1);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class ClassificationSuggestionsShould
 
         var promoted = await suggestions.PromoteAsync("zorblax", category.Id, Token);
 
-        promoted.Value.ShouldBeOfType<Ok<Term>>().Value.Status.ShouldBe(TermStatus.Active);
+        promoted.ShouldBeOfType<Ok<Term, ClassificationError>>().Value.Status.ShouldBe(TermStatus.Active);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class ClassificationSuggestionsShould
 
         var result = await host.Services.GetRequiredService<IClassificationSuggestions>().PromoteAsync("  ", category.Id, Token);
 
-        result.Value.ShouldBeOfType<Fail<ClassificationError>>().Error.Value.ShouldBe(new InvalidTermText("  "));
+        result.ShouldBeOfType<Fail<Term, ClassificationError>>().Error.Value.ShouldBe(new InvalidTermText("  "));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class ClassificationSuggestionsShould
 
         var result = await host.Services.GetRequiredService<IClassificationSuggestions>().PromoteAsync("zorblax", missing, Token);
 
-        result.Value.ShouldBeOfType<Fail<ClassificationError>>().Error.Value.ShouldBe(new CategoryNotFound(missing));
+        result.ShouldBeOfType<Fail<Term, ClassificationError>>().Error.Value.ShouldBe(new CategoryNotFound(missing));
     }
 
     [Fact]
@@ -134,15 +134,15 @@ public sealed class ClassificationSuggestionsShould
     private static async Task<ClassificationTestHost> SeededHostAsync()
     {
         var seed = FixedSeedSource.Seed("1", new SeedTerm("jpg", "Colour"), new SeedTerm("txt", "Colour"), new SeedTerm("holiday", "Place"));
-        var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed>(seed))));
+        var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(seed))));
         await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 
         return host;
     }
 
     private static async Task<Category> FirstCategoryAsync(ClassificationTestHost host) =>
-        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Category>>>().Value.First();
+        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Category>, ClassificationError>>().Value.First();
 
     private static async Task<IReadOnlyList<ClassificationSuggestion>> SuggestionsAsync(ClassificationTestHost host) =>
-        (await host.Services.GetRequiredService<IClassificationSuggestions>().GetSuggestionsAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<ClassificationSuggestion>>>().Value;
+        (await host.Services.GetRequiredService<IClassificationSuggestions>().GetSuggestionsAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<ClassificationSuggestion>, ClassificationError>>().Value;
 }

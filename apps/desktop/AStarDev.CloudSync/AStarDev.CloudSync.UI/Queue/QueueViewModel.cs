@@ -33,7 +33,6 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.connection = connection;
-        ConflictsNote = localisation.Get("Queue.ConflictsNote");
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.DeadLetters.CollectionChanged += (_, _) => Rebuild();
         Rebuild();
@@ -44,10 +43,10 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public ScreenId Id => ScreenId.Queue;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Queue.Title");
+    public string Title => localisation.Get(QueueText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Queue.Glyph");
+    public string Glyph => localisation.Get(QueueText.Glyph);
 
     /// <summary>How many operations are in each status, as colour, icon and text, from the daemon's counts. Statuses with none are left out.</summary>
     public IReadOnlyList<StatusIndicatorViewModel> StatusCounts { get; private set; } = [];
@@ -56,7 +55,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public IReadOnlyList<string> AccountsRunning { get; private set; } = [];
 
     /// <summary>Text pointing the user to the Conflicts screen, the only place conflicts are resolved.</summary>
-    public string ConflictsNote { get; }
+    public string ConflictsNote => localisation.Get(QueueText.ConflictsNote);
 
     /// <summary>The operations that gave up loaded so far, in claim order, each with Retry and Ignore.</summary>
     public ObservableCollection<DeadLetterRowViewModel> DeadLetters { get; } = [];
@@ -71,16 +70,16 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public bool CanLoadMore => DeadLetters.Count < connection.DeadLettersTotal;
 
     /// <summary>Label of the button that loads more dead letters.</summary>
-    public string MoreText => localisation.Get("Queue.DeadLetters.More");
+    public string MoreText => localisation.Get(QueueText.DeadLetters_More);
 
     /// <summary>Heading of the dead-letter section.</summary>
-    public string DeadLettersHeading => localisation.Get("Queue.DeadLetters.Heading");
+    public string DeadLettersHeading => localisation.Get(QueueText.DeadLetters_Heading);
 
     /// <summary>Label of the button that tries an operation again.</summary>
-    public string RetryText => localisation.Get("Queue.DeadLetters.Retry");
+    public string RetryText => localisation.Get(QueueText.DeadLetters_Retry);
 
     /// <summary>Label of the button that drops an operation.</summary>
-    public string IgnoreText => localisation.Get("Queue.DeadLetters.Ignore");
+    public string IgnoreText => localisation.Get(QueueText.DeadLetters_Ignore);
 
     /// <summary>Why the last decision failed, worded for the user. <see langword="null"/> after a decision that worked.</summary>
     public string? ErrorMessage
@@ -105,11 +104,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, 0, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, 0, cancellationToken)));
     }
 
     /// <summary>Asks the daemon to try a dead-lettered operation again, then shows the dead letters that remain. A refusal lands in <see cref="ErrorMessage"/>.</summary>
@@ -128,17 +123,13 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        switch (await ConnectAsync(client, cancellationToken) switch
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, connection.DeadLetters.Count, cancellationToken)))
         {
-            Ok<Unit> => await ListAsync(client, connection.DeadLetters.Count, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        })
-        {
-            case Ok<DeadLettersView> ok:
+            case Ok<DeadLettersView, ConnectFailure> ok:
                 connection.AddDeadLetters(ok.Value);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DeadLettersView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -148,44 +139,27 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await SendAndListAsync(client, command, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, command, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<DeadLettersView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => await ListAsync(client, 0, cancellationToken),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(new ConnectFailure(rejected.Value.Message ?? ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, 0, cancellationToken) : Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
 
     private static async Task<Result<DeadLettersView, ConnectFailure>> ListAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetDeadLetters(skip), cancellationToken) switch
-        {
-            Ok<DeadLettersView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetDeadLetters(skip), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<DeadLettersView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<DeadLettersView> ok:
+            case Ok<DeadLettersView, ConnectFailure> ok:
                 connection.ReplaceDeadLetters(ok.Value);
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DeadLettersView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -193,14 +167,14 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     private void ShowCounts(QueueView queue)
     {
-        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get($"Operations.Status.{count.Item1}")}: {culture.FormatNumber(count.Item2)}"))];
+        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get(LocalisationKey.From($"Operations.Status.{count.Item1}"))}: {culture.FormatNumber(count.Item2)}"))];
         AccountsRunning = [.. queue.Accounts.Select(AccountRunningText)];
         OnPropertyChanged(nameof(StatusCounts));
         OnPropertyChanged(nameof(AccountsRunning));
     }
 
     private string AccountRunningText(AccountRunningView account)
-        => localisation.Format("Queue.Account.Running", ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
+        => localisation.Format(QueueText.Account_Running, ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
 
     private void Rebuild()
     {

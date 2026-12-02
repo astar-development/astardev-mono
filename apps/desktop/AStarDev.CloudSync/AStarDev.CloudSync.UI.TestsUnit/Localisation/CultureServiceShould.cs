@@ -17,6 +17,16 @@ public sealed class CultureServiceShould
     }
 
     [Fact]
+    public void format_with_the_culture_it_was_switched_to()
+    {
+        var culture = new CultureService("en-GB");
+
+        culture.Use("en-US");
+
+        culture.FormatDate(Moment).ShouldBe("11/21/2026");
+    }
+
+    [Fact]
     public void format_times_for_the_active_culture() => new CultureService("en-GB").FormatTime(Moment).ShouldBe("15:30");
 
     [Fact]

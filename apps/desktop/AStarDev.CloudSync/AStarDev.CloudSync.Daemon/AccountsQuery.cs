@@ -13,8 +13,9 @@ internal sealed class AccountsQuery(IAccountStore store)
     public async Task<Result<AccountsView, IpcError>> HandleAsync(GetAccounts query, CancellationToken cancellationToken)
         => await store.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<Account>> accounts => new Ok<AccountsView>(new AccountsView([.. accounts.Value.Select(ToView)])),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read")))
+            Ok<IReadOnlyList<Account>, StoreError> accounts => new Ok<AccountsView, IpcError>(new AccountsView([.. accounts.Value.Select(ToView)])),
+            Fail<IReadOnlyList<Account>, StoreError> fail => new Fail<AccountsView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static AccountView ToView(Account account) => new(account.Id.Value, account.DisplayName, account.ProviderType, ToState(account.Status), account.MaxConcurrentOperations);

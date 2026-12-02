@@ -9,8 +9,8 @@ namespace AStarDev.SingleInstance;
 public sealed class PrimaryInstance : IAsyncDisposable
 {
     private const string Location = nameof(PrimaryInstance);
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan requestTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan retryDelay = TimeSpan.FromMilliseconds(100);
     private const int MaxConsecutiveAcceptFailures = 5;
 
     private readonly Stream heldLock;
@@ -39,7 +39,7 @@ public sealed class PrimaryInstance : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await stopping.CancelAsync().ConfigureAwait(false);
-        _ = listener.Match(CloseListener, () => default(Unit));
+        _ = listener.Match(CloseListener, () => Unit.Instance);
         await listening.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _ = Try.Run(() => DeleteSocketFile(socketFile));
         await heldLock.DisposeAsync().ConfigureAwait(false);
@@ -50,14 +50,14 @@ public sealed class PrimaryInstance : IAsyncDisposable
     {
         file.Delete();
 
-        return default;
+        return Unit.Instance;
     }
 
     private static Unit CloseListener(Socket socket)
     {
         socket.Dispose();
 
-        return default;
+        return Unit.Instance;
     }
 
     private async Task ListenAsync(Socket socket, CancellationToken cancellationToken)
@@ -80,7 +80,7 @@ public sealed class PrimaryInstance : IAsyncDisposable
             return false;
 
         SingleInstanceLog.AcceptFailed(logger, Location, exception.GetType().Name);
-        await Task.Delay(RetryDelay, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.Delay(retryDelay, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         return false;
     }
@@ -90,12 +90,12 @@ public sealed class PrimaryInstance : IAsyncDisposable
         using (client)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(RequestTimeout);
+            timeout.CancelAfter(requestTimeout);
             var request = await Attempt.RunAsync(() => HandOffProtocol.ReceiveAsync(client, timeout.Token), timeout.Token).ConfigureAwait(false);
 
             if (request.Match(message => message == HandOffProtocol.ShowRequest, _ => false))
             {
-                _ = Try.Run(RaiseActivationRequested).Match(_ => default(Unit), ActivationHandlerFailed);
+                _ = Try.Run(RaiseActivationRequested).Match(_ => Unit.Instance, ActivationHandlerFailed);
                 _ = await Attempt.RunAsync(() => SendAcknowledgementAsync(client, timeout.Token), timeout.Token).ConfigureAwait(false);
             }
         }
@@ -107,20 +107,20 @@ public sealed class PrimaryInstance : IAsyncDisposable
     {
         SingleInstanceLog.ActivationHandlerFailed(logger, Location, exception.GetType().Name);
 
-        return default;
+        return Unit.Instance;
     }
 
     private Unit RaiseActivationRequested()
     {
         ActivationRequested?.Invoke(this, EventArgs.Empty);
 
-        return default;
+        return Unit.Instance;
     }
 
     private static async Task<Unit> SendAcknowledgementAsync(Socket client, CancellationToken cancellationToken)
     {
         await HandOffProtocol.SendAsync(client, HandOffProtocol.Acknowledgement, cancellationToken).ConfigureAwait(false);
 
-        return default;
+        return Unit.Instance;
     }
 }

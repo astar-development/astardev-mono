@@ -41,8 +41,9 @@ public sealed class SyncRunner : IAsyncDisposable
     public async Task<Result<Unit, StoreError>> StartAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await jobs.GetAsync(syncJobId, cancellationToken) switch
         {
-            Ok<SyncJob> => Launch(syncJobId),
-            Fail<StoreError> fail => fail
+            Ok<SyncJob, StoreError> => Launch(syncJobId),
+            Fail<SyncJob, StoreError> fail => new Fail<Unit, StoreError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     /// <summary>Stops the crawl of the job and waits for it to end. The stored checkpoint stays, so <see cref="StartAsync"/> continues where it stopped.</summary>
@@ -69,7 +70,7 @@ public sealed class SyncRunner : IAsyncDisposable
         await Task.WhenAll(crawls.Select(crawl => Task.WhenAny(crawl.Task)));
     }
 
-    private Ok<Unit> Launch(SyncJobId syncJobId)
+    private Ok<Unit, StoreError> Launch(SyncJobId syncJobId)
     {
         lock (running)
         {
@@ -77,7 +78,7 @@ public sealed class SyncRunner : IAsyncDisposable
             {
                 current.Wake();
 
-                return new Ok<Unit>(default);
+                return new Ok<Unit, StoreError>(Unit.Instance);
             }
 
             SyncLog.SyncStarted(logger, syncJobId.Value);
@@ -86,7 +87,7 @@ public sealed class SyncRunner : IAsyncDisposable
             running[syncJobId] = new RunningCrawl(cancellation, wake, Task.Run(() => RunAsync(syncJobId, wake, cancellation.Token), CancellationToken.None));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StoreError>(Unit.Instance);
     }
 
     private async Task RunAsync(SyncJobId syncJobId, SemaphoreSlim wake, CancellationToken cancellationToken)
@@ -99,8 +100,8 @@ public sealed class SyncRunner : IAsyncDisposable
             while (true)
             {
                 var summary = await crawler.CrawlAsync(syncJobId, cancellationToken);
-                EngineLog.CrawlEnded(logger, syncJobId.Value, summary.Value);
-                if (summary is Ok<CrawlSummary> { Value: { ScopesFailed: 0 } crawled })
+                EngineLog.CrawlEnded(logger, syncJobId.Value, summary);
+                if (summary is Ok<CrawlSummary, StoreError> { Value: { ScopesFailed: 0 } crawled })
                 {
                     if (!completedLogged) SyncLog.SyncCompleted(logger, syncJobId.Value, crawled.ScopesCompleted);
 
@@ -121,7 +122,7 @@ public sealed class SyncRunner : IAsyncDisposable
 
     private async Task PlanAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
     {
-        if (await planner.PlanAsync(syncJobId, cancellationToken) is { Value: Fail<StoreError> failure }) EngineLog.PlanningAfterCrawlFailed(logger, syncJobId.Value, failure.Error.Value, ErrorInfo.CodeOf(failure.Error.Value));
+        if (await planner.PlanAsync(syncJobId, cancellationToken) is Fail<PlanSummary, StoreError> failure) EngineLog.PlanningAfterCrawlFailed(logger, syncJobId.Value, failure.Error.Value, ErrorInfo.CodeOf(failure.Error.Value));
     }
 
     private async Task SleepAsync(SemaphoreSlim wake, CancellationToken cancellationToken)

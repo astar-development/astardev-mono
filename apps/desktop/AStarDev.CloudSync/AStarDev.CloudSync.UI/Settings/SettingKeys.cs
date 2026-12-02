@@ -6,6 +6,9 @@ internal static class SettingKeys
     /// <summary>The UI theme name.</summary>
     public const string Theme = "theme";
 
+    /// <summary>The UI language, a tag such as <c>en-GB</c>.</summary>
+    public const string Language = "language";
+
     /// <summary>Whether a new conflict notifies, as <c>true</c> or <c>false</c>.</summary>
     public const string NotifyOnConflict = "notifications.conflicts";
 

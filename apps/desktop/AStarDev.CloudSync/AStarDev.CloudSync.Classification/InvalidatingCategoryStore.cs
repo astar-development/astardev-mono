@@ -20,7 +20,7 @@ internal sealed class InvalidatingCategoryStore(ICategoryStore inner, IServicePr
     public async Task<Result<Category, ClassificationError>> GetOrAddAsync(Category category, CancellationToken cancellationToken)
     {
         var result = await inner.GetOrAddAsync(category, cancellationToken).ConfigureAwait(false);
-        if (result.Value is Ok<Category>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
+        if (result is Ok<Category, ClassificationError>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
 
         return result;
     }
@@ -34,7 +34,7 @@ internal sealed class InvalidatingCategoryStore(ICategoryStore inner, IServicePr
     private async Task<Result<Unit, ClassificationError>> ChangedAsync(Task<Result<Unit, ClassificationError>> write)
     {
         var result = await write.ConfigureAwait(false);
-        if (result.Value is Ok<Unit>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
+        if (result is Ok<Unit, ClassificationError>) services.GetRequiredService<IClassificationVocabularyProvider>().Invalidate();
 
         return result;
     }

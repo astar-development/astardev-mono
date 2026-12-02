@@ -74,6 +74,6 @@ public sealed class StartupMessagesViewModelShould
         var localisation = Localisation();
 
         foreach (var step in Enum.GetValues<StartupStep>().Where(step => step != StartupStep.Ready))
-            localisation.Get($"Startup.Step.{step}").ShouldNotStartWith("!");
+            localisation.Get(LocalisationKey.From($"Startup.Step.{step}")).ShouldNotStartWith("!");
     }
 }

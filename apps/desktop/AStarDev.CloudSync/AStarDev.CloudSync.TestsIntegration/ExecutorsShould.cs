@@ -259,7 +259,7 @@ public sealed class ExecutorsShould : IDisposable
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item, new KnownSnapshot(new RelativePath("a.txt"), 10, Stamp, null, null));
         await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath("a.txt")], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath("a.txt")], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await PlanAsync(host, job);
 
         await RunAllAsync(host);
@@ -278,7 +278,7 @@ public sealed class ExecutorsShould : IDisposable
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item, new KnownSnapshot(new RelativePath("a.txt"), 10, Stamp, null, null));
         await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath("a.txt")], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [], [new RelativePath("a.txt")], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await PlanAsync(host, job);
         Directory.CreateDirectory(localRoot);
         await File.WriteAllTextAsync(Path.Combine(localRoot, "a.txt"), "still here", Token);
@@ -301,7 +301,7 @@ public sealed class ExecutorsShould : IDisposable
         await File.WriteAllTextAsync(Path.Combine(localRoot, "a.txt"), "0123456789", Token);
         await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
         var deleted = new ProviderChange(ChangeKind.Deleted, new RemoteItemId("r1"));
-        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [deleted], null, Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [deleted], null, Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
         await PlanAsync(host, job);
 
@@ -315,7 +315,7 @@ public sealed class ExecutorsShould : IDisposable
     [Fact]
     public async Task prefer_an_executor_registered_by_the_host()
     {
-        var scripted = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var scripted = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new InstantTimeProvider());
@@ -330,6 +330,61 @@ public sealed class ExecutorsShould : IDisposable
         await RunAllAsync(host);
 
         scripted.Executed.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task skip_a_queued_operation_when_its_path_is_excluded_before_execution()
+    {
+        var provider = new FakeCloudProvider(10);
+        provider.Contents[new RemoteItemId("r1")] = "hello"u8.ToArray();
+        await using var host = CreateHost(provider);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "excluded/a.txt", 5);
+        await PlanAsync(host, job);
+        var scopes = host.Services.GetRequiredService<ISyncScopeUpsertStore>();
+        await scopes.UpsertAsync(new SyncScope(job, new RemoteItemId("excluded"), new RelativePath("excluded")) { IsExcluded = true }, Token);
+
+        await RunAllAsync(host);
+
+        File.Exists(Path.Combine(localRoot, "excluded", "a.txt")).ShouldBeFalse();
+        (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
+        (await KnownAsync(host, job)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task wait_for_a_claimed_operation_before_pausing_its_job()
+    {
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
+        await using var host = DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton<TimeProvider>(new InstantTimeProvider());
+            services.AddSingleton<ICloudProvider>(new FakeCloudProvider(10));
+            services.AddSingleton<IOperationExecutor>(executor);
+            services.AddSyncEngine();
+        });
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await PlanAsync(host, job);
+        var scheduler = host.Services.GetRequiredService<OperationScheduler>();
+        await scheduler.PauseJobAsync(job, Token);
+
+        var work = scheduler.RunOnceAsync(Token);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (DateTimeOffset.UtcNow < deadline && (await Operations(host)).Single().Status != OperationStatus.Running)
+            await Task.Delay(10, Token);
+
+        try
+        {
+            (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Running);
+            executor.Executed.ShouldBeEmpty();
+        }
+        finally
+        {
+            scheduler.ResumeJob(job);
+        }
+
+        (await work).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBeTrue();
+        executor.Executed.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -373,7 +428,7 @@ public sealed class ExecutorsShould : IDisposable
     }
 
     private static async Task RunOnceAsync(OperationScheduler scheduler, bool expectProcessed)
-        => (await scheduler.RunOnceAsync(Token)).Value.ShouldBeOfType<Ok<bool>>().Value.ShouldBe(expectProcessed);
+        => (await scheduler.RunOnceAsync(Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBe(expectProcessed);
 
     private async Task<SyncJobId> SeedAsync(DatabaseTestHost host)
     {
@@ -381,9 +436,9 @@ public sealed class ExecutorsShould : IDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", localRoot, Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -392,7 +447,7 @@ public sealed class ExecutorsShould : IDisposable
     {
         var item = new ProviderItem(new RemoteItemId(id), new RelativePath(path), ItemType.File, size, Stamp);
         var saved = await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token);
-        saved.Value.ShouldBeOfType<Ok<Unit>>();
+        saved.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private async Task WriteLocalAsync(DatabaseTestHost host, SyncJobId job, string path, string content, DateTimeOffset modified)
@@ -408,35 +463,35 @@ public sealed class ExecutorsShould : IDisposable
     {
         var snapshot = new LocalSnapshot(new RelativePath(path), size, modified, null, new ContentFingerprint("fp" + size));
         var recorded = await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, [snapshot], [], Stamp.AddHours(2), Token);
-        recorded.Value.ShouldBeOfType<Ok<Unit>>();
+        recorded.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, KnownSnapshot known)
     {
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await store.StageAsync(job, operation, item, known, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await store.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await store.StageAsync(job, operation, item, known, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private static async Task PlanAsync(DatabaseTestHost host, SyncJobId job)
     {
         var planned = await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token);
-        planned.Value.ShouldBeOfType<Ok<PlanSummary>>().Value.Queued.ShouldBeGreaterThan(0);
+        planned.ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.Queued.ShouldBeGreaterThan(0);
     }
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
         await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
-        while ((await scheduler.RunOnceAsync(Token)).Value is Ok<bool> { Value: true }) { }
+        while ((await scheduler.RunOnceAsync(Token)) is Ok<bool, StoreError> { Value: true }) { }
     }
 
     private static async Task<IReadOnlyList<Operation>> Operations(DatabaseTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<StoredItem>> Items(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        => (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<KnownEntry>> KnownAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value;
 }

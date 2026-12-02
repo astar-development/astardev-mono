@@ -21,6 +21,6 @@ public sealed class ClassificationServiceCollectionExtensionsShould
 
         await host.Services.GetRequiredService<IClassificationStartup>().RunAsync(Token);
 
-        (await host.Services.GetRequiredService<IClassificationVocabularyProvider>().GetAsync(Token)).Value.ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<ClassificationVocabulary>>().Value.Terms.ShouldNotBeEmpty();
+        (await host.Services.GetRequiredService<IClassificationVocabularyProvider>().GetAsync(Token)).ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<ClassificationVocabulary, AStarDev.CloudSync.Ports.ClassificationError>>().Value.Terms.ShouldNotBeEmpty();
     }
 }

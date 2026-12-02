@@ -20,14 +20,14 @@ public sealed class ConnectAccountHandlerShould
         var published = new TaskCompletionSource<AccountConnected>(TaskCreationOptions.RunContinuationsAsynchronously);
         client.OnEvent<AccountConnected>(connected => published.TrySetResult(connected));
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await client.SubscribeAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        (await client.SubscribeAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         var connected = await published.Task.WaitAsync(Timeout, Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         connected.DisplayName.ShouldBe("Ada");
     }
 
@@ -37,13 +37,13 @@ public sealed class ConnectAccountHandlerShould
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         await client.SendAsync(new ConnectAccount(), Token);
         var stored = await host.Services.GetRequiredService<IAccountStore>().ListAsync(Token);
         await host.StopAsync(Token);
 
-        var account = stored.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value.ShouldHaveSingleItem();
+        var account = stored.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value.ShouldHaveSingleItem();
         account.ProviderType.ShouldBe("OneDrive");
         account.DisplayName.ShouldBe("Ada");
         account.AccountIdentifier.ShouldBe("id");
@@ -56,14 +56,14 @@ public sealed class ConnectAccountHandlerShould
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         var jobs = await host.Services.GetRequiredService<ISyncJobStore>().ListAsync(Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        jobs.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>>>().Value.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        jobs.ShouldBeOfType<Ok<IReadOnlyList<SyncJob>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -73,14 +73,14 @@ public sealed class ConnectAccountHandlerShould
         var known = await host.AddAccountAsync("id", AccountStatus.ReauthenticationRequired, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         var stored = await host.Services.GetRequiredService<IAccountStore>().ListAsync(Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        stored.Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value.ShouldBe([known with { Status = AccountStatus.Connected }]);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        stored.ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value.ShouldBe([known with { Status = AccountStatus.Connected }]);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class ConnectAccountHandlerShould
 
         var result = await handler.HandleAsync(new ConnectAccount(), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("could not be saved");
     }
@@ -99,16 +99,16 @@ public sealed class ConnectAccountHandlerShould
     [Fact]
     public async Task reject_when_authentication_fails()
     {
-        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderError>(new AuthenticationFailed("The Secret Service keyring is unavailable.")) };
+        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderAccount, ProviderError>(new AuthenticationFailed("The Secret Service keyring is unavailable.")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         await host.StopAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message.ShouldBe("The Secret Service keyring is unavailable.");
     }
@@ -116,16 +116,16 @@ public sealed class ConnectAccountHandlerShould
     [Fact]
     public async Task reject_with_advice_to_retry_when_the_provider_is_temporarily_unavailable()
     {
-        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderError>(new Transient("offline")) };
+        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderAccount, ProviderError>(new Transient("offline")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         await host.StopAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("offline");
         reply.Message!.ShouldContain("try again", Case.Insensitive);
@@ -137,12 +137,12 @@ public sealed class ConnectAccountHandlerShould
         await using var host = DaemonTestHost.Create();
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new ConnectAccount(), Token);
         await host.StopAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("client id");
     }
@@ -150,7 +150,7 @@ public sealed class ConnectAccountHandlerShould
     [Fact]
     public async Task include_the_trace_id_in_a_failure()
     {
-        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderError>(new Transient("offline")) };
+        var provider = new StubCloudProvider { ConnectResult = new Fail<ProviderAccount, ProviderError>(new Transient("offline")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var handler = host.Services.GetRequiredService<ConnectAccountHandler>();
         using var source = new ActivitySource("ConnectAccountHandlerShould");
@@ -164,7 +164,7 @@ public sealed class ConnectAccountHandlerShould
 
         var result = await handler.HandleAsync(new ConnectAccount(), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.TraceId.ShouldBe(activity!.TraceId.ToString());
     }

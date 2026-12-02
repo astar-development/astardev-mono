@@ -70,10 +70,10 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     public ScreenId Id => ScreenId.Providers;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Providers.Title");
+    public string Title => localisation.Get(ProvidersText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Providers.Glyph");
+    public string Glyph => localisation.Get(ProvidersText.Glyph);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => _ = LoadAsync(lifetime.Token);
@@ -113,7 +113,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     public bool HasRenewalWarning => Cards.Any(card => card.CanReconnect);
 
     /// <summary>Names the accounts that need to sign in again.</summary>
-    public string RenewalWarningText => localisation.Format("Providers.Renewal.Warning", ("accounts", string.Join(", ", Cards.Where(card => card.CanReconnect).Select(card => card.AccountName))));
+    public string RenewalWarningText => localisation.Format(ProvidersText.Renewal_Warning, ("accounts", string.Join(", ", Cards.Where(card => card.CanReconnect).Select(card => card.AccountName))));
 
     /// <summary>Signs in again through the browser, from the warning or a card. Also exposed to the view as <c>RenewSignInCommand</c>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
@@ -123,11 +123,11 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     internal void Manage(AccountView account) => _ = navigation().Navigate(ScreenId.Settings, account.Id.ToString());
 
     internal void BeginRemove(AccountView account) => Removal = new RemoveProviderViewModel(
-        localisation.Format("Providers.Remove.Title", ("account", account.DisplayName)),
+        localisation.Format(ProvidersText.Remove_Title, ("account", account.DisplayName)),
         cancellationToken => accounts.DisconnectAsync(account, cancellationToken),
         () => Removal = null,
-        localisation.Get("Providers.Remove.KeepsFiles"),
-        localisation.Get("Providers.Remove.Recovery"));
+        localisation.Get(ProvidersText.Remove_KeepsFiles),
+        localisation.Get(ProvidersText.Remove_Recovery));
 
     private void ShowError()
     {
@@ -139,7 +139,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit>) Rebuild();
+        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit, IpcError>) Rebuild();
     }
 
     private void Rebuild()
@@ -185,7 +185,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     {
         var running = RunningOf(account);
 
-        return localisation.Format("Providers.Card.Running", ("running", running.Running), ("limit", running.MaxConcurrentOperations));
+        return localisation.Format(ProvidersText.Card_Running, ("running", running.Running), ("limit", running.MaxConcurrentOperations));
     }
 
     private AccountRunningView RunningOf(AccountView account)

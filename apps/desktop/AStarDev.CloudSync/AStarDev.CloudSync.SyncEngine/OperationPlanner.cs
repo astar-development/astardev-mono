@@ -6,7 +6,7 @@ namespace AStarDev.CloudSync.SyncEngine;
 /// <summary>Turns a resolved decision into the operations that carry it out and the baseline that follows their success. Pure: no I/O, no state.</summary>
 internal static class OperationPlanner
 {
-    private static readonly Dictionary<SyncDecisionType, PlannedOperation> Operations = new()
+    private static readonly Dictionary<SyncDecisionType, PlannedOperation> operations = new()
     {
         [SyncDecisionType.CreateLocal] = new(OperationType.DownloadFile, OperationPriority.Background),
         [SyncDecisionType.UpdateLocal] = new(OperationType.DownloadFile, OperationPriority.Background),
@@ -28,12 +28,12 @@ internal static class OperationPlanner
     public static ItemPlan Plan(CanonicalItemState state, Resolved decision)
     {
         var steps = decision.Steps.SelectMany(step => Expand(state, step)).ToList();
-        var operations = steps.Where(Operations.ContainsKey).Select(step => Operations[step]).ToList();
-        if (operations.Count == 0) return ItemPlan.Nothing;
+        var plannedOperations = steps.Where(operations.ContainsKey).Select(step => operations[step]).ToList();
+        if (plannedOperations.Count == 0) return ItemPlan.Nothing;
 
         return steps.Any(step => step is SyncDecisionType.DeleteLocal or SyncDecisionType.DeleteRemote)
-            ? new ItemPlan(operations, Option.None<KnownSnapshot>())
-            : BaselineAfter(state, steps).Match(target => new ItemPlan(operations, Option.Some(target)), () => ItemPlan.Nothing);
+            ? new ItemPlan(plannedOperations, Option.None<KnownSnapshot>())
+            : BaselineAfter(state, steps).Match(target => new ItemPlan(plannedOperations, Option.Some(target)), () => ItemPlan.Nothing);
     }
 
     private static IEnumerable<SyncDecisionType> Expand(CanonicalItemState state, SyncDecisionType step)

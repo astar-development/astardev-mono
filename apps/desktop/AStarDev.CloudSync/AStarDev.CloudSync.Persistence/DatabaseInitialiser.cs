@@ -27,8 +27,8 @@ internal sealed class DatabaseInitialiser(IOptions<DatabaseOptions> options, IDb
 
     private static Result<string, DatabaseError> FolderOf(string path)
         => Option.FromNullable(Path.GetDirectoryName(Path.GetFullPath(path))).Match(
-            Result<string, DatabaseError> (folder) => new Ok<string>(folder),
-            () => new Fail<DatabaseError>(new DatabaseUnavailable($"'{path}' has no folder to hold the database.")));
+            Result<string, DatabaseError> (folder) => new Ok<string, DatabaseError>(folder),
+            () => new Fail<string, DatabaseError>(new DatabaseUnavailable($"'{path}' has no folder to hold the database.")));
 
     private async Task<Result<Unit, DatabaseError>> CheckAsync(CancellationToken cancellationToken)
     {
@@ -40,7 +40,7 @@ internal sealed class DatabaseInitialiser(IOptions<DatabaseOptions> options, IDb
     }
 
     private Result<Unit, DatabaseError> Unreadable(Exception exception)
-        => IsCorruption(exception) ? EnterRecovery(exception.Message) : new Fail<DatabaseError>(Unavailable(exception));
+        => IsCorruption(exception) ? EnterRecovery(exception.Message) : new Fail<Unit, DatabaseError>(Unavailable(exception));
 
     private static DatabaseError Unavailable(Exception exception) => new DatabaseUnavailable(exception.Message);
 
@@ -87,7 +87,7 @@ internal sealed class DatabaseInitialiser(IOptions<DatabaseOptions> options, IDb
         await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", cancellationToken).ConfigureAwait(false);
 
-        return default;
+        return Unit.Instance;
     }
 
     private Result<Unit, DatabaseError> EnterRecovery(string reason)
@@ -95,6 +95,6 @@ internal sealed class DatabaseInitialiser(IOptions<DatabaseOptions> options, IDb
         state.EnterRecovery(reason);
         PersistenceLog.DatabaseCorrupt(logger, Path.GetFileName(options.Value.Path), reason, PersistenceErrorCodes.DatabaseUnavailable);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, DatabaseError>(Unit.Instance);
     }
 }

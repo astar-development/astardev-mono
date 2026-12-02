@@ -21,7 +21,7 @@ public sealed class TracingShould
     public async Task link_planning_queue_execution_and_commit_in_one_trace()
     {
         using var spans = new RecordedSpans();
-        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit>(default));
+        var executor = new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = CreateHost(executor);
         var job = await SeedAsync(host);
         await AddRemoteAsync(host, job, "r1", "a.txt");
@@ -51,7 +51,7 @@ public sealed class TracingShould
     public async Task mark_a_failed_operation_span_as_an_error()
     {
         using var spans = new RecordedSpans();
-        var executor = new ScriptedOperationExecutor(_ => new Fail<ProviderError>(new Permanent("denied")));
+        var executor = new ScriptedOperationExecutor(_ => new Fail<Unit, ProviderError>(new Permanent("denied")));
         await using var host = CreateHost(executor);
         var job = await SeedAsync(host);
         await AddRemoteAsync(host, job, "r1", "a.txt");
@@ -83,10 +83,10 @@ public sealed class TracingShould
             services.AddSyncEngine();
         });
         var job = await SeedAsync(host);
-        (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job, Token)).Value.ShouldBeOfType<Ok<CrawlSummary>>();
+        (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job, Token)).ShouldBeOfType<Ok<CrawlSummary, StoreError>>();
         provider.ScriptChanges(Root, new ProviderChange(ChangeKind.Deleted, new RemoteItemId("a")));
 
-        (await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job, Root), Token)).Value.ShouldBeOfType<Ok<int>>();
+        (await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job, Root), Token)).ShouldBeOfType<Ok<int, DeltaError>>();
 
         var recorded = spans.ForJob(job);
         var scope = Single(recorded, "cloudsync.delta.process");
@@ -101,7 +101,7 @@ public sealed class TracingShould
     public async Task start_a_new_trace_for_an_operation_queued_without_a_trace_parent()
     {
         using var spans = new RecordedSpans();
-        await using var host = CreateHost(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+        await using var host = CreateHost(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
         var job = await SeedAsync(host);
         var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, Stamp, null, Stamp);
         await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token);
@@ -116,7 +116,7 @@ public sealed class TracingShould
     [Fact]
     public async Task honour_cancellation_when_planning()
     {
-        await using var host = CreateHost(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)));
+        await using var host = CreateHost(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)));
         var job = await SeedAsync(host);
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
@@ -139,9 +139,9 @@ public sealed class TracingShould
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -149,6 +149,6 @@ public sealed class TracingShould
     private static async Task AddRemoteAsync(DatabaseTestHost host, SyncJobId job, string id, string path)
     {
         var item = new ProviderItem(new RemoteItemId(id), new RelativePath(path), ItemType.File, 10, Stamp);
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job, Root), [item], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 }

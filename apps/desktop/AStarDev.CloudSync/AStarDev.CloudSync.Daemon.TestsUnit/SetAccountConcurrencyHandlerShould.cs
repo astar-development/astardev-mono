@@ -24,8 +24,8 @@ public sealed class SetAccountConcurrencyHandlerShould
         var result = await host.Services.GetRequiredService<SetAccountConcurrencyHandler>().HandleAsync(new SetAccountConcurrency(account.Id.Value, value), Token);
         var stored = await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        stored.Value.ShouldBeOfType<Ok<Account>>().Value.MaxConcurrentOperations.ShouldBe(value);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        stored.ShouldBeOfType<Ok<Account, StoreError>>().Value.MaxConcurrentOperations.ShouldBe(value);
     }
 
     [Theory]
@@ -40,10 +40,10 @@ public sealed class SetAccountConcurrencyHandlerShould
         var result = await host.Services.GetRequiredService<SetAccountConcurrencyHandler>().HandleAsync(new SetAccountConcurrency(account.Id.Value, value), Token);
         var stored = await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("1, 2, 4, 6 or 8");
-        stored.Value.ShouldBeOfType<Ok<Account>>().Value.MaxConcurrentOperations.ShouldBe(4);
+        stored.ShouldBeOfType<Ok<Account, StoreError>>().Value.MaxConcurrentOperations.ShouldBe(4);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class SetAccountConcurrencyHandlerShould
 
         var result = await host.Services.GetRequiredService<SetAccountConcurrencyHandler>().HandleAsync(new SetAccountConcurrency(Guid.NewGuid(), 2), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class SetAccountConcurrencyHandlerShould
         await host.Services.GetRequiredService<SetAccountConcurrencyHandler>().HandleAsync(new SetAccountConcurrency(account.Id.Value, 6), Token);
         var listed = await host.Services.GetRequiredService<AccountsQuery>().HandleAsync(new GetAccounts(), Token);
 
-        listed.Value.ShouldBeOfType<Ok<AccountsView>>().Value.Accounts.Single().MaxConcurrentOperations.ShouldBe(6);
+        listed.ShouldBeOfType<Ok<AccountsView, IpcError>>().Value.Accounts.Single().MaxConcurrentOperations.ShouldBe(6);
     }
 
     [Fact]
@@ -76,12 +76,12 @@ public sealed class SetAccountConcurrencyHandlerShould
         var account = await host.AddAccountAsync("one", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new SetAccountConcurrency(account.Id.Value, 2), Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]

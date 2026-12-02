@@ -1,10 +1,11 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI.Conflicts;
 
 /// <summary>One resolution button of the Conflicts screen.</summary>
-internal sealed class ConflictActionViewModel(ConflictChoice choice, string label) : ViewModelBase
+internal sealed class ConflictActionViewModel(ConflictChoice choice, ILocalisationService localisation) : ViewModelBase
 {
     private bool isEnabled;
 
@@ -12,7 +13,7 @@ internal sealed class ConflictActionViewModel(ConflictChoice choice, string labe
     public ConflictChoice Choice => choice;
 
     /// <summary>Localised button text. It also says when the choice is the safest one, so the promotion never depends on colour.</summary>
-    public string Label => label;
+    public string Label => localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"));
 
     /// <summary>False while no conflict is focused or ticked, so there is nothing to decide for.</summary>
     public bool IsEnabled

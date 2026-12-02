@@ -18,10 +18,10 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
         foreach (var batch in updates.Chunk(BatchSize))
         {
             var result = await ClassificationStore.RunAsync<Unit>(contextFactory, (context, token) => ReplaceBatchAsync(context, batch, token), null, cancellationToken).ConfigureAwait(false);
-            if (result.Value is Fail<ClassificationError>) return result;
+            if (result is Fail<Unit, ClassificationError>) return result;
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ClassificationError>(Unit.Instance);
     }
 
     /// <inheritdoc/>
@@ -30,18 +30,18 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
         foreach (var batch in updates.Chunk(BatchSize))
         {
             var result = await ClassificationStore.RunAsync<Unit>(contextFactory, (context, token) => ReplaceRemoteBatchAsync(context, syncJobId, batch, token), null, cancellationToken).ConfigureAwait(false);
-            if (result.Value is Fail<ClassificationError>) return result;
+            if (result is Fail<Unit, ClassificationError>) return result;
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ClassificationError>(Unit.Instance);
     }
 
     /// <inheritdoc/>
     public Task<Result<Unit, ClassificationError>> AssignUserLinkAsync(ItemId itemId, TermId termId, CancellationToken cancellationToken)
         => ClassificationStore.RunAsync<Unit>(contextFactory, async (context, token) =>
         {
-            if (!await context.Items.AnyAsync(item => item.Id == itemId, token).ConfigureAwait(false)) return new Fail<ClassificationError>(new ItemNotFound(itemId));
-            if (!await context.Terms.AnyAsync(term => term.Id == termId, token).ConfigureAwait(false)) return new Fail<ClassificationError>(new TermNotFound(termId));
+            if (!await context.Items.AnyAsync(item => item.Id == itemId, token).ConfigureAwait(false)) return new Fail<Unit, ClassificationError>(new ItemNotFound(itemId));
+            if (!await context.Terms.AnyAsync(term => term.Id == termId, token).ConfigureAwait(false)) return new Fail<Unit, ClassificationError>(new TermNotFound(termId));
 
             var link = await context.FileLinks.SingleOrDefaultAsync(row => row.ItemId == itemId && row.TermId == termId, token).ConfigureAwait(false);
             if (link is null) context.FileLinks.Add(new FileLinkEntity { ItemId = itemId, TermId = termId, Origin = FileLinkOrigin.User });
@@ -49,18 +49,18 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
 
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, null, cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<TermId>, ClassificationError>> GetTermsForItemAsync(ItemId itemId, CancellationToken cancellationToken)
         => ClassificationStore.RunAsync<IReadOnlyList<TermId>>(contextFactory, async (context, token) =>
-            new Ok<IReadOnlyList<TermId>>(await context.FileLinks.AsNoTracking().Where(link => link.ItemId == itemId).Select(link => link.TermId).ToListAsync(token).ConfigureAwait(false)), null, cancellationToken);
+            new Ok<IReadOnlyList<TermId>, ClassificationError>(await context.FileLinks.AsNoTracking().Where(link => link.ItemId == itemId).Select(link => link.TermId).ToListAsync(token).ConfigureAwait(false)), null, cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<ItemId>, ClassificationError>> GetItemsForTermAsync(TermId termId, CancellationToken cancellationToken)
         => ClassificationStore.RunAsync<IReadOnlyList<ItemId>>(contextFactory, async (context, token) =>
-            new Ok<IReadOnlyList<ItemId>>(await context.FileLinks.AsNoTracking().Where(link => link.TermId == termId).Select(link => link.ItemId).ToListAsync(token).ConfigureAwait(false)), null, cancellationToken);
+            new Ok<IReadOnlyList<ItemId>, ClassificationError>(await context.FileLinks.AsNoTracking().Where(link => link.TermId == termId).Select(link => link.ItemId).ToListAsync(token).ConfigureAwait(false)), null, cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<TermFilesPage, ClassificationError>> GetFilesForTermAsync(TermId termId, int skip, int take, CancellationToken cancellationToken)
@@ -75,7 +75,7 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
             var total = await files.CountAsync(token).ConfigureAwait(false);
             var page = await files.OrderBy(file => file.LocalPath).ThenBy(file => file.Id).Skip(skip).Take(take).ToListAsync(token).ConfigureAwait(false);
 
-            return new Ok<TermFilesPage>(new TermFilesPage(total, [.. page.Select(file => new TermFile(file.Id, file.LocalPath, file.DisplayName))]));
+            return new Ok<TermFilesPage, ClassificationError>(new TermFilesPage(total, [.. page.Select(file => new TermFile(file.Id, file.LocalPath, file.DisplayName))]));
         }, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -84,7 +84,7 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
         {
             var counts = await context.FileLinks.AsNoTracking().GroupBy(link => link.TermId).Select(group => new { TermId = group.Key, Count = group.Count() }).ToListAsync(token).ConfigureAwait(false);
 
-            return new Ok<IReadOnlyDictionary<TermId, int>>(counts.ToDictionary(row => row.TermId, row => row.Count));
+            return new Ok<IReadOnlyDictionary<TermId, int>, ClassificationError>(counts.ToDictionary(row => row.TermId, row => row.Count));
         }, null, cancellationToken);
 
     private static async Task<Result<Unit, ClassificationError>> ReplaceRemoteBatchAsync(CloudSyncDbContext context, SyncJobId syncJobId, RemoteItemTermLinks[] batch, CancellationToken cancellationToken)
@@ -113,7 +113,7 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
             add.AddRange(wanted.Where(termId => !held.Contains(termId)).Select(termId => (update.ItemId, termId)));
         }
 
-        if (remove.Count == 0 && add.Count == 0) return new Ok<Unit>(default);
+        if (remove.Count == 0 && add.Count == 0) return new Ok<Unit, ClassificationError>(Unit.Instance);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         foreach (var rows in remove.Chunk(StatementRows))
@@ -124,6 +124,6 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, ClassificationError>(Unit.Instance);
     }
 }

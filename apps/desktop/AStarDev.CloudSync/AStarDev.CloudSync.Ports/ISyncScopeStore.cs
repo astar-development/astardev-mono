@@ -21,9 +21,19 @@ public interface ISyncScopeStore
     /// <returns>Success, <see cref="SyncScopeNotFound"/> when the job does not hold the folder, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, StoreError>> RemoveAsync(SyncScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Lists the folders a job synchronises.</summary>
+    /// <summary>Lists the included and excluded folders recorded for a job.</summary>
     /// <param name="syncJobId">The job to list.</param>
     /// <param name="cancellationToken">Cancelling abandons the listing.</param>
     /// <returns>The scopes ordered by folder id; empty when none is selected or the job is unknown. Fails only with <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<SyncScope>, StoreError>> ListAsync(SyncJobId syncJobId, CancellationToken cancellationToken);
+}
+
+/// <summary>A sync-scope store that can atomically replace a folder's inclusion or exclusion state.</summary>
+public interface ISyncScopeUpsertStore : ISyncScopeStore
+{
+    /// <summary>Adds or updates the folder's scope state in one write.</summary>
+    /// <param name="scope">The folder, its path, whether it is excluded and the job it belongs to.</param>
+    /// <param name="cancellationToken">Cancelling before the write completes leaves the previous state unchanged.</param>
+    /// <returns>Success, <see cref="SyncJobNotFound"/> when the job is not stored, or <see cref="StorageFailed"/>.</returns>
+    Task<Result<Unit, StoreError>> UpsertAsync(SyncScope scope, CancellationToken cancellationToken);
 }

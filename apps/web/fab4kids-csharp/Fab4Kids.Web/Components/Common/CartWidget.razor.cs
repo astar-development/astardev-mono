@@ -7,7 +7,7 @@ namespace Fab4Kids.Web.Components.Common;
 
 public sealed partial class CartWidget : ComponentBase, IDisposable
 {
-    private static readonly CultureInfo PriceCulture = new("en-GB");
+    private static readonly CultureInfo priceCulture = new("en-GB");
 
     private bool open;
     private bool checkingOut;

@@ -13,17 +13,9 @@ internal sealed class IpcDashboardSource(Func<IIpcClient> createClient) : IDashb
     {
         await using var client = createClient();
 
-        return await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, cancellationToken),
-            Fail<IpcError> fail => fail
-        };
+        return await client.ConnectAsync(cancellationToken).BindAsync(_ => QueryAsync(client, cancellationToken));
     }
 
     private static async Task<Result<DashboardSnapshot, IpcError>> QueryAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetDashboardSnapshot(), cancellationToken) switch
-        {
-            Ok<DashboardView> view => new Ok<DashboardSnapshot>(DashboardSnapshot.From(view.Value)),
-            Fail<IpcError> fail => fail
-        };
+        => (await client.QueryAsync(new GetDashboardSnapshot(), cancellationToken)).Map(DashboardSnapshot.From);
 }

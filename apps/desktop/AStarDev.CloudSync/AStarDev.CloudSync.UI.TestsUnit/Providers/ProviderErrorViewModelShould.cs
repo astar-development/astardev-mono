@@ -13,7 +13,7 @@ public sealed class ProviderErrorViewModelShould
     [Fact]
     public async Task show_the_correlation_id_from_the_daemon()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "Sign-in failed.", TraceId)) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "Sign-in failed.", TraceId)) };
         using var host = ProviderTestHost.Create(client);
 
         await host.Connect.ConnectAsync(Token);
@@ -26,7 +26,7 @@ public sealed class ProviderErrorViewModelShould
     [Fact]
     public async Task show_the_error_code_and_link()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<CommandResult, IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
         using var host = ProviderTestHost.Create(client);
 
         await host.Connect.ConnectAsync(Token);
@@ -40,7 +40,7 @@ public sealed class ProviderErrorViewModelShould
     [Fact]
     public async Task open_the_link_through_the_launcher()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<CommandResult, IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
         using var host = ProviderTestHost.Create(client);
         await host.Connect.ConnectAsync(Token);
 
@@ -52,7 +52,7 @@ public sealed class ProviderErrorViewModelShould
     [Fact]
     public async Task show_no_link_when_the_daemon_sent_no_code()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "denied")) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "denied")) };
         using var host = ProviderTestHost.Create(client);
 
         await host.Connect.ConnectAsync(Token);
@@ -66,7 +66,7 @@ public sealed class ProviderErrorViewModelShould
     [Fact]
     public async Task honour_cancellation_when_opening_the_link()
     {
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Fail<CommandResult, IpcError>(new HandlerFailed("Sign-in failed.", Code("CS-DAEMON-0042"))) };
         using var host = ProviderTestHost.Create(client);
         await host.Connect.ConnectAsync(Token);
         using var cancelled = new CancellationTokenSource();
@@ -75,5 +75,5 @@ public sealed class ProviderErrorViewModelShould
         await Should.ThrowAsync<OperationCanceledException>(() => host.Providers.Error.ShouldNotBeNull().OpenLinkAsync(cancelled.Token));
     }
 
-    private static ErrorCode Code(string value) => ErrorCode.Create(value).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    private static ErrorCode Code(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

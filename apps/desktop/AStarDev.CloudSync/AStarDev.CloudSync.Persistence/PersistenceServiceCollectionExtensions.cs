@@ -35,11 +35,13 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<ISyncJobStore, SyncJobStore>();
         services.AddSingleton<IJobAccounts, JobAccounts>();
         services.AddSingleton<ISyncScopeStore, SyncScopeStore>();
+        services.AddSingleton<ISyncScopeUpsertStore>(provider => (ISyncScopeUpsertStore)provider.GetRequiredService<ISyncScopeStore>());
         services.AddSingleton<IItemIndexStore, ItemIndexStore>();
         services.AddSingleton<ILocalObservationStore, LocalObservationStore>();
         services.AddSingleton<IOperationStore, OperationStore>();
         services.AddSingleton<IItemStateStore, ItemStateStore>();
         services.AddSingleton<IKnownSnapshotStore, KnownSnapshotStore>();
+        services.AddSingleton<IStagedKnownSnapshotStore>(provider => (IStagedKnownSnapshotStore)provider.GetRequiredService<IKnownSnapshotStore>());
         services.AddSingleton<IPlanStore, PlanStore>();
         services.AddSingleton<IConflictStore, ConflictStore>();
         services.AddSingleton<IEventJournal, EventJournalStore>();

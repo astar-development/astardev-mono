@@ -9,7 +9,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// <summary>Answers <see cref="GetQueue"/> from the <see cref="IOperationStore"/>, the job and account stores and the item state, and publishes <see cref="QueueChanged"/> when the answer changes.</summary>
 internal sealed class QueueQuery(IOperationStore operations, OperationLookup lookup, IIpcServer server, IDatabaseWrites writes)
 {
-    private static readonly OperationStatus[] Open = [OperationStatus.Pending, OperationStatus.Running];
+    private static readonly OperationStatus[] open = [OperationStatus.Pending, OperationStatus.Running];
 
     private readonly StoreReadCache<QueueView> reads = new(writes);
     private readonly Lock gate = new();
@@ -25,7 +25,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
         cancellationToken.ThrowIfCancellationRequested();
 
         return await operations.CountByStatusAsync(cancellationToken)
-            .BindAsync(counts => operations.ListNewestAsync(Open, ApplicationConstants.QueueListLimit, cancellationToken)
+            .BindAsync(counts => operations.ListNewestAsync(open, ApplicationConstants.QueueListLimit, cancellationToken)
                 .BindAsync(open => DescribeAsync(counts, open, cancellationToken)))
             .MapErrorAsync(Failure);
     }
@@ -35,28 +35,29 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(CancellationToken cancellationToken)
         => await reads.ReadAsync(token => HandleAsync(new GetQueue(), token), cancellationToken) switch
         {
-            Ok<QueueView> queue => HasChanged(queue.Value) ? await server.PublishAsync(new QueueChanged(queue.Value), cancellationToken) : new Ok<Unit>(default),
-            Fail<IpcError> fail => fail
+            Ok<QueueView, IpcError> queue => HasChanged(queue.Value) ? await server.PublishAsync(new QueueChanged(queue.Value), cancellationToken) : new Ok<Unit, IpcError>(Unit.Instance),
+            Fail<QueueView, IpcError> fail => new Fail<Unit, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private Task<Result<QueueView, StoreError>> DescribeAsync(IReadOnlyDictionary<OperationStatus, int> counts, IReadOnlyList<Operation> open, CancellationToken cancellationToken)
         => lookup.ProvidersAsync(cancellationToken)
             .BindAsync(providerOf => lookup.ItemsAsync(open, cancellationToken)
-                .BindAsync(stateOf => operations.CountByJobAndStatusAsync(cancellationToken)
-                    .BindAsync(countsByJob => lookup.RunningByAccountAsync(countsByJob, cancellationToken))
-                    .MapAsync(running => new QueueView(
+                .BindAsync(async Task<Result<QueueView, StoreError>> (stateOf) => (await operations.CountByJobAndStatusAsync(cancellationToken)
+                    .BindAsync(countsByJob => lookup.RunningByAccountAsync(countsByJob, cancellationToken)))
+                    .Map(running => new QueueView(
                         Count(counts, OperationStatus.Pending),
                         Count(counts, OperationStatus.Running),
                         Count(counts, OperationStatus.Completed),
                         Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
-                        open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList(),
+                        [.. open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId)))],
                         running))));
 
     private bool HasChanged(QueueView queue)
     {
         lock (gate)
         {
-            if (published.Value is Some<QueueView> last && Same(last.Value, queue)) return false;
+            if (published is Option<QueueView>.Some last && Same(last.Value, queue)) return false;
 
             published = Option.Some(queue);
 

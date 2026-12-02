@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Audit.Views;
 public partial class AuditView : UserControl
 {
     /// <summary>Builds the controls declared in <c>AuditView.axaml</c>.</summary>
-    public AuditView()
-    {
-        InitializeComponent();
-    }
+    public AuditView() => InitializeComponent();
 }

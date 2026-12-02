@@ -10,7 +10,7 @@ namespace AStarDev.CloudSync.Persistence;
 internal sealed class OperationPruningService(IOperationStore store, ISettingsStore settings, TimeProvider timeProvider, ILogger<OperationPruningService> logger) : BackgroundService
 {
     private const int DefaultRetentionDays = 30;
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan interval = TimeSpan.FromHours(1);
 
     /// <summary>Prunes once using the saved retention.</summary>
     /// <param name="cancellationToken">Cancelling abandons the prune.</param>
@@ -20,12 +20,12 @@ internal sealed class OperationPruningService(IOperationStore store, ISettingsSt
         var days = await RetentionDaysAsync(cancellationToken).ConfigureAwait(false);
         var result = await store.PruneCompletedAsync(timeProvider.GetUtcNow().AddDays(-days), cancellationToken).ConfigureAwait(false);
 
-        switch (result.Value)
+        switch (result)
         {
-            case Ok<int> ok:
+            case Ok<int, StoreError> ok:
                 PersistenceLog.OperationsPruned(logger, ok.Value, days);
                 break;
-            case Fail<StoreError> failure:
+            case Fail<int, StoreError> failure:
                 PersistenceLog.OperationPruneFailed(logger, failure.Error.Value.ToString() ?? string.Empty, ErrorInfo.CodeOf(failure.Error.Value));
                 break;
         }
@@ -34,7 +34,7 @@ internal sealed class OperationPruningService(IOperationStore store, ISettingsSt
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval, timeProvider);
+        using var timer = new PeriodicTimer(interval, timeProvider);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false)) await PruneOnceAsync(stoppingToken).ConfigureAwait(false);
     }
 
@@ -42,6 +42,6 @@ internal sealed class OperationPruningService(IOperationStore store, ISettingsSt
     {
         var saved = await settings.GetAllAsync(cancellationToken).ConfigureAwait(false);
 
-        return saved.Value is Ok<IReadOnlyDictionary<string, string>> ok && int.TryParse(ok.Value[SettingNames.OperationRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
+        return saved is Ok<IReadOnlyDictionary<string, string>, StoreError> ok && int.TryParse(ok.Value[SettingNames.OperationRetentionDays], out var days) && days >= 1 ? days : DefaultRetentionDays;
     }
 }

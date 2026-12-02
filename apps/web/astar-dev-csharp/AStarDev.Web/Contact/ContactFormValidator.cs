@@ -6,7 +6,7 @@ namespace AStarDev.Web.Contact;
 /// <summary>Validates raw contact-form input, accumulating every field error rather than stopping at the first.</summary>
 public static class ContactFormValidator
 {
-    private static readonly Regex EmailPattern = new(
+    private static readonly Regex emailPattern = new(
         @"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$",
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
@@ -40,7 +40,7 @@ public static class ContactFormValidator
         if (trimmed.Length == 0)
             return Validation.Invalid<string>(ValidationErrorFactory.Create("email", "Email is required."));
 
-        if (!EmailPattern.IsMatch(trimmed))
+        if (!emailPattern.IsMatch(trimmed))
             return Validation.Invalid<string>(ValidationErrorFactory.Create("email", "Please enter a valid email address."));
 
         return Validation.Valid(trimmed);

@@ -6,8 +6,5 @@ namespace AStarDev.CloudSync.UI.Settings.Views;
 public partial class SettingsView : UserControl
 {
     /// <summary>Builds the controls declared in <c>SettingsView.axaml</c>.</summary>
-    public SettingsView()
-    {
-        InitializeComponent();
-    }
+    public SettingsView() => InitializeComponent();
 }

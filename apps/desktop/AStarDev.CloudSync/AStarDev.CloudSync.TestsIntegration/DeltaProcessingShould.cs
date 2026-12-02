@@ -34,7 +34,7 @@ public sealed class DeltaProcessingShould
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(4);
+        outcome.ShouldBeOfType<Ok<int, DeltaError>>().Value.ShouldBe(4);
         Query(host, "SELECT RemoteItemId || '=' || LocalPath FROM Items ORDER BY RemoteItemId").ShouldBe(["a=a.txt", "c=moved/c.txt", "d=d.txt", "e=e.txt"]);
         Query(host, "SELECT s.Size FROM ItemSnapshots s JOIN Items i ON i.Id = s.ItemId WHERE i.RemoteItemId = 'a' AND s.SnapshotSource = 'Remote' ORDER BY s.Size").ShouldBe(["99"]);
         Query(host, "SELECT COUNT(*) FROM ItemSnapshots").ShouldBe(["4"]);
@@ -56,7 +56,7 @@ public sealed class DeltaProcessingShould
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Fail<DeltaError>>();
+        outcome.ShouldBeOfType<Fail<int, DeltaError>>();
         (await TokenAsync(host, job)).ShouldBe(new DeltaToken("delta-docs"));
         Query(host, "SELECT RemoteItemId FROM Items").ShouldBe(["a"]);
     }
@@ -73,7 +73,7 @@ public sealed class DeltaProcessingShould
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(5);
+        outcome.ShouldBeOfType<Ok<int, DeltaError>>().Value.ShouldBe(5);
         Query(host, "SELECT COUNT(*) FROM Items").ShouldBe(["6"]);
         (await TokenAsync(host, job)).ShouldBe(new DeltaToken("delta-docs-1"));
     }
@@ -86,7 +86,7 @@ public sealed class DeltaProcessingShould
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Fail<DeltaError>>();
+        outcome.ShouldBeOfType<Fail<int, DeltaError>>();
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class DeltaProcessingShould
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Ok<int>>();
+        outcome.ShouldBeOfType<Ok<int, DeltaError>>();
         Query(host, "SELECT RemoteItemId FROM Items ORDER BY RemoteItemId").ShouldBe(["a", "b", "c"]);
         (await TokenAsync(host, job)).ShouldBe(new DeltaToken("delta-docs-1"));
         provider.ResumeTokensSeen.Count.ShouldBe(2);
@@ -131,17 +131,17 @@ public sealed class DeltaProcessingShould
         provider.AddItem(File("p", 1), pictures);
         await using var host = CreateHost(provider);
         var job = await SeedAsync(host);
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, pictures), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, pictures), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await CrawlAsync(host, job);
-        var before = (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, pictures), Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+        var before = (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, pictures), Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         var pagesBefore = provider.PagesServed;
         provider.ExpireToken(new DeltaToken("delta-docs"));
 
         var outcome = await host.Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(job.Id, Docs), Token);
 
-        outcome.Value.ShouldBeOfType<Ok<int>>();
+        outcome.ShouldBeOfType<Ok<int, DeltaError>>();
         provider.PagesServed.ShouldBe(pagesBefore + 1);
-        var after = (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, pictures), Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+        var after = (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, pictures), Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         after.ShouldBe(before);
         Query(host, "SELECT COUNT(*) FROM ItemSnapshots s JOIN Items i ON i.Id = s.ItemId WHERE i.RemoteItemId = 'p'").ShouldBe(["1"]);
         Query(host, "SELECT COUNT(*) FROM Items").ShouldBe(["2"]);
@@ -168,18 +168,18 @@ public sealed class DeltaProcessingShould
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", DateTimeOffset.UnixEpoch);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Download, true, account.CreatedUtc, account.CreatedUtc);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Docs), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Docs), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job;
     }
 
     private static async Task CrawlAsync(DatabaseTestHost host, SyncJob job)
-        => (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<CrawlSummary>>();
+        => (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job.Id, Token)).ShouldBeOfType<Ok<CrawlSummary, StoreError>>();
 
     private static async Task<DeltaToken?> TokenAsync(DatabaseTestHost host, SyncJob job)
-        => (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, Docs), Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value.DeltaToken;
+        => (await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(job.Id, Docs), Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value.DeltaToken;
 
     private static List<string> Query(DatabaseTestHost host, string sql)
     {

@@ -1,0 +1,17 @@
+{
+  "Activity.Title": "Operación",
+  "Activity.Glyph": "📈",
+  "Activity.Daemon.Heading": "Sync operación",
+  "Activity.Daemon.Row": "{state}: {name}",
+  "Activity.Daemon.State.InitialIndexing": "Indización inicial",
+  "Activity.Daemon.State.Working": "Sincronizando",
+  "Activity.Daemon.State.Waiting": "Esperando al proveedor",
+  "Activity.Daemon.State.Healthy": "Actualizado",
+  "Activity.Daemon.Progress": "{done} / {total} artículos indizados ({percent}%)",
+  "Activity.Daemon.ProgressNoTotal": "{done} artículos indizados",
+  "Activity.Daemon.Eta": "Tiempo que queda: {minutes} minutos",
+  "Activity.Daemon.EtaSoon": "Tiempo que queda: menos de un minuto",
+  "Activity.Daemon.Retry": "Reintentando en {seconds} segundos",
+  "Activity.Daemon.SignInRequired": "Necesita tu atención: esta cuenta debe iniciar sesión nuevamente. Abre Proveedores y elige Reconectar.",
+  "Activity.Daemon.ActionRequired": "Necesita tu atención: la carpeta se detuvo debido a un error. Inicie la sincronización nuevamente."
+}

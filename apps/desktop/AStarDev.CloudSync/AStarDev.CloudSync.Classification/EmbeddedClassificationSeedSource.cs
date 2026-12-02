@@ -25,7 +25,7 @@ internal sealed class EmbeddedClassificationSeedSource(Assembly assembly, string
         var names = assembly.GetManifestResourceNames().Where(name => name.StartsWith(resourcePrefix, StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToList();
 
         return names.Count == 0
-            ? new Fail<InvalidSeed>(new InvalidSeed("No seed files."))
+            ? new Fail<ClassificationSeed, InvalidSeed>(new InvalidSeed("No seed files."))
             : names.Fold(ImmutableList<JsonElement>.Empty, (roots, name) => Parse(name).Map(root => roots.Add(root))).Bind(roots => Try.Run(() => SeedOf(roots)).ToResult(Malformed));
     }
 
@@ -40,7 +40,7 @@ internal sealed class EmbeddedClassificationSeedSource(Assembly assembly, string
     private Result<JsonElement, InvalidSeed> Parse(string resourceName)
         => Option.FromNullable(assembly.GetManifestResourceStream(resourceName)).Match(
             stream => Try.Run(() => ParseStream(stream)).ToResult(Malformed),
-            () => new Fail<InvalidSeed>(new InvalidSeed("Seed file missing.")));
+            () => new Fail<JsonElement, InvalidSeed>(new InvalidSeed("Seed file missing.")));
 
     private static JsonElement ParseStream(Stream stream)
     {

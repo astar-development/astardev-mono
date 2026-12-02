@@ -27,7 +27,7 @@ internal static class FrameCodec
         cancellationToken.ThrowIfCancellationRequested();
         if (payload.Length > MaxFrameSize)
         {
-            return new Fail<IpcError>(new FrameTooLarge(payload.Length, MaxFrameSize));
+            return new Fail<Unit, IpcError>(new FrameTooLarge(payload.Length, MaxFrameSize));
         }
 
         // one buffer, one write: the frame is never split on the stream
@@ -38,7 +38,7 @@ internal static class FrameCodec
         {
             await stream.WriteAsync(frame, token);
             await stream.FlushAsync(token);
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken);
 
         return written.ToResult(IpcErrors.AsConnectionLost);
@@ -53,31 +53,27 @@ internal static class FrameCodec
         var header = new byte[HeaderSize];
         var headerBytes = await Try.RunAsync(token => ReadUpToAsync(stream, header, token), cancellationToken);
 
-        return headerBytes.ToResult(IpcErrors.AsConnectionLost) switch
+        return await headerBytes.ToResult(IpcErrors.AsConnectionLost).BindAsync(read => read switch
         {
-            Ok<int> { Value: 0 } => new Ok<FrameRead>(new EndOfStream()),
-            Ok<int> { Value: < HeaderSize } => new Fail<IpcError>(new MalformedFrame("The stream ended inside a frame header.")),
-            Ok<int> => await ReadPayloadAsync(stream, BinaryPrimitives.ReadInt32BigEndian(header), cancellationToken),
-            Fail<IpcError> fail => fail
-        };
+            0 => Task.FromResult<Result<FrameRead, IpcError>>(new Ok<FrameRead, IpcError>(new EndOfStream())),
+            < HeaderSize => Task.FromResult<Result<FrameRead, IpcError>>(new Fail<FrameRead, IpcError>(new MalformedFrame("The stream ended inside a frame header."))),
+            _ => ReadPayloadAsync(stream, BinaryPrimitives.ReadInt32BigEndian(header), cancellationToken)
+        });
     }
 
     private static async Task<Result<FrameRead, IpcError>> ReadPayloadAsync(Stream stream, int length, CancellationToken cancellationToken)
     {
         // refused from the header alone, before any payload is allocated or read
-        if (length < 0) return new Fail<IpcError>(new MalformedFrame($"A frame cannot have a length of {length}."));
+        if (length < 0) return new Fail<FrameRead, IpcError>(new MalformedFrame($"A frame cannot have a length of {length}."));
 
-        if (length > MaxFrameSize) return new Fail<IpcError>(new FrameTooLarge(length, MaxFrameSize));
+        if (length > MaxFrameSize) return new Fail<FrameRead, IpcError>(new FrameTooLarge(length, MaxFrameSize));
 
         var payload = new byte[length];
         var payloadBytes = await Try.RunAsync(token => ReadUpToAsync(stream, payload, token), cancellationToken);
 
-        return payloadBytes.ToResult(IpcErrors.AsConnectionLost) switch
-        {
-            Ok<int> { Value: var read } when read < length => new Fail<IpcError>(new MalformedFrame("The stream ended inside a frame payload.")),
-            Ok<int> => new Ok<FrameRead>(new Frame(payload)),
-            Fail<IpcError> fail => fail
-        };
+        return payloadBytes.ToResult(IpcErrors.AsConnectionLost).Bind(read => read < length
+            ? new Fail<FrameRead, IpcError>(new MalformedFrame("The stream ended inside a frame payload."))
+            : Result.Success<FrameRead, IpcError>(new Frame(payload)));
     }
 
     /// <returns>How many bytes were read: less than the buffer only when the stream ended.</returns>

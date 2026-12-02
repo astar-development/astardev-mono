@@ -23,25 +23,25 @@ public sealed class DisconnectAccountHandlerShould
         var published = new TaskCompletionSource<AccountDisconnected>(TaskCreationOptions.RunContinuationsAsynchronously);
         client.OnEvent<AccountDisconnected>(disconnected => published.TrySetResult(disconnected));
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await client.SubscribeAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        (await client.SubscribeAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new DisconnectAccount(account.Id.Value), Token);
         var disconnected = await published.Task.WaitAsync(Timeout, Token);
         var remaining = await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token);
         await host.StopAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         disconnected.AccountId.ShouldBe(account.Id.Value);
         provider.Disconnected.ShouldBe(["acct-1"]);
-        remaining.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
+        remaining.ShouldBeOfType<Fail<Account, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
     }
 
     [Fact]
     public async Task stop_the_sync_of_the_account_before_removing_it()
     {
         var logs = new EventCapturingLoggerProvider();
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], "next", null)) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], "next", null)) };
         await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(provider).AddSingleton<ILoggerProvider>(logs));
         var account = await host.AddAccountAsync("acct-1", AccountStatus.Connected, Token);
         var localRoot = Directory.CreateTempSubdirectory("cloudsync-disconnect-").FullName;
@@ -56,8 +56,8 @@ public sealed class DisconnectAccountHandlerShould
         var remaining = await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token);
         Directory.Delete(localRoot, recursive: true);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        remaining.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        remaining.ShouldBeOfType<Fail<Account, StoreError>>().Error.Value.ShouldBe(new AccountNotFound(account.Id));
         provider.Roots.Count.ShouldBe(crawledAtRemoval);
         logs.Entries.ShouldNotContain(entry => entry.EventId == 1207 || entry.EventId == 1209 || entry.EventId == 1203);
     }
@@ -69,12 +69,12 @@ public sealed class DisconnectAccountHandlerShould
         await using var host = DaemonTestHost.CreateWith(provider);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new DisconnectAccount(Guid.NewGuid()), Token);
         await host.StopAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("no longer connected");
         provider.Disconnected.ShouldBeEmpty();
@@ -83,21 +83,21 @@ public sealed class DisconnectAccountHandlerShould
     [Fact]
     public async Task keep_the_account_when_its_token_cannot_be_removed()
     {
-        var provider = new StubCloudProvider { DisconnectResult = new Fail<ProviderError>(new AuthenticationFailed("The Secret Service keyring is unavailable.")) };
+        var provider = new StubCloudProvider { DisconnectResult = new Fail<Unit, ProviderError>(new AuthenticationFailed("The Secret Service keyring is unavailable.")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("acct-1", AccountStatus.Connected, Token);
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var result = await client.SendAsync(new DisconnectAccount(account.Id.Value), Token);
         var remaining = await host.Services.GetRequiredService<IAccountStore>().GetAsync(account.Id, Token);
         await host.StopAsync(Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message.ShouldBe("The Secret Service keyring is unavailable.");
-        remaining.Value.ShouldBeOfType<Ok<Account>>();
+        remaining.ShouldBeOfType<Ok<Account, StoreError>>();
     }
 
     [Fact]

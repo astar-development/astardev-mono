@@ -27,7 +27,7 @@ public sealed class EventJournalStoreShould
 
         var result = await journal.ListAsync(Stamp, Stamp.AddHours(1), [], Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldBe([first, last]);
+        result.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldBe([first, last]);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class EventJournalStoreShould
 
         var result = await journal.ListAsync(Stamp.AddDays(-1), Stamp.AddDays(1), ["ConflictResolved"], Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldBe([resolved]);
+        result.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldBe([resolved]);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class EventJournalStoreShould
         var pruned = await journal.PruneAsync(Stamp.AddDays(-90), Token);
         var remaining = await journal.ListAsync(Stamp.AddYears(-1), Stamp.AddYears(1), [], Token);
 
-        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
-        remaining.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldBe([kept]);
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
+        remaining.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldBe([kept]);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class EventJournalStoreShould
 
         var result = await journal.ListAsync(Stamp.ToOffset(offset), Stamp.AddHours(1).ToOffset(offset), [], Token);
 
-        result.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldBe([inside]);
+        result.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldBe([inside]);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class EventJournalStoreShould
 
         var pruned = await journal.PruneAsync(Stamp.AddDays(-90), Token);
 
-        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
         logs.Entries.Count(entry => entry.EventId == RelationalEventId.CommandExecuted.Id).ShouldBe(1);
     }
 

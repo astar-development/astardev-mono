@@ -26,7 +26,7 @@ public sealed class OperationStoreShould
 
         var listed = await store.ListNewestAsync([OperationStatus.Pending, OperationStatus.Running], 2, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([newPending.Id, running.Id]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([newPending.Id, running.Id]);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class OperationStoreShould
 
         var listed = await store.ListAsync(Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([first.Id, second.Id]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([first.Id, second.Id]);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class OperationStoreShould
 
         var listed = await store.ListNewestAsync([OperationStatus.Pending], 2, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([second.Id, first.Id]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([second.Id, first.Id]);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class OperationStoreShould
 
         var claimed = await store.ClaimNextAsync(Start.AddTicks(1), 1, Token);
 
-        claimed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([first.Id]);
+        claimed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([first.Id]);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class OperationStoreShould
 
         var claimed = await store.ClaimNextAsync(Start, 1, Token);
 
-        claimed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.ShouldBeEmpty();
+        claimed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -93,9 +93,9 @@ public sealed class OperationStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
         var otherAccount = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(otherAccount, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(otherAccount, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var otherJob = SyncJobStoreShould.NewJob(otherAccount.Id, BootstrapMode.Merge);
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(otherJob, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(otherJob, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var store = host.Services.GetRequiredService<IOperationStore>();
         var pending = NewOperation(job, OperationStatus.Pending, Start);
         var deadLetter = NewOperation(job, OperationStatus.DeadLetter, Start.AddMinutes(1));
@@ -105,7 +105,7 @@ public sealed class OperationStoreShould
 
         var listed = await store.ListAsync(job, [OperationStatus.Pending, OperationStatus.DeadLetter], Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value.Select(operation => operation.Id).ShouldBe([pending.Id, deadLetter.Id], ignoreOrder: true);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([pending.Id, deadLetter.Id], ignoreOrder: true);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class OperationStoreShould
 
         var counts = await store.CountByJobAndStatusAsync(Token);
 
-        var ofJob = counts.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>>().Value[job];
+        var ofJob = counts.ShouldBeOfType<Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>().Value[job];
         ofJob[OperationStatus.Pending].ShouldBe(2);
         ofJob[OperationStatus.Completed].ShouldBe(1);
         ofJob.ContainsKey(OperationStatus.Running).ShouldBeFalse();
@@ -137,9 +137,9 @@ public sealed class OperationStoreShould
         await EnqueueAsync(store, oldCompleted, oldFailed, oldPending, freshCompleted);
 
         var pruned = await store.PruneCompletedAsync(Start.AddDays(1), Token);
-        var left = (await store.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        var left = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
-        pruned.Value.ShouldBeOfType<Ok<int>>().Value.ShouldBe(1);
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
         left.Select(operation => operation.Id).ShouldBe([oldFailed.Id, oldPending.Id, freshCompleted.Id], ignoreOrder: true);
     }
 
@@ -155,7 +155,7 @@ public sealed class OperationStoreShould
         await EnqueueAsync(store, old, fresh);
 
         await host.Services.GetServices<IHostedService>().OfType<OperationPruningService>().Single().PruneOnceAsync(Token);
-        var left = (await store.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        var left = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
         left.Select(operation => operation.Id).ShouldBe([fresh.Id]);
     }
@@ -183,7 +183,7 @@ public sealed class OperationStoreShould
 
         var result = await host.Services.GetRequiredService<IOperationStore>().ThrottleAsync(id, "rate limited", Start, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.ShouldBe(new OperationNotRunning(id));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.ShouldBe(new OperationNotRunning(id));
     }
 
     private static Operation NewOperation(SyncJobId job, OperationStatus status, DateTimeOffset createdUtc)
@@ -191,6 +191,6 @@ public sealed class OperationStoreShould
 
     private static async Task EnqueueAsync(IOperationStore store, params Operation[] operations)
     {
-        foreach (var operation in operations) (await store.EnqueueAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        foreach (var operation in operations) (await store.EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 }

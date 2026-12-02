@@ -20,8 +20,9 @@ internal sealed class StatusChannelStage(IIpcServer server, StartupProgress prog
 
         return await server.StartAsync(cancellationToken) switch
         {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<StartupError>(IpcStartupErrors.From(fail.Error))
+            Ok<Unit, IpcError> ok => new Ok<Unit, StartupError>(ok.Value),
+            Fail<Unit, IpcError> fail => new Fail<Unit, StartupError>(IpcStartupErrors.From(fail.Error)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -30,6 +31,6 @@ internal sealed class StatusChannelStage(IIpcServer server, StartupProgress prog
         var status = progress.Current;
         DaemonLog.AnsweringDaemonStatus(logger, nameof(GetDaemonStatus), status.State);
 
-        return Task.FromResult<Result<DaemonStatusView, IpcError>>(new Ok<DaemonStatusView>(status));
+        return Task.FromResult<Result<DaemonStatusView, IpcError>>(new Ok<DaemonStatusView, IpcError>(status));
     }
 }

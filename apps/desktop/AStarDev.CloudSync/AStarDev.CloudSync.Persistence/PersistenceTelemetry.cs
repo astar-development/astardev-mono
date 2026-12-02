@@ -7,10 +7,10 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>The span and metrics recorded around every save. Collected by name, so Persistence needs no reference to Observability.</summary>
 internal static class PersistenceTelemetry
 {
-    private static readonly ActivitySource Source = new(ApplicationConstants.TelemetryName);
-    private static readonly Meter Meter = new(ApplicationConstants.TelemetryName);
-    private static readonly Counter<long> Saves = Meter.CreateCounter<long>("cloudsync.persistence.saves", "{save}", "Saves sent to the database, successful or not.");
-    private static readonly Histogram<double> SaveDuration = Meter.CreateHistogram<double>("cloudsync.persistence.save.duration", "s", "How long a save took.");
+    private static readonly ActivitySource source = new(ApplicationConstants.TelemetryName);
+    private static readonly Meter meter = new(ApplicationConstants.TelemetryName);
+    private static readonly Counter<long> saves = meter.CreateCounter<long>("cloudsync.persistence.saves", "{save}", "Saves sent to the database, successful or not.");
+    private static readonly Histogram<double> saveDuration = meter.CreateHistogram<double>("cloudsync.persistence.save.duration", "s", "How long a save took.");
 
     /// <summary>Runs <paramref name="save"/> inside a <c>persistence.save</c> span and records the count and duration.</summary>
     /// <param name="entries">How many tracked entities the save will write.</param>
@@ -41,7 +41,7 @@ internal static class PersistenceTelemetry
 
     private static Activity? Start(int entries)
     {
-        var activity = Source.StartActivity("persistence.save", ActivityKind.Client);
+        var activity = source.StartActivity("persistence.save", ActivityKind.Client);
         activity?.SetTag("db.system.name", ApplicationConstants.SqliteSystemName);
         activity?.SetTag("cloudsync.persistence.entries", entries);
 
@@ -50,8 +50,8 @@ internal static class PersistenceTelemetry
 
     private static int Finish(Activity? activity, long started, Exceptional<int> outcome)
     {
-        Saves.Add(1);
-        SaveDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds);
+        saves.Add(1);
+        saveDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds);
 
         return outcome
             .TapError(exception => activity?.SetStatus(ActivityStatusCode.Error, exception.Message))

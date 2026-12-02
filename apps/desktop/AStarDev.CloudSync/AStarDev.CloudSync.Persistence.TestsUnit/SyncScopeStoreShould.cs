@@ -20,7 +20,7 @@ public sealed class SyncScopeStoreShould
         await store.AddAsync(Scope(job.Id, "docs"), Token);
         var listed = await store.ListAsync(job.Id, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBe([Scope(job.Id, "docs"), Scope(job.Id, "notes")]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([Scope(job.Id, "docs"), Scope(job.Id, "notes")]);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class SyncScopeStoreShould
 
         var result = await store.AddAsync(Scope(job.Id, "docs"), Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncScopeAlreadyExists(Scope(job.Id, "docs")));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new SyncScopeAlreadyExists(Scope(job.Id, "docs")));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class SyncScopeStoreShould
 
         var result = await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(scope.SyncJobId));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(scope.SyncJobId));
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public sealed class SyncScopeStoreShould
         var removed = await store.RemoveAsync(Scope(job.Id, "docs"), Token);
         var listed = await store.ListAsync(job.Id, Token);
 
-        removed.Value.ShouldBeOfType<Ok<Unit>>();
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBe([Scope(job.Id, "notes")]);
+        removed.ShouldBeOfType<Ok<Unit, StoreError>>();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([Scope(job.Id, "notes")]);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class SyncScopeStoreShould
 
         var result = await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(Scope(job.Id, "docs"), Token);
 
-        result.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncScopeNotFound(Scope(job.Id, "docs")));
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new SyncScopeNotFound(Scope(job.Id, "docs")));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class SyncScopeStoreShould
 
         var listed = await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(new SyncJobId(Guid.NewGuid()), Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]

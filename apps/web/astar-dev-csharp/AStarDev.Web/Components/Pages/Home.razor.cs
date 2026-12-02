@@ -6,7 +6,7 @@ namespace AStarDev.Web.Components.Pages;
 
 public partial class Home : ComponentBase
 {
-    private static readonly (string Title, string Description, string IconSvg)[] Services =
+    private static readonly (string Title, string Description, string IconSvg)[] services =
     [
         ("Fullstack Development",
          "End-to-end feature delivery across .NET backends and modern frontends, with tests from the start.",
@@ -31,8 +31,6 @@ public partial class Home : ComponentBase
     {
         var results = await Task.WhenAll(PackageCatalog.Featured.Select(id => NugetPackageService.GetPackageDataAsync(id, CancellationToken.None)));
 
-        featuredPackages = results
-            .Select((result, index) => result.Match(ok => ok, err => PackageDataFactory.Create(PackageCatalog.Featured[index], "-", err, 0, "")))
-            .ToList();
+        featuredPackages = [.. results.Select((result, index) => result.Match(ok => ok, err => PackageDataFactory.Create(PackageCatalog.Featured[index], "-", err, 0, "")))];
     }
 }

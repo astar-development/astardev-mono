@@ -17,7 +17,7 @@ internal sealed partial class AuditJournal(IEventJournal journal, TimeProvider t
     public async Task RecordAsync(string eventType, Guid aggregateId, object details, CancellationToken cancellationToken)
     {
         var entry = new JournalEntry(Guid.NewGuid(), timeProvider.GetUtcNow(), eventType, aggregateId, JsonSerializer.Serialize(details));
-        if (await journal.AppendAsync(entry, cancellationToken) is { Value: Fail<StoreError> fail }) RecordingFailed(logger, eventType, StoreErrorMessages.Describe(fail.Error, "recorded", "audit entry"), ErrorInfo.CodeOf(fail.Error.Value));
+        if (await journal.AppendAsync(entry, cancellationToken) is Fail<Unit, StoreError> fail) RecordingFailed(logger, eventType, StoreErrorMessages.Describe(fail.Error, "recorded", "audit entry"), ErrorInfo.CodeOf(fail.Error.Value));
     }
 
     [LoggerMessage(EventId = 6001, Level = LogLevel.Warning, Message = "Recording audit entry {EventType} failed: {Message} ({ErrorCode})")]

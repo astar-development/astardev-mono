@@ -24,14 +24,14 @@ internal static class CanonicalStateBuilder
 
         foreach (var localOnly in items.Where(item => !HasRemoteId(item) && (item.Local is not null || baselines.ContainsKey(item.ItemId))))
         {
-            if (FindTarget(anchored, orphans, baselines, localOnly.Path).Value is Some<Logical> target) Join(target.Value, localOnly, baselines);
+            if (FindTarget(anchored, orphans, baselines, localOnly.Path) is Option<Logical>.Some target) Join(target.Value, localOnly, baselines);
             else standalone.Add(new Logical(localOnly.ItemId, localOnly.Path, localOnly.Local, null, localOnly.LocalObserved));
         }
 
         var logical = anchored.Concat(orphans).Concat(standalone).ToList();
         ApplyLocalRenames(logical, standalone, baselines, items.Where(item => item.LastLocalIdentity is not null).GroupBy(item => item.Path).ToDictionary(group => group.Key, group => group.First().LastLocalIdentity!.Value));
 
-        return logical.Select(item => new CanonicalItemState(item.Id, baselines.GetValueOrDefault(item.Id), item.Local, item.Remote, item.LocalObserved)).ToList();
+        return [.. logical.Select(item => new CanonicalItemState(item.Id, baselines.GetValueOrDefault(item.Id), item.Local, item.Remote, item.LocalObserved))];
     }
 
     private static bool HasRemoteId(StoredItem item) => item.RemoteItemId.Value.Length > 0;

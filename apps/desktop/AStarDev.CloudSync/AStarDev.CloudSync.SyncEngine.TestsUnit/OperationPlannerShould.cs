@@ -36,7 +36,7 @@ public sealed class OperationPlannerShould
         var plan = OperationPlanner.Plan(State(Known(), null, Remote()), new Resolved([SyncDecisionType.DeleteRemote]));
 
         plan.Operations.ShouldBe([new PlannedOperation(OperationType.DeleteRemote, OperationPriority.Background)]);
-        plan.Known.Value.ShouldBeOfType<None<KnownSnapshot>>();
+        plan.Known.ShouldBeOfType<Option<KnownSnapshot>.None>();
     }
 
     [Fact]

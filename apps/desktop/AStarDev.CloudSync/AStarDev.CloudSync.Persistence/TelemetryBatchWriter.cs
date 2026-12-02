@@ -15,7 +15,7 @@ internal sealed class TelemetryBatchWriter(ITelemetryStore store, TimeProvider t
 {
     private const int QueueCapacity = 10_000;
     private const int BatchSize = 500;
-    private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan flushInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly Channel<TelemetryEntry> queue = Channel.CreateBounded<TelemetryEntry>(new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
     private long dropped;
@@ -44,7 +44,7 @@ internal sealed class TelemetryBatchWriter(ITelemetryStore store, TimeProvider t
         if (batch.Count == 0) return;
 
         var result = await store.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
-        if (result.Value is Fail<StoreError> failure) Drop(batch.Count, failure.Error.Value.ToString() ?? string.Empty, ErrorInfo.CodeOf(failure.Error.Value));
+        if (result is Fail<Unit, StoreError> failure) Drop(batch.Count, failure.Error.Value.ToString() ?? string.Empty, ErrorInfo.CodeOf(failure.Error.Value));
 
         await FlushAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -54,7 +54,7 @@ internal sealed class TelemetryBatchWriter(ITelemetryStore store, TimeProvider t
     {
         while (await queue.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
         {
-            await Task.Delay(FlushInterval, timeProvider, stoppingToken).ConfigureAwait(false);
+            await Task.Delay(flushInterval, timeProvider, stoppingToken).ConfigureAwait(false);
             await FlushAsync(stoppingToken).ConfigureAwait(false);
         }
     }

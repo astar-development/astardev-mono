@@ -13,8 +13,9 @@ internal sealed class SyncJobsQuery(ISyncJobStore store)
     public async Task<Result<SyncJobsView, IpcError>> HandleAsync(GetSyncJobs query, CancellationToken cancellationToken)
         => await store.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncJob>> jobs => new Ok<SyncJobsView>(new SyncJobsView([.. jobs.Value.Select(ToView)])),
-            Fail<StoreError> fail => new Fail<IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "sync jobs")))
+            Ok<IReadOnlyList<SyncJob>, StoreError> jobs => new Ok<SyncJobsView, IpcError>(new SyncJobsView([.. jobs.Value.Select(ToView)])),
+            Fail<IReadOnlyList<SyncJob>, StoreError> fail => new Fail<SyncJobsView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "sync jobs"))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static SyncJobView ToView(SyncJob job) => new(job.Id.Value, job.AccountId.Value, job.Name, job.LocalRootPath, BootstrapModes.ToView(job.BootstrapMode));

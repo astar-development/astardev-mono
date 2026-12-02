@@ -16,7 +16,7 @@ public sealed class SyncStatusQueryShould
     {
         var result = await host.Services.GetRequiredService<SyncStatusQuery>().HandleAsync(new GetSyncStatus(), Token);
 
-        return result.Value.ShouldBeOfType<Ok<SyncStatusView>>().Value;
+        return result.ShouldBeOfType<Ok<SyncStatusView, IpcError>>().Value;
     }
 
     private static async Task<(DaemonTestHost Host, SyncJob Job)> HostWithJobAsync(RecordingIpcServer? server = null)

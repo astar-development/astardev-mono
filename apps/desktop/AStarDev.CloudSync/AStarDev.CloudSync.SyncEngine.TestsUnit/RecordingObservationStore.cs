@@ -15,7 +15,7 @@ internal sealed class RecordingObservationStore : ILocalObservationStore
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<LocalSnapshot> found = [.. Present.Where(snapshot => string.IsNullOrEmpty(subtree.Value) || snapshot.Path.Value == subtree.Value || snapshot.Path.Value.StartsWith(subtree.Value + "/", StringComparison.Ordinal))];
 
-        return Task.FromResult<Result<IReadOnlyList<LocalSnapshot>, StoreError>>(new Ok<IReadOnlyList<LocalSnapshot>>(found));
+        return Task.FromResult<Result<IReadOnlyList<LocalSnapshot>, StoreError>>(new Ok<IReadOnlyList<LocalSnapshot>, StoreError>(found));
     }
 
     public Task<Result<Unit, StoreError>> RecordAsync(SyncJobId jobId, IReadOnlyList<LocalSnapshot> present, IReadOnlyList<RelativePath> deleted, DateTimeOffset observedUtc, CancellationToken cancellationToken)
@@ -25,6 +25,6 @@ internal sealed class RecordingObservationStore : ILocalObservationStore
         Present.RemoveAll(snapshot => present.Any(seen => seen.Path == snapshot.Path) || deleted.Contains(snapshot.Path));
         Present.AddRange(present);
 
-        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
     }
 }

@@ -15,12 +15,12 @@ internal sealed class ResolveConflictHandler(ConflictResolver resolver)
     /// </returns>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(ResolveConflict command, CancellationToken cancellationToken)
     {
-        if (command.ConflictIds.Count == 0) return new Ok<CommandResult>(new CommandResult(CommandOutcome.ValidationError, "Choose at least one conflict to resolve."));
+        if (command.ConflictIds.Count == 0) return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.ValidationError, "Choose at least one conflict to resolve."));
 
         var outcomes = await resolver.ResolveAsync([.. command.ConflictIds.Select(id => new ConflictId(id))], ToResolution(command.Choice), cancellationToken);
-        var failures = outcomes.Select(outcome => outcome.Value).OfType<Fail<ResolutionError>>().Select(fail => ResolutionMessages.Describe(fail.Error)).Distinct().ToList();
+        var failures = outcomes.OfType<Fail<Unit, ResolutionError>>().Select(fail => ResolutionMessages.Describe(fail.Error)).Distinct().ToList();
 
-        return new Ok<CommandResult>(failures.Count == 0 ? new CommandResult(CommandOutcome.Accepted) : new CommandResult(CommandOutcome.Rejected, string.Join(' ', failures)));
+        return new Ok<CommandResult, IpcError>(failures.Count == 0 ? new CommandResult(CommandOutcome.Accepted) : new CommandResult(CommandOutcome.Rejected, string.Join(' ', failures)));
     }
 
     private static ConflictResolution ToResolution(ConflictChoice choice) => choice switch

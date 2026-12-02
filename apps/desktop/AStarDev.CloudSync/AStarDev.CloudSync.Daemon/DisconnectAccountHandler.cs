@@ -22,22 +22,25 @@ internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccount
     public async Task<Result<CommandResult, IpcError>> HandleAsync(DisconnectAccount command, CancellationToken cancellationToken)
         => await store.GetAsync(new AccountId(command.AccountId), cancellationToken) switch
         {
-            Ok<Account> account => await ForgetTokenAsync(account.Value, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Account, StoreError> account => await ForgetTokenAsync(account.Value, cancellationToken),
+            Fail<Account, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> ForgetTokenAsync(Account account, CancellationToken cancellationToken)
         => await provider.DisconnectAsync(account.AccountIdentifier, cancellationToken) switch
         {
-            Ok<Unit> => await StopSyncAsync(account, cancellationToken),
-            Fail<ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, ProviderError> => await StopSyncAsync(account, cancellationToken),
+            Fail<Unit, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> StopSyncAsync(Account account, CancellationToken cancellationToken)
         => await jobs.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncJob>> ok => await RemoveStoppedAsync(account, [.. ok.Value.Where(job => job.AccountId == account.Id).Select(job => job.Id)], cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<IReadOnlyList<SyncJob>, StoreError> ok => await RemoveStoppedAsync(account, [.. ok.Value.Where(job => job.AccountId == account.Id).Select(job => job.Id)], cancellationToken),
+            Fail<IReadOnlyList<SyncJob>, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> RemoveStoppedAsync(Account account, IReadOnlyList<SyncJobId> accountJobs, CancellationToken cancellationToken)
@@ -64,8 +67,9 @@ internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccount
     private async Task<Result<CommandResult, IpcError>> RemoveAsync(Account account, CancellationToken cancellationToken)
         => await store.RemoveAsync(account.Id, cancellationToken) switch
         {
-            Ok<Unit> => await AnnounceAsync(account, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => await AnnounceAsync(account, cancellationToken),
+            Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> AnnounceAsync(Account account, CancellationToken cancellationToken)
@@ -75,15 +79,16 @@ internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccount
 
         return await server.PublishAsync(new AccountDisconnected(account.Id.Value), cancellationToken) switch
         {
-            Ok<Unit> => new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted)),
-            Fail<IpcError> fail => fail
+            Ok<Unit, IpcError> => new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted)),
+            Fail<Unit, IpcError> fail => new Fail<CommandResult, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.DisconnectAccountFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

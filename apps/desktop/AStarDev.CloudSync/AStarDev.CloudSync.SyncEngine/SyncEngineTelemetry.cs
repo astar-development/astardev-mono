@@ -7,9 +7,9 @@ namespace AStarDev.CloudSync.SyncEngine;
 internal static class SyncEngineTelemetry
 {
     internal static readonly ActivitySource Source = new(ApplicationConstants.TelemetryName);
-    private static readonly Meter Meter = new(ApplicationConstants.TelemetryName);
-    private static readonly Counter<long> ItemsIndexed = Meter.CreateCounter<long>("cloudsync.syncengine.items_indexed", "{item}", "Items stored by the initial crawl.");
-    private static readonly Histogram<double> CrawlDuration = Meter.CreateHistogram<double>("cloudsync.syncengine.crawl.duration", "s", "How long the crawl of one scope took, from start to finish or failure.");
+    private static readonly Meter meter = new(ApplicationConstants.TelemetryName);
+    private static readonly Counter<long> itemsIndexed = meter.CreateCounter<long>("cloudsync.syncengine.items_indexed", "{item}", "Items stored by the initial crawl.");
+    private static readonly Histogram<double> crawlDuration = meter.CreateHistogram<double>("cloudsync.syncengine.crawl.duration", "s", "How long the crawl of one scope took, from start to finish or failure.");
 
     /// <summary>Starts the span of one scope's crawl. <see langword="null"/> when nothing listens; dispose it to end the span.</summary>
     /// <param name="remoteRootId">The scope's folder id, recorded on the span.</param>
@@ -26,9 +26,9 @@ internal static class SyncEngineTelemetry
 
     /// <summary>Counts items stored.</summary>
     /// <param name="count">How many items the page held.</param>
-    public static void RecordIndexed(int count) => ItemsIndexed.Add(count);
+    public static void RecordIndexed(int count) => itemsIndexed.Add(count);
 
     /// <summary>Records how long one scope's crawl took.</summary>
     /// <param name="elapsed">Time from the first page to the end of the crawl of the scope.</param>
-    public static void RecordDuration(TimeSpan elapsed) => CrawlDuration.Record(elapsed.TotalSeconds);
+    public static void RecordDuration(TimeSpan elapsed) => crawlDuration.Record(elapsed.TotalSeconds);
 }

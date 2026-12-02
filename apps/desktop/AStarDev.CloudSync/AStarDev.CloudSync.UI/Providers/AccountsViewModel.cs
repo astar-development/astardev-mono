@@ -41,11 +41,7 @@ public sealed partial class AccountsViewModel(Func<IIpcClient> createClient) : V
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await ListAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, cancellationToken)));
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -68,11 +64,7 @@ public sealed partial class AccountsViewModel(Func<IIpcClient> createClient) : V
         {
             await using var client = createClient();
 
-            Show(await ConnectAsync(client, cancellationToken) switch
-            {
-                Ok<Unit> => await SendAndListAsync(client, command, cancellationToken),
-                Fail<ConnectFailure> fail => fail
-            });
+            Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, command, cancellationToken)));
         }
         finally
         {
@@ -81,39 +73,26 @@ public sealed partial class AccountsViewModel(Func<IIpcClient> createClient) : V
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<AccountsView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => await ListAsync(client, cancellationToken),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, ApplicationConstants.RequestRejectedText)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, cancellationToken) : Task.FromResult(Result.Failure<AccountsView, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.RequestRejectedText))));
 
     private static async Task<Result<AccountsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetAccounts(), cancellationToken) switch
-        {
-            Ok<AccountsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetAccounts(), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<AccountsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<AccountsView> ok:
+            case Ok<AccountsView, ConnectFailure> ok:
                 Accounts.Clear();
                 foreach (var account in ok.Value.Accounts) Accounts.Add(new AccountCardViewModel(account, this));
                 ErrorMessage = null;
                 ErrorTraceId = null;
                 ErrorCode = default;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<AccountsView, ConnectFailure> fail:
                 ErrorTraceId = fail.Error.TraceId.Match(id => (string?)id, () => null);
                 ErrorCode = fail.Error.Code;
                 ErrorMessage = fail.Error.Message;

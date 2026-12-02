@@ -17,14 +17,14 @@ public sealed class ProvidersQueryShould
         await host.InitialiseDatabaseAsync(Token);
         var result = await host.Services.GetRequiredService<ProvidersQuery>().HandleAsync(new GetProviders(), Token);
 
-        return result.Value.ShouldBeOfType<Ok<ProvidersView>>().Value;
+        return result.ShouldBeOfType<Ok<ProvidersView, IpcError>>().Value;
     }
 
     private static async Task RecordSyncAsync(DaemonTestHost host, SyncJob job)
     {
         var scope = new SyncScope(job.Id, job.RemoteRootId);
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [], new CrawlCheckpoint(null, 0, true, new DeltaToken("delta")), Synced, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [], new CrawlCheckpoint(null, 0, true, new DeltaToken("delta")), Synced, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class ProvidersQueryShould
     [Fact]
     public async Task report_last_sync_per_account()
     {
-        var provider = new StubCloudProvider { DriveInfoResult = new Ok<ProviderDriveInfo>(new ProviderDriveInfo(40, 60, 100, Option.None<long>())) };
+        var provider = new StubCloudProvider { DriveInfoResult = new Ok<ProviderDriveInfo, ProviderError>(new ProviderDriveInfo(40, 60, 100, Option.None<long>())) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var first = await host.AddAccountAsync("first", AccountStatus.Connected, Token);
         var second = await host.AddAccountAsync("second", AccountStatus.ReauthenticationRequired, Token);
@@ -84,7 +84,7 @@ public sealed class ProvidersQueryShould
     [Fact]
     public async Task leave_storage_empty_when_the_provider_cannot_say()
     {
-        var provider = new StubCloudProvider { DriveInfoResult = new Fail<ProviderError>(new Transient("offline")) };
+        var provider = new StubCloudProvider { DriveInfoResult = new Fail<ProviderDriveInfo, ProviderError>(new Transient("offline")) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("first", AccountStatus.Connected, Token);
 

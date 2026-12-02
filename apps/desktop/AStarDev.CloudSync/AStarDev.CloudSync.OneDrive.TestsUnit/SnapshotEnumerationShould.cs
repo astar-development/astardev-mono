@@ -93,7 +93,7 @@ public sealed class SnapshotEnumerationShould
 
         var result = await new RootEnumerator(Client(handler), telemetry).GetSnapshotAsync(Root, null, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>().RetryAfter.ShouldBe(TimeSpan.FromSeconds(12));
+        result.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>().RetryAfter.ShouldBe(TimeSpan.FromSeconds(12));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class SnapshotEnumerationShould
 
         var result = await new RootEnumerator(Client(handler), telemetry).GetSnapshotAsync(Root, null, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class SnapshotEnumerationShould
         using var telemetry = new OneDriveTelemetry();
         var result = await new RootEnumerator(Client(handler), telemetry).GetSnapshotAsync(Root, resumeToken, TestContext.Current.CancellationToken);
 
-        return result.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value;
+        return result.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value;
     }
 
     private static HttpClient Client(HttpMessageHandler handler) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };

@@ -37,13 +37,13 @@ public sealed class TracesQueryShould
         var all = await query.HandleAsync(new GetTraces(), Token);
         var recent = await query.HandleAsync(new GetTraces(Since: Noon.AddSeconds(2)), Token);
 
-        one.Value.ShouldBeOfType<Ok<TracesView>>().Value.Spans.ShouldBe(
+        one.ShouldBeOfType<Ok<TracesView, IpcError>>().Value.Spans.ShouldBe(
             [
                 new SpanView(TraceA, "00f067aa0ba902b7", "b7ad6b7169203331", "daemon.handle", Noon.AddSeconds(1), 12.5, true, "Failed"),
                 new SpanView(TraceA, "b7ad6b7169203331", "", "ui.request", Noon, 12.5, false, "")
             ]);
-        all.Value.ShouldBeOfType<Ok<TracesView>>().Value.Spans.Select(span => span.Name).ShouldBe(["other", "daemon.handle", "ui.request"]);
-        recent.Value.ShouldBeOfType<Ok<TracesView>>().Value.Spans.Select(span => span.Name).ShouldBe(["other"]);
+        all.ShouldBeOfType<Ok<TracesView, IpcError>>().Value.Spans.Select(span => span.Name).ShouldBe(["other", "daemon.handle", "ui.request"]);
+        recent.ShouldBeOfType<Ok<TracesView, IpcError>>().Value.Spans.Select(span => span.Name).ShouldBe(["other"]);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class TracesQueryShould
 
         var result = await host.Services.GetRequiredService<TracesQuery>().HandleAsync(new GetTraces(), Token);
 
-        result.Value.ShouldBeOfType<Ok<TracesView>>().Value.Spans.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<TracesView, IpcError>>().Value.Spans.ShouldBeEmpty();
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class TracesQueryShould
 
         var result = await host.Services.GetRequiredService<TracesQuery>().HandleAsync(new GetTraces(), Token);
 
-        result.Value.ShouldBeOfType<Fail<IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldContain("traces could not be read");
+        result.ShouldBeOfType<Fail<TracesView, IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldContain("traces could not be read");
     }
 
     [Fact]

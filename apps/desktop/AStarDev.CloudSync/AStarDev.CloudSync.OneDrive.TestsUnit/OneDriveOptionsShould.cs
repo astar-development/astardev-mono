@@ -13,7 +13,7 @@ public sealed class OneDriveOptionsShould
     {
         var result = OneDriveOptions.Create(clientId);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<OneDriveOptions, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public sealed class OneDriveOptionsShould
     {
         var result = OneDriveOptions.Create("abc");
 
-        var options = result.Value.ShouldBeOfType<Ok<OneDriveOptions>>().Value;
+        var options = result.ShouldBeOfType<Ok<OneDriveOptions, ProviderError>>().Value;
         options.ClientId.ShouldBe("abc");
         options.Authority.ShouldBe("https://login.microsoftonline.com/consumers");
     }

@@ -23,9 +23,9 @@ public sealed class PlanStoreShould
 
         var saved = await Store(host).SaveAsync(new PlanBatch(job, [], [new PlannedWork([first, last], target)], []), Token);
 
-        saved.Value.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>>>().Value.ShouldBeEmpty();
+        saved.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>, StoreError>>().Value.ShouldBeEmpty();
         (await Operations(host)).Select(operation => operation.Id).ShouldBe([first.Id, last.Id]);
-        (await host.Services.GetRequiredService<IKnownSnapshotStore>().CommitAsync(last.Id, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IKnownSnapshotStore>().CommitAsync(last.Id, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         (await Known(host, job)).ShouldHaveSingleItem().ShouldBe(new KnownEntry(item, target));
     }
 
@@ -41,9 +41,9 @@ public sealed class PlanStoreShould
         var stored = await Store(host).SaveAsync(new PlanBatch(job, [], [], [first]), Token);
         var skipped = await Store(host).SaveAsync(new PlanBatch(job, [], [], [again]), Token);
 
-        stored.Value.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>>>().Value.ShouldBe([first.Conflict.Id]);
-        skipped.Value.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>>>().Value.ShouldBeEmpty();
-        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem().Id.ShouldBe(first.Conflict.Id);
+        stored.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>, StoreError>>().Value.ShouldBe([first.Conflict.Id]);
+        skipped.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>, StoreError>>().Value.ShouldBeEmpty();
+        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem().Id.ShouldBe(first.Conflict.Id);
         (await Journal(host, first)).ShouldHaveSingleItem().ShouldBe(first.Detected);
         (await Journal(host, again)).ShouldBeEmpty();
     }
@@ -61,7 +61,7 @@ public sealed class PlanStoreShould
 
         var saved = await Store(host).SaveAsync(new PlanBatch(job, [item], [], []), Token);
 
-        saved.Value.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>>>();
+        saved.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>, StoreError>>();
         (await Known(host, job)).ShouldBeEmpty();
     }
 
@@ -74,7 +74,7 @@ public sealed class PlanStoreShould
 
         var saved = await Store(host).SaveAsync(batch, Token);
 
-        saved.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(job));
+        saved.ShouldBeOfType<Fail<IReadOnlyList<ConflictId>, StoreError>>().Error.Value.ShouldBe(new SyncJobNotFound(job));
         (await Operations(host)).ShouldBeEmpty();
     }
 
@@ -90,7 +90,7 @@ public sealed class PlanStoreShould
 
         var saved = await Store(host).SaveAsync(batch, Token);
 
-        saved.Value.ShouldBeOfType<Fail<StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
+        saved.ShouldBeOfType<Fail<IReadOnlyList<ConflictId>, StoreError>>().Error.Value.ShouldBeOfType<StorageFailed>();
         (await Operations(host)).ShouldBeEmpty();
         (await Journal(host, conflict)).ShouldBeEmpty();
     }
@@ -114,8 +114,8 @@ public sealed class PlanStoreShould
     {
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", new RemoteItemId("root"), BootstrapMode.Merge, true, Stamp, Stamp);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
@@ -131,11 +131,11 @@ public sealed class PlanStoreShould
     }
 
     private static async Task<IReadOnlyList<Operation>> Operations(PersistenceTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<KnownEntry>> Known(PersistenceTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IKnownSnapshotStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<KnownEntry>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<JournalEntry>> Journal(PersistenceTestHost host, PlannedConflict conflict)
-        => (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Conflict.Id.Value, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value;
+        => (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Conflict.Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
 }

@@ -7,10 +7,7 @@ namespace AStarDev.CloudSync.UI.Operations.Views;
 public partial class OperationListView : UserControl
 {
     /// <summary>Builds the controls declared in <c>OperationListView.axaml</c>.</summary>
-    public OperationListView()
-    {
-        InitializeComponent();
-    }
+    public OperationListView() => InitializeComponent();
 
     private void OnCloseDetails(object? sender, RoutedEventArgs e)
     {

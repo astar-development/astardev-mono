@@ -16,7 +16,7 @@ public sealed class QueueViewModelShould
 
     private static DeadLetterView DeadLetter(string error) => new(Guid.NewGuid(), Guid.NewGuid(), "UploadFile", 5, error, Created);
 
-    private static Result<DeadLettersView, IpcError> Reply(params DeadLetterView[] views) => new Ok<DeadLettersView>(new DeadLettersView(views.Length, views));
+    private static Result<DeadLettersView, IpcError> Reply(params DeadLetterView[] views) => new Ok<DeadLettersView, IpcError>(new DeadLettersView(views.Length, views));
 
     [Fact]
     public void show_a_real_count_per_status_and_the_pending_and_running_operations()
@@ -119,7 +119,7 @@ public sealed class QueueViewModelShould
     public async Task show_the_reason_when_the_daemon_rejects_an_action()
     {
         var dead = DeadLetter("access denied");
-        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "That operation is gone.")), DeadLettersReply = Reply(dead) };
+        var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "That operation is gone.")), DeadLettersReply = Reply(dead) };
         using var host = OperationScreensHost.Create(client);
         var queue = host.Screen<QueueViewModel>();
         host.Services.GetRequiredService<ConnectionViewModel>().DeadLetters.Add(dead);
@@ -151,7 +151,7 @@ public sealed class QueueViewModelShould
     {
         var first = DeadLetter("access denied");
         var second = DeadLetter("corrupt file");
-        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Ok<DeadLettersView>(new DeadLettersView(2, [second])) };
+        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Ok<DeadLettersView, IpcError>(new DeadLettersView(2, [second])) };
         using var host = OperationScreensHost.Create(client);
         var queue = host.Screen<QueueViewModel>();
         host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(2, [first]));
@@ -184,7 +184,7 @@ public sealed class QueueViewModelShould
     public async Task keep_the_dead_letters_shown_when_a_refresh_fails()
     {
         var dead = DeadLetter("access denied");
-        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Fail<IpcError>(new HandlerFailed("The dead letters could not be read.")) };
+        var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Fail<DeadLettersView, IpcError>(new HandlerFailed("The dead letters could not be read.")) };
         using var host = OperationScreensHost.Create(client);
         var queue = host.Screen<QueueViewModel>();
         host.Services.GetRequiredService<ConnectionViewModel>().DeadLetters.Add(dead);

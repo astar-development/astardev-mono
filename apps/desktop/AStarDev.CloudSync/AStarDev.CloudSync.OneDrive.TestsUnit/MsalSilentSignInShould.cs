@@ -13,6 +13,6 @@ public sealed class MsalSilentSignInShould
 
         var result = await signIn.AcquireAsync([], "unknown", TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain(ErrorLinks.Root + "CS-ONEDRIVE-0001");
+        result.ShouldBeOfType<Fail<SignInOutcome, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>().Message.ShouldContain(ErrorLinks.Root + "CS-ONEDRIVE-0001");
     }
 }

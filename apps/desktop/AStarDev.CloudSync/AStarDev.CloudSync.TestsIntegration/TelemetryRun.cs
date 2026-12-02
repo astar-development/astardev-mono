@@ -90,9 +90,9 @@ internal sealed class TelemetryRun : IAsyncDisposable
     public async Task<DaemonStatusView> QueryStatusAsync(CancellationToken cancellationToken)
     {
         await using var client = UnixSocketIpc.CreateClient(SocketPath);
-        (await client.ConnectAsync(cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(cancellationToken)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
-        return (await client.QueryAsync(new GetDaemonStatus(), cancellationToken)).Value.ShouldBeOfType<Ok<DaemonStatusView>>().Value;
+        return (await client.QueryAsync(new GetDaemonStatus(), cancellationToken)).ShouldBeOfType<Ok<DaemonStatusView, IpcError>>().Value;
     }
 
     public async ValueTask DisposeAsync()
@@ -111,9 +111,9 @@ internal sealed class TelemetryRun : IAsyncDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", LocalRoot, Root, BootstrapMode.Merge, false, Stamp, Stamp);
         Job = job.Id;
-        (await Services.GetRequiredService<IAccountStore>().AddAsync(account, cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await Services.GetRequiredService<ISyncJobStore>().AddAsync(job, cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await Services.GetRequiredService<IAccountStore>().AddAsync(account, cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await Services.GetRequiredService<ISyncJobStore>().AddAsync(job, cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
         AddRemote(Downloaded, "a.txt", "remote-a");
         AddRemote(Failing, "b.txt", null);
         AddRemote(Conflicting, "c.txt", "remote-c");
@@ -130,7 +130,7 @@ internal sealed class TelemetryRun : IAsyncDisposable
     private async Task CrawlAsync(CancellationToken cancellationToken)
     {
         var runner = Services.GetRequiredService<SyncRunner>();
-        (await runner.StartAsync(Job, cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await runner.StartAsync(Job, cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await WaitForAsync(() => Spans.ForJob(Job).Any(span => span.OperationName == "cloudsync.delta.process"), cancellationToken);
         await runner.StopAsync(Job, cancellationToken);
         await DiscardQueuedByRunnerAsync(cancellationToken);
@@ -139,8 +139,8 @@ internal sealed class TelemetryRun : IAsyncDisposable
     private async Task DiscardQueuedByRunnerAsync(CancellationToken cancellationToken)
     {
         var store = Services.GetRequiredService<IOperationStore>();
-        var claimed = (await store.ClaimNextAsync(DateTimeOffset.UtcNow.AddDays(1), int.MaxValue, cancellationToken)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
-        foreach (var operation in claimed) (await store.CompleteAsync(operation.Id, cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
+        var claimed = (await store.ClaimNextAsync(DateTimeOffset.UtcNow.AddDays(1), int.MaxValue, cancellationToken)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
+        foreach (var operation in claimed) (await store.CompleteAsync(operation.Id, cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     private async Task PlanAndRunAsync(CancellationToken cancellationToken)
@@ -149,35 +149,35 @@ internal sealed class TelemetryRun : IAsyncDisposable
         await File.WriteAllTextAsync(full, "local-c", cancellationToken);
         File.SetLastWriteTimeUtc(full, Stamp.UtcDateTime.AddHours(1));
         var local = new LocalSnapshot(new RelativePath("c.txt"), 7, Stamp.AddHours(1), null, new ContentFingerprint("fp-local-c"));
-        (await Services.GetRequiredService<ILocalObservationStore>().RecordAsync(Job, [local], [], Stamp.AddHours(3), cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
-        var items = (await Services.GetRequiredService<IItemStateStore>().ListAsync(Job, cancellationToken)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        (await Services.GetRequiredService<ILocalObservationStore>().RecordAsync(Job, [local], [], Stamp.AddHours(3), cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var items = (await Services.GetRequiredService<IItemStateStore>().ListAsync(Job, cancellationToken)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
         DownloadedItem = items.Single(item => item.Path.Value == "a.txt").ItemId;
         var conflicting = items.Single(item => item.Path.Value == "c.txt");
         ConflictingItem = conflicting.ItemId;
         var known = Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await known.StageAsync(Job, operation, conflicting.ItemId, new KnownSnapshot(conflicting.Path, 5, Stamp.AddDays(-1), null, null), cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await known.CommitAsync(operation, cancellationToken)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await known.StageAsync(Job, operation, conflicting.ItemId, new KnownSnapshot(conflicting.Path, 5, Stamp.AddDays(-1), null, null), cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await known.CommitAsync(operation, cancellationToken)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
-        (await Services.GetRequiredService<SyncPlanner>().PlanAsync(Job, cancellationToken)).Value.ShouldBeOfType<Ok<PlanSummary>>();
+        (await Services.GetRequiredService<SyncPlanner>().PlanAsync(Job, cancellationToken)).ShouldBeOfType<Ok<PlanSummary, StoreError>>();
         await RunQueueAsync(cancellationToken);
     }
 
     private async Task ResolveConflictAsync(CancellationToken cancellationToken)
     {
-        var open = (await Services.GetRequiredService<IConflictStore>().ListOpenAsync(Job, cancellationToken)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value;
+        var open = (await Services.GetRequiredService<IConflictStore>().ListOpenAsync(Job, cancellationToken)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value;
         var results = await Services.GetRequiredService<ConflictResolver>().ResolveAsync([open.Single().Id], ConflictResolution.KeepLocal, cancellationToken);
-        results.Single().Value.ShouldBeOfType<Ok<Unit>>();
+        results.Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await RunQueueAsync(cancellationToken);
     }
 
     private async Task ApplyDeltaAsync(CancellationToken cancellationToken)
     {
-        var checkpoint = (await Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(Job, Root), cancellationToken)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+        var checkpoint = (await Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(new SyncScope(Job, Root), cancellationToken)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         provider.ExpireToken(checkpoint.DeltaToken!.Value);
         provider.ScriptChanges(Root, new ProviderChange(ChangeKind.Deleted, Downloaded));
 
-        (await Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(Job, Root), cancellationToken)).Value.ShouldBeOfType<Ok<int>>();
+        (await Services.GetRequiredService<DeltaProcessingService>().ProcessScopeAsync(new SyncScope(Job, Root), cancellationToken)).ShouldBeOfType<Ok<int, DeltaError>>();
     }
 
     private async Task RequestFromGraphAsync(CancellationToken cancellationToken)
@@ -188,14 +188,14 @@ internal sealed class TelemetryRun : IAsyncDisposable
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://graph.test/v1.0/") };
         var enumerator = new RootEnumerator(client, Services.GetRequiredService<OneDriveTelemetry>());
 
-        (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=old"), null, cancellationToken)).Value.ShouldBeOfType<Ok<ProviderDeltaPage>>();
-        (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=next"), null, cancellationToken)).Value.ShouldBeOfType<Fail<ProviderError>>();
+        (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=old"), null, cancellationToken)).ShouldBeOfType<Ok<ProviderDeltaPage, ProviderError>>();
+        (await enumerator.GetDeltasAsync(Root, new DeltaToken("https://graph.test/delta?token=next"), null, cancellationToken)).ShouldBeOfType<Fail<ProviderDeltaPage, ProviderError>>();
     }
 
     private async Task RunQueueAsync(CancellationToken cancellationToken)
     {
         var scheduler = Services.GetRequiredService<OperationScheduler>();
-        while ((await scheduler.RunOnceAsync(cancellationToken)).Value is Ok<bool> { Value: true }) { }
+        while ((await scheduler.RunOnceAsync(cancellationToken)) is Ok<bool, StoreError> { Value: true }) { }
     }
 
     private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)

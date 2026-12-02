@@ -145,31 +145,31 @@ internal sealed class ClassificationEditorViewModel : ViewModelBase
     public IAsyncRelayCommand DeleteTermCommand { get; }
 
     /// <summary>Label of the add category button.</summary>
-    public string AddCategoryText => localisation.Get("Classifications.Editor.AddCategory");
+    public string AddCategoryText => localisation.Get(ClassificationsText.Editor_AddCategory);
 
     /// <summary>Label of the rename category button.</summary>
-    public string RenameCategoryText => localisation.Get("Classifications.Editor.RenameCategory");
+    public string RenameCategoryText => localisation.Get(ClassificationsText.Editor_RenameCategory);
 
     /// <summary>Label of the remove category button.</summary>
-    public string DeleteCategoryText => localisation.Get("Classifications.Editor.DeleteCategory");
+    public string DeleteCategoryText => localisation.Get(ClassificationsText.Editor_DeleteCategory);
 
     /// <summary>Label of the add term button.</summary>
-    public string AddTermText => localisation.Get("Classifications.Editor.AddTerm");
+    public string AddTermText => localisation.Get(ClassificationsText.Editor_AddTerm);
 
     /// <summary>Label of the save term button.</summary>
-    public string SaveTermText => localisation.Get("Classifications.Editor.SaveTerm");
+    public string SaveTermText => localisation.Get(ClassificationsText.Editor_SaveTerm);
 
     /// <summary>Label of the remove term button.</summary>
-    public string DeleteTermText => localisation.Get("Classifications.Editor.DeleteTerm");
+    public string DeleteTermText => localisation.Get(ClassificationsText.Editor_DeleteTerm);
 
     /// <summary>Label of the ignored check box.</summary>
-    public string IgnoredText => localisation.Get("Classifications.Editor.Ignored");
+    public string IgnoredText => localisation.Get(ClassificationsText.Editor_Ignored);
 
     /// <summary>Hint inside the new category box.</summary>
-    public string NewCategoryHint => localisation.Get("Classifications.Editor.NewCategoryHint");
+    public string NewCategoryHint => localisation.Get(ClassificationsText.Editor_NewCategoryHint);
 
     /// <summary>Hint inside the new term box.</summary>
-    public string NewTermHint => localisation.Get("Classifications.Editor.NewTermHint");
+    public string NewTermHint => localisation.Get(ClassificationsText.Editor_NewTermHint);
 
     /// <summary>Replaces the categories with those the daemon sent, keeping the choices that still exist.</summary>
     /// <param name="categories">Every category.</param>
@@ -218,14 +218,14 @@ internal sealed class ClassificationEditorViewModel : ViewModelBase
 
     private async Task RunAsync(ICommand command, Action onAccepted, CancellationToken cancellationToken)
     {
-        switch (await ClassificationRequests.SendAsync(createClient, command, localisation.Get("Classifications.Editor.Refused"), cancellationToken))
+        switch (await ClassificationRequests.SendAsync(createClient, command, localisation.Get(ClassificationsText.Editor_Refused), cancellationToken))
         {
-            case Ok<Unit>:
+            case Ok<Unit, ConnectFailure>:
                 ErrorMessage = null;
                 onAccepted();
                 Changed?.Invoke();
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<Unit, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }

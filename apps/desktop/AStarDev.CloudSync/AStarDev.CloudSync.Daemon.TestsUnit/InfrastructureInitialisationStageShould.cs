@@ -19,7 +19,7 @@ public sealed class InfrastructureInitialisationStageShould
 
         var result = await stage.ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
         File.Exists(host.DatabasePath).ShouldBeTrue();
     }
@@ -32,7 +32,7 @@ public sealed class InfrastructureInitialisationStageShould
 
         var result = await stage.ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Recovery);
     }
 
@@ -53,7 +53,7 @@ public sealed class InfrastructureInitialisationStageShould
         var result = await stage.ExecuteAsync(Token);
         File.Delete(blocker);
 
-        var error = result.Value.ShouldBeOfType<Fail<StartupError>>().Error;
+        var error = result.ShouldBeOfType<Fail<Unit, StartupError>>().Error;
         error.StageName.ShouldBe("Infrastructure initialisation");
         error.Cause.ShouldNotBeNullOrWhiteSpace();
     }
@@ -76,8 +76,8 @@ public sealed class InfrastructureInitialisationStageShould
 
         await StageFrom(host).ExecuteAsync(Token);
 
-        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Domain.Category>>>().Value.ShouldNotBeEmpty();
-        (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>>>().Value.ShouldNotBeEmpty();
+        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Domain.Category>, ClassificationError>>().Value.ShouldNotBeEmpty();
+        (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>, ClassificationError>>().Value.ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -86,11 +86,11 @@ public sealed class InfrastructureInitialisationStageShould
         await using var host = DaemonTestHost.Create();
         var terms = host.Services.GetRequiredService<ITermStore>();
         await StageFrom(host).ExecuteAsync(Token);
-        var first = (await terms.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>>>().Value;
+        var first = (await terms.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>, ClassificationError>>().Value;
 
         await StageFrom(host).ExecuteAsync(Token);
 
-        (await terms.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>>>().Value.ShouldBe(first, ignoreOrder: true);
+        (await terms.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Domain.Term>, ClassificationError>>().Value.ShouldBe(first, ignoreOrder: true);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class InfrastructureInitialisationStageShould
 
         var result = await StageFrom(host).ExecuteAsync(Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, StartupError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Recovery);
     }
 

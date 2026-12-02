@@ -30,5 +30,5 @@ internal static class PortsErrorCodes
     public static readonly ErrorCode ItemNotFound = Of("CS-PORTS-0023");
     public static readonly ErrorCode InvalidTermText = Of("CS-PORTS-0024");
 
-    private static ErrorCode Of(string value) => ErrorCode.Create(value).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    private static ErrorCode Of(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

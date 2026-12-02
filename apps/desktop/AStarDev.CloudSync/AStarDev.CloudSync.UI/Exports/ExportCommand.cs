@@ -20,36 +20,24 @@ internal sealed class ExportCommand(Func<IIpcClient> createClient, IFilePicker p
     public async Task<Result<Unit, ConnectFailure>> RunAsync(IQuery<ExportView> query, string suggestedName, CancellationToken cancellationToken)
         => await Option.FromNullable(await picker.PickSaveFileAsync(suggestedName, cancellationToken)).Match(
             path => ExportAsync(query, path, cancellationToken),
-            () => Task.FromResult<Result<Unit, ConnectFailure>>(new Ok<Unit>(default)));
+            () => Task.FromResult<Result<Unit, ConnectFailure>>(new Ok<Unit, ConnectFailure>(Unit.Instance)));
 
     private async Task<Result<Unit, ConnectFailure>> ExportAsync(IQuery<ExportView> query, string path, CancellationToken cancellationToken)
     {
         await using var client = createClient();
 
-        return await FetchAsync(client, query, cancellationToken) switch
-        {
-            Ok<ExportView> ok => await SaveAsync(path, ok.Value.Csv, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        };
+        return await FetchAsync(client, query, cancellationToken).BindAsync(export => SaveAsync(path, export.Csv, cancellationToken));
     }
 
     private static async Task<Result<ExportView, ConnectFailure>> FetchAsync(IIpcClient client, IQuery<ExportView> query, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> => await client.QueryAsync(query, cancellationToken) switch
-            {
-                Ok<ExportView> ok => ok,
-                Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-            },
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).BindAsync(_ => client.QueryAsync(query, cancellationToken)).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<Unit, ConnectFailure>> SaveAsync(string path, string csv, CancellationToken cancellationToken)
         => (await Try.RunAsync(async token =>
         {
             await File.WriteAllTextAsync(path, csv, token);
 
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken))
-        .ToResult(exception => new ConnectFailure(localisation.Format("Operations.ExportFailed", ("path", path), ("reason", exception.Message))));
+        .ToResult(exception => new ConnectFailure(localisation.Format(OperationsText.ExportFailed, ("path", path), ("reason", exception.Message))));
 }

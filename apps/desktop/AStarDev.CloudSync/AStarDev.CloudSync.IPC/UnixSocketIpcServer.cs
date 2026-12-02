@@ -28,7 +28,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
     private readonly Action<IpcError> report = onError ?? (_ => { });
     private readonly ILogger log = logger ?? NullLogger.Instance;
     private CancellationTokenSource? lifetime;
-    private Task<Result<Unit, IpcError>> serverLoop = Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit>(default));
+    private Task<Result<Unit, IpcError>> serverLoop = Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
     private int disposed;
 
     /// <inheritdoc/>
@@ -48,13 +48,9 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
             return Task.FromCanceled<Result<Unit, IpcError>>(cancellationToken);
 
         if (lifetime is not null)
-            return Task.FromResult<Result<Unit, IpcError>>(new Fail<IpcError>(new ListenFailed("The IPC server is already started.")));
+            return Task.FromResult<Result<Unit, IpcError>>(new Fail<Unit, IpcError>(new ListenFailed("The IPC server is already started.")));
 
-        return Task.FromResult<Result<Unit, IpcError>>(OpenListener() switch
-        {
-            Ok<Socket> listener => Launch(listener.Value, cancellationToken),
-            Fail<IpcError> fail => fail
-        });
+        return Task.FromResult(OpenListener().Bind(listener => Launch(listener, cancellationToken)));
     }
 
     /// <inheritdoc/>
@@ -74,7 +70,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
         if (lifetime is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new Ok<Unit>(default);
+            return new Ok<Unit, IpcError>(Unit.Instance);
         }
 
         await lifetime.CancelAsync();
@@ -82,7 +78,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
 
         await Task.WhenAny(serverLoop).WaitAsync(cancellationToken);
 
-        return serverLoop.IsCompletedSuccessfully ? serverLoop.Result : new Ok<Unit>(default);
+        return serverLoop.IsCompletedSuccessfully ? serverLoop.Result : new Ok<Unit, IpcError>(Unit.Instance);
     }
 
     /// <summary>Stops the server as <see cref="StopAsync"/> does, without a way to cancel the wait. Safe to call more than once.</summary>
@@ -98,15 +94,8 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
     }
 
     private static async Task<Result<object, IpcError>> RunAsync<TRequest, TResponse>(object payload, Func<TRequest, CancellationToken, Task<Result<TResponse, IpcError>>> handler, CancellationToken cancellationToken)
-        => IpcJson.FromElement<TRequest>(payload) switch
-        {
-            Ok<TRequest> request => await handler(request.Value, cancellationToken) switch
-            {
-                Ok<TResponse> response => new Ok<object>((object?)response.Value ?? IpcJson.NullPayload),
-                Fail<IpcError> handlerFailure => handlerFailure
-            },
-            Fail<IpcError> decodeFailure => decodeFailure
-        };
+        => await IpcJson.FromElement<TRequest>(payload)
+            .BindAsync(async Task<Result<object, IpcError>> (request) => (await handler(request, cancellationToken)).Map(response => (object?)response ?? IpcJson.NullPayload));
 
     private Result<Socket, IpcError> OpenListener()
     {
@@ -154,7 +143,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
     {
         lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         serverLoop = ServeAsync(listener, lifetime.Token);
-        return new Ok<Unit>(default);
+        return new Ok<Unit, IpcError>(Unit.Instance);
     }
 
     private async Task<Result<Unit, IpcError>> ServeAsync(Socket listener, CancellationToken stopping)
@@ -173,7 +162,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
                         stopping.ThrowIfCancellationRequested();
                         var error = IpcErrors.AsListenFailed(failure.Exception);
                         report(error);
-                        return new Fail<IpcError>(error);
+                        return new Fail<Unit, IpcError>(error);
                 }
             }
         }
@@ -188,7 +177,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
             if (Try.Run(() =>
             {
                 File.Delete(socketPath);
-                return default(Unit);
+                return Unit.Instance;
             }) is Failure<Unit> deleteFailure)
                 report(IpcErrors.AsListenFailed(deleteFailure.Exception));
         }
@@ -206,13 +195,13 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
             {
                 switch (await connection.Channel.ReceiveAsync(stopping))
                 {
-                    case Ok<Envelope> { Value: RequestEnvelope request }:
+                    case Ok<Envelope, IpcError> { Value: RequestEnvelope request }:
                         _ = HandleAsync(connection, request, stopping);
                         break;
-                    case Ok<Envelope>:
+                    case Ok<Envelope, IpcError>:
                         report(new MalformedFrame("A client may only send requests."));
                         return;
-                    case Fail<IpcError> failure:
+                    case Fail<Envelope, IpcError> failure:
                         if (failure.Error is not ConnectionLost)
                             report(failure.Error);
 
@@ -233,13 +222,11 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
     {
         var outcome = await ObserveAsync(connection, request, stopping);
 
-        Envelope reply = outcome switch
-        {
-            Ok<object> ok => new ResponseEnvelope(request.Id, ok.Value),
-            Fail<IpcError> fail => new ErrorEnvelope(request.Id, fail.Error.Describe(), fail.Error.Info().Code.Value)
-        };
+        var reply = outcome.Match(
+            value => (Envelope)new ResponseEnvelope(request.Id, value),
+            error => new ErrorEnvelope(request.Id, error.Describe(), error.Info().Code.Value));
 
-        if (await connection.Channel.SendAsync(reply, stopping) is Fail<IpcError> sendFailure && sendFailure.Error is not ConnectionLost)
+        if (await connection.Channel.SendAsync(reply, stopping) is Fail<Unit, IpcError> sendFailure && sendFailure.Error is not ConnectionLost)
         {
             report(sendFailure.Error);
             _ = await connection.Channel.SendAsync(new ErrorEnvelope(request.Id, sendFailure.Error.Describe(), sendFailure.Error.Info().Code.Value), stopping);
@@ -267,29 +254,26 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
     private static async Task<Result<object, IpcError>> InvokeAsync(ConcurrentDictionary<string, Handler> handlers, string type, object payload, CancellationToken stopping)
     {
         if (!handlers.TryGetValue(type, out var handler))
-            return new Fail<IpcError>(new HandlerFailed($"No handler is mapped for '{type}'."));
+            return new Fail<object, IpcError>(new HandlerFailed($"No handler is mapped for '{type}'."));
 
-        return await Try.RunAsync(token => handler(payload, token), stopping) switch
-        {
-            Success<Result<object, IpcError>> ok => ok.Value,
-            Failure<Result<object, IpcError>> fail => new Fail<IpcError>(IpcErrors.AsHandlerFailed(fail.Exception))
-        };
+        return await Try.RunAsync(token => handler(payload, token), stopping)
+            .MatchAsync(outcome => outcome, exception => new Fail<object, IpcError>(IpcErrors.AsHandlerFailed(exception)));
     }
 
     private static Result<object, IpcError> Subscribe(Connection connection)
     {
         connection.Subscribed = true;
-        return new Ok<object>(default(Unit));
+        return new Ok<object, IpcError>(Unit.Instance);
     }
 
     private async Task<Result<Unit, IpcError>> PushAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
         foreach (var connection in connections.Keys.Where(connection => connection.Subscribed))
         {
-            if (await connection.Channel.SendAsync(envelope, cancellationToken) is Fail<IpcError> failure && failure.Error is not ConnectionLost)
+            if (await connection.Channel.SendAsync(envelope, cancellationToken) is Fail<Unit, IpcError> failure && failure.Error is not ConnectionLost)
                 return failure;
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, IpcError>(Unit.Instance);
     }
 }

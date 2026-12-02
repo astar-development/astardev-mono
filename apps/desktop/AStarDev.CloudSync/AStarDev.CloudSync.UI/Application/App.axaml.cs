@@ -40,23 +40,39 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            Dispatcher.UIThread.UnhandledException += (_, args) =>
-            {
-                if (CancellationGuard.Swallows(args.Exception)) args.Handled = true;
-            };
-            var builder = Host.CreateApplicationBuilder();
-            builder.Services.AddCloudSyncUi();
-            var host = builder.Build();
-            var shutdown = new CancellationTokenSource();
-            desktop.Exit += (_, _) =>
-            {
-                shutdown.Cancel();
-                host.Dispose();
-            };
-            _ = ClaimAsync(host, desktop, shutdown.Token);
+            RegisterUnhandledExceptionHandler();
+            StartDesktop(desktop);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void RegisterUnhandledExceptionHandler()
+    {
+        Dispatcher.UIThread.UnhandledException += (_, args) =>
+        {
+            if (CancellationGuard.Swallows(args.Exception)) args.Handled = true;
+        };
+    }
+
+    private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var host = CreateHost();
+        var shutdown = new CancellationTokenSource();
+        desktop.Exit += (_, _) =>
+        {
+            shutdown.Cancel();
+            host.Dispose();
+        };
+        _ = ClaimAsync(host, desktop, shutdown.Token);
+    }
+
+    private static IHost CreateHost()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddCloudSyncUi();
+
+        return builder.Build();
     }
 
     private async Task ClaimAsync(IHost host, IClassicDesktopStyleApplicationLifetime desktop, CancellationToken cancellationToken)
@@ -69,24 +85,42 @@ public partial class App : Avalonia.Application
     {
         desktop.Shutdown(exitCode);
 
-        return default;
+        return Unit.Instance;
     }
 
     private Unit StartRunningInstance(IHost host, IClassicDesktopStyleApplicationLifetime desktop, InstanceClaim claim, CancellationToken cancellationToken)
     {
         if (claim is not Primary primary)
-            return default;
+            return Unit.Instance;
 
         host.Services.GetRequiredService<InstanceHold>().Keep(primary.Instance);
+        var localisation = ConfigurePrimaryUi(host, cancellationToken);
+        AttachMainWindow(host, desktop, primary, localisation);
+
+        return Unit.Instance;
+    }
+
+    private static ILocalisationService ConfigurePrimaryUi(IHost host, CancellationToken cancellationToken)
+    {
         var localisation = host.Services.GetRequiredService<ILocalisationService>();
         LocalisationHost.Service = localisation;
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         _ = host.Services.GetRequiredService<RefreshCoordinator>();
-        if (host.Services.GetRequiredService<IThemeService>().Apply(DefaultTheme).Value is Fail<ThemeError> themeFailure)
-            UiLog.ThemeFailed(host.Services.GetRequiredService<ILogger<App>>(), DefaultTheme, themeFailure.Error.Value.GetType().Name, ErrorInfo.CodeOf(themeFailure.Error.Value));
+        ApplyTheme(host);
         _ = host.Services.GetRequiredService<SettingsStartup>();
         _ = RunAsync(host, connection, cancellationToken);
 
+        return localisation;
+    }
+
+    private static void ApplyTheme(IHost host)
+    {
+        if (host.Services.GetRequiredService<IThemeService>().Apply(DefaultTheme) is Fail<Unit, ThemeError> themeFailure)
+            UiLog.ThemeFailed(host.Services.GetRequiredService<ILogger<App>>(), DefaultTheme, themeFailure.Error.Value.GetType().Name, ErrorInfo.CodeOf(themeFailure.Error.Value));
+    }
+
+    private void AttachMainWindow(IHost host, IClassicDesktopStyleApplicationLifetime desktop, Primary primary, ILocalisationService localisation)
+    {
         var window = new MainWindow { DataContext = host.Services.GetRequiredService<MainViewModel>() };
         var tray = host.Services.GetRequiredService<TrayLifecycle>();
         _ = host.Services.GetRequiredService<TrayConflictBadge>();
@@ -101,8 +135,6 @@ public partial class App : Avalonia.Application
         TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
         desktop.MainWindow = window;
         shell.Show();
-
-        return default;
     }
 
     private static async Task RunAsync(IHost host, ConnectionViewModel connection, CancellationToken cancellationToken)
@@ -110,7 +142,7 @@ public partial class App : Avalonia.Application
         _ = await Try.RunAsync(async token =>
         {
             await host.StartAsync(token);
-            return default(Unit);
+            return Unit.Instance;
         }, cancellationToken);
 
         await connection.RunAsync(cancellationToken);

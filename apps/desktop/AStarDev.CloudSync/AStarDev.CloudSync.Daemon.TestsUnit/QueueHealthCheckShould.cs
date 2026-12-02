@@ -63,7 +63,7 @@ public sealed class QueueHealthCheckShould
 
     private static async Task<SyncJob> JobAsync(DaemonTestHost host)
     {
-        var accounts = (await host.Services.GetRequiredService<IAccountStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Account>>>().Value;
+        var accounts = (await host.Services.GetRequiredService<IAccountStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Account>, StoreError>>().Value;
 
         return await host.AddJobAsync(accounts[0], "/tmp/cloudsync-health", Token);
     }

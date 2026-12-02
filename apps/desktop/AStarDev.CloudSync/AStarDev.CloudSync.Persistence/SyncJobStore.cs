@@ -26,11 +26,7 @@ internal sealed class SyncJobStore(IDbContextFactory<CloudSyncDbContext> context
             }
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -43,12 +39,9 @@ internal sealed class SyncJobStore(IDbContextFactory<CloudSyncDbContext> context
             return await context.SyncJobs.AsNoTracking().SingleOrDefaultAsync(entity => entity.Id == id, token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<SyncJobEntity> { Value: { } entity } => new Ok<SyncJob>(entity.ToJob()),
-            Ok<SyncJobEntity> => new Fail<StoreError>(new SyncJobNotFound(id)),
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(Result<SyncJob, StoreError> (entity) => entity is { } found
+            ? new Ok<SyncJob, StoreError>(found.ToJob())
+            : new Fail<SyncJob, StoreError>(new SyncJobNotFound(id)));
     }
 
     /// <inheritdoc/>
@@ -68,15 +61,15 @@ internal sealed class SyncJobStore(IDbContextFactory<CloudSyncDbContext> context
     private async Task<Result<Unit, StoreError>> InsertAsync(SyncJob job, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (!await context.Accounts.AnyAsync(account => account.Id == job.AccountId, cancellationToken).ConfigureAwait(false)) return new Fail<StoreError>(new AccountNotFound(job.AccountId));
+        if (!await context.Accounts.AnyAsync(account => account.Id == job.AccountId, cancellationToken).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new AccountNotFound(job.AccountId));
 
         var existing = await context.SyncJobs.AsNoTracking().Where(entity => entity.AccountId == job.AccountId).Select(entity => entity.Id).Cast<SyncJobId?>().FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (existing is { } existingId) return new Fail<StoreError>(new SyncJobAlreadyExists(existingId));
+        if (existing is { } existingId) return new Fail<Unit, StoreError>(new SyncJobAlreadyExists(existingId));
 
         context.SyncJobs.Add(SyncJobEntity.From(job));
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StoreError>(Unit.Instance);
     }
 
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);

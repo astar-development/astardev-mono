@@ -16,13 +16,8 @@ internal static class ClassificationRequests
     public static async Task<Result<Unit, ConnectFailure>> SendAsync(Func<IIpcClient> createClient, ICommand command, string fallback, CancellationToken cancellationToken)
     {
         await using var client = createClient();
-        if ((await client.ConnectAsync(cancellationToken)).Value is Fail<IpcError> unreachable) return new Fail<ConnectFailure>(ConnectFailure.From(unreachable.Error));
+        if (await client.ConnectAsync(cancellationToken) is Fail<Unit, IpcError> unreachable) return new Fail<Unit, ConnectFailure>(ConnectFailure.From(unreachable.Error));
 
-        return await client.SendAsync(command, cancellationToken) switch
-        {
-            Ok<CommandResult> { Value.Outcome: CommandOutcome.Accepted } => new Ok<Unit>(default),
-            Ok<CommandResult> rejected => new Fail<ConnectFailure>(ConnectFailure.Rejected(rejected.Value, fallback)),
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        return (await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, fallback)));
     }
 }

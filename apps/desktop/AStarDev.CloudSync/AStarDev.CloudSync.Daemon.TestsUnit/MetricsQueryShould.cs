@@ -33,13 +33,13 @@ public sealed class MetricsQueryShould
         var all = await query.HandleAsync(new GetMetrics(), Token);
         var recent = await query.HandleAsync(new GetMetrics(Since: Noon.AddMinutes(1)), Token);
 
-        one.Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples.ShouldBe(
+        one.ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples.ShouldBe(
             [
                 new MetricSampleView("cloudsync.queue.pending", Noon.AddMinutes(1), 2.5, "{operation}"),
                 new MetricSampleView("cloudsync.queue.pending", Noon, 4, "{operation}")
             ]);
-        all.Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples.Count.ShouldBe(3);
-        recent.Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples.Select(sample => sample.Name).Order().ShouldBe(["cloudsync.queue.pending", "cloudsync.queue.running"]);
+        all.ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples.Count.ShouldBe(3);
+        recent.ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples.Select(sample => sample.Name).Order().ShouldBe(["cloudsync.queue.pending", "cloudsync.queue.running"]);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class MetricsQueryShould
 
         var result = await host.Services.GetRequiredService<MetricsQuery>().HandleAsync(new GetMetrics(), Token);
 
-        result.Value.ShouldBeOfType<Ok<MetricsView>>().Value.Samples.ShouldBeEmpty();
+        result.ShouldBeOfType<Ok<MetricsView, IpcError>>().Value.Samples.ShouldBeEmpty();
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class MetricsQueryShould
 
         var result = await host.Services.GetRequiredService<MetricsQuery>().HandleAsync(new GetMetrics(), Token);
 
-        result.Value.ShouldBeOfType<Fail<IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldContain("metrics could not be read");
+        result.ShouldBeOfType<Fail<MetricsView, IpcError>>().Error.Value.ShouldBeOfType<HandlerFailed>().Message.ShouldContain("metrics could not be read");
     }
 
     [Fact]

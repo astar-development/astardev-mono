@@ -16,7 +16,7 @@ public sealed class HistoryViewModelShould
         => new(Guid.NewGuid(), provider, type, status, Reference.AddDays(-daysAgo), path, 10);
 
     private static FakeIpcClient ClientWith(params HistoryEntryView[] entries)
-        => new([], available: true) { HistoryReply = new Ok<HistoryView>(new HistoryView(entries)) };
+        => new([], available: true) { HistoryReply = new Ok<HistoryView, IpcError>(new HistoryView(entries)) };
 
     [Fact]
     public async Task show_the_daemon_operations()
@@ -104,7 +104,7 @@ public sealed class HistoryViewModelShould
         using var host = OperationScreensHost.Create(client);
         var history = host.Screen<HistoryViewModel>();
         await history.RefreshAsync(Token);
-        client.HistoryReply = new Fail<IpcError>(new HandlerFailed("The operation history could not be read."));
+        client.HistoryReply = new Fail<HistoryView, IpcError>(new HandlerFailed("The operation history could not be read."));
 
         await history.RefreshAsync(Token);
 

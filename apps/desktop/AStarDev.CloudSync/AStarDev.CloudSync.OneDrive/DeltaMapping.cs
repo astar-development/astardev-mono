@@ -8,13 +8,13 @@ internal static class DeltaMapping
 {
     /// <summary>Maps one page. An item without an entry in <paramref name="paths"/> is left out. The resume token is the next link and the delta token the delta link; each is <see langword="null"/> when Graph sent none.</summary>
     public static ProviderDeltaPage ToDeltaPage(GraphChildrenPage page, IReadOnlyDictionary<string, string> paths) => new(
-        (page.Value ?? []).Where(item => item.Deleted is not null || paths.ContainsKey(item.Id)).Select(item => ToChange(item, paths)).ToList(),
+        [.. (page.Value ?? []).Where(item => item.Deleted is not null || paths.ContainsKey(item.Id)).Select(item => ToChange(item, paths))],
         page.NextLink,
         page.DeltaLink is { } link ? new DeltaToken(link) : null);
 
     /// <summary>Maps one page of a full enumeration. Deleted items, the root folder itself and items without an entry in <paramref name="paths"/> are left out; the resume token is the next link and the delta token the delta link, each <see langword="null"/> when Graph sent none.</summary>
     public static ProviderSnapshotPage ToSnapshotPage(RemoteItemId root, GraphChildrenPage page, IReadOnlyDictionary<string, string> paths) => new(
-        (page.Value ?? []).Where(item => item.Deleted is null && item.Id != root.Value && paths.ContainsKey(item.Id)).Select(item => DriveItemMapping.ToProviderItem(item, paths[item.Id])).ToList(),
+        [.. (page.Value ?? []).Where(item => item.Deleted is null && item.Id != root.Value && paths.ContainsKey(item.Id)).Select(item => DriveItemMapping.ToProviderItem(item, paths[item.Id]))],
         page.NextLink,
         page.DeltaLink is { } link ? new DeltaToken(link) : null);
 

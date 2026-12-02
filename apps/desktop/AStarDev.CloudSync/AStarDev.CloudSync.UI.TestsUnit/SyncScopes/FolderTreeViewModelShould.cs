@@ -58,7 +58,7 @@ public sealed class FolderTreeViewModelShould
     [Fact]
     public async Task show_an_error_row_when_listing_fails()
     {
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : new Fail<IpcError>(new HandlerFailed("The provider could not be reached.")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("The provider could not be reached.")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
 
@@ -85,7 +85,7 @@ public sealed class FolderTreeViewModelShould
     public async Task list_a_node_again_after_a_failure_when_it_expands_again()
     {
         var calls = 0;
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : ++calls == 1 ? new Fail<IpcError>(new HandlerFailed("Try later.")) : Folders(("sub", "Sub")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : ++calls == 1 ? new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("Try later.")) : Folders(("sub", "Sub")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
         await tree.Roots[0].ExpandAsync(Token);
@@ -143,7 +143,7 @@ public sealed class FolderTreeViewModelShould
         tree.Roots[0].IsSelected = true;
 
         selection.SelectedFolderIds.ShouldBe(["docs"]);
-        tree.Roots[0].IsSelected.ShouldBeTrue();
+        tree.Roots[0].IsSelected.ShouldBe(true);
     }
 
     [Fact]
@@ -159,8 +159,79 @@ public sealed class FolderTreeViewModelShould
         tree.Roots.Select(row => row.IsSelected).ShouldBe([false, true]);
     }
 
-    private static Ok<RemoteFoldersView> Folders(params (string Id, string Name)[] folders)
-        => new(new RemoteFoldersView(folders.Length, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
+    [Fact]
+    public async Task show_a_parent_as_partially_selected_when_a_descendant_is_selected()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("docs", "Documents")) : Folders(("reports", "Reports"), ("taxes", "Taxes")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+
+        await tree.Roots[0].ExpandAsync(Token);
+
+        var parentStateChanged = false;
+        tree.Roots[0].PropertyChanged += (_, args) => parentStateChanged |= args.PropertyName == nameof(FolderNodeViewModel.IsSelected);
+        tree.Roots[0].Children[0].IsSelected = true;
+
+        tree.Roots[0].IsSelected.ShouldBeNull();
+        tree.Roots[0].Children[0].IsSelected.ShouldBe(true);
+        tree.Roots[0].Children[1].IsSelected.ShouldBe(false);
+        parentStateChanged.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task show_descendants_as_selected_when_their_parent_is_selected()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("photos", "Photos")) : Folders(("wallpapers", "Wallpapers"), ("albums", "Albums")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        selection.SetFolderSelection("photos", "Photos", string.Empty, true);
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+
+        await tree.Roots[0].ExpandAsync(Token);
+
+        tree.Roots[0].Children.Select(row => row.IsSelected).ShouldBe([true, true]);
+        tree.Roots[0].Children.Select(row => row.CanChangeSelection).ShouldBe([true, true]);
+    }
+
+    [Fact]
+    public async Task show_a_collapsed_parent_as_partially_selected_from_saved_scope_paths()
+    {
+        var storedJob = new SyncJobView(Guid.NewGuid(), FakeIpcClient.KnownAccount, "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge);
+        var client = new FakeIpcClient([], available: true)
+        {
+            JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([storedJob])),
+            ScopesReply = _ => new Ok<SyncScopesView, IpcError>(new SyncScopesView([new SyncScopeView("reports") { Path = "Documents/Reports" }], [])),
+            FoldersReply = _ => Folders(("documents", "Documents"), ("notes", "Notes"))
+        };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        await selection.RefreshAsync(Token);
+        var tree = new FolderTreeViewModel(() => client, selection);
+
+        await tree.RefreshAsync(Token);
+
+        tree.Roots.Select(row => row.IsSelected).ShouldBe([null, false]);
+    }
+
+    [Fact]
+    public async Task let_a_child_be_excluded_from_an_inherited_selection()
+    {
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.ParentId is null ? Folders(("photos", "Photos")) : Folders(("wallpapers", "Wallpapers"), ("albums", "Albums")) };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+        tree.Roots[0].IsSelected = true;
+        await tree.Roots[0].ExpandAsync(Token);
+
+        tree.Roots[0].Children[0].IsSelected = false;
+
+        selection.Scopes.ShouldContain(scope => scope.RemoteRootId == "wallpapers" && scope.IsExcluded);
+        tree.Roots[0].IsSelected.ShouldBeNull();
+        tree.Roots[0].Children.Select(row => row.IsSelected).ShouldBe([false, true]);
+    }
+
+    private static Ok<RemoteFoldersView, IpcError> Folders(params (string Id, string Name)[] folders)
+        => new(new RemoteFoldersView(folders.Length, [.. folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name))]));
 
     [Fact]
     public async Task end_a_level_with_a_more_row_that_lists_the_next_page_in_its_place()
@@ -182,7 +253,7 @@ public sealed class FolderTreeViewModelShould
     [Fact]
     public async Task keep_the_more_row_below_an_error_when_the_next_page_fails()
     {
-        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.Skip == 0 ? Page(3, ("a", "Alpha")) : new Fail<IpcError>(new HandlerFailed("drive offline")) };
+        var client = new FakeIpcClient([], available: true) { FoldersReply = query => query.Skip == 0 ? Page(3, ("a", "Alpha")) : new Fail<RemoteFoldersView, IpcError>(new HandlerFailed("drive offline")) };
         var tree = TreeOf(() => client);
         await tree.RefreshAsync(Token);
 
@@ -203,6 +274,6 @@ public sealed class FolderTreeViewModelShould
         await Should.ThrowAsync<OperationCanceledException>(() => tree.Roots[1].LoadMoreAsync(cancelled.Token));
     }
 
-    private static Ok<RemoteFoldersView> Page(int total, params (string Id, string Name)[] folders)
-        => new(new RemoteFoldersView(total, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
+    private static Ok<RemoteFoldersView, IpcError> Page(int total, params (string Id, string Name)[] folders)
+        => new(new RemoteFoldersView(total, [.. folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name))]));
 }

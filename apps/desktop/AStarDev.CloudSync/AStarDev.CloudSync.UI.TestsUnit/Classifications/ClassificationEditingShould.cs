@@ -16,7 +16,7 @@ public sealed class ClassificationEditingShould
 
     private static FakeIpcClient Client() => new([], available: true)
     {
-        ClassificationTermsReply = _ => new Ok<ClassificationTermsView>(new ClassificationTermsView([new ClassificationCategoryView(Colour, "Colour")], [new ClassificationTermView(Red, "red", Colour, "Seed", false, 2)], 1))
+        ClassificationTermsReply = _ => new Ok<ClassificationTermsView, IpcError>(new ClassificationTermsView([new ClassificationCategoryView(Colour, "Colour")], [new ClassificationTermView(Red, "red", Colour, "Seed", false, 2)], 1))
     };
 
     private static (Microsoft.Extensions.Hosting.IHost Host, ClassificationsViewModel Screen) Create(FakeIpcClient client)
@@ -28,7 +28,7 @@ public sealed class ClassificationEditingShould
 
     private static LocalisationService RealLocalisation(CultureService culture)
     {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         return new LocalisationService(culture, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
     }
@@ -61,7 +61,7 @@ public sealed class ClassificationEditingShould
     public async Task show_the_daemons_reason_and_keep_the_text_when_a_change_is_refused()
     {
         var client = Client();
-        client.CommandReply = new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, "A category with that name already exists."));
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "A category with that name already exists."));
         var (host, screen) = Create(client);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
@@ -126,7 +126,7 @@ public sealed class ClassificationEditingShould
     public async Task scan_for_suggestions_when_the_tab_is_shown_and_when_the_screen_is_opened_on_it()
     {
         var client = Client();
-        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false), new ClassificationSuggestionView("jennifer", 2, true)], 2));
+        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false), new ClassificationSuggestionView("jennifer", 2, true)], 2));
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -135,7 +135,7 @@ public sealed class ClassificationEditingShould
 
         screen.Suggestions.Rows.Select(row => (row.Word, row.Detail)).ShouldBe([("zorblax", "in 4 files"), ("jennifer", "in 2 files  ·  looks like a first name")]);
 
-        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([new ClassificationSuggestionView("plimbus", 1, false)], 1));
+        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([new ClassificationSuggestionView("plimbus", 1, false)], 1));
         screen.OnNavigatedTo(null);
         await screen.LoadSuggestionsCommand.ExecutionTask!;
 
@@ -146,7 +146,7 @@ public sealed class ClassificationEditingShould
     public async Task promote_and_ignore_a_word_into_the_chosen_category_and_drop_it_from_the_list()
     {
         var client = Client();
-        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false), new ClassificationSuggestionView("plimbus", 2, false)], 2));
+        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false), new ClassificationSuggestionView("plimbus", 2, false)], 2));
         var (host, screen) = Create(client);
         using var lifetime = host;
         await screen.RefreshAsync(Token);
@@ -166,7 +166,7 @@ public sealed class ClassificationEditingShould
     public async Task ask_for_a_category_before_promoting()
     {
         var client = Client();
-        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false)], 1));
+        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false)], 1));
         var (host, screen) = Create(client);
         using var lifetime = host;
         await screen.Suggestions.LoadAsync(Token);
@@ -208,7 +208,7 @@ public sealed class ClassificationEditingShould
     public async Task show_the_status_of_a_run_that_started_elsewhere()
     {
         var client = Client();
-        client.ReclassifyStatusReply = new Ok<ReclassifyStatusView>(new ReclassifyStatusView(true, 500, null));
+        client.ReclassifyStatusReply = new Ok<ReclassifyStatusView, IpcError>(new ReclassifyStatusView(true, 500, null));
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -233,7 +233,7 @@ public sealed class ClassificationEditingShould
     public async Task say_when_the_daemon_listed_only_the_most_common_words()
     {
         var client = Client();
-        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false)], 9000));
+        client.SuggestionsReply = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([new ClassificationSuggestionView("zorblax", 4, false)], 9000));
         var (host, screen) = Create(client);
         using var lifetime = host;
 
@@ -253,7 +253,7 @@ public sealed class ClassificationEditingShould
         {
             asked.Add(query);
 
-            return new Ok<ClassificationSuggestionsView>(new ClassificationSuggestionsView([.. words.Skip(query.Skip).Take(2).Select(word => new ClassificationSuggestionView(word, 1, false))], 3));
+            return new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([.. words.Skip(query.Skip).Take(2).Select(word => new ClassificationSuggestionView(word, 1, false))], 3));
         };
         var (host, screen) = Create(client);
         using var lifetime = host;

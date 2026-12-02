@@ -28,7 +28,7 @@ public sealed class LocalObservationShould : IDisposable
 
         var result = await host.Services.GetRequiredService<LocalObserver>().ScanAsync(job, default, Token);
 
-        result.Value.ShouldBeOfType<Ok<Unit>>();
+        result.ShouldBeOfType<Ok<Unit, LocalObservationError>>();
         Query(host, "SELECT i.LocalPath || '|' || i.RemoteItemId || '|' || s.Size || '|' || s.Hash FROM Items i JOIN ItemSnapshots s ON s.ItemId = i.Id WHERE s.SnapshotSource = 'Local' ORDER BY i.LocalPath")
             .ShouldBe(["a.txt||3|YRDDGAAAAAAAAAAAAwAAAAAAAAA=", "sub/b.txt||43|bMSlbysmxJL6S75XwfMcQZOpcr4="]);
     }
@@ -109,9 +109,9 @@ public sealed class LocalObservationShould : IDisposable
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", DateTimeOffset.UnixEpoch);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", root, new RemoteItemId("root"), BootstrapMode.Merge, true, account.CreatedUtc, account.CreatedUtc);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, new RemoteItemId("root")), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, new RemoteItemId("root")), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job;
     }

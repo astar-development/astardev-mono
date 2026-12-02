@@ -33,20 +33,16 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncScopeNotFound(scope));
+            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncScopeNotFound(scope));
 
             await UpsertItemsAsync(context, scope.SyncJobId, items, observedUtc, token).ConfigureAwait(false);
             await UpsertCheckpointAsync(context, scope, checkpoint, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -55,21 +51,17 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncScopeNotFound(scope));
+            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncScopeNotFound(scope));
 
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             await context.CrawlCheckpoints.Where(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId).ExecuteDeleteAsync(token).ConfigureAwait(false);
             await context.DeltaStates.Where(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId).ExecuteDeleteAsync(token).ConfigureAwait(false);
             await transaction.CommitAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <inheritdoc/>
@@ -78,7 +70,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncScopeNotFound(scope));
+            if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncScopeNotFound(scope));
 
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             var doomed = await ApplyChangesAsync(context, scope.SyncJobId, changes, observedUtc, token).ConfigureAwait(false);
@@ -87,14 +79,10 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             await DeleteItemsAsync(context, doomed, token).ConfigureAwait(false);
             await transaction.CommitAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     private static async Task<Dictionary<RemoteItemId, ItemEntity>> LoadKnownAsync(CloudSyncDbContext context, SyncJobId jobId, IEnumerable<RemoteItemId> ids, CancellationToken cancellationToken)
@@ -123,7 +111,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     {
         if (!known.TryGetValue(item.RemoteItemId, out var row)) return;
 
-        row.ParentItemId = item.ParentRemoteItemId is Some<RemoteItemId> parent && known.TryGetValue(parent.Value, out var folder) ? folder.Id : null;
+        row.ParentItemId = item.ParentRemoteItemId is Option<RemoteItemId>.Some parent && known.TryGetValue(parent.Value, out var folder) ? folder.Id : null;
     }
 
     private static Task<Dictionary<ItemId, ItemSnapshotEntity>> RemoteSnapshotsAsync(CloudSyncDbContext context, Dictionary<RemoteItemId, ItemEntity> known, CancellationToken cancellationToken)

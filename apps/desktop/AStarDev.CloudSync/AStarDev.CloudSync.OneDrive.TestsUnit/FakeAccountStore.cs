@@ -14,14 +14,14 @@ internal sealed class FakeAccountStore(params Account[] accounts) : IAccountStor
     {
         Accounts.Add(account);
 
-        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
     }
 
     public Task<Result<Account, StoreError>> GetAsync(AccountId id, CancellationToken cancellationToken)
-        => Task.FromResult<Result<Account, StoreError>>(new Ok<Account>(Accounts.Single(account => account.Id == id)));
+        => Task.FromResult<Result<Account, StoreError>>(new Ok<Account, StoreError>(Accounts.Single(account => account.Id == id)));
 
     public Task<Result<IReadOnlyList<Account>, StoreError>> ListAsync(CancellationToken cancellationToken)
-        => Task.FromResult<Result<IReadOnlyList<Account>, StoreError>>(new Ok<IReadOnlyList<Account>>(Accounts.ToList()));
+        => Task.FromResult<Result<IReadOnlyList<Account>, StoreError>>(new Ok<IReadOnlyList<Account>, StoreError>([.. Accounts]));
 
     public Task<Result<Unit, StoreError>> UpdateStatusAsync(AccountId id, AccountStatus status, CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ internal sealed class FakeAccountStore(params Account[] accounts) : IAccountStor
         var index = Accounts.FindIndex(account => account.Id == id);
         Accounts[index] = Accounts[index] with { Status = status };
 
-        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
     }
 
     public Task<Result<Unit, StoreError>> UpdateConcurrencyAsync(AccountId id, int maxConcurrentOperations, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -38,6 +38,6 @@ internal sealed class FakeAccountStore(params Account[] accounts) : IAccountStor
     {
         Accounts.RemoveAll(account => account.Id == id);
 
-        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
     }
 }

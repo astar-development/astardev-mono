@@ -17,64 +17,64 @@
             </ListBox.ItemTemplate>
         </ListBox>
         <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0" Orientation="Horizontal">
-            <Button Content="{loc:Loc Settings.Save}" Command="{Binding SaveCommand}" />
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Save}}" Command="{Binding SaveCommand}" />
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </StackPanel>
         <ScrollViewer>
             <Panel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsGeneral}">
-                    <TextBlock Text="{loc:Loc Settings.General.Heading}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc Settings.General.Language}" />
-                    <TextBlock Text="{loc:Loc Settings.General.LanguageNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc Settings.Retention.Heading}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
-                    <TextBlock Text="{loc:Loc Settings.Retention.Audit}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.General_Heading}}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.General_Language}}" />
+                    <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Retention_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Retention_Audit}}" />
                     <NumericUpDown Value="{Binding AuditRetentionDays, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0" HorizontalAlignment="Left" Width="160" />
-                    <TextBlock Text="{loc:Loc Settings.Retention.Telemetry}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Retention_Telemetry}}" />
                     <NumericUpDown Value="{Binding TelemetryRetentionDays, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0" HorizontalAlignment="Left" Width="160" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsProviders}">
-                    <TextBlock Text="{loc:Loc Settings.Providers.Heading}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc Settings.Providers.Description}" TextWrapping="Wrap" />
-                    <Button Content="{loc:Loc Settings.Providers.Open}" Command="{Binding OpenProvidersCommand}" HorizontalAlignment="Left" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Providers_Heading}}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Providers_Description}}" TextWrapping="Wrap" />
+                    <Button Content="{loc:Loc {x:Static loc:SettingsText.Providers_Open}}" Command="{Binding OpenProvidersCommand}" HorizontalAlignment="Left" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsSynchronisation}">
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.Heading}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_Heading}}" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding AccountName}" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.Description}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc Common.RemoteFolders}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_Description}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:CommonText.RemoteFolders}}" FontWeight="SemiBold" />
                     <views:FolderTreeView DataContext="{Binding Folders}" />
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.NotSynced}" FontWeight="SemiBold" IsVisible="{Binding Selection.HasUnsyncedFolders}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_NotSynced}}" FontWeight="SemiBold" IsVisible="{Binding Selection.HasUnsyncedFolders}" />
                     <ItemsControl ItemsSource="{Binding Selection.UnsyncedFolders}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="sys:String">
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
                                     <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                                    <Button Content="{loc:Loc Settings.Synchronisation.AddFolder}"
+                                    <Button Content="{loc:Loc {x:Static loc:SettingsText.Synchronisation_AddFolder}}"
                                             Command="{Binding $parent[UserControl].((screens:SettingsViewModel)DataContext).Selection.AddUnsyncedFolderCommand}"
                                             CommandParameter="{Binding}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="{loc:Loc Common.LocalFolder}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:CommonText.LocalFolder}}" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox Text="{Binding Selection.LocalRoot, Mode=TwoWay}" IsReadOnly="{Binding Selection.HasJob}" Width="360" PlaceholderText="{loc:Loc Common.LocalFolderExample}" />
-                        <Button Content="{loc:Loc Common.Browse}" Command="{Binding Selection.BrowseCommand}" IsEnabled="{Binding !Selection.HasJob}" />
+                        <TextBox Text="{Binding Selection.LocalRoot, Mode=TwoWay}" IsReadOnly="{Binding Selection.HasJob}" Width="360" PlaceholderText="{loc:Loc {x:Static loc:CommonText.LocalFolderExample}}" />
+                        <Button Content="{loc:Loc {x:Static loc:CommonText.Browse}}" Command="{Binding Selection.BrowseCommand}" IsEnabled="{Binding !Selection.HasJob}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{loc:Loc Common.FirstSync}" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Loc {x:Static loc:CommonText.FirstSync}}" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding Selection.BootstrapModes}" SelectedItem="{Binding Selection.BootstrapMode, Mode=TwoWay}" IsEnabled="{Binding !Selection.HasJob}" />
-                        <Button Content="{loc:Loc Common.CreateSyncJob}" Command="{Binding Selection.CreateJobCommand}" IsEnabled="{Binding Selection.CanCreateJob}" />
+                        <Button Content="{loc:Loc {x:Static loc:CommonText.CreateSyncJob}}" Command="{Binding Selection.CreateJobCommand}" IsEnabled="{Binding Selection.CanCreateJob}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Selection.JobSummary}" />
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.Concurrency}" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.ConcurrencyNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_Concurrency}}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_ConcurrencyNote}}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Slider Value="{Binding ConcurrencyPosition, Mode=TwoWay}" Minimum="0" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" IsEnabled="{Binding HasAccount}" Width="240" />
                         <TextBlock Text="{Binding ConcurrencyText}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.ExtraOperations}" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <TextBlock Text="{loc:Loc Settings.Synchronisation.ExtraOperationsNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_ExtraOperations}}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Synchronisation_ExtraOperationsNote}}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Slider Value="{Binding ExtraOperationsPosition, Mode=TwoWay}" Minimum="0" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" Width="240" />
                         <TextBlock Text="{Binding ExtraOperationsText}" VerticalAlignment="Center" />
@@ -83,16 +83,16 @@
                     <TextBlock Text="{Binding Selection.StatusMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsAppearance}">
-                    <TextBlock Text="{loc:Loc Settings.Appearance.Heading}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc Settings.Appearance.Theme}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Appearance_Heading}}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Appearance_Theme}}" />
                     <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsNotifications}">
-                    <TextBlock Text="{loc:Loc Settings.Notifications.Heading}" FontSize="18" FontWeight="SemiBold" />
-                    <CheckBox Content="{loc:Loc Settings.Notifications.Conflicts}" IsChecked="{Binding NotifyOnConflict, Mode=TwoWay}" />
-                    <CheckBox Content="{loc:Loc Settings.Notifications.Errors}" IsChecked="{Binding NotifyOnError, Mode=TwoWay}" />
-                    <CheckBox Content="{loc:Loc Settings.Notifications.Completion}" IsChecked="{Binding NotifyOnCompletion, Mode=TwoWay}" />
-                    <TextBlock Text="{loc:Loc Settings.Notifications.FolderScanned}" Margin="0,8,0,0" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Notifications_Heading}}" FontSize="18" FontWeight="SemiBold" />
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Notifications_Conflicts}}" IsChecked="{Binding NotifyOnConflict, Mode=TwoWay}" />
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Notifications_Errors}}" IsChecked="{Binding NotifyOnError, Mode=TwoWay}" />
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Notifications_Completion}}" IsChecked="{Binding NotifyOnCompletion, Mode=TwoWay}" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Notifications_FolderScanned}}" Margin="0,8,0,0" FontWeight="SemiBold" />
                     <ItemsControl ItemsSource="{Binding FolderScannedAccounts}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="screens2:FolderScannedAccountViewModel">
@@ -103,7 +103,7 @@
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsAdvanced}">
                     <TextBlock Text="{Binding AdvancedHeading}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc Settings.Advanced.Description}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Advanced_Description}}" TextWrapping="Wrap" />
                     <ItemsControl ItemsSource="{Binding Advanced}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm2:DestinationViewModel">
@@ -114,17 +114,17 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="{loc:Loc Settings.Daemon.Heading}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
-                    <TextBlock Text="{loc:Loc Settings.Daemon.Description}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Daemon_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
+                    <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Daemon_Description}}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="{loc:Loc Settings.Daemon.Stop}" Command="{Binding RequestStopDaemonCommand}" />
-                        <Button Content="{loc:Loc Settings.Daemon.Restart}" Command="{Binding RequestRestartDaemonCommand}" />
+                        <Button Content="{loc:Loc {x:Static loc:SettingsText.Daemon_Stop}}" Command="{Binding RequestStopDaemonCommand}" />
+                        <Button Content="{loc:Loc {x:Static loc:SettingsText.Daemon_Restart}}" Command="{Binding RequestRestartDaemonCommand}" />
                     </StackPanel>
                     <StackPanel Spacing="8" IsVisible="{Binding IsDaemonConfirmationShown}">
                         <TextBlock Text="{Binding DaemonConfirmationText}" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="{loc:Loc Settings.Daemon.Confirm}" Command="{Binding ConfirmDaemonRequestCommand}" />
-                            <Button Content="{loc:Loc Settings.Daemon.Cancel}" Command="{Binding CancelDaemonRequestCommand}" />
+                            <Button Content="{loc:Loc {x:Static loc:SettingsText.Daemon_Confirm}}" Command="{Binding ConfirmDaemonRequestCommand}" />
+                            <Button Content="{loc:Loc {x:Static loc:SettingsText.Daemon_Cancel}}" Command="{Binding CancelDaemonRequestCommand}" />
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>

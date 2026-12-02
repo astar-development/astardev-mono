@@ -18,9 +18,9 @@ internal sealed class ReclassifyRunStore(IDbContextFactory<CloudSyncDbContext> c
         {
             var rows = await context.ClassificationState.AsNoTracking().Where(row => row.Name == CompletedName || row.Name == FilesName || row.Name == SeedName).ToDictionaryAsync(row => row.Name, row => row.Value, token).ConfigureAwait(false);
             if (rows.Count == 3 && DateTimeOffset.TryParse(rows[CompletedName], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var completed) && long.TryParse(rows[FilesName], CultureInfo.InvariantCulture, out var files))
-                return new Ok<Option<ReclassifyRun>>(Option.Some(new ReclassifyRun(completed, files, rows[SeedName])));
+                return new Ok<Option<ReclassifyRun>, ClassificationError>(Option.Some(new ReclassifyRun(completed, files, rows[SeedName])));
 
-            return new Ok<Option<ReclassifyRun>>(Option.None<ReclassifyRun>());
+            return new Ok<Option<ReclassifyRun>, ClassificationError>(Option.None<ReclassifyRun>());
         }, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -42,6 +42,6 @@ internal sealed class ReclassifyRunStore(IDbContextFactory<CloudSyncDbContext> c
 
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, ClassificationError>(Unit.Instance);
         }, null, cancellationToken);
 }

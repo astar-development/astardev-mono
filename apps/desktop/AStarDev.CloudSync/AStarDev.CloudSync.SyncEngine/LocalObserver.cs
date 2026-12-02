@@ -26,8 +26,9 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
         return fileSystem.Watch(job.LocalRootPath, pending.Add) switch
         {
-            Ok<IDisposable> watching => await ObserveAsync(job, pending, watching.Value, cancellationToken),
-            Fail<LocalObservationError> fail => fail
+            Ok<IDisposable, LocalObservationError> watching => await ObserveAsync(job, pending, watching.Value, cancellationToken),
+            Fail<IDisposable, LocalObservationError> fail => new Fail<Unit, LocalObservationError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -39,22 +40,25 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
     public async Task<Result<Unit, LocalObservationError>> ScanAsync(SyncJob job, RelativePath subtree, CancellationToken cancellationToken)
         => await scopes.ListAsync(job.Id, cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncScope>> selected => await ListAsync(job, subtree, selected.Value, cancellationToken),
-            Fail<StoreError> fail => new Fail<LocalObservationError>(new ObservationStoreFailed(fail.Error))
+            Ok<IReadOnlyList<SyncScope>, StoreError> selected => await ListAsync(job, subtree, selected.Value, cancellationToken),
+            Fail<IReadOnlyList<SyncScope>, StoreError> fail => new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(fail.Error)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<Unit, LocalObservationError>> ListAsync(SyncJob job, RelativePath subtree, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
         => await fileSystem.ListFilesAsync(job.LocalRootPath, subtree, cancellationToken) switch
         {
-            Ok<IReadOnlyList<LocalFile>> ok => await CompareAsync(job, subtree, [.. ok.Value.Where(file => ScopeCoverage.Covers(selected, file.Path))], selected, cancellationToken),
-            Fail<LocalObservationError> fail => fail
+            Ok<IReadOnlyList<LocalFile>, LocalObservationError> ok => await CompareAsync(job, subtree, [.. ok.Value.Where(file => ScopeCoverage.Covers(selected, file.Path))], selected, cancellationToken),
+            Fail<IReadOnlyList<LocalFile>, LocalObservationError> fail => new Fail<Unit, LocalObservationError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<Unit, LocalObservationError>> CompareAsync(SyncJob job, RelativePath subtree, IReadOnlyList<LocalFile> disk, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
         => await store.ListPresentAsync(job.Id, subtree, cancellationToken) switch
         {
-            Ok<IReadOnlyList<LocalSnapshot>> ok => await ApplyDifferenceAsync(job, disk, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), cancellationToken),
-            Fail<StoreError> fail => new Fail<LocalObservationError>(new ObservationStoreFailed(fail.Error))
+            Ok<IReadOnlyList<LocalSnapshot>, StoreError> ok => await ApplyDifferenceAsync(job, disk, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), cancellationToken),
+            Fail<IReadOnlyList<LocalSnapshot>, StoreError> fail => new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(fail.Error)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<Unit, LocalObservationError>> ApplyDifferenceAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
@@ -69,7 +73,7 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
     private async Task<Result<Unit, LocalObservationError>> ObserveAsync(SyncJob job, PendingChanges pending, IDisposable watching, CancellationToken cancellationToken)
     {
         using var stopWatching = watching;
-        if (await ScanAsync(job, default, cancellationToken) is Fail<LocalObservationError> failure) return failure;
+        if (await ScanAsync(job, default, cancellationToken) is Fail<Unit, LocalObservationError> failure) return failure;
 
         while (true)
         {
@@ -78,7 +82,7 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
             await QuietAsync(pending, cancellationToken);
             var (overflowed, paths) = pending.Take();
-            if (await ScanChangesAsync(job, overflowed, paths, cancellationToken) is Fail<LocalObservationError> failed)
+            if (await ScanChangesAsync(job, overflowed, paths, cancellationToken) is Fail<Unit, LocalObservationError> failed)
             {
                 EngineLog.LocalObservationFailed(logger, job.Id.Value, failed.Error.Value, ErrorInfo.CodeOf(failed.Error.Value));
                 pending.RequestRescan();
@@ -104,10 +108,10 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
         foreach (var path in paths)
         {
-            if (await ScanAsync(job, path, cancellationToken) is Fail<LocalObservationError> failure) return failure;
+            if (await ScanAsync(job, path, cancellationToken) is Fail<Unit, LocalObservationError> failure) return failure;
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, LocalObservationError>(Unit.Instance);
     }
 
     private async Task<List<LocalSnapshot>> FingerprintChangedAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
@@ -123,10 +127,10 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
             var file = changed[index];
             switch (fingerprints[index])
             {
-                case Ok<ContentFingerprint> ok:
+                case Ok<ContentFingerprint, LocalObservationError> ok:
                     present.Add(new LocalSnapshot(file.Path, file.Size, file.ModifiedUtc, file.Identity.ToNullable(), ok.Value));
                     break;
-                case Fail<LocalObservationError> fail:
+                case Fail<ContentFingerprint, LocalObservationError> fail:
                     SyncLog.TemporaryFileLock(logger, file.Path.Value, job.Id.Value, fail.Error.Value?.ToString() ?? string.Empty, ErrorInfo.CodeOf(fail.Error.Value));
                     break;
             }
@@ -143,15 +147,15 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
 
         foreach (var chunk in present.Chunk(BatchSize))
         {
-            if (await store.RecordAsync(job.Id, chunk, [], observedUtc, cancellationToken) is Fail<StoreError> failure) return new Fail<LocalObservationError>(new ObservationStoreFailed(failure.Error));
+            if (await store.RecordAsync(job.Id, chunk, [], observedUtc, cancellationToken) is Fail<Unit, StoreError> failure) return new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(failure.Error));
         }
 
         foreach (var chunk in deleted.Chunk(BatchSize))
         {
-            if (await store.RecordAsync(job.Id, [], chunk, observedUtc, cancellationToken) is Fail<StoreError> failure) return new Fail<LocalObservationError>(new ObservationStoreFailed(failure.Error));
+            if (await store.RecordAsync(job.Id, [], chunk, observedUtc, cancellationToken) is Fail<Unit, StoreError> failure) return new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(failure.Error));
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, LocalObservationError>(Unit.Instance);
     }
 
     private sealed class PendingChanges

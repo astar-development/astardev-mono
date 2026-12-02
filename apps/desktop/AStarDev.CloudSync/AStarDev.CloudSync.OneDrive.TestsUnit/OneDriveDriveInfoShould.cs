@@ -16,7 +16,7 @@ public sealed class OneDriveDriveInfoShould
 
         var result = await enumerator.GetDriveInfoAsync(Token);
 
-        var info = result.Value.ShouldBeOfType<Ok<ProviderDriveInfo>>().Value;
+        var info = result.ShouldBeOfType<Ok<ProviderDriveInfo, ProviderError>>().Value;
         (info.UsedBytes, info.RemainingBytes, info.TotalBytes).ShouldBe((30L, 70L, 100L));
         info.ItemCountEstimate.ShouldBe(Option.None<long>());
         handler.Requests.Single().AbsolutePath.ShouldEndWith("me/drive");
@@ -31,7 +31,7 @@ public sealed class OneDriveDriveInfoShould
 
         var result = await enumerator.GetDriveInfoAsync(Token);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderDriveInfo, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]

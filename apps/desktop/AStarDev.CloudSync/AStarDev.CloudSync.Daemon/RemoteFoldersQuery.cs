@@ -13,15 +13,17 @@ internal sealed class RemoteFoldersQuery(ICloudProvider provider, IAccountStore 
     public async Task<Result<RemoteFoldersView, IpcError>> HandleAsync(GetRemoteFolders query, CancellationToken cancellationToken)
         => await AccountIdentifiers.FindAsync(accounts, query.AccountId, cancellationToken) switch
         {
-            Ok<string> account => await ListAsync(account.Value, query, cancellationToken),
-            Fail<IpcError> fail => fail
+            Ok<string, IpcError> account => await ListAsync(account.Value, query, cancellationToken),
+            Fail<string, IpcError> fail => new Fail<RemoteFoldersView, IpcError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<RemoteFoldersView, IpcError>> ListAsync(string account, GetRemoteFolders query, CancellationToken cancellationToken)
         => await provider.ListChildrenAsync(account, new RemoteItemId(query.ParentId ?? ApplicationConstants.DriveRootItemId), cancellationToken) switch
         {
-            Ok<IReadOnlyList<ProviderItem>> ok => new Ok<RemoteFoldersView>(PageOf(FoldersOf(ok.Value), query)),
-            Fail<ProviderError> fail => new Fail<IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error)))
+            Ok<IReadOnlyList<ProviderItem>, ProviderError> ok => new Ok<RemoteFoldersView, IpcError>(PageOf(FoldersOf(ok.Value), query)),
+            Fail<IReadOnlyList<ProviderItem>, ProviderError> fail => new Fail<RemoteFoldersView, IpcError>(new HandlerFailed(ProviderErrorMessages.Describe(fail.Error))),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private static RemoteFoldersView PageOf(List<RemoteFolderView> folders, GetRemoteFolders query)

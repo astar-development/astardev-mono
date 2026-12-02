@@ -18,21 +18,22 @@ internal sealed class RemoveSyncScopeHandler(ISyncScopeStore store, AuditJournal
     public async Task<Result<CommandResult, IpcError>> HandleAsync(RemoveSyncScope command, CancellationToken cancellationToken)
         => await store.RemoveAsync(new SyncScope(new SyncJobId(command.SyncJobId), new RemoteItemId(command.RemoteRootId)), cancellationToken) switch
         {
-            Ok<Unit> => await RecordAsync(command, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => await RecordAsync(command, cancellationToken),
+            Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "removed", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> RecordAsync(RemoveSyncScope command, CancellationToken cancellationToken)
     {
         await audit.RecordAsync("SyncScopeRemoved", command.SyncJobId, new { syncJobId = command.SyncJobId, remoteRootId = command.RemoteRootId }, cancellationToken);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.RemoveSyncScopeFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

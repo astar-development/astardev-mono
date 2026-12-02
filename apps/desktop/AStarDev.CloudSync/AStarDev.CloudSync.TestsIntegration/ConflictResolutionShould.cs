@@ -33,8 +33,8 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         await PlanAsync(host, job);
 
-        var conflict = (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value.ShouldHaveSingleItem();
-        var entry = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldHaveSingleItem();
+        var conflict = (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem();
+        var entry = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldHaveSingleItem();
         entry.EventType.ShouldBe("ConflictDetected");
         entry.OccurredUtc.ShouldBe(conflict.CreatedUtc);
         entry.PayloadJson.ShouldContain("ModifyModify");
@@ -42,10 +42,10 @@ public sealed class ConflictResolutionShould : IDisposable
         sink.Detected.Select(detected => detected.Id).ShouldBe([conflict.Id]);
 
         var resolver = host.Services.GetRequiredService<ConflictResolver>();
-        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
-        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
-        var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value;
+        var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
         entries.Select(journaled => journaled.EventType).ShouldBe(["ConflictDetected", "ConflictDeferred", "ConflictResolved"]);
         entries[1].PayloadJson.ShouldContain("Defer");
         entries[2].PayloadJson.ShouldContain("KeepLocal");
@@ -63,11 +63,11 @@ public sealed class ConflictResolutionShould : IDisposable
         var choices = new[] { ConflictResolution.KeepLocal, ConflictResolution.KeepRemote, ConflictResolution.KeepBoth, ConflictResolution.Defer };
 
         for (var index = 0; index < choices.Length; index++)
-            (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflicts[index].Id], choices[index], Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+            (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflicts[index].Id], choices[index], Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
         for (var index = 0; index < choices.Length; index++)
         {
-            var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflicts[index].Id.Value, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value;
+            var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflicts[index].Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
             entries.Select(entry => entry.EventType).ShouldBe(["ConflictDetected", choices[index] == ConflictResolution.Defer ? "ConflictDeferred" : "ConflictResolved"]);
             entries[1].PayloadJson.ShouldContain(choices[index].ToString());
         }
@@ -85,7 +85,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
         var recorded = spans.ForJob(job);
         var resolution = recorded.Where(span => span.OperationName == "cloudsync.conflict.resolve").ShouldHaveSingleItem();
@@ -103,7 +103,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepBoth, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepBoth, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await RunAllAsync(host);
 
         var copy = Directory.GetFiles(localRoot, "f0 (Conflict - *).txt").ShouldHaveSingleItem();
@@ -125,7 +125,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await RunAllAsync(host);
 
         var upload = provider.Uploads.ShouldHaveSingleItem();
@@ -145,7 +145,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepRemote, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepRemote, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await RunAllAsync(host);
 
         (await File.ReadAllTextAsync(Path.Combine(localRoot, "f0.txt"), Token)).ShouldBe("remote-0");
@@ -163,7 +163,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await RunAllAsync(host);
 
         (await OpenAsync(host, job)).Select(open => open.Id).ShouldBe([conflict.Id]);
@@ -181,7 +181,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
 
-        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
         await PlanAsync(host, job);
 
         (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Deferred);
@@ -199,9 +199,9 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflict = (await OpenAsync(host, job)).Single();
         var resolver = host.Services.GetRequiredService<ConflictResolver>();
-        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.Defer, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
-        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
         (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
         (await OpenAsync(host, job)).ShouldBeEmpty();
@@ -216,14 +216,14 @@ public sealed class ConflictResolutionShould : IDisposable
         await PlanAsync(host, job);
         var conflicts = await OpenAsync(host, job);
         var resolver = host.Services.GetRequiredService<ConflictResolver>();
-        (await resolver.ResolveAsync([conflicts[0].Id], ConflictResolution.Defer, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
-        (await resolver.ResolveAsync([conflicts[0].Id], ConflictResolution.KeepRemote, Token)).Single().Value.ShouldBeOfType<Ok<Unit>>();
+        (await resolver.ResolveAsync([conflicts[0].Id], ConflictResolution.Defer, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+        (await resolver.ResolveAsync([conflicts[0].Id], ConflictResolution.KeepRemote, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
         var results = await resolver.ResolveAsync([.. conflicts.Select(conflict => conflict.Id)], ConflictResolution.KeepLocal, Token);
         await RunAllAsync(host);
 
-        results.Select(result => result.Value is Ok<Unit>).ShouldBe([false, true, true]);
-        results[0].Value.ShouldBeOfType<Fail<ResolutionError>>().Error.Value.ShouldBeOfType<ConflictNotOpen>();
+        results.Select(result => result is Ok<Unit, ResolutionError>).ShouldBe([false, true, true]);
+        results[0].ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ConflictNotOpen>();
         provider.Uploads.Select(upload => upload.Path.Value).Order().ShouldBe(await PathsAsync(host, job, conflicts.Skip(1)));
         (await OpenAsync(host, job)).ShouldBeEmpty();
     }
@@ -252,7 +252,7 @@ public sealed class ConflictResolutionShould : IDisposable
 
         var result = (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([new ConflictId(Guid.NewGuid())], ConflictResolution.KeepBoth, Token)).Single();
 
-        result.Value.ShouldBeOfType<Fail<ResolutionError>>().Error.Value.ShouldBeOfType<ResolutionStoreFailed>().Error.Value.ShouldBeOfType<ConflictNotFound>();
+        result.ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ResolutionStoreFailed>().Error.Value.ShouldBeOfType<ConflictNotFound>();
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await journal.AppendAsync(other, Token);
         var listed = await journal.ListAsync(aggregate, Token);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>>>().Value.ShouldBe([earlier, later]);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldBe([earlier, later]);
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class ConflictResolutionShould : IDisposable
         => DatabaseTestHost.Create(services =>
         {
             services.AddSingleton<TimeProvider>(new InstantTimeProvider());
-            services.AddSingleton(new ScriptedOperationExecutor(_ => new Ok<Unit>(default)) as IOperationExecutor);
+            services.AddSingleton(new ScriptedOperationExecutor(_ => new Ok<Unit, ProviderError>(Unit.Instance)) as IOperationExecutor);
             services.AddSingleton<IConflictEventSink>(sink);
             services.AddSyncEngine();
         });
@@ -318,24 +318,24 @@ public sealed class ConflictResolutionShould : IDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", "/home/ada/OneDrive", Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var remote = new ProviderItem(new RemoteItemId("r1"), new RelativePath("a.txt"), ItemType.File, 10, Stamp);
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job.Id, Root), [remote], CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job.Id, Root), [remote], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var local = new LocalSnapshot(new RelativePath("a.txt"), 20, Stamp.AddHours(1), null, new ContentFingerprint("fp20"));
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [local], [], Stamp.AddHours(2), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value.Single().ItemId;
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [local], [], Stamp.AddHours(2), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Single().ItemId;
         var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
         var operation = new OperationId(Guid.NewGuid());
-        (await known.StageAsync(job.Id, operation, item, new KnownSnapshot(new RelativePath("a.txt"), 5, Stamp.AddDays(-1), null, null), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await known.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await known.StageAsync(job.Id, operation, item, new KnownSnapshot(new RelativePath("a.txt"), 5, Stamp.AddDays(-1), null, null), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await known.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return job.Id;
     }
 
     private static async Task PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).Value.ShouldBeOfType<Ok<PlanSummary>>();
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>();
 
     private async Task<SyncJobId> SeedConflictsAsync(DatabaseTestHost host, int count)
     {
@@ -343,9 +343,9 @@ public sealed class ConflictResolutionShould : IDisposable
         var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "ada@example.com", "acct-1", Stamp);
         var job = new SyncJob(new SyncJobId(Guid.NewGuid()), account.Id, "OneDrive", localRoot, Root, BootstrapMode.Merge, true, Stamp, Stamp);
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
-        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         var provider = (FakeCloudProvider)host.Services.GetRequiredService<ICloudProvider>();
         var remotes = new List<ProviderItem>();
         var locals = new List<LocalSnapshot>();
@@ -362,40 +362,40 @@ public sealed class ConflictResolutionShould : IDisposable
             locals.Add(new LocalSnapshot(new RelativePath($"f{index}.txt"), local.Length, Stamp.AddHours(1), null, new ContentFingerprint($"fp-local-{index}")));
         }
 
-        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job.Id, Root), remotes, CrawlCheckpoint.None, Stamp, Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, locals, [], Stamp.AddHours(3), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job.Id, Root), remotes, CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, locals, [], Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
         var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
 
         foreach (var item in items)
         {
             var operation = new OperationId(Guid.NewGuid());
-            (await known.StageAsync(job.Id, operation, item.ItemId, new KnownSnapshot(item.Path, 5, Stamp.AddDays(-1), null, null), Token)).Value.ShouldBeOfType<Ok<Unit>>();
-            (await known.CommitAsync(operation, Token)).Value.ShouldBeOfType<Ok<Unit>>();
+            (await known.StageAsync(job.Id, operation, item.ItemId, new KnownSnapshot(item.Path, 5, Stamp.AddDays(-1), null, null), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+            (await known.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         }
 
         return job.Id;
     }
 
     private static async Task<IReadOnlyList<Conflict>> OpenAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Conflict>>>().Value;
+        => (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value;
 
     private static async Task<IReadOnlyList<string>> PathsAsync(DatabaseTestHost host, SyncJobId job, IEnumerable<Conflict> conflicts)
     {
-        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>>>().Value;
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
         return [.. conflicts.Select(conflict => items.Single(item => item.ItemId == conflict.ItemId).Path.Value).Order()];
     }
 
     private static async Task<ConflictStatus> StatusAsync(DatabaseTestHost host, ConflictId id)
-        => (await host.Services.GetRequiredService<IConflictStore>().GetAsync(id, Token)).Value.ShouldBeOfType<Ok<Conflict>>().Value.Status;
+        => (await host.Services.GetRequiredService<IConflictStore>().GetAsync(id, Token)).ShouldBeOfType<Ok<Conflict, StoreError>>().Value.Status;
 
     private static async Task<IReadOnlyList<Operation>> Operations(DatabaseTestHost host)
-        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+        => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
         await using var scheduler = host.Services.GetRequiredService<OperationScheduler>();
-        while ((await scheduler.RunOnceAsync(Token)).Value is Ok<bool> { Value: true }) { }
+        while ((await scheduler.RunOnceAsync(Token)) is Ok<bool, StoreError> { Value: true }) { }
     }
 }

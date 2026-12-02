@@ -12,19 +12,22 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
 {
     private readonly FolderTreeViewModel? owner;
     private readonly ObservableCollection<FolderNodeViewModel> level;
+    private readonly FolderNodeViewModel? parent;
     private bool loaded;
 
-    internal FolderNodeViewModel(FolderRowKind kind, string id, string text, FolderTreeViewModel? owner)
-        : this(kind, id, text, owner, [])
+    internal FolderNodeViewModel(FolderRowKind kind, string id, string text, FolderTreeViewModel? owner, FolderNodeViewModel? parent = null)
+        : this(kind, id, text, owner, [], parent)
     {
     }
 
-    private FolderNodeViewModel(FolderRowKind kind, string id, string text, FolderTreeViewModel? owner, ObservableCollection<FolderNodeViewModel> level)
+    private FolderNodeViewModel(FolderRowKind kind, string id, string text, FolderTreeViewModel? owner, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent)
     {
         this.level = level;
+        this.parent = parent;
         Kind = kind;
         Id = id;
         Text = text;
+        Path = parent is null ? text : $"{parent.Path}/{text}";
         this.owner = owner;
         if (kind == FolderRowKind.Folder) Children.Add(Loading());
     }
@@ -37,6 +40,9 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
 
     /// <summary>The folder's name, or the text of a loading, error or more row.</summary>
     public string Text { get; }
+
+    /// <summary>The drive-relative folder path used to resolve inherited selections.</summary>
+    internal string Path { get; }
 
     /// <summary>The rows below this one. A folder holds a single loading row until it has been expanded; loading and error rows have none.</summary>
     public ObservableCollection<FolderNodeViewModel> Children { get; } = [];
@@ -51,19 +57,28 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     /// <summary>True for a folder row of a tree that can be ticked, so the view shows a checkbox only where ticking does something.</summary>
     public bool CanSelect => Kind == FolderRowKind.Folder && owner?.Selection is not null;
 
+    /// <summary>True when the folder has a selectable checkbox.</summary>
+    public bool CanChangeSelection => CanSelect;
+
     /// <summary>
-    /// Two-way bound to the checkbox of a folder row. Reads and writes the shared selection, so a folder shows as ticked whenever the selection holds it, however the tree was rebuilt.
+    /// Two-way bound to the checkbox of a folder row. Saved paths show inherited and partial selection even when descendants are collapsed or not loaded.
     /// Always <see langword="false"/> for loading and error rows, and for a tree without a selection.
     /// </summary>
-    public bool IsSelected
+    public bool? IsSelected
     {
-        get => owner?.Selection?.IsSelected(Id) ?? false;
+        get
+        {
+            if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection) return false;
+            var selected = selection.IsSelected(Id) || selection.IsSelectedPath(Path);
+            
+            return selection.HasPartialSelection(Path) ? null : selected;
+        }
         set
         {
-            if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection || selection.IsSelected(Id) == value) return;
+            if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection || value is null) return;
 
-            selection.Select(Id, value);
-            OnPropertyChanged();
+            selection.SetFolderSelection(Id, Path, parent?.Path ?? string.Empty, value.Value);
+            owner.RefreshSelectionStates();
         }
     }
 
@@ -71,7 +86,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
 
     internal static FolderNodeViewModel Failure(string message) => new(FolderRowKind.Error, string.Empty, message, null);
 
-    internal static FolderNodeViewModel More(string parentId, FolderTreeViewModel owner, ObservableCollection<FolderNodeViewModel> level) => new(FolderRowKind.More, parentId, ApplicationConstants.MoreFoldersText, owner, level);
+    internal static FolderNodeViewModel More(string parentId, FolderTreeViewModel owner, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent) => new(FolderRowKind.More, parentId, ApplicationConstants.MoreFoldersText, owner, level, parent);
 
     /// <summary>
     /// Lists the folders inside this one and shows them as children, or shows an error row when listing fails. Does nothing for loading and error rows,
@@ -83,7 +98,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
         if (Kind != FolderRowKind.Folder || loaded || owner is null) return;
 
         Replace([Loading()]);
-        var rows = await owner.ListAsync(Option.Some(Id), 0, Children, cancellationToken);
+        var rows = await owner.ListAsync(Option.Some(Id), 0, Children, this, cancellationToken);
         loaded = rows.All(row => row.Kind != FolderRowKind.Error);
         Replace(rows);
     }
@@ -97,10 +112,11 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     {
         if (Kind != FolderRowKind.More || owner is null) return;
 
-        var rows = await owner.ListAsync(Id.Length == 0 ? Option.None<string>() : Option.Some(Id), level.Count(row => row.Kind == FolderRowKind.Folder), level, cancellationToken);
+        var rows = await owner.ListAsync(Id.Length == 0 ? Option.None<string>() : Option.Some(Id), level.Count(row => row.Kind == FolderRowKind.Folder), level, parent, cancellationToken);
         foreach (var stale in level.Where(row => row.Kind is FolderRowKind.Error or FolderRowKind.More).ToList()) level.Remove(stale);
         foreach (var row in rows) level.Add(row);
         if (rows.Any(row => row.Kind == FolderRowKind.Error)) level.Add(this);
+        owner.RefreshSelectionStates();
     }
 
     partial void OnIsExpandedChanged(bool value)
@@ -112,5 +128,14 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     {
         Children.Clear();
         foreach (var row in rows) Children.Add(row);
+        owner?.RefreshSelectionStates();
     }
+
+    internal void RefreshSelectionState()
+    {
+        OnPropertyChanged(nameof(IsSelected));
+        OnPropertyChanged(nameof(CanChangeSelection));
+        foreach (var child in Children) child.RefreshSelectionState();
+    }
+
 }

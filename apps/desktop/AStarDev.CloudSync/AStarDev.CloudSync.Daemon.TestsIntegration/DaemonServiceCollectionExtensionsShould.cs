@@ -44,8 +44,8 @@ public sealed class DaemonServiceCollectionExtensionsShould
         await using var client = UnixSocketIpc.CreateClient(first.SocketPath);
 
         var failure = await Should.ThrowAsync<StartupFailedException>(() => second.StartAsync(Token));
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var status = (await client.QueryAsync(new GetDaemonStatus(), Token)).Value.ShouldBeOfType<Ok<DaemonStatusView>>().Value;
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        var status = (await client.QueryAsync(new GetDaemonStatus(), Token)).ShouldBeOfType<Ok<DaemonStatusView, IpcError>>().Value;
         await first.StopAsync(Token);
 
         failure.Error.StageName.ShouldBe("Process start");
@@ -100,8 +100,8 @@ public sealed class DaemonServiceCollectionExtensionsShould
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
-        var status = (await client.QueryAsync(new GetDaemonStatus(), Token)).Value.ShouldBeOfType<Ok<DaemonStatusView>>().Value;
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        var status = (await client.QueryAsync(new GetDaemonStatus(), Token)).ShouldBeOfType<Ok<DaemonStatusView, IpcError>>().Value;
         await host.StopAsync(Token);
 
         status.State.ShouldBe(DaemonState.Running);
@@ -123,9 +123,9 @@ public sealed class DaemonServiceCollectionExtensionsShould
         ActivitySource.AddActivityListener(listener);
         using var testRoot = testSource.StartActivity("test");
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
-        (await client.QueryAsync(new GetDaemonStatus(), Token)).Value.ShouldBeOfType<Ok<DaemonStatusView>>();
+        (await client.QueryAsync(new GetDaemonStatus(), Token)).ShouldBeOfType<Ok<DaemonStatusView, IpcError>>();
         await host.StopAsync(Token);
 
         logs.Entries.ShouldContain(entry => entry.Category == typeof(StatusChannelStage).FullName && entry.Message.Contains("GetDaemonStatus") && entry.TraceId == testRoot!.TraceId);
@@ -137,13 +137,13 @@ public sealed class DaemonServiceCollectionExtensionsShould
         await using var host = DaemonTestHost.Create();
         await using var connected = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await connected.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await connected.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         await host.StopAsync(Token);
         await connected.Disconnected.WaitAsync(Token);
         await using var late = UnixSocketIpc.CreateClient(host.SocketPath);
 
-        (await late.ConnectAsync(Token)).Value.ShouldBeOfType<Fail<IpcError>>();
+        (await late.ConnectAsync(Token)).ShouldBeOfType<Fail<Unit, IpcError>>();
     }
 
     [Fact]
@@ -183,12 +183,12 @@ public sealed class DaemonServiceCollectionExtensionsShould
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
 
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
         var status = await client.QueryAsync(new GetDaemonStatus(), Token);
         var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(Token);
         await host.StopAsync(Token);
 
-        status.Value.ShouldBeOfType<Ok<DaemonStatusView>>();
+        status.ShouldBeOfType<Ok<DaemonStatusView, IpcError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Recovery);
         report.Entries["database"].Status.ShouldBe(HealthStatus.Unhealthy);
     }

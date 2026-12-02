@@ -27,26 +27,27 @@ internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider pro
 
         return await store.ListAsync(cancellationToken) switch
         {
-            Ok<IReadOnlyList<Account>> accounts => await RestoreAllAsync(accounts.Value, cancellationToken),
-            Fail<StoreError> fail => Failed(fail.Error)
+            Ok<IReadOnlyList<Account>, StoreError> accounts => await RestoreAllAsync(accounts.Value, cancellationToken),
+            Fail<IReadOnlyList<Account>, StoreError> fail => Failed(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private Ok<Unit> Skip()
+    private Ok<Unit, StartupError> Skip()
     {
         StartupLog.AccountsNotReconnected(logger);
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 
     private async Task<Result<Unit, StartupError>> RestoreAllAsync(IReadOnlyList<Account> accounts, CancellationToken cancellationToken)
     {
         foreach (var account in accounts)
         {
-            if (await RestoreAsync(account, cancellationToken) is Fail<StoreError> fail) return Failed(fail.Error);
+            if (await RestoreAsync(account, cancellationToken) is Fail<Unit, StoreError> fail) return Failed(fail.Error);
         }
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StartupError>(Unit.Instance);
     }
 
     private async Task<Result<Unit, StoreError>> RestoreAsync(Account account, CancellationToken cancellationToken)
@@ -55,9 +56,10 @@ internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider pro
 
         return await provider.ReconnectAsync(account.AccountIdentifier, cancellationToken) switch
         {
-            Ok<ProviderAccount> => await MarkAsync(account, AccountStatus.Connected, cancellationToken),
-            Fail<ProviderError> { Error: AuthenticationFailed refused } => await RequireReauthenticationAsync(account, refused, cancellationToken),
-            Fail<ProviderError> fail => Unreachable(account, fail.Error)
+            Ok<ProviderAccount, ProviderError> => await MarkAsync(account, AccountStatus.Connected, cancellationToken),
+            Fail<ProviderAccount, ProviderError> { Error: AuthenticationFailed refused } => await RequireReauthenticationAsync(account, refused, cancellationToken),
+            Fail<ProviderAccount, ProviderError> fail => Unreachable(account, fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
@@ -68,19 +70,19 @@ internal sealed class StateRecoveryStage(IAccountStore store, ICloudProvider pro
         return await MarkAsync(account, AccountStatus.ReauthenticationRequired, cancellationToken);
     }
 
-    private Ok<Unit> Unreachable(Account account, ProviderError error)
+    private Ok<Unit, StoreError> Unreachable(Account account, ProviderError error)
     {
         StartupLog.AccountReconnectDeferred(logger, account.Id.Value, ProviderErrorMessages.Describe(error), ErrorInfo.CodeOf(error.Value));
 
-        return new Ok<Unit>(default);
+        return new Ok<Unit, StoreError>(Unit.Instance);
     }
 
     private async Task<Result<Unit, StoreError>> MarkAsync(Account account, AccountStatus status, CancellationToken cancellationToken)
     {
-        if (account.Status == status) return new Ok<Unit>(default);
+        if (account.Status == status) return new Ok<Unit, StoreError>(Unit.Instance);
 
         return await store.UpdateStatusAsync(account.Id, status, cancellationToken);
     }
 
-    private Fail<StartupError> Failed(StoreError error) => new(new StartupError(Name, StoreErrorMessages.Describe(error, "read or updated")));
+    private Fail<Unit, StartupError> Failed(StoreError error) => new(new StartupError(Name, StoreErrorMessages.Describe(error, "read or updated")));
 }

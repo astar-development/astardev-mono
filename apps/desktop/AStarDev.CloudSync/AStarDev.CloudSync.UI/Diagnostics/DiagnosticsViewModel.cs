@@ -39,10 +39,10 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Diagnostics;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Diagnostics.Title");
+    public string Title => localisation.Get(DiagnosticsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Diagnostics.Glyph");
+    public string Glyph => localisation.Get(DiagnosticsText.Glyph);
 
     /// <summary>The daemon's version text; empty until a refresh has worked.</summary>
     public string Version
@@ -79,19 +79,19 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the version line.</summary>
-    public string VersionLabel => localisation.Get("Diagnostics.Version.Label");
+    public string VersionLabel => localisation.Get(DiagnosticsText.Version_Label);
 
     /// <summary>Label of the state line.</summary>
-    public string StateLabel => localisation.Get("Diagnostics.State.Label");
+    public string StateLabel => localisation.Get(DiagnosticsText.State_Label);
 
     /// <summary>Label of the uptime line.</summary>
-    public string UptimeLabel => localisation.Get("Diagnostics.Uptime.Label");
+    public string UptimeLabel => localisation.Get(DiagnosticsText.Uptime_Label);
 
     /// <summary>Heading of the health check list.</summary>
-    public string ChecksLabel => localisation.Get("Diagnostics.Checks.Label");
+    public string ChecksLabel => localisation.Get(DiagnosticsText.Checks_Label);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Diagnostics.Refresh");
+    public string RefreshText => localisation.Get(DiagnosticsText.Refresh);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -102,45 +102,33 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken) switch
-        {
-            Ok<Unit> => await QueryAsync(client, cancellationToken),
-            Fail<ConnectFailure> fail => fail
-        });
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => QueryAsync(client, cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.ConnectAsync(cancellationToken) switch
-        {
-            Ok<Unit> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<DiagnosticsView, ConnectFailure>> QueryAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetDiagnostics(), cancellationToken) switch
-        {
-            Ok<DiagnosticsView> ok => ok,
-            Fail<IpcError> fail => new Fail<ConnectFailure>(ConnectFailure.From(fail.Error))
-        };
+        => await client.QueryAsync(new GetDiagnostics(), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<DiagnosticsView, ConnectFailure> result)
     {
         switch (result)
         {
-            case Ok<DiagnosticsView> ok:
+            case Ok<DiagnosticsView, ConnectFailure> ok:
                 Version = ok.Value.Version;
-                State = localisation.Get($"Diagnostics.State.{ok.Value.State}");
+                State = localisation.Get(LocalisationKey.From($"Diagnostics.State.{ok.Value.State}"));
                 Uptime = UptimeText(time.GetUtcNow() - ok.Value.StartedUtc);
                 Checks.Clear();
-                foreach (var check in ok.Value.Checks) Checks.Add(new HealthCheckRowViewModel(check.Name, localisation.Get($"Diagnostics.Status.{check.Status}")));
+                foreach (var check in ok.Value.Checks) Checks.Add(new HealthCheckRowViewModel(check.Name, localisation.Get(LocalisationKey.From($"Diagnostics.Status.{check.Status}"))));
                 ErrorMessage = null;
                 break;
-            case Fail<ConnectFailure> fail:
+            case Fail<DiagnosticsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
     }
 
     private string UptimeText(TimeSpan elapsed)
-        => localisation.Format("Diagnostics.Uptime", ("days", elapsed.Days), ("hours", elapsed.Hours), ("minutes", elapsed.Minutes));
+        => localisation.Format(DiagnosticsText.Uptime, ("days", elapsed.Days), ("hours", elapsed.Hours), ("minutes", elapsed.Minutes));
 }

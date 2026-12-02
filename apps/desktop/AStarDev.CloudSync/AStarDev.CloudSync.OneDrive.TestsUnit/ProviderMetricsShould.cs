@@ -37,7 +37,7 @@ public sealed class ProviderMetricsShould
         var enumerator = new RootEnumerator(client, telemetry);
 
         var downloaded = await transfer.DownloadAsync(new RemoteItemId("a"), Token);
-        await using var content = downloaded.Value.ShouldBeOfType<Ok<Stream>>().Value;
+        await using var content = downloaded.ShouldBeOfType<Ok<Stream, ProviderError>>().Value;
         await transfer.UploadAsync(new UploadRequest(new RelativePath("a.txt"), new MemoryStream([1, 2, 3]), Modified), Token);
         await transfer.UploadAsync(new UploadRequest(new RelativePath("b.txt"), new MemoryStream([4]), Modified), Token);
         await enumerator.GetDeltasAsync(new RemoteItemId("root"), new DeltaToken("https://graph.test/delta?token=old"), null, Token);

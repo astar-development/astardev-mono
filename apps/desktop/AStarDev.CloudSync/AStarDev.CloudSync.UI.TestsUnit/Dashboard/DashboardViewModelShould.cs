@@ -14,18 +14,25 @@ public sealed class DashboardViewModelShould
 {
     private sealed class FixedSource(DashboardSnapshot snapshot) : IDashboardSource
     {
-        public Task<Result<DashboardSnapshot, IpcError>> GetSnapshotAsync(CancellationToken cancellationToken) => Task.FromResult<Result<DashboardSnapshot, IpcError>>(new Ok<DashboardSnapshot>(snapshot));
+        public Task<Result<DashboardSnapshot, IpcError>> GetSnapshotAsync(CancellationToken cancellationToken) => Task.FromResult<Result<DashboardSnapshot, IpcError>>(new Ok<DashboardSnapshot, IpcError>(snapshot));
     }
 
     private static readonly DateTimeOffset Moment = new(2026, 11, 21, 14, 32, 11, TimeSpan.Zero);
 
     private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232, TimeSpan? remaining = null) => new(
-        health, Option.Some(Moment), Option.Some(Moment), Option.Some(Moment), 183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, remaining ?? TimeSpan.FromMinutes(17),
-        [("OneDrive", SyncHealth.Healthy)], pending, running, 181223, 0, conflicts, errors, warnings, [(DashboardOperation.Download, "Documents/Design.md")], [DashboardEvent.QueueDrained], setup);
+        health,
+        new(Option.Some(Moment), Option.Some(Moment), Option.Some(Moment)),
+        new(183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, remaining ?? TimeSpan.FromMinutes(17)),
+        [("OneDrive", SyncHealth.Healthy)],
+        new(pending, running, 181223, 0),
+        new(conflicts, errors, warnings),
+        [(DashboardOperation.Download, "Documents/Design.md")],
+        [DashboardEvent.QueueDrained],
+        setup);
 
     private static LocalisationService RealLocalisation(CultureService culture)
     {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         return new LocalisationService(culture, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
     }
@@ -36,7 +43,7 @@ public sealed class DashboardViewModelShould
     private static (DashboardViewModel Dashboard, NavigationService Navigation) Create(DashboardSnapshot? snapshot = null)
     {
         var culture = new CultureService("en-GB");
-        var navigation = new NavigationService(Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id)).ToArray());
+        var navigation = new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]);
 
         return (new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(snapshot ?? Snapshot(SyncHealth.Active)), Connected()), navigation);
     }

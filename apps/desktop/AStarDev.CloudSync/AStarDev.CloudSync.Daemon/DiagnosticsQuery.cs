@@ -15,7 +15,7 @@ internal sealed class DiagnosticsQuery(HealthCheckService health, TimeProvider t
     {
         var report = await health.CheckHealthAsync(cancellationToken);
 
-        return new Ok<DiagnosticsView>(new DiagnosticsView(DaemonState.Running, ApplicationConstants.DaemonVersion, started, [.. report.Entries.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => new HealthCheckView(entry.Key, StateOf(entry.Value.Status)))]));
+        return new Ok<DiagnosticsView, IpcError>(new DiagnosticsView(DaemonState.Running, ApplicationConstants.DaemonVersion, started, [.. report.Entries.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => new HealthCheckView(entry.Key, StateOf(entry.Value.Status)))]));
     }
 
     private static ProviderHealthState StateOf(HealthStatus status) => status switch

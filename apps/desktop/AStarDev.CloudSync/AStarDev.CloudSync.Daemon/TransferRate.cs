@@ -5,7 +5,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// <summary>Measures how fast operations complete, over the last 60 seconds of samples, for the dashboard's throughput and time left.</summary>
 internal sealed class TransferRate(TimeProvider timeProvider)
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan window = TimeSpan.FromSeconds(60);
 
     private readonly Lock gate = new();
     private readonly Queue<(DateTimeOffset At, int Completed)> samples = new();
@@ -31,7 +31,7 @@ internal sealed class TransferRate(TimeProvider timeProvider)
         {
             if (samples.Count > 0 && completed > samples.Last().Completed) lastCompleted = Option.Some(now);
             samples.Enqueue((now, completed));
-            while (samples.Count > 1 && now - samples.Peek().At > Window) samples.Dequeue();
+            while (samples.Count > 1 && now - samples.Peek().At > window) samples.Dequeue();
 
             var oldest = samples.Peek();
             var seconds = (now - oldest.At).TotalSeconds;

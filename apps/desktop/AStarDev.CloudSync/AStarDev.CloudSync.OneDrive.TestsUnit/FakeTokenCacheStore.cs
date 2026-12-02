@@ -15,7 +15,7 @@ internal sealed class FakeTokenCacheStore : ITokenCacheStore
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult(LoadResult ?? new Ok<LoadedTokenCache>(new StoredTokenCache(Cache)));
+        return Task.FromResult(LoadResult ?? new Ok<LoadedTokenCache, ProviderError>(new StoredTokenCache(Cache)));
     }
 
     public Task<Result<Unit, ProviderError>> SaveAsync(byte[] cache, CancellationToken cancellationToken)
@@ -23,15 +23,15 @@ internal sealed class FakeTokenCacheStore : ITokenCacheStore
         cancellationToken.ThrowIfCancellationRequested();
         Cache = cache;
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 
     public Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (ClearResult is not null) return Task.FromResult(ClearResult.Value);
+        if (ClearResult is not null) return Task.FromResult(ClearResult);
         Cache = [];
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit>(default));
+        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
 }

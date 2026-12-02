@@ -14,12 +14,12 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncJobs.AnyAsync(job => job.Id == operation.SyncJobId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncJobNotFound(operation.SyncJobId));
+            if (!await context.SyncJobs.AnyAsync(job => job.Id == operation.SyncJobId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncJobNotFound(operation.SyncJobId));
 
             context.Operations.Add(OperationEntity.From(operation));
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -76,7 +76,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.Running)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Completed), token).ConfigureAwait(false);
 
-            return changed == 0 ? new Fail<StoreError>(new OperationNotRunning(id)) : new Ok<Unit>(default);
+            return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotRunning(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -93,7 +93,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                 ? await running.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.LastError, error).SetProperty(row => row.NextAttemptUtc, retryAt.ToUniversalTime()), token).ConfigureAwait(false)
                 : await running.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.DeadLetter).SetProperty(row => row.LastError, error), token).ConfigureAwait(false);
 
-            return changed == 0 ? new Fail<StoreError>(new OperationNotRunning(id)) : new Ok<Unit>(default);
+            return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotRunning(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -115,11 +115,11 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
             var changed = await running
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, row => Math.Max(row.Attempts - 1, 0)).SetProperty(row => row.LastError, error).SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
-            if (changed == 0) return new Fail<StoreError>(new OperationNotRunning(id));
+            if (changed == 0) return new Fail<Unit, StoreError>(new OperationNotRunning(id));
 
             await transaction.CommitAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -150,7 +150,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.DeadLetter)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0), token).ConfigureAwait(false);
 
-            return changed == 0 ? new Fail<StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit>(default);
+            return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -164,7 +164,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.DeadLetter).ExecuteDeleteAsync(token).ConfigureAwait(false);
 
-            return changed == 0 ? new Fail<StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit>(default);
+            return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
         return Flatten(outcome);
@@ -206,7 +206,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().OrderBy(row => row.Priority).ThenBy(row => row.CreatedUtc).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -220,7 +220,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().Where(row => row.SyncJobId == jobId && statuses.Contains(row.Status)).OrderBy(row => row.Priority).ThenBy(row => row.CreatedUtc).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -234,7 +234,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().Where(row => statuses.Contains(row.Status)).OrderByDescending(row => row.CreatedUtc).ThenBy(row => row.Priority).Take(Math.Max(take, 0)).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -269,11 +269,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     private static Result<Unit, StoreError> Flatten(Exceptional<Result<Unit, StoreError>> outcome)
-        => outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        => outcome.ToResult(ToStorageFailure).Bind(static result => result);
 
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);
 }

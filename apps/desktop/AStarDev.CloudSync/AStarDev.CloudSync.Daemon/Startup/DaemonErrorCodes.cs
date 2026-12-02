@@ -7,5 +7,5 @@ internal static class DaemonErrorCodes
 {
     public static readonly ErrorCode StartupStageFailed = Of("CS-DAEMON-0001");
 
-    private static ErrorCode Of(string value) => ErrorCode.Create(value).Value is Ok<ErrorCode> ok ? ok.Value : default;
+    private static ErrorCode Of(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;
 }

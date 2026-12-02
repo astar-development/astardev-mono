@@ -21,7 +21,7 @@ public sealed class FakeCloudProviderShould
         do
         {
             var page = await provider.GetSnapshotAsync("account", Scope, resumeToken, TestContext.Current.CancellationToken);
-            var served = page.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value;
+            var served = page.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value;
             pageSizes.Add(served.Items.Count);
             seen.AddRange(served.Items);
             resumeToken = served.ResumeToken;
@@ -44,8 +44,8 @@ public sealed class FakeCloudProviderShould
         var listed = await provider.ListChildrenAsync("account", parent, TestContext.Current.CancellationToken);
         var empty = await provider.ListChildrenAsync("account", new RemoteItemId("unknown"), TestContext.Current.CancellationToken);
 
-        listed.Value.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>>>().Value.ShouldBe([child]);
-        empty.Value.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>>>().Value.ShouldBeEmpty();
+        listed.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>, ProviderError>>().Value.ShouldBe([child]);
+        empty.ShouldBeOfType<Ok<IReadOnlyList<ProviderItem>, ProviderError>>().Value.ShouldBeEmpty();
     }
 
     [Fact]
@@ -60,10 +60,10 @@ public sealed class FakeCloudProviderShould
         var third = await provider.GetSnapshotAsync("account", Scope, null, TestContext.Current.CancellationToken);
         var fourth = await provider.GetSnapshotAsync("account", Scope, null, TestContext.Current.CancellationToken);
 
-        first.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
-        second.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>().RetryAfter.ShouldBe(TimeSpan.FromSeconds(7));
-        third.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
-        fourth.Value.ShouldBeOfType<Ok<ProviderSnapshotPage>>().Value.Items.Count.ShouldBe(3);
+        first.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        second.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<RateLimited>().RetryAfter.ShouldBe(TimeSpan.FromSeconds(7));
+        third.ShouldBeOfType<Fail<ProviderSnapshotPage, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        fourth.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class FakeCloudProviderShould
 
         var result = await provider.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Ok<ProviderAccount>>().Value.AccountIdentifier.ShouldBe("fake-account");
+        result.ShouldBeOfType<Ok<ProviderAccount, ProviderError>>().Value.AccountIdentifier.ShouldBe("fake-account");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class FakeCloudProviderShould
 
         var result = await provider.ConnectAsync(TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
+        result.ShouldBeOfType<Fail<ProviderAccount, ProviderError>>().Error.Value.ShouldBeOfType<AuthenticationFailed>();
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class FakeCloudProviderShould
 
         var result = await provider.GetDriveInfoAsync("account", TestContext.Current.CancellationToken);
 
-        var info = result.Value.ShouldBeOfType<Ok<ProviderDriveInfo>>().Value;
+        var info = result.ShouldBeOfType<Ok<ProviderDriveInfo, ProviderError>>().Value;
         (info.UsedBytes, info.RemainingBytes, info.TotalBytes).ShouldBe((30L, 70L, 100L));
         info.ItemCountEstimate.ShouldBe(Option.Some(1234L));
     }
@@ -127,7 +127,7 @@ public sealed class FakeCloudProviderShould
 
         var result = await provider.GetDriveInfoAsync("account", TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBeOfType<Fail<ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderDriveInfo, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]

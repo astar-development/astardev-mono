@@ -20,11 +20,10 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
                               where snapshot.SnapshotSource == SnapshotSource.Local
                               select new { item.LocalPath, Snapshot = snapshot }).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.GroupBy(row => row.LocalPath)
+            return [.. rows.GroupBy(row => row.LocalPath)
                 .Select(group => group.MaxBy(row => row.Snapshot.ObservedUtc)!)
                 .Where(row => row.Snapshot.Size != ILocalObservationStore.DeletedSize)
-                .Select(row => new LocalSnapshot(row.LocalPath, row.Snapshot.Size, row.Snapshot.ModifiedUtc, row.Snapshot.LocalIdentity is { } identity ? new LocalIdentity(identity) : null, row.Snapshot.Hash is { } hash ? new ContentFingerprint(hash) : null))
-                .ToList();
+                .Select(row => new LocalSnapshot(row.LocalPath, row.Snapshot.Size, row.Snapshot.ModifiedUtc, row.Snapshot.LocalIdentity is { } identity ? new LocalIdentity(identity) : null, row.Snapshot.Hash is { } hash ? new ContentFingerprint(hash) : null))];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -36,7 +35,7 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            if (!await context.SyncJobs.AnyAsync(row => row.Id == jobId, token).ConfigureAwait(false)) return new Fail<StoreError>(new SyncJobNotFound(jobId));
+            if (!await context.SyncJobs.AnyAsync(row => row.Id == jobId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncJobNotFound(jobId));
 
             var paths = present.Select(snapshot => snapshot.Path).Concat(deleted).Distinct().ToList();
             var known = (await context.Items.Where(row => row.SyncJobId == jobId && EF.Parameter(paths).Contains(row.LocalPath)).ToListAsync(token).ConfigureAwait(false))
@@ -49,14 +48,10 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
             foreach (var path in deleted) AddDeleted(context, known, latest, path, observedUtc);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
-            return new Ok<Unit>(default);
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
 
-        return outcome.ToResult(ToStorageFailure) switch
-        {
-            Ok<Result<Unit, StoreError>> ok => ok.Value,
-            Fail<StoreError> fail => fail
-        };
+        return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
     /// <summary>The items of <paramref name="jobId"/> at <paramref name="subtree"/> or below it; an empty subtree means every item of the job. A sibling that only shares the name prefix (<c>docs2</c> for <c>docs</c>) is not under it. Under SQLite BINARY collation <c>0</c> follows <c>/</c>, so <c>[subtree/, subtree0)</c> holds exactly the paths starting <c>subtree/</c>; bounding the whole match by <c>[subtree, subtree0)</c> lets it seek the <c>(SyncJobId, LocalPath)</c> index as one range.</summary>

@@ -17,7 +17,7 @@ public sealed class StartSyncHandlerShould : IDisposable
     [Fact]
     public async Task crawl_the_scopes_of_the_job_in_the_background()
     {
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
         var scope = new SyncScope(job.Id, new RemoteItemId("docs"));
@@ -25,14 +25,14 @@ public sealed class StartSyncHandlerShould : IDisposable
 
         var result = await host.Services.GetRequiredService<StartSyncHandler>().HandleAsync(new StartSync(job.Id.Value), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
         (await CompletedAsync(host, scope)).ShouldBe(new CrawlCheckpoint(null, 1, true, new DeltaToken("delta-1")));
     }
 
     [Fact]
     public async Task plan_the_crawled_items_into_operations()
     {
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
         await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("a")), Token);
@@ -52,7 +52,7 @@ public sealed class StartSyncHandlerShould : IDisposable
 
         var result = await handler.HandleAsync(new StartSync(job.Id.Value), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class StartSyncHandlerShould : IDisposable
 
         var result = await host.Services.GetRequiredService<StartSyncHandler>().HandleAsync(new StartSync(Guid.NewGuid()), Token);
 
-        var reply = result.Value.ShouldBeOfType<Ok<CommandResult>>().Value;
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
         reply.Outcome.ShouldBe(CommandOutcome.Rejected);
         reply.Message!.ShouldContain("no longer exists");
     }
@@ -71,7 +71,7 @@ public sealed class StartSyncHandlerShould : IDisposable
     [Fact]
     public async Task stop_a_crawl_on_request_and_keep_its_checkpoint_for_the_next_start()
     {
-        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], "next", null)) };
+        var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], "next", null)) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var job = await NewJobAsync(host);
         var scope = new SyncScope(job.Id, new RemoteItemId("docs"));
@@ -81,8 +81,8 @@ public sealed class StartSyncHandlerShould : IDisposable
         var stopped = await host.Services.GetRequiredService<StopSyncHandler>().HandleAsync(new StopSync(job.Id.Value), Token);
         var checkpoint = await host.Services.GetRequiredService<IItemIndexStore>().GetCheckpointAsync(scope, Token);
 
-        stopped.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
-        checkpoint.Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value.Completed.ShouldBeFalse();
+        stopped.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        checkpoint.ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value.Completed.ShouldBeFalse();
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class StartSyncHandlerShould : IDisposable
 
         var result = await host.Services.GetRequiredService<StopSyncHandler>().HandleAsync(new StopSync(Guid.NewGuid()), Token);
 
-        result.Value.ShouldBeOfType<Ok<CommandResult>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class StartSyncHandlerShould : IDisposable
         while (!checkpoint.Completed && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            checkpoint = (await store.GetCheckpointAsync(scope, Token)).Value.ShouldBeOfType<Ok<CrawlCheckpoint>>().Value;
+            checkpoint = (await store.GetCheckpointAsync(scope, Token)).ShouldBeOfType<Ok<CrawlCheckpoint, StoreError>>().Value;
         }
 
         return checkpoint;
@@ -136,7 +136,7 @@ public sealed class StartSyncHandlerShould : IDisposable
         while (operations.Count == 0 && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            operations = (await store.ListAsync(Token)).Value.ShouldBeOfType<Ok<IReadOnlyList<Operation>>>().Value;
+            operations = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
         }
 
         return operations;

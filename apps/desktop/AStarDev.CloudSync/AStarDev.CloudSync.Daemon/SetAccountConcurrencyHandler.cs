@@ -23,21 +23,22 @@ internal sealed class SetAccountConcurrencyHandler(IAccountStore store, AuditJou
     private async Task<Result<CommandResult, IpcError>> StoreAsync(SetAccountConcurrency command, CancellationToken cancellationToken)
         => await store.UpdateConcurrencyAsync(new AccountId(command.AccountId), command.MaxConcurrentOperations, cancellationToken) switch
         {
-            Ok<Unit> => await RecordAsync(command, cancellationToken),
-            Fail<StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "changed"), ErrorInfo.CodeOf(fail.Error.Value))
+            Ok<Unit, StoreError> => await RecordAsync(command, cancellationToken),
+            Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "changed"), ErrorInfo.CodeOf(fail.Error.Value)),
+            _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
     private async Task<Result<CommandResult, IpcError>> RecordAsync(SetAccountConcurrency command, CancellationToken cancellationToken)
     {
         await audit.RecordAsync("AccountConcurrencyChanged", command.AccountId, new { accountId = command.AccountId, maxConcurrentOperations = command.MaxConcurrentOperations }, cancellationToken);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Accepted));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Accepted));
     }
 
-    private Ok<CommandResult> Reject(string message, ErrorCode errorCode)
+    private Ok<CommandResult, IpcError> Reject(string message, ErrorCode errorCode)
     {
         DaemonLog.SetAccountConcurrencyFailed(logger, message, errorCode);
 
-        return new Ok<CommandResult>(new CommandResult(CommandOutcome.Rejected, message));
+        return new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, message));
     }
 }

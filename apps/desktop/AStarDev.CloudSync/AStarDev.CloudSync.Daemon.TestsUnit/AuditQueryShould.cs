@@ -16,7 +16,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<AuditQuery>().HandleAsync(Everything([]), Token);
 
-        result.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.Select(entry => entry.EventType).ShouldBe(["ConflictResolved", "SyncScopeAdded"]);
+        result.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.Select(entry => entry.EventType).ShouldBe(["ConflictResolved", "SyncScopeAdded"]);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class AuditQueryShould
         await using var host = await SeededHostAsync([.. Enumerable.Range(0, total).Select(index => ("ConflictResolved", -1 - (index % 80)))]);
         var query = host.Services.GetRequiredService<AuditQuery>();
 
-        var first = (await query.HandleAsync(Everything([]) with { Take = 10_000 }, Token)).Value.ShouldBeOfType<Ok<AuditView>>().Value;
-        var rest = (await query.HandleAsync(Everything([]) with { Skip = ApplicationConstants.ListLimit }, Token)).Value.ShouldBeOfType<Ok<AuditView>>().Value;
+        var first = (await query.HandleAsync(Everything([]) with { Take = 10_000 }, Token)).ShouldBeOfType<Ok<AuditView, IpcError>>().Value;
+        var rest = (await query.HandleAsync(Everything([]) with { Skip = ApplicationConstants.ListLimit }, Token)).ShouldBeOfType<Ok<AuditView, IpcError>>().Value;
 
         (first.Total, first.Entries.Count, rest.Entries.Count).ShouldBe((total, ApplicationConstants.ListLimit, 5));
         first.Entries.Concat(rest.Entries).Select(entry => entry.OccurredUtc).ShouldBeInOrder(SortDirection.Descending);
@@ -42,7 +42,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportAudit(Everything([])), Token);
 
-        result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length.ShouldBe(total + 1);
+        result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length.ShouldBe(total + 1);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportAudit(Everything([])), Token);
 
-        var rows = result.Value.ShouldBeOfType<Ok<ExportView>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1);
+        var rows = result.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1);
         rows.Select(row => row.Split(',')[2]).ShouldBe(["ConflictResolved", "SyncScopeAdded"]);
     }
 
@@ -63,7 +63,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<AuditQuery>().HandleAsync(Everything(["SyncScopeAdded"]), Token);
 
-        result.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("SyncScopeAdded");
+        result.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("SyncScopeAdded");
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<AuditQuery>().HandleAsync(Everything([]), Token);
 
-        result.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
+        result.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class AuditQueryShould
 
         var result = await host.Services.GetRequiredService<AuditQuery>().HandleAsync(Everything([]), Token);
 
-        result.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
+        result.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
     }
 
     [Fact]
@@ -93,12 +93,12 @@ public sealed class AuditQueryShould
         await using var host = await SeededHostAsync(("ConflictResolved", -1));
         await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
         await host.StartAsync(Token);
-        (await client.ConnectAsync(Token)).Value.ShouldBeOfType<Ok<Unit>>();
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
 
         var audit = await client.QueryAsync(Everything([]), Token);
         await host.StopAsync(Token);
 
-        audit.Value.ShouldBeOfType<Ok<AuditView>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
+        audit.ShouldBeOfType<Ok<AuditView, IpcError>>().Value.Entries.ShouldHaveSingleItem().EventType.ShouldBe("ConflictResolved");
     }
 
     [Fact]
