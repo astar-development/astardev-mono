@@ -12,7 +12,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// </summary>
 internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts, TimeProvider timeProvider)
 {
-    private static readonly TimeSpan RateWindow = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan rateWindow = TimeSpan.FromSeconds(60);
 
     private readonly Dictionary<SyncJobId, JobState> states = [];
 
@@ -122,7 +122,7 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
         private void Sample(DateTimeOffset now)
         {
             samples.Enqueue((now, scopes.Values.Sum(scope => scope.Items - scope.Baseline)));
-            while (samples.Count > 2 && now - samples.Peek().At > RateWindow) samples.Dequeue();
+            while (samples.Count > 2 && now - samples.Peek().At > rateWindow) samples.Dequeue();
         }
 
         private Option<double> ItemsPerSecond()

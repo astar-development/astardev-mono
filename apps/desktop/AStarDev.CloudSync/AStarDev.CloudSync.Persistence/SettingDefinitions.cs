@@ -6,17 +6,17 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>The default and the accepted values of every setting in <see cref="SettingNames"/>.</summary>
 internal static partial class SettingDefinitions
 {
-    private static readonly string[] Themes = ["Dark", "Light", "Hacker", "Purple Unicorn", "System"];
+    private static readonly string[] themes = ["Dark", "Light", "Hacker", "Purple Unicorn", "System"];
 
-    private static readonly string[] Booleans = ["true", "false"];
+    private static readonly string[] booleans = ["true", "false"];
 
-    private static readonly Dictionary<string, (string Default, Func<string, bool> IsValid)> All = new()
+    private static readonly Dictionary<string, (string Default, Func<string, bool> IsValid)> all = new()
     {
-        [SettingNames.Theme] = ("Dark", Themes.Contains),
+        [SettingNames.Theme] = ("Dark", themes.Contains),
         [SettingNames.Language] = ("en-GB", IsLanguageTag),
-        [SettingNames.NotifyOnConflict] = ("true", Booleans.Contains),
-        [SettingNames.NotifyOnError] = ("true", Booleans.Contains),
-        [SettingNames.NotifyOnCompletion] = ("false", Booleans.Contains),
+        [SettingNames.NotifyOnConflict] = ("true", booleans.Contains),
+        [SettingNames.NotifyOnError] = ("true", booleans.Contains),
+        [SettingNames.NotifyOnCompletion] = ("false", booleans.Contains),
         [SettingNames.FolderScannedMutedAccounts] = ("", IsAccountIdList),
         [SettingNames.AuditRetentionDays] = ("90", IsPositiveWholeNumber),
         [SettingNames.TelemetryRetentionDays] = ("7", IsPositiveWholeNumber),
@@ -25,18 +25,18 @@ internal static partial class SettingDefinitions
     };
 
     /// <summary>The default of every known setting, by name.</summary>
-    public static IEnumerable<KeyValuePair<string, string>> Defaults => All.Select(pair => KeyValuePair.Create(pair.Key, pair.Value.Default));
+    public static IEnumerable<KeyValuePair<string, string>> Defaults => all.Select(pair => KeyValuePair.Create(pair.Key, pair.Value.Default));
 
     /// <summary>Whether <paramref name="name"/> is a known setting.</summary>
     /// <param name="name">The name to check.</param>
     /// <returns><see langword="true"/> for a name in <see cref="SettingNames"/>.</returns>
-    public static bool IsKnown(string name) => All.ContainsKey(name);
+    public static bool IsKnown(string name) => all.ContainsKey(name);
 
     /// <summary>Whether <paramref name="value"/> fits the known setting <paramref name="name"/>.</summary>
     /// <param name="name">A name for which <see cref="IsKnown"/> is <see langword="true"/>.</param>
     /// <param name="value">The value to check.</param>
     /// <returns><see langword="true"/> when the value is accepted for the setting.</returns>
-    public static bool IsValid(string name, string value) => All[name].IsValid(value);
+    public static bool IsValid(string name, string value) => all[name].IsValid(value);
 
     private static bool IsLanguageTag(string value) => LanguageTag().IsMatch(value);
 

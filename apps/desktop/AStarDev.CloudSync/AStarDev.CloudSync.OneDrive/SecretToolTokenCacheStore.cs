@@ -13,7 +13,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
 
     private const int ChunkSize = 4096;
 
-    private static readonly string[] Attributes = ["service", "astardev-cloudsync", "account", "onedrive"];
+    private static readonly string[] attributes = ["service", "astardev-cloudsync", "account", "onedrive"];
 
     /// <inheritdoc/>
     /// <remarks>The cache is read from chunk entries 0, 1, 2 and so on until one is missing. No chunk 0, including an old unchunked entry, means nothing stored, so it only costs one fresh sign-in. Text that is not valid base64 is <see cref="CorruptTokenCache"/>.</remarks>
@@ -60,7 +60,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
     /// <remarks>Exit code 1 with nothing on stderr means there was no entry, which counts as cleared.</remarks>
     public async Task<Result<Unit, ProviderError>> ClearAsync(CancellationToken cancellationToken)
     {
-        var run = await RunAsync(["clear", .. Attributes], string.Empty, cancellationToken).ConfigureAwait(false);
+        var run = await RunAsync(["clear", .. attributes], string.Empty, cancellationToken).ConfigureAwait(false);
 
         return run.ToResult(AuthenticationErrors.From) switch
         {
@@ -70,7 +70,7 @@ internal sealed class SecretToolTokenCacheStore(string executable = "secret-tool
         };
     }
 
-    private static string[] ChunkAttributes(int index) => [.. Attributes, "chunk", index.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    private static string[] ChunkAttributes(int index) => [.. attributes, "chunk", index.ToString(System.Globalization.CultureInfo.InvariantCulture)];
 
     private static LoadedTokenCache Decode(string text)
         => Try.Run(() => Convert.FromBase64String(text.Trim())).Match(LoadedTokenCache (cache) => new StoredTokenCache(cache), exception => new CorruptTokenCache(exception.Message));

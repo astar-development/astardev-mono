@@ -10,7 +10,7 @@ namespace AStarDev.CloudSync.Persistence;
 internal sealed class TelemetryPruningService(ITelemetryStore store, ISettingsStore settings, TimeProvider timeProvider, ILogger<TelemetryPruningService> logger) : BackgroundService
 {
     private const int DefaultRetentionDays = 7;
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan interval = TimeSpan.FromHours(1);
 
     /// <summary>Prunes once using the saved retention.</summary>
     /// <param name="cancellationToken">Cancelling abandons the prune.</param>
@@ -34,7 +34,7 @@ internal sealed class TelemetryPruningService(ITelemetryStore store, ISettingsSt
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval, timeProvider);
+        using var timer = new PeriodicTimer(interval, timeProvider);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false)) await PruneOnceAsync(stoppingToken).ConfigureAwait(false);
     }
 

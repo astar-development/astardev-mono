@@ -19,7 +19,7 @@
             </p>
         </div>
         <div class="services-grid">
-            @foreach (var service in Services)
+            @foreach (var service in services)
             {
                 <ServiceCard Title="@service.Title" Description="@service.Description" Icon="@((MarkupString)service.IconSvg)" />
             }

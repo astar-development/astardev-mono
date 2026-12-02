@@ -10,7 +10,7 @@ internal sealed class MsalSilentSignIn(OneDriveOptions options) : ISilentSignIn
 {
     private const string AccountMissingMessage = "The account is not in the stored sign-in, so the user must sign in again.";
 
-    private static readonly string[] Scopes = ["Files.ReadWrite", "offline_access"];
+    private static readonly string[] scopes = ["Files.ReadWrite", "offline_access"];
 
     /// <inheritdoc/>
     /// <remarks>An account that is not in the cache is <see cref="AuthenticationFailed"/> naming the help link, the same failure as a refresh token MSAL no longer accepts.</remarks>
@@ -20,7 +20,7 @@ internal sealed class MsalSilentSignIn(OneDriveOptions options) : ISilentSignIn
                 .BindAsync(found => Option.FromNullable(found).Match(account => AcquireTokenAsync(application, account, cancellationToken), () => Task.FromResult(AccountMissing()))));
 
     private static async Task<Result<SignInOutcome, ProviderError>> AcquireTokenAsync(MsalApplication application, IAccount account, CancellationToken cancellationToken)
-        => (await Try.RunAsync(token => application.Client.AcquireTokenSilent(Scopes, account).ExecuteAsync(token), cancellationToken).ToResultAsync(AuthenticationErrors.From).ConfigureAwait(false))
+        => (await Try.RunAsync(token => application.Client.AcquireTokenSilent(scopes, account).ExecuteAsync(token), cancellationToken).ToResultAsync(AuthenticationErrors.From).ConfigureAwait(false))
             .Map(result => new SignInOutcome(new ProviderAccount(result.Account.HomeAccountId.Identifier, result.Account.Username), application.Cache, result.AccessToken, result.ExpiresOn));
 
     private static Result<SignInOutcome, ProviderError> AccountMissing()

@@ -9,7 +9,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// <summary>Answers <see cref="GetQueue"/> from the <see cref="IOperationStore"/>, the job and account stores and the item state, and publishes <see cref="QueueChanged"/> when the answer changes.</summary>
 internal sealed class QueueQuery(IOperationStore operations, OperationLookup lookup, IIpcServer server, IDatabaseWrites writes)
 {
-    private static readonly OperationStatus[] Open = [OperationStatus.Pending, OperationStatus.Running];
+    private static readonly OperationStatus[] open = [OperationStatus.Pending, OperationStatus.Running];
 
     private readonly StoreReadCache<QueueView> reads = new(writes);
     private readonly Lock gate = new();
@@ -25,7 +25,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
         cancellationToken.ThrowIfCancellationRequested();
 
         return await operations.CountByStatusAsync(cancellationToken)
-            .BindAsync(counts => operations.ListNewestAsync(Open, ApplicationConstants.QueueListLimit, cancellationToken)
+            .BindAsync(counts => operations.ListNewestAsync(open, ApplicationConstants.QueueListLimit, cancellationToken)
                 .BindAsync(open => DescribeAsync(counts, open, cancellationToken)))
             .MapErrorAsync(Failure);
     }

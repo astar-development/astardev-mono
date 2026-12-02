@@ -6,7 +6,7 @@ namespace AStarDev.Web.Components.Pages;
 
 public partial class Home : ComponentBase
 {
-    private static readonly (string Title, string Description, string IconSvg)[] Services =
+    private static readonly (string Title, string Description, string IconSvg)[] services =
     [
         ("Fullstack Development",
          "End-to-end feature delivery across .NET backends and modern frontends, with tests from the start.",

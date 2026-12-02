@@ -12,7 +12,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
     private const string Location = nameof(SingleInstanceGuard);
     private const string UnexpectedReply = "UnexpectedReply";
 
-    private static readonly HashSet<int> SharingViolationCodes =
+    private static readonly HashSet<int> sharingViolationCodes =
     [
         unchecked((int)0x80070020),
         unchecked((int)0x80070021),
@@ -75,7 +75,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
             ? HandOffAsync(socketFile.FullName, timeout, cancellationToken)
             : Task.FromResult(LockUnavailable(exception));
 
-    private static bool IsHeldByAnotherInstance(Exception exception) => exception.GetType() == typeof(IOException) && SharingViolationCodes.Contains(exception.HResult);
+    private static bool IsHeldByAnotherInstance(Exception exception) => exception.GetType() == typeof(IOException) && sharingViolationCodes.Contains(exception.HResult);
 
     private async Task<InstanceClaim> HandOffAsync(string socketPath, TimeSpan timeout, CancellationToken cancellationToken)
     {

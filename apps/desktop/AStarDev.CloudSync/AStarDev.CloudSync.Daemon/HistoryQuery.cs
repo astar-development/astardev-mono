@@ -10,7 +10,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 {
     private const string Completed = "Completed";
     private const string Failed = "Failed";
-    private static readonly OperationStatus[] Finished = [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter];
+    private static readonly OperationStatus[] finished = [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter];
 
     /// <summary>Lists the newest operations that completed or failed, at most <see cref="ApplicationConstants.HistoryListLimit"/>, newest first, narrowed by every filter the query sets, so one answer always fits an IPC frame however long the history is.</summary>
     /// <returns>
@@ -41,8 +41,8 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private static OperationStatus[] StatusesOf(GetHistory query)
         => Option.FromNullable(query.Status).Match(
-            status => [.. Finished.Where(finished => string.Equals(status, OutcomeOf(finished), StringComparison.OrdinalIgnoreCase))],
-            () => Finished);
+            status => [.. finished.Where(finished => string.Equals(status, OutcomeOf(finished), StringComparison.OrdinalIgnoreCase))],
+            () => finished);
 
     private static bool IsNarrowedAfterRead(GetHistory query)
         => query.Type is not null || query.From is not null || query.To is not null || query.Provider is not null || Option.FromNullable(query.Path).Bind(NonBlank) is Option<string>.Some;

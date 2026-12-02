@@ -11,7 +11,7 @@ internal sealed class ConflictRowViewModel : ViewModelBase
 {
     private const long BytesPerKib = 1024;
     private const string DeferredStatus = "Deferred";
-    private static readonly HashSet<string> KnownTypes = ["CreateCreate", "ModifyModify", "RenameRename", "KeepDelete"];
+    private static readonly HashSet<string> knownTypes = ["CreateCreate", "ModifyModify", "RenameRename", "KeepDelete"];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -29,7 +29,7 @@ internal sealed class ConflictRowViewModel : ViewModelBase
         this.localisation = localisation;
         this.culture = culture;
         IsDeferred = view.Status == DeferredStatus;
-        var type = KnownTypes.Contains(view.Type) ? view.Type : "Unknown";
+        var type = knownTypes.Contains(view.Type) ? view.Type : "Unknown";
         var status = IsDeferred ? DeferredStatus : "Unresolved";
         Status = new StatusIndicatorViewModel(IsDeferred ? TrustLevel.Degraded : TrustLevel.Attention, localisation.Get(LocalisationKey.From($"Conflicts.Status.{status}")));
         var age = now - view.DetectedUtc;

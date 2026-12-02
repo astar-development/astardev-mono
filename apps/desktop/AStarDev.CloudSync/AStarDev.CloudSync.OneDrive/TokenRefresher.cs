@@ -6,7 +6,7 @@ namespace AStarDev.CloudSync.OneDrive;
 /// <summary>Renews an account's access token from the stored sign-in shortly before it expires, so calls never go out with a stale token.</summary>
 internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider time)
 {
-    private static readonly TimeSpan RenewMargin = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan renewMargin = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim renewalGate = new(1, 1);
 
@@ -31,7 +31,7 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
         }
     }
 
-    private bool IsDue(AccessTokenHolder holder) => holder.IsDue(time.GetUtcNow(), RenewMargin);
+    private bool IsDue(AccessTokenHolder holder) => holder.IsDue(time.GetUtcNow(), renewMargin);
 
     private Result<Unit, ProviderError> Renewed(Result<ProviderAccount, ProviderError> result, AccessTokenHolder holder)
         => result switch

@@ -12,7 +12,7 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
 {
     private const string Program = "notify-send";
     private const string ActivateAction = "default";
-    private static readonly TimeSpan ClickTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan clickTimeout = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc/>
     public async Task<Result<bool, DesktopNotifierError>> ShowAsync(Notification notification, CancellationToken cancellationToken)
@@ -20,7 +20,7 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsLinux()) return new Fail<bool, DesktopNotifierError>(new NotifierUnavailable("Desktop notifications are only supported on Linux."));
 
-        var run = await RunAsync(StartInfo(notification), ClickTimeout, cancellationToken);
+        var run = await RunAsync(StartInfo(notification), clickTimeout, cancellationToken);
 
         return run.ToResult(exception => (DesktopNotifierError)new NotifierUnavailable(exception.Message)).Bind(ran => ran.ExitCode == 0
             ? Result.Success<bool, DesktopNotifierError>(ran.Output.Trim() == ActivateAction)

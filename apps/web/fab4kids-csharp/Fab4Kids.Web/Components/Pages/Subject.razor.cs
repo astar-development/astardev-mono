@@ -8,7 +8,7 @@ namespace Fab4Kids.Web.Components.Pages;
 public sealed partial class Subject : ComponentBase
 {
     private const int PageSize = 8;
-    private static readonly IReadOnlyList<string> FormatFilters = ["PDF", "Word", "Physical"];
+    private static readonly IReadOnlyList<string> formatFilters = ["PDF", "Word", "Physical"];
 
     private PdfCategory? category;
     private SubjectAccent? accent;
@@ -33,7 +33,7 @@ public sealed partial class Subject : ComponentBase
         selectedFilter switch
         {
             "All" => allItems,
-            _ when FormatFilters.Contains(selectedFilter) => allItems.Where(item => item.Format == selectedFilter),
+            _ when formatFilters.Contains(selectedFilter) => allItems.Where(item => item.Format == selectedFilter),
             _ => allItems.Where(item => item.KeyStage == selectedFilter),
         };
 
@@ -48,7 +48,7 @@ public sealed partial class Subject : ComponentBase
             category = found;
             accent = SubjectAccents.Find(found.Name).Match<SubjectAccent?>(value => value, () => null);
             allItems = [.. found.Subcategories.SelectMany(subcategory => subcategory.Files.Select(file => new SubjectResourceItem(file, subcategory.Name, "PDF")))];
-            filterOptions = ["All", .. found.Subcategories.Select(subcategory => subcategory.Name), .. FormatFilters];
+            filterOptions = ["All", .. found.Subcategories.Select(subcategory => subcategory.Name), .. formatFilters];
             selectedFilter = "All";
             visibleCount = PageSize;
 

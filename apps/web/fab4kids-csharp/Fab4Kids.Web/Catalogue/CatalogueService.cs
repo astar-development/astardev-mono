@@ -11,7 +11,7 @@ namespace Fab4Kids.Web.Catalogue;
 /// </summary>
 public sealed class CatalogueService : ICatalogueService
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions serializerOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IReadOnlyList<PdfCategory> categories;
 
@@ -19,7 +19,7 @@ public sealed class CatalogueService : ICatalogueService
     {
         string catalogueFilePath = hostEnvironment.ContentRootPath.CombinePath("Data", "pdfs.json");
         string json = File.ReadAllText(catalogueFilePath);
-        var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, SerializerOptions)
+        var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, serializerOptions)
             ?? throw new InvalidOperationException($"Catalogue file '{catalogueFilePath}' could not be parsed.");
 
         categories = [.. (document.Categories ?? [])

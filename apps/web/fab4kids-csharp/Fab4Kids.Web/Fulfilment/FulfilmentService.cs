@@ -15,7 +15,7 @@ public sealed class FulfilmentService(
     IDeliveryEmailSender emailSender,
     SessionService? sessionService = null) : IFulfilmentService
 {
-    private static readonly TimeSpan DeliveryLinkTtl = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan deliveryLinkTtl = TimeSpan.FromMinutes(15);
 
     public async Task<FulfilmentOutcome> ProcessCheckoutCompletedAsync(string sessionId, CancellationToken cancellationToken)
     {
@@ -141,7 +141,7 @@ public sealed class FulfilmentService(
     private async Task<IReadOnlyList<DeliveryLink>> BuildDeliveryLinksAsync(IEnumerable<LineItem> lineItems, CancellationToken cancellationToken)
     {
         var links = new List<DeliveryLink>();
-        var expiresAt = DateTimeOffset.UtcNow.Add(DeliveryLinkTtl);
+        var expiresAt = DateTimeOffset.UtcNow.Add(deliveryLinkTtl);
 
         foreach (var lineItemPrice in lineItems.Select(lineItem => lineItem.Price))
         {

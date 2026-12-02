@@ -24,7 +24,7 @@ namespace AStarDev.CloudSync.UI.Settings;
 /// </summary>
 internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, FolderTreeViewModel folders, ScopeSelectionViewModel selection, AccountsViewModel accounts, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen
 {
-    private static readonly ScreenId[] AdvancedScreens = [ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Diagnostics];
+    private static readonly ScreenId[] advancedScreens = [ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Diagnostics];
 
     private Dictionary<string, string> saved = new()
     {
@@ -167,7 +167,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private static List<SettingsCategoryViewModel> CategoriesIn(ILocalisationService localisation) => [.. Enum.GetValues<SettingsCategory>().Select(category => new SettingsCategoryViewModel(category, localisation.Get(LocalisationKey.From($"Settings.Category.{category}"))))];
 
-    private static List<DestinationViewModel> AdvancedIn(ILocalisationService localisation) => [.. AdvancedScreens.Select(id => new DestinationViewModel(id, localisation.Get(LocalisationKey.From($"{id}.Title")), localisation.Get(LocalisationKey.From($"{id}.Glyph"))))];
+    private static List<DestinationViewModel> AdvancedIn(ILocalisationService localisation) => [.. advancedScreens.Select(id => new DestinationViewModel(id, localisation.Get(LocalisationKey.From($"{id}.Title")), localisation.Get(LocalisationKey.From($"{id}.Glyph"))))];
 
     /// <summary>The remote folders, expanded level by level.</summary>
     public FolderTreeViewModel Folders => folders;

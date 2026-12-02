@@ -6,8 +6,8 @@ namespace Fab4Kids.Web.Components.Common;
 
 public sealed partial class PdfCard : ComponentBase
 {
-    private static readonly CultureInfo PriceCulture = new("en-GB");
-    private static readonly TimeSpan AddedFeedbackDuration = TimeSpan.FromMilliseconds(1500);
+    private static readonly CultureInfo priceCulture = new("en-GB");
+    private static readonly TimeSpan addedFeedbackDuration = TimeSpan.FromMilliseconds(1500);
 
     private bool added;
 
@@ -34,7 +34,7 @@ public sealed partial class PdfCard : ComponentBase
         await CartState.AddItemAsync(File.Id, File.Name, File.Price, File.Url);
         added = true;
 
-        await Task.Delay(AddedFeedbackDuration);
+        await Task.Delay(addedFeedbackDuration);
         added = false;
     }
 }

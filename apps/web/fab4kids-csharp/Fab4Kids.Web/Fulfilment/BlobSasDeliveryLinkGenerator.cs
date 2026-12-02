@@ -9,7 +9,7 @@ namespace Fab4Kids.Web.Fulfilment;
 /// <inheritdoc cref="IPdfDeliveryLinkGenerator"/>
 public sealed class BlobSasDeliveryLinkGenerator(ILogger<BlobSasDeliveryLinkGenerator> logger, BlobContainerClient? containerClient = null) : IPdfDeliveryLinkGenerator
 {
-    private static readonly TimeSpan SignedUrlTtl = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan signedUrlTtl = TimeSpan.FromMinutes(15);
 
     public Task<Result<string, string>> GenerateSignedUrlAsync(string blobPath, CancellationToken cancellationToken)
     {
@@ -36,7 +36,7 @@ public sealed class BlobSasDeliveryLinkGenerator(ILogger<BlobSasDeliveryLinkGene
             BlobContainerName = containerClient.Name,
             BlobName = blobPath,
             Resource = "b",
-            ExpiresOn = DateTimeOffset.UtcNow.Add(SignedUrlTtl)
+            ExpiresOn = DateTimeOffset.UtcNow.Add(signedUrlTtl)
         };
         sasBuilder.SetPermissions(BlobSasPermissions.Read);
 

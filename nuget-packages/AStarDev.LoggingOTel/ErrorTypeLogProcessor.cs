@@ -17,7 +17,7 @@ public sealed class ErrorTypeLogProcessor : BaseProcessor<LogRecord>
     /// <summary>The semantic-convention fallback when no meaningful error type is known.</summary>
     public const string OtherValue = "_OTHER";
 
-    private static readonly string[] SourceKeys = ["ErrorType", "ExceptionType"];
+    private static readonly string[] sourceKeys = ["ErrorType", "ExceptionType"];
 
     /// <inheritdoc />
     public override void OnEnd(LogRecord data)
@@ -28,7 +28,7 @@ public sealed class ErrorTypeLogProcessor : BaseProcessor<LogRecord>
 
         foreach (var attribute in attributes)
         {
-            if (!SourceKeys.Contains(attribute.Key))
+            if (!sourceKeys.Contains(attribute.Key))
                 continue;
 
             string? value = attribute.Value?.ToString();

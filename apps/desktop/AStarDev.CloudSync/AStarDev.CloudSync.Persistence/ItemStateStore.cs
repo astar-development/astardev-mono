@@ -8,7 +8,7 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>SQLite implementation of <see cref="IItemStateStore"/>. It reads each file with its one snapshot per side in a single query: the item left-joined to its <c>Local</c> and its <c>Remote</c> snapshot.</summary>
 internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IItemStateStore
 {
-    private static readonly RemoteItemId Unlinked = new(string.Empty);
+    private static readonly RemoteItemId unlinked = new(string.Empty);
 
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
         var known = context.KnownSnapshots;
         var offDisk = false;
         var goneLocally = context.Items.Where(row => row.SyncJobId == jobId && row.IsOnDisk == offDisk && row.ItemType == ItemType.File && known.Any(baseline => baseline.ItemId == row.Id));
-        var createdLocally = context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == Unlinked && row.IsOnDisk && row.ItemType == ItemType.File && !known.Any(baseline => baseline.ItemId == row.Id));
+        var createdLocally = context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == unlinked && row.IsOnDisk && row.ItemType == ItemType.File && !known.Any(baseline => baseline.ItemId == row.Id));
 
         return goneLocally.Concat(createdLocally);
     }

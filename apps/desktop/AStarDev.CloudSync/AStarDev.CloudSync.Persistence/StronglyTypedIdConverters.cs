@@ -7,7 +7,7 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>Maps each strongly typed Domain value to the primitive it is stored as, so entities carry the Domain types and never a bare <see cref="Guid"/> or <see cref="string"/>.</summary>
 internal static class StronglyTypedIdConverters
 {
-    private static readonly Dictionary<Type, ValueConverter> Converters = new()
+    private static readonly Dictionary<Type, ValueConverter> converters = new()
     {
         [typeof(AccountId)] = new ValueConverter<AccountId, Guid>(id => id.Value, value => new AccountId(value)),
         [typeof(SyncJobId)] = new ValueConverter<SyncJobId, Guid>(id => id.Value, value => new SyncJobId(value)),
@@ -27,5 +27,5 @@ internal static class StronglyTypedIdConverters
     /// <param name="propertyType">The CLR type of the entity property.</param>
     /// <returns>The converter when <paramref name="propertyType"/> is a strongly typed Domain value, otherwise none.</returns>
     public static Option<ValueConverter> Find(Type propertyType)
-        => Option.FromNullable(Converters.GetValueOrDefault(Nullable.GetUnderlyingType(propertyType) ?? propertyType));
+        => Option.FromNullable(converters.GetValueOrDefault(Nullable.GetUnderlyingType(propertyType) ?? propertyType));
 }

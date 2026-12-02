@@ -9,11 +9,11 @@ internal sealed class ThemeService : IThemeService
 {
     private const string Root = "avares://AStarDev.CloudSync.UI/Themes/";
 
-    private static readonly string[] Shared = ["Icons", "ProvidersIcons"];
+    private static readonly string[] shared = ["Icons", "ProvidersIcons"];
 
-    private static readonly string[] Features = ["Common", "Conflicts", "Navigation", "Onboarding", "Providers", "Settings"];
+    private static readonly string[] features = ["Common", "Conflicts", "Navigation", "Onboarding", "Providers", "Settings"];
 
-    private static readonly Dictionary<string, ThemeVariant> Themes = new()
+    private static readonly Dictionary<string, ThemeVariant> themes = new()
     {
         ["Dark"] = ThemeVariant.Dark,
         ["Light"] = ThemeVariant.Light,
@@ -27,14 +27,14 @@ internal sealed class ThemeService : IThemeService
     public string? Current { get; private set; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Available => [.. Themes.Keys];
+    public IReadOnlyList<string> Available => [.. themes.Keys];
 
     /// <inheritdoc/>
     public Result<Unit, ThemeError> Apply(string themeName)
     {
         if (Avalonia.Application.Current is not { } application) return new Fail<Unit, ThemeError>(new NoApplication());
 
-        if (!Themes.TryGetValue(themeName, out var variant)) return new Fail<Unit, ThemeError>(new UnknownTheme(themeName));
+        if (!themes.TryGetValue(themeName, out var variant)) return new Fail<Unit, ThemeError>(new UnknownTheme(themeName));
 
         var includes = Files(themeName).Select(Include).ToList();
         foreach (var previous in applied) application.Resources.MergedDictionaries.Remove(previous);
@@ -47,7 +47,7 @@ internal sealed class ThemeService : IThemeService
         return new Ok<Unit, ThemeError>(Unit.Instance);
     }
 
-    internal static IEnumerable<string> Files(string themeName) => Features.Select(file => $"{themeName.Replace(" ", "")}/{file}").Concat(Shared.Select(file => $"Shared/{file}"));
+    internal static IEnumerable<string> Files(string themeName) => features.Select(file => $"{themeName.Replace(" ", "")}/{file}").Concat(shared.Select(file => $"Shared/{file}"));
 
     private static ResourceInclude Include(string path) => new(new Uri(Root)) { Source = new Uri($"{Root}{path}.axaml") };
 }

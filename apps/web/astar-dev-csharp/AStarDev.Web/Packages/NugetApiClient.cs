@@ -7,7 +7,7 @@ namespace AStarDev.Web.Packages;
 /// <inheritdoc cref="INugetApiClient" />
 public sealed class NugetApiClient(HttpClient httpClient) : INugetApiClient
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions serializerOptions = new() { PropertyNameCaseInsensitive = true };
 
     public async Task<Option<PackageData>> FetchAsync(string packageId, CancellationToken cancellationToken)
     {
@@ -16,7 +16,7 @@ public sealed class NugetApiClient(HttpClient httpClient) : INugetApiClient
         if (!response.IsSuccessStatusCode)
             return Option.None<PackageData>();
 
-        var payload = await response.Content.ReadFromJsonAsync<NugetSearchResponse>(SerializerOptions, cancellationToken);
+        var payload = await response.Content.ReadFromJsonAsync<NugetSearchResponse>(serializerOptions, cancellationToken);
         var entries = payload?.Data ?? [];
         var entry = entries.FirstOrNone(d => string.Equals(d.Id, packageId, StringComparison.OrdinalIgnoreCase));
 

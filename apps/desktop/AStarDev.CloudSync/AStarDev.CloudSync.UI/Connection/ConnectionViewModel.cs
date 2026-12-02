@@ -18,7 +18,7 @@ namespace AStarDev.CloudSync.UI.Connection;
 /// <param name="startupTimeout">How long the first connect may take before <see cref="StartupTimedOut"/> is set. Omit for 30 seconds. Checked after each failed attempt, so it can be exceeded by up to one retry wait.</param>
 public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, TimeSpan initialDelay, TimeSpan maxDelay, Action<Action>? post = null, TimeSpan? startupTimeout = null) : ViewModelBase, IStatusSource
 {
-    private static readonly TimeSpan DefaultStartupTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan defaultStartupTimeout = TimeSpan.FromSeconds(30);
 
     private readonly Action<Action> postToUi = post ?? (action => action());
     private readonly Dictionary<Guid, int> conflictTotals = [];
@@ -127,7 +127,7 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
             }
 
             SetState(ConnectionState.Disconnected);
-            if (!HasConnected && Stopwatch.GetElapsedTime(started) >= (startupTimeout ?? DefaultStartupTimeout)) postToUi(() => StartupTimedOut = true);
+            if (!HasConnected && Stopwatch.GetElapsedTime(started) >= (startupTimeout ?? defaultStartupTimeout)) postToUi(() => StartupTimedOut = true);
             await Task.Delay(delay, cancellationToken);
             delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, maxDelay.Ticks));
         }

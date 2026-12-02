@@ -16,9 +16,9 @@ public sealed class SyncPlanner
     private const string ConflictDetectedEvent = "ConflictDetected";
     private const int BatchSize = 500;
 
-    private static readonly OperationStatus[] BusyStatuses = [OperationStatus.Pending, OperationStatus.Running, OperationStatus.DeadLetter];
+    private static readonly OperationStatus[] busyStatuses = [OperationStatus.Pending, OperationStatus.Running, OperationStatus.DeadLetter];
 
-    private static readonly Dictionary<ConflictReason, ConflictType> ConflictTypes = new()
+    private static readonly Dictionary<ConflictReason, ConflictType> conflictTypes = new()
     {
         [ConflictReason.CreateCreate] = ConflictType.CreateCreate,
         [ConflictReason.ModifyModify] = ConflictType.ModifyModify,
@@ -78,7 +78,7 @@ public sealed class SyncPlanner
                 itemStore.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
                     knownStore.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
                         operationStore.CountByJobAndStatusAsync(cancellationToken).BindAsync(counts =>
-                            operationStore.ListAsync(jobId, BusyStatuses, cancellationToken).BindAsync(busy =>
+                            operationStore.ListAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
                                 ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, counts), [.. rowIds.Union(knownIds)], candidates, scopes, BusyItems(busy), cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
 
@@ -98,7 +98,7 @@ public sealed class SyncPlanner
     private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
         => known.Count == 0 && !counts.ContainsKey(job.Id) ? job.BootstrapMode : BootstrapMode.Merge;
 
-    private static ConflictType ToConflictType(ConflictReason reason) => ConflictTypes[reason];
+    private static ConflictType ToConflictType(ConflictReason reason) => conflictTypes[reason];
 
     private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {

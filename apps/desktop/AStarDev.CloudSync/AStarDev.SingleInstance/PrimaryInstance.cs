@@ -9,8 +9,8 @@ namespace AStarDev.SingleInstance;
 public sealed class PrimaryInstance : IAsyncDisposable
 {
     private const string Location = nameof(PrimaryInstance);
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan requestTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan retryDelay = TimeSpan.FromMilliseconds(100);
     private const int MaxConsecutiveAcceptFailures = 5;
 
     private readonly Stream heldLock;
@@ -80,7 +80,7 @@ public sealed class PrimaryInstance : IAsyncDisposable
             return false;
 
         SingleInstanceLog.AcceptFailed(logger, Location, exception.GetType().Name);
-        await Task.Delay(RetryDelay, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.Delay(retryDelay, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         return false;
     }
@@ -90,7 +90,7 @@ public sealed class PrimaryInstance : IAsyncDisposable
         using (client)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(RequestTimeout);
+            timeout.CancelAfter(requestTimeout);
             var request = await Attempt.RunAsync(() => HandOffProtocol.ReceiveAsync(client, timeout.Token), timeout.Token).ConfigureAwait(false);
 
             if (request.Match(message => message == HandOffProtocol.ShowRequest, _ => false))

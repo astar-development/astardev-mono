@@ -14,7 +14,7 @@ internal static class TrayIconPixels
     private const double BadgeY = 7;
     private const double BadgeRadius = 6;
     private const double BadgeRing = 1.5;
-    private static readonly (byte Blue, byte Green, byte Red) BadgeColour = (0x36, 0x43, 0xF4);
+    private static readonly (byte Blue, byte Green, byte Red) badgeColour = (0x36, 0x43, 0xF4);
 
     /// <summary>Healthy is a solid disc, Active a ring, Degraded a diamond, Attention a triangle and Critical a cross. A badge is a solid dot with a white ring in the top right corner.</summary>
     /// <param name="level">The level to draw.</param>
@@ -49,7 +49,7 @@ internal static class TrayIconPixels
                 var distance = Math.Sqrt(Math.Pow(x - BadgeX, 2) + Math.Pow(y - BadgeY, 2));
                 if (distance > BadgeRadius + BadgeRing) continue;
 
-                var (blue, green, red) = distance <= BadgeRadius ? BadgeColour : (byte.MaxValue, byte.MaxValue, byte.MaxValue);
+                var (blue, green, red) = distance <= BadgeRadius ? badgeColour : (byte.MaxValue, byte.MaxValue, byte.MaxValue);
                 var offset = ((y * Size) + x) * 4;
                 pixels[offset] = blue;
                 pixels[offset + 1] = green;
