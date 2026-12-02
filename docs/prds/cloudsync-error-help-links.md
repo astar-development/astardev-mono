@@ -12,7 +12,7 @@ exceptions with free text.
 ## Goals
 
 - Every error the app can raise has a stable code and a link under
-  `https://astar-development.co.uk/` where its common causes will be documented.
+  `https://astardevelopment.co.uk/` where its common causes will be documented.
 - The link is available wherever the error is shown: logs, the UI error panel,
   the IPC reply and `Exception.HelpLink`.
 
@@ -36,7 +36,7 @@ a "diagnostics" action but no link.
 ## Requirements
 
 1. Must: define the contract once: a stable error code and a link built as
-   `https://astar-development.co.uk/errors/<code>`, in a small project that
+   `https://astardevelopment.co.uk/errors/<code>`, in a small project that
    Ports, IPC, Persistence, SyncEngine, Daemon and UI can reference without
    breaking module-boundary rules.
 1. Must: every case of every error union above exposes its code and link, one
@@ -53,7 +53,7 @@ a "diagnostics" action but no link.
 ## Acceptance criteria
 
 - Every error case in the listed unions returns a non-empty code and a link
-  starting `https://astar-development.co.uk/errors/`.
+  starting `https://astardevelopment.co.uk/errors/`.
 - Throwing site `Exception.HelpLink` equals that error's link.
 - A UI error shows its link and code; a log line for it contains the code.
 - The architecture test fails if a new error case omits its code.
@@ -61,7 +61,7 @@ a "diagnostics" action but no link.
 
 ## Constraints and decisions
 
-- 2026-11-22: root is `https://astar-development.co.uk/`; detail pages are out
+- 2026-11-22: root is `https://astardevelopment.co.uk/`; detail pages are out
   of scope and the link may be fake.
 - 2026-11-22: covers both thrown exceptions and `Result` error cases.
 - 2026-11-22: shown in logs, the UI error panel and the IPC reply.

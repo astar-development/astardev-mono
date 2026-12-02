@@ -15,7 +15,7 @@ public sealed class IpcErrorShould
             var info = error.Info();
 
             info.Code.Value.ShouldStartWith("CS-IPC-");
-            info.HelpLink.ShouldBe("https://astar-development.co.uk/errors/" + info.Code.Value);
+            info.HelpLink.ShouldBe("https://astardevelopment.co.uk/errors/" + info.Code.Value);
         }
     }
 

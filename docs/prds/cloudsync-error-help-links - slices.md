@@ -8,7 +8,7 @@ Draft plan. Date: 2026-11-22.
 Title: Errors carry a code and a help link
 
 Give every error the app can raise a stable code and a link under
-`https://astar-development.co.uk/errors/`, in logs, the IPC reply, the UI error
+`https://astardevelopment.co.uk/errors/`, in logs, the IPC reply, the UI error
 panel and Exception.HelpLink. The link target need not exist yet.
 
 Goals:
@@ -56,7 +56,7 @@ PRD requirements covered: PRD 1 (contract) and 7 (format).
 Scope:
 
 - `ErrorCode` (`CS-<MODULE>-<NNNN>`, validated), `IErrorInfo` (code and help
-  link) and `ErrorLinks` (root `https://astar-development.co.uk/errors/`, link
+  link) and `ErrorLinks` (root `https://astardevelopment.co.uk/errors/`, link
   for a code, and a helper that sets `Exception.HelpLink`)
 - Added to the solution; dependency and public-surface architecture tests;
   `AStarDev.CloudSync.Errors.TestsUnit`
@@ -700,7 +700,7 @@ file and line). Change nothing.
 
 ## Assumptions and decisions
 
-- Interview 2026-11-22: root `https://astar-development.co.uk/errors/<code>`;
+- Interview 2026-11-22: root `https://astardevelopment.co.uk/errors/<code>`;
   codes `CS-<MODULE>-<NNNN>`; both thrown exceptions and Result error cases;
   shown in logs, the IPC reply and the UI error panel; own project
   AStarDev.CloudSync.Errors.

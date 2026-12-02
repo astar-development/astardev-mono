@@ -18,7 +18,7 @@ public sealed class EnvelopesShould
     {
         var error = IpcJson.Decode("null"u8.ToArray()).ShouldFail().Value.ShouldBeOfType<MalformedFrame>();
 
-        error.HelpLink.ShouldBe("https://astar-development.co.uk/errors/CS-IPC-0005");
+        error.HelpLink.ShouldBe("https://astardevelopment.co.uk/errors/CS-IPC-0005");
     }
 
     [Fact]

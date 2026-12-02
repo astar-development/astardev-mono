@@ -4,7 +4,7 @@ namespace AStarDev.CloudSync.Errors;
 public static class ErrorLinks
 {
     /// <summary>The root every help link sits under. Ends with <c>/</c>.</summary>
-    public const string Root = "https://astar-development.co.uk/errors/";
+    public const string Root = "https://astardevelopment.co.uk/errors/";
 
     /// <summary>Builds the help link for <paramref name="code"/>: <see cref="Root"/> followed by the code.</summary>
     /// <param name="code">The code to link to.</param>
