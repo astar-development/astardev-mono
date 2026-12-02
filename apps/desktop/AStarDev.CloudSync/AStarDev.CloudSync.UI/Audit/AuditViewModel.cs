@@ -130,17 +130,22 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
         switch (result)
         {
             case Ok<AuditView, ConnectFailure> ok:
-                if (restart) Entries.Clear();
-                foreach (var entry in ok.Value.Entries) Entries.Add(Row(entry));
-                total = ok.Value.Total;
-                OnPropertyChanged(nameof(IsEmpty));
-                OnPropertyChanged(nameof(CanLoadMore));
-                ErrorMessage = null;
+                ShowSuccess(ok.Value, restart);
                 break;
             case Fail<AuditView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
+    }
+
+    private void ShowSuccess(AuditView value, bool restart)
+    {
+        if (restart) Entries.Clear();
+        foreach (var entry in value.Entries) Entries.Add(Row(entry));
+        total = value.Total;
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(CanLoadMore));
+        ErrorMessage = null;
     }
 
     private LogRowViewModel Row(AuditEntryView entry)

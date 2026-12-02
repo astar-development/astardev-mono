@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.UI.Conflicts;
 /// </summary>
 internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 {
-    private static readonly ConflictChoice[] Choices = [ConflictChoice.KeepLocal, ConflictChoice.KeepRemote, ConflictChoice.KeepBoth, ConflictChoice.Defer];
+    private static readonly ConflictChoice[] choices = [ConflictChoice.KeepLocal, ConflictChoice.KeepRemote, ConflictChoice.KeepBoth, ConflictChoice.Defer];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -41,7 +41,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         this.createClient = createClient;
         this.connection = connection;
         this.time = time;
-        Actions = Choices.Select(choice => new ConflictActionViewModel(choice, localisation)).ToList();
+        Actions = choices.Select(choice => new ConflictActionViewModel(choice, localisation)).ToList();
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync);
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.Conflicts.CollectionChanged += (_, _) => Rebuild();

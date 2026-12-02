@@ -121,21 +121,26 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
         switch (result)
         {
             case Ok<ClassificationSuggestionsView, ConnectFailure> ok:
-                if (restart) Rows.Clear();
-                foreach (var suggestion in ok.Value.Suggestions) Rows.Add(Row(suggestion));
-
-                isLoaded = true;
-                total = ok.Value.Total;
-                ErrorMessage = null;
-                OnPropertyChanged(nameof(IsCut));
-                OnPropertyChanged(nameof(SummaryText));
-                OnPropertyChanged(nameof(IsLoaded));
-                OnPropertyChanged(nameof(IsEmpty));
+                ShowSuggestionsPage(ok.Value, restart);
                 break;
             case Fail<ClassificationSuggestionsView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
+    }
+
+    private void ShowSuggestionsPage(ClassificationSuggestionsView view, bool restart)
+    {
+        if (restart) Rows.Clear();
+        foreach (var suggestion in view.Suggestions) Rows.Add(Row(suggestion));
+
+        isLoaded = true;
+        total = view.Total;
+        ErrorMessage = null;
+        OnPropertyChanged(nameof(IsCut));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(IsLoaded));
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)

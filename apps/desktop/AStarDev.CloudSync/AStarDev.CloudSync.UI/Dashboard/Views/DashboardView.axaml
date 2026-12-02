@@ -47,8 +47,8 @@
                 </UniformGrid>
             </Border>
 
-            <Border Classes="card" Padding="0" IsVisible="{Binding IsSetupComplete}">
-                <StackPanel>
+            <Border Classes="card" Padding="0" MinHeight="450" IsVisible="{Binding IsSetupComplete}">
+                <Grid RowDefinitions="Auto,1,*">
                     <Grid ColumnDefinitions="*,Auto" Margin="16,12">
                         <StackPanel Spacing="2" VerticalAlignment="Center" DataContext="{Binding Health}" x:DataType="vm:SyncHealthPresentation">
                             <views:StatusIndicatorView DataContext="{Binding Indicator}" />
@@ -59,8 +59,8 @@
                             <Button Classes="action" Content="{Binding OpenActivityText}" Command="{Binding OpenActivityCommand}" />
                         </StackPanel>
                     </Grid>
-                    <Border Height="1" Background="{DynamicResource Border.Brush}" />
-                    <Grid ColumnDefinitions="2*,1,*">
+                    <Border Grid.Row="1" Height="1" Background="{DynamicResource Border.Brush}" />
+                    <Grid Grid.Row="2" ColumnDefinitions="2*,1,*">
                         <StackPanel Margin="16" Spacing="8">
                             <TextBlock Text="{Binding ProgressHeading}" FontSize="12" Foreground="{DynamicResource Text.Secondary.Brush}" />
                             <ProgressBar Value="{Binding ProgressPercent}" Minimum="0" Maximum="100" Height="6" />
@@ -112,7 +112,7 @@
                             </ItemsControl>
                         </StackPanel>
                     </Grid>
-                </StackPanel>
+                </Grid>
             </Border>
 
             <Border Classes="card" Padding="0">

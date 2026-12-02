@@ -268,12 +268,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListTermsAsync(client, skip, cancellationToken)))
         {
             case Ok<ClassificationTermsView, ConnectFailure> ok when version == termsVersion:
-                categoryNames = ok.Value.Categories.ToDictionary(category => category.Id, category => category.Name);
-                var suggestionCategory = Suggestions.Category?.Id;
-                Editor.SetCategories(ok.Value.Categories);
-                Suggestions.Category = Editor.Categories.FirstOrDefault(category => category.Id == suggestionCategory);
-                ShowTerms(ok.Value, restart);
-                ErrorMessage = null;
+                ShowTermsPage(ok.Value, restart);
                 break;
             case Fail<ClassificationTermsView, ConnectFailure> fail when version == termsVersion:
                 ErrorMessage = fail.Error.Message;
@@ -294,11 +289,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => ListFilesAsync(client, term.Id, cancellationToken)))
         {
             case Ok<TermFilesView, ConnectFailure> ok when selectedTerm == term:
-                foreach (var file in ok.Value.Files) Files.Add(new FileRowViewModel(file.Path, file.AccountName));
-
-                filesTotal = ok.Value.Total;
-                FilesErrorMessage = null;
-                NotifyFiles();
+                ShowFilesPage(ok.Value);
                 break;
             case Fail<TermFilesView, ConnectFailure> fail:
                 FilesErrorMessage = fail.Error.Message;
@@ -345,6 +336,25 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
         OnPropertyChanged(nameof(TermsSummary));
         OnPropertyChanged(nameof(CanLoadMoreTerms));
         if (restart && selectedId is { } id) SelectedTerm = Terms.FirstOrDefault(row => row.Id == id);
+    }
+
+    private void ShowTermsPage(ClassificationTermsView view, bool restart)
+    {
+        categoryNames = view.Categories.ToDictionary(category => category.Id, category => category.Name);
+        var suggestionCategory = Suggestions.Category?.Id;
+        Editor.SetCategories(view.Categories);
+        Suggestions.Category = Editor.Categories.FirstOrDefault(category => category.Id == suggestionCategory);
+        ShowTerms(view, restart);
+        ErrorMessage = null;
+    }
+
+    private void ShowFilesPage(TermFilesView view)
+    {
+        foreach (var file in view.Files) Files.Add(new FileRowViewModel(file.Path, file.AccountName));
+
+        filesTotal = view.Total;
+        FilesErrorMessage = null;
+        NotifyFiles();
     }
 
     private string CategoryOf(ClassificationTermView term) => categoryNames.GetValueOrDefault(term.CategoryId, string.Empty);
