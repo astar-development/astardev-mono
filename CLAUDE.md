@@ -9,7 +9,7 @@ Architecture docs in `docs/architecture/` = source of truth; start at `00 archit
 
 ## UI organization
 
-- Organize the UI by functional area, keeping views in an area's `Views` subfolder and its ViewModels and related code alongside. `ViewLocator` supports the `.Views.` namespace convention; update it if moving views out of that subfolder.
+- Organize by functional area, keeping views in an area's `Views` subfolder and its ViewModels and related code alongside. `ViewLocator` supports the `.Views.` namespace convention.
 
 ## Build and test
 
@@ -17,8 +17,8 @@ Architecture docs in `docs/architecture/` = source of truth; start at `00 archit
 - Tests use xunit v3 on Microsoft.Testing.Platform. `dotnet test` from repo root can fail with `Unknown option '--report-trx'`; run test assemblies directly:
   `dotnet exec <TestsProject>/bin/Debug/net11.0/<TestsProject>.dll`
 - Run both `*TestsUnit` and `AStarDev.CloudSync.TestsArchitecture` before finishing. Architecture tests enforce public surface and dependency rules (see `docs/architecture/15`).
-- Never call `[Obsolete]` APIs, never suppress warnings (`CS0618`, `ASPIRE*`): switch to replacement warning names. Check test projects too, including `*TestsIntegration`.
-- Git: conventional commits (`feat(scope): subject`, imperative, lowercase, no trailing period, subject <= 50 chars). See `.github/CONTRIBUTING.md`.
+- Never call `[Obsolete]` APIs, never suppress warnings: switch to replacement warning names.
+- Git: conventional commits. See `.github/CONTRIBUTING.md`.
 
 ## Formatting and style (enforced by `.editorconfig`; keep new code identical)
 
@@ -27,16 +27,15 @@ Architecture docs in `docs/architecture/` = source of truth; start at `00 archit
 - No braces around single-line body: `if (items.Count == 0) break;`, and `foreach` with one statement on next line without braces. Use braces only when body spans multiple lines.
 - Keep call's argument list on one line, even when long (`new ProviderItem(id, path, type, size, modified)`). Break lines only between calls of fluent chain.
 - Always write access modifier, including `private` on members and helpers (`private static`, never bare `static`).
-- One blank line before `return` that follows other statements. Prefer expression-bodied members for single expressions.
-- Make one-statement method body expression-bodied, including test methods, even when expression spans several lines (`=> Should.Throw<...>(...)`).
+- One blank line before `return` that follows other statements. Use expression-bodied members for single expressions.
 - Turn guard followed by `return` (`if (x) return a;` then `return b;`) into one conditional return: `return x ? a : b;`. Keep guard form when several guards stack before real work.
 - Extract helper when expression in larger member long or repeated. Name it for what it returns (`LocalSide(state)`, `IsBusy(conflict, operations)`), never `Set...`/`Detected` for pure read; no typos. Make helper `private static` when it uses no instance state.
 - Indent continuation lines of expression-bodied member one level (4 spaces) from member, not aligned to `=>` or opening bracket.
 - No redundant parentheses around condition or `is` pattern in conditional return.
-- Add migration only when EF model snapshot changes. Never commit empty migration (new enum value stored as text needs none). After removing one, restore `CloudSyncDbContextModelSnapshot.cs` `LastMigrationId`.
+- Add migration only when EF model snapshot changes. Never commit empty migration.
 - Use `var` everywhere type apparent or irrelevant.
 - Use primary constructors for classes that only capture dependencies; use captured parameters directly.
-- Private/internal fields: camelCase, NO underscore prefix, NO `this.` (`commands`, `lifetime`, not `_commands`). Constants: PascalCase. Interfaces: `I` prefix.
+- Private/internal fields: camelCase, NO underscore prefix, NO `this.` (`commands`, not `_commands`). Constants: PascalCase.
 - One type per file, named after type. Exception: union and every case type live together in union's file (see `Result.cs`, `Exceptional{T}.cs`, `IpcError.cs`, `ProviderError.cs`). Declare cases first, `union` last.
 - Make types `internal sealed` unless part of module's approved public surface. Adding public type means updating `PublicSurfaceArchitectureTestsShouldEnsure`.
 
@@ -68,7 +67,7 @@ Architecture docs in `docs/architecture/` = source of truth; start at `00 archit
 ## Async
 
 - Every async method takes `CancellationToken cancellationToken` as LAST parameter, passes it to everything awaited, honours it, has test proving cancellation.
-- No `.Result`, `.Wait()`. Use `ConfigureAwait(false)` in library code (`FunctionalParadigm`).
+- No `.Result`, `.Wait()`. Use `ConfigureAwait(false)` in library code (`FunctionalParadigm`, etc).
 
 ## Composition
 
