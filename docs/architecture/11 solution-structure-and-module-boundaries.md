@@ -386,6 +386,9 @@ Contains:
 - Schedulers
 - Background Services
 - Composition Root
+- Responsibility folders for Accounts, Audit, Classification, Configuration, IPC, Observability, Sync, Host, Infrastructure, and Startup
+
+Source files retain the existing `AStarDev.CloudSync.Daemon` namespace and public/internal identities. The folders are implementation navigation boundaries, not additional namespace or module boundaries.
 
 Dependencies:
 
