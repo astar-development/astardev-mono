@@ -5,49 +5,36 @@ namespace AStarDev.CloudSync.UI.Dashboard;
 
 /// <summary>Everything the dashboard shows at one moment, as raw values; <c>DashboardViewModel</c> localises and formats them.</summary>
 /// <param name="Health">Overall health for the Trust Status card.</param>
-/// <param name="LastReconciliation">When the last reconciliation succeeded; none before the first.</param>
-/// <param name="LastProviderPoll">When a provider was last polled.</param>
-/// <param name="LastQueueActivity">When an operation last completed.</param>
-/// <param name="ItemsAnalysed">Items analysed so far.</param>
-/// <param name="ItemsTotal">Items to analyse in total; never below <paramref name="ItemsAnalysed"/> for a sensible display.</param>
-/// <param name="Stage">The pipeline stage running now; earlier stages show as done, later ones as pending. None before any sync has run: every stage is pending and none is current.</param>
-/// <param name="ItemsPerSecond">Current throughput, kept fractional so a slow queue does not read as zero.</param>
-/// <param name="EstimatedRemaining">Estimated time left, shown in whole minutes.</param>
+/// <param name="Timestamps">Recent reconciliation, provider poll, and queue activity times.</param>
+/// <param name="Sync">Progress through the current reconciliation and operation queue.</param>
 /// <param name="Providers">Each connected provider with its health.</param>
-/// <param name="Pending">Queued operations not yet started.</param>
-/// <param name="Running">Operations executing now.</param>
-/// <param name="Completed">Operations finished successfully.</param>
-/// <param name="Failed">Operations that failed.</param>
-/// <param name="Conflicts">Unresolved conflicts. Zero is still shown.</param>
-/// <param name="Errors">Errors needing attention. Zero is still shown.</param>
-/// <param name="Warnings">Warnings. Zero is still shown.</param>
+/// <param name="Queue">Operation counts by status.</param>
+/// <param name="Attention">Unresolved conflicts, errors, and warnings.</param>
 /// <param name="Activities">Operations running now, each with its path.</param>
 /// <param name="Events">Recent events, newest first.</param>
 /// <param name="Setup">Whether an account is connected and folders are selected.</param>
 internal sealed record DashboardSnapshot(
     SyncHealth Health,
-    Option<DateTimeOffset> LastReconciliation,
-    Option<DateTimeOffset> LastProviderPoll,
-    Option<DateTimeOffset> LastQueueActivity,
-    long ItemsAnalysed,
-    long ItemsTotal,
-    Option<ReconciliationStage> Stage,
-    double ItemsPerSecond,
-    TimeSpan EstimatedRemaining,
+    DashboardTimestamps Timestamps,
+    SyncStatistics Sync,
     IReadOnlyList<(string Name, SyncHealth Health)> Providers,
-    long Pending,
-    long Running,
-    long Completed,
-    long Failed,
-    int Conflicts,
-    int Errors,
-    int Warnings,
+    QueueStatistics Queue,
+    AttentionStatistics Attention,
     IReadOnlyList<(DashboardOperation Operation, string Path)> Activities,
     IReadOnlyList<DashboardEvent> Events,
     DashboardSetup Setup)
 {
     /// <summary>What the dashboard shows while the daemon link is down: nothing known, so critical health, no stage, zero counts and empty lists.</summary>
-    public static DashboardSnapshot Disconnected { get; } = new(SyncHealth.Critical, Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), 0, 0, Option.None<ReconciliationStage>(), 0, TimeSpan.Zero, [], 0, 0, 0, 0, 0, 0, 0, [], [], DashboardSetup.Ready);
+    public static DashboardSnapshot Disconnected { get; } = new(
+        SyncHealth.Critical,
+        new(Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()),
+        new(0, 0, Option.None<ReconciliationStage>(), 0, TimeSpan.Zero),
+        [],
+        new(0, 0, 0, 0),
+        new(0, 0, 0),
+        [],
+        [],
+        DashboardSetup.Ready);
 
     /// <summary>Shows what the daemon reported, as reported.</summary>
     /// <param name="view">The daemon's dashboard. A throughput or estimate it does not know shows as zero; an event or operation name this version does not know is left out.</param>
@@ -55,22 +42,19 @@ internal sealed record DashboardSnapshot(
     public static DashboardSnapshot From(DashboardView view)
         => new(
             HealthOf(view),
-            Option.FromNullable(view.LastReconciliation),
-            Option.FromNullable(view.LastProviderPoll),
-            Option.FromNullable(view.LastQueueActivity),
-            view.ItemsAnalysed,
-            view.ItemsTotal ?? 0,
-            Option.FromNullable(view.Stage).Map(StageOf),
-            view.ItemsPerSecond ?? 0,
-            view.EstimatedRemaining ?? TimeSpan.Zero,
+            new(
+                Option.FromNullable(view.LastReconciliation),
+                Option.FromNullable(view.LastProviderPoll),
+                Option.FromNullable(view.LastQueueActivity)),
+            new(
+                view.ItemsAnalysed,
+                view.ItemsTotal ?? 0,
+                Option.FromNullable(view.Stage).Map(StageOf),
+                view.ItemsPerSecond ?? 0,
+                view.EstimatedRemaining ?? TimeSpan.Zero),
             [.. view.Providers.Select(provider => (provider.Name, ProviderHealthOf(provider.Health)))],
-            view.Pending,
-            view.Running,
-            view.Completed,
-            view.Failed,
-            view.Conflicts,
-            view.Errors,
-            view.Warnings,
+            new(view.Pending, view.Running, view.Completed, view.Failed),
+            new(view.Conflicts, view.Errors, view.Warnings),
             [.. view.Activities.Select(activity => (OperationOf(activity.Type), activity.Path))],
             [.. view.Events.Where(name => Enum.IsDefined(typeof(DashboardEvent), name)).Select(Enum.Parse<DashboardEvent>)],
             view.Setup);

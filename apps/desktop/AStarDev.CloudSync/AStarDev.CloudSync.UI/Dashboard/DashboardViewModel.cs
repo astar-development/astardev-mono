@@ -82,31 +82,31 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public bool IsCritical => snapshot.Health == SyncHealth.Critical;
 
     /// <summary>When the last reconciliation succeeded, as a labelled time.</summary>
-    public string LastReconciliationText => Time(DashboardText.Trust_LastReconciliation, snapshot.LastReconciliation);
+    public string LastReconciliationText => Time(DashboardText.Trust_LastReconciliation, snapshot.Timestamps.LastReconciliation);
 
     /// <summary>When a provider was last polled, as a labelled time.</summary>
-    public string LastProviderPollText => Time(DashboardText.Trust_LastProviderPoll, snapshot.LastProviderPoll);
+    public string LastProviderPollText => Time(DashboardText.Trust_LastProviderPoll, snapshot.Timestamps.LastProviderPoll);
 
     /// <summary>When an operation last completed, as a labelled time.</summary>
-    public string LastQueueActivityText => Time(DashboardText.Trust_LastQueueActivity, snapshot.LastQueueActivity);
+    public string LastQueueActivityText => Time(DashboardText.Trust_LastQueueActivity, snapshot.Timestamps.LastQueueActivity);
 
     /// <summary>Heading of the Sync Progress card.</summary>
     public string ProgressHeading => localisation.Get(DashboardText.Progress_Heading);
 
     /// <summary>Items done out of the total: "183,442 / 702,144 items analysed" while indexing, "70 / 607 items synced" afterwards.</summary>
-    public string ItemsAnalysedText => localisation.Format(snapshot.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState } ? DashboardText.Progress_ItemsAnalysed : DashboardText.Progress_ItemsSynced, ("done", snapshot.ItemsAnalysed), ("total", snapshot.ItemsTotal));
+    public string ItemsAnalysedText => localisation.Format(snapshot.Sync.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState } ? DashboardText.Progress_ItemsAnalysed : DashboardText.Progress_ItemsSynced, ("done", snapshot.Sync.ItemsAnalysed), ("total", snapshot.Sync.ItemsTotal));
 
     /// <summary>Share of items analysed, 0 to 100; 0 while the total is unknown (zero).</summary>
-    public double ProgressPercent => snapshot.ItemsTotal == 0 ? 0 : Math.Min(100, 100d * snapshot.ItemsAnalysed / snapshot.ItemsTotal);
+    public double ProgressPercent => snapshot.Sync.ItemsTotal == 0 ? 0 : Math.Min(100, 100d * snapshot.Sync.ItemsAnalysed / snapshot.Sync.ItemsTotal);
 
     /// <summary>The pipeline stage running now, in words.</summary>
-    public string PhaseText => localisation.Format(DashboardText.Progress_Phase, ("phase", snapshot.Stage is Option<ReconciliationStage>.Some stage ? localisation.Get(LocalisationKey.From($"Dashboard.Stage.{stage.Value}")) : localisation.Get(DashboardText.Stage_None)));
+    public string PhaseText => localisation.Format(DashboardText.Progress_Phase, ("phase", snapshot.Sync.Stage is Option<ReconciliationStage>.Some stage ? localisation.Get(LocalisationKey.From($"Dashboard.Stage.{stage.Value}")) : localisation.Get(DashboardText.Stage_None)));
 
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
-    public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", snapshot.ItemsPerSecond.ToString("N1", culture.Culture)));
+    public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", snapshot.Sync.ItemsPerSecond.ToString("N1", culture.Culture)));
 
     /// <summary>Estimated time left: whole minutes under an hour, then hours and minutes, then from a day days and hours. A part that is zero is left out.</summary>
-    public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", Duration((long)snapshot.EstimatedRemaining.TotalMinutes)));
+    public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", Duration((long)snapshot.Sync.EstimatedRemaining.TotalMinutes)));
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
     public IReadOnlyList<PipelineStageRow> Stages => Enum.GetValues<ReconciliationStage>().Select(StageRow).ToList();
@@ -121,19 +121,19 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string QueueHeading => localisation.Get(DashboardText.Queue_Heading);
 
     /// <summary>Operations waiting to start.</summary>
-    public string PendingText => Count(DashboardText.Queue_Pending, snapshot.Pending);
+    public string PendingText => Count(DashboardText.Queue_Pending, snapshot.Queue.Pending);
 
     /// <summary>Operations executing now.</summary>
-    public string RunningText => Count(DashboardText.Queue_Running, snapshot.Running);
+    public string RunningText => Count(DashboardText.Queue_Running, snapshot.Queue.Running);
 
     /// <summary>Each account's running operations against its limit, from the queue the daemon pushes with <c>QueueChanged</c>, in the order the daemon reported the accounts; <see cref="RunningText"/> stays the total. Empty while <see cref="IsDisconnected"/>.</summary>
     public IReadOnlyList<string> AccountsRunning => IsDisconnected ? [] : [.. connection.Queue.Accounts.Select(AccountRunningText)];
 
     /// <summary>Operations finished.</summary>
-    public string CompletedText => Count(DashboardText.Queue_Completed, snapshot.Completed);
+    public string CompletedText => Count(DashboardText.Queue_Completed, snapshot.Queue.Completed);
 
     /// <summary>Operations that failed.</summary>
-    public string FailedText => Count(DashboardText.Queue_Failed, snapshot.Failed);
+    public string FailedText => Count(DashboardText.Queue_Failed, snapshot.Queue.Failed);
 
     /// <summary>Heading of the Attention Required card, which is always shown, even at zero.</summary>
     public string AttentionHeading => localisation.Get(DashboardText.Attention_Heading);
@@ -142,10 +142,10 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string ConflictsText => Count(DashboardText.Attention_Conflicts, connection.ConflictsTotal);
 
     /// <summary>Error count, shown even when zero.</summary>
-    public string ErrorsText => Count(DashboardText.Attention_Errors, snapshot.Errors);
+    public string ErrorsText => Count(DashboardText.Attention_Errors, snapshot.Attention.Errors);
 
     /// <summary>Warning count, shown even when zero.</summary>
-    public string WarningsText => Count(DashboardText.Attention_Warnings, snapshot.Warnings);
+    public string WarningsText => Count(DashboardText.Attention_Warnings, snapshot.Attention.Warnings);
 
     /// <summary>Heading of the Current Activity card.</summary>
     public string ActivityHeading => localisation.Get(DashboardText.Activity_Heading);
@@ -227,11 +227,11 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         return new StatusIndicatorViewModel(level, localisation.Format(DashboardText.Providers_Row, ("name", provider.Name), ("health", localisation.Get(LocalisationKey.From($"Common.Trust.{level}")))));
     }
 
-    private bool IsDrained(ReconciliationStage stage) => stage == ReconciliationStage.ExecuteQueue && snapshot.Pending == 0 && snapshot.Running == 0;
+    private bool IsDrained(ReconciliationStage stage) => stage == ReconciliationStage.ExecuteQueue && snapshot.Queue.Pending == 0 && snapshot.Queue.Running == 0;
 
     private PipelineStageRow StageRow(ReconciliationStage stage)
     {
-        var current = snapshot.Stage is Option<ReconciliationStage>.Some some ? (ReconciliationStage?)some.Value : null;
+        var current = snapshot.Sync.Stage is Option<ReconciliationStage>.Some some ? (ReconciliationStage?)some.Value : null;
         var state = current is null ? "Pending" : stage.CompareTo(current.Value) switch
         {
             < 0 => "Done",

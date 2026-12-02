@@ -20,8 +20,15 @@ public sealed class DashboardViewModelShould
     private static readonly DateTimeOffset Moment = new(2026, 11, 21, 14, 32, 11, TimeSpan.Zero);
 
     private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232, TimeSpan? remaining = null) => new(
-        health, Option.Some(Moment), Option.Some(Moment), Option.Some(Moment), 183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, remaining ?? TimeSpan.FromMinutes(17),
-        [("OneDrive", SyncHealth.Healthy)], pending, running, 181223, 0, conflicts, errors, warnings, [(DashboardOperation.Download, "Documents/Design.md")], [DashboardEvent.QueueDrained], setup);
+        health,
+        new(Option.Some(Moment), Option.Some(Moment), Option.Some(Moment)),
+        new(183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, remaining ?? TimeSpan.FromMinutes(17)),
+        [("OneDrive", SyncHealth.Healthy)],
+        new(pending, running, 181223, 0),
+        new(conflicts, errors, warnings),
+        [(DashboardOperation.Download, "Documents/Design.md")],
+        [DashboardEvent.QueueDrained],
+        setup);
 
     private static LocalisationService RealLocalisation(CultureService culture)
     {
