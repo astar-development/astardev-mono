@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.Classification.Vocabularies;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Classification.TestsUnit;

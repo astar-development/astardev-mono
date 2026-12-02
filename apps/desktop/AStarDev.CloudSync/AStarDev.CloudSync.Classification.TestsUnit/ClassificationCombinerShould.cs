@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Classification.Engine;
 using static AStarDev.CloudSync.Classification.TestsUnit.ClassificationTestData;
 
 namespace AStarDev.CloudSync.Classification.TestsUnit;
