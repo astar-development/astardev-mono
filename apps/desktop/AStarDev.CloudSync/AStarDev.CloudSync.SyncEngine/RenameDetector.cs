@@ -32,10 +32,9 @@ internal static class RenameDetector
             .SelectMany(item => created.Where(target => target.Path != item.Evidence.Path && isMatch(item.Evidence, target)).Select(target => (Item: item, Target: target)))
             .ToList();
 
-        return candidates
+        return [.. candidates
             .Where(pair => candidates.Count(other => other.Item == pair.Item) == 1 && candidates.Count(other => other.Target == pair.Target) == 1)
-            .Select(pair => new DetectedRename(pair.Item.ItemId, pair.Target.Path))
-            .ToList();
+            .Select(pair => new DetectedRename(pair.Item.ItemId, pair.Target.Path))];
     }
 
     private static bool IsRemoteMatch(RenameEvidence known, RenameEvidence current)

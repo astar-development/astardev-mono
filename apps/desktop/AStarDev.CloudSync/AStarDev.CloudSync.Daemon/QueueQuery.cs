@@ -50,7 +50,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
                         Count(counts, OperationStatus.Running),
                         Count(counts, OperationStatus.Completed),
                         Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
-                        open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).ToList(),
+                        [.. open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId)))],
                         running))));
 
     private bool HasChanged(QueueView queue)

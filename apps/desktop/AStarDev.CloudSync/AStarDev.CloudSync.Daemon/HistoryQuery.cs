@@ -28,7 +28,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
         cancellationToken.ThrowIfCancellationRequested();
 
         return await operations.ListNewestAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
-            .BindAsync(newest => DescribeAsync(query, limit, newest.Where(operation => Keeps(query, operation)).ToList(), cancellationToken))
+            .BindAsync(newest => DescribeAsync(query, limit, [.. newest.Where(operation => Keeps(query, operation))], cancellationToken))
             .MapErrorAsync(Failure);
     }
 
@@ -37,7 +37,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
             ? new Ok<HistoryView, StoreError>(new HistoryView([]))
             : await lookup.ProvidersAsync(cancellationToken)
                 .BindAsync(async Task<Result<HistoryView, StoreError>> (providerOf) => (await lookup.ItemsAsync(finished, cancellationToken))
-                    .Map(stateOf => new HistoryView(finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit).ToList())));
+                    .Map(stateOf => new HistoryView([.. finished.Select(operation => EntryOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId))).Where(entry => Matches(query, entry)).Take(limit)])));
 
     private static OperationStatus[] StatusesOf(GetHistory query)
         => Option.FromNullable(query.Status).Match(

@@ -157,7 +157,7 @@ internal abstract class OperationListViewModel : ViewModelBase
     /// <param name="entries">The operations in any order; they show newest first.</param>
     protected void Load(IReadOnlyList<OperationEntry> entries)
     {
-        allRows = entries.OrderByDescending(entry => entry.Timestamp).Select(entry => new OperationRowViewModel(entry, localisation, culture)).ToList();
+        allRows = [.. entries.OrderByDescending(entry => entry.Timestamp).Select(entry => new OperationRowViewModel(entry, localisation, culture))];
         providerChoices = [all, .. allRows.Select(row => row.Entry.Provider).Distinct().Select(name => new FilterChoice(name, name))];
         typeChoices = [all, .. allRows.Select(row => row.Entry.Type).Distinct().Select(type => new FilterChoice(localisation.Get(LocalisationKey.From($"Operations.Type.{type}")), type.ToString()))];
         selectedProvider = Keep(providerChoices, selectedProvider);

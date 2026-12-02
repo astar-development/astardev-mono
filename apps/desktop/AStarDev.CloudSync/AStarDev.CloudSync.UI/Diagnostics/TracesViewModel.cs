@@ -38,7 +38,7 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Windows = WindowNames.Select(name => localisation.Get(LocalisationKey.From($"Traces.Window.{name}"))).ToList();
+        Windows = [.. WindowNames.Select(name => localisation.Get(LocalisationKey.From($"Traces.Window.{name}")))];
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 

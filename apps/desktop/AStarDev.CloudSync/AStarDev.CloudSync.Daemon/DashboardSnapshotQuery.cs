@@ -146,14 +146,13 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     }
 
     private static IReadOnlyList<string> EventsOf(DateTimeOffset? reconciled, DateTimeOffset? drained, DateTimeOffset? scopeUpdated)
-        => new[] { ("ReconciliationCompleted", reconciled), ("QueueDrained", drained), ("SyncScopeUpdated", scopeUpdated) }
+        => [.. new[] { ("ReconciliationCompleted", reconciled), ("QueueDrained", drained), ("SyncScopeUpdated", scopeUpdated) }
             .Where(item => item.Item2 is not null)
             .OrderByDescending(item => item.Item2)
-            .Select(item => item.Item1)
-            .ToList();
+            .Select(item => item.Item1)];
 
     private static IReadOnlyList<DashboardProviderView> ProvidersOf(IReadOnlyList<Account> accountList)
-        => accountList.Select(account => new DashboardProviderView(account.DisplayName, account.Status == AccountStatus.ReauthenticationRequired ? ProviderHealthState.Degraded : ProviderHealthState.Healthy)).ToList();
+        => [.. accountList.Select(account => new DashboardProviderView(account.DisplayName, account.Status == AccountStatus.ReauthenticationRequired ? ProviderHealthState.Degraded : ProviderHealthState.Healthy))];
 
     private async Task<Result<DashboardSetup, StoreError>> SetupAsync(IReadOnlyList<Account> accountList, CancellationToken cancellationToken)
         => accountList.Count == 0 ? new Ok<DashboardSetup, StoreError>(DashboardSetup.NoAccount) : await jobs.ListAsync(cancellationToken).BindAsync(jobList => SetupOfAsync(jobList, cancellationToken));

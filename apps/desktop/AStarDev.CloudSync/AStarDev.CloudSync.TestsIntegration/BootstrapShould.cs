@@ -144,6 +144,6 @@ public sealed class BootstrapShould
     {
         var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
 
-        return operations.Select(operation => items.First(item => item.ItemId == operation.ItemId).Path.Value).ToList();
+        return [.. operations.Select(operation => items.First(item => item.ItemId == operation.ItemId).Path.Value)];
     }
 }

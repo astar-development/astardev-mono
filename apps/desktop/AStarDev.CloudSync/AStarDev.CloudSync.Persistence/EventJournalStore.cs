@@ -30,7 +30,7 @@ internal sealed class EventJournalStore(IDbContextFactory<CloudSyncDbContext> co
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.EventJournal.AsNoTracking().Where(row => row.AggregateId == aggregateId).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.OrderBy(row => row.OccurredUtc).Select(row => row.ToEntry()).ToList();
+            return [.. rows.OrderBy(row => row.OccurredUtc).Select(row => row.ToEntry())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

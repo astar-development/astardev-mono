@@ -19,7 +19,7 @@ internal sealed class NotificationService(INotificationPresenter presenter, Tray
     public NotificationPreferences Preferences { get; set; } = NotificationPreferences.Default;
 
     /// <inheritdoc/>
-    public IReadOnlyList<Notification> Active => active.Values.OrderBy(entry => entry.At).Select(entry => entry.Notification).ToList();
+    public IReadOnlyList<Notification> Active => [.. active.Values.OrderBy(entry => entry.At).Select(entry => entry.Notification)];
 
     /// <inheritdoc/>
     public void Raise(NotificationEvent notificationEvent)

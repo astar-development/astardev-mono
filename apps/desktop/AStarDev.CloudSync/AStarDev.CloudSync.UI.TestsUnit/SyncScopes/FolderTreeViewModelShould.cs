@@ -231,7 +231,7 @@ public sealed class FolderTreeViewModelShould
     }
 
     private static Ok<RemoteFoldersView, IpcError> Folders(params (string Id, string Name)[] folders)
-        => new(new RemoteFoldersView(folders.Length, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
+        => new(new RemoteFoldersView(folders.Length, [.. folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name))]));
 
     [Fact]
     public async Task end_a_level_with_a_more_row_that_lists_the_next_page_in_its_place()
@@ -275,5 +275,5 @@ public sealed class FolderTreeViewModelShould
     }
 
     private static Ok<RemoteFoldersView, IpcError> Page(int total, params (string Id, string Name)[] folders)
-        => new(new RemoteFoldersView(total, folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name)).ToList()));
+        => new(new RemoteFoldersView(total, [.. folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name))]));
 }

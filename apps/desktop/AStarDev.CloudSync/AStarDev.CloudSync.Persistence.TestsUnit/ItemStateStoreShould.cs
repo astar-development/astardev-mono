@@ -124,7 +124,7 @@ public sealed class ItemStateStoreShould
 
         var listed = await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, [wanted, new ItemId(Guid.NewGuid())], Token);
 
-        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldBe((await ListAsync(host, job.Id)).Where(item => item.ItemId == wanted).ToList());
+        listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldBe([.. (await ListAsync(host, job.Id)).Where(item => item.ItemId == wanted)]);
     }
 
     [Fact]

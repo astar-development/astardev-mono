@@ -22,19 +22,15 @@ public sealed class CatalogueService : ICatalogueService
         var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, SerializerOptions)
             ?? throw new InvalidOperationException($"Catalogue file '{catalogueFilePath}' could not be parsed.");
 
-        categories = (document.Categories ?? [])
+        categories = [.. (document.Categories ?? [])
             .Select(category => PdfCategoryFactory.Create(
                 category.Id,
                 category.Name,
-                (category.Subcategories ?? [])
+                [.. (category.Subcategories ?? [])
                     .Select(subcategory => PdfSubcategoryFactory.Create(
                         subcategory.Id,
                         subcategory.Name,
-                        (subcategory.Files ?? [])
-                            .Select(file => PdfFileFactory.Create(file.Id, file.Name, file.Url, file.Price))
-                            .ToList()))
-                    .ToList()))
-            .ToList();
+                        [.. (subcategory.Files ?? []).Select(file => PdfFileFactory.Create(file.Id, file.Name, file.Url, file.Price))]))]))];
     }
 
     public IReadOnlyList<PdfCategory> GetAllCategories() => categories;
@@ -66,12 +62,11 @@ public sealed class CatalogueService : ICatalogueService
     {
         if (query.IsNullOrWhiteSpace()) return [];
 
-        return categories
+        return [.. categories
             .SelectMany(category => category.Subcategories.SelectMany(subcategory => subcategory.Files
                 .Where(file => file.Name.CaseInsensitiveContains(query)
                     || category.Name.CaseInsensitiveContains(query)
                     || subcategory.Name.CaseInsensitiveContains(query))
-                .Select(file => PdfSearchResultFactory.Create(category.Name, category.Name.ToSlug(), subcategory.Name, subcategory.Name.ToSlug(), file))))
-            .ToList();
+                .Select(file => PdfSearchResultFactory.Create(category.Name, category.Name.ToSlug(), subcategory.Name, subcategory.Name.ToSlug(), file))))];
     }
 }

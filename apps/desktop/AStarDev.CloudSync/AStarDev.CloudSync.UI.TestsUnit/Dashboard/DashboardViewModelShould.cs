@@ -43,7 +43,7 @@ public sealed class DashboardViewModelShould
     private static (DashboardViewModel Dashboard, NavigationService Navigation) Create(DashboardSnapshot? snapshot = null)
     {
         var culture = new CultureService("en-GB");
-        var navigation = new NavigationService(Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id)).ToArray());
+        var navigation = new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]);
 
         return (new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(snapshot ?? Snapshot(SyncHealth.Active)), Connected()), navigation);
     }

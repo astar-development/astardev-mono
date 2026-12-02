@@ -20,11 +20,10 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
                               where snapshot.SnapshotSource == SnapshotSource.Local
                               select new { item.LocalPath, Snapshot = snapshot }).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.GroupBy(row => row.LocalPath)
+            return [.. rows.GroupBy(row => row.LocalPath)
                 .Select(group => group.MaxBy(row => row.Snapshot.ObservedUtc)!)
                 .Where(row => row.Snapshot.Size != ILocalObservationStore.DeletedSize)
-                .Select(row => new LocalSnapshot(row.LocalPath, row.Snapshot.Size, row.Snapshot.ModifiedUtc, row.Snapshot.LocalIdentity is { } identity ? new LocalIdentity(identity) : null, row.Snapshot.Hash is { } hash ? new ContentFingerprint(hash) : null))
-                .ToList();
+                .Select(row => new LocalSnapshot(row.LocalPath, row.Snapshot.Size, row.Snapshot.ModifiedUtc, row.Snapshot.LocalIdentity is { } identity ? new LocalIdentity(identity) : null, row.Snapshot.Hash is { } hash ? new ContentFingerprint(hash) : null))];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

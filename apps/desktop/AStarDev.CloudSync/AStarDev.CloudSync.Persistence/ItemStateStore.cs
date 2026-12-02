@@ -70,7 +70,7 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await WithSnapshots(context, files(context)).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Where(row => row.Item.SyncJobId == jobId).Select(row => ToStoredItem(row.Item, row.Local, row.Remote)).ToList();
+            return [.. rows.Where(row => row.Item.SyncJobId == jobId).Select(row => ToStoredItem(row.Item, row.Local, row.Remote))];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(exception => (StoreError)new StorageFailed(exception.Message));

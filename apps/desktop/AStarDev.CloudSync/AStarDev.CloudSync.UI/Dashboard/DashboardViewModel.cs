@@ -109,13 +109,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", Duration((long)snapshot.Sync.EstimatedRemaining.TotalMinutes)));
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
-    public IReadOnlyList<PipelineStageRow> Stages => Enum.GetValues<ReconciliationStage>().Select(StageRow).ToList();
+    public IReadOnlyList<PipelineStageRow> Stages => [.. Enum.GetValues<ReconciliationStage>().Select(StageRow)];
 
     /// <summary>Heading of the Providers card.</summary>
     public string ProvidersHeading => localisation.Get(DashboardText.Providers_Heading);
 
     /// <summary>Each provider with its health as colour, icon and text.</summary>
-    public IReadOnlyList<StatusIndicatorViewModel> Providers => snapshot.Providers.Select(ProviderRow).ToList();
+    public IReadOnlyList<StatusIndicatorViewModel> Providers => [.. snapshot.Providers.Select(ProviderRow)];
 
     /// <summary>Heading of the Queue card.</summary>
     public string QueueHeading => localisation.Get(DashboardText.Queue_Heading);
@@ -151,13 +151,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public string ActivityHeading => localisation.Get(DashboardText.Activity_Heading);
 
     /// <summary>The operations running now, each as "Download: path".</summary>
-    public IReadOnlyList<string> Activities => snapshot.Activities.Select(activity => localisation.Format(DashboardText.Activity_Row, ("operation", localisation.Get(LocalisationKey.From($"Dashboard.Operation.{activity.Operation}"))), ("path", activity.Path))).ToList();
+    public IReadOnlyList<string> Activities => [.. snapshot.Activities.Select(activity => localisation.Format(DashboardText.Activity_Row, ("operation", localisation.Get(LocalisationKey.From($"Dashboard.Operation.{activity.Operation}"))), ("path", activity.Path)))];
 
     /// <summary>Heading of the Recent Events card.</summary>
     public string EventsHeading => localisation.Get(DashboardText.Events_Heading);
 
     /// <summary>Recent events in words, newest first.</summary>
-    public IReadOnlyList<string> Events => snapshot.Events.Select(item => localisation.Get(LocalisationKey.From($"Dashboard.Event.{item}"))).ToList();
+    public IReadOnlyList<string> Events => [.. snapshot.Events.Select(item => localisation.Get(LocalisationKey.From($"Dashboard.Event.{item}")))];
 
     /// <summary>Text of the button that opens the Conflicts screen.</summary>
     public string OpenConflictsText => localisation.Get(DashboardText.Open_Conflicts);

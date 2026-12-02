@@ -7,6 +7,7 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 
@@ -14,15 +15,14 @@ namespace AStarDev.CloudSync.UI.Diagnostics;
 /// The Metrics screen: for each instrument the daemon sampled in the last hour, its current value and its recent history. The daemon keeps the samples across restarts, so the history spans daemon runs.
 /// Samples load each time the screen is opened and whenever <see cref="RefreshCommand"/> runs.
 /// </summary>
-internal sealed class MetricsViewModel : ViewModelBase, IScreen
+internal sealed partial class MetricsViewModel : ViewModelBase, IScreen
 {
     private const int HistoryLength = 20;
-    private static readonly TimeSpan HistoryPeriod = TimeSpan.FromHours(1);
+    private static readonly TimeSpan historyPeriod = TimeSpan.FromHours(1);
 
     private readonly ILocalisationService localisation;
     private readonly Func<IIpcClient> createClient;
     private readonly TimeProvider time;
-    private string? errorMessage;
 
     /// <summary>Creates the screen with no instruments until the first refresh.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -52,11 +52,8 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     public bool IsEmpty => Rows.Count == 0;
 
     /// <summary>Why the last refresh failed, worded for the user. <see langword="null"/> after a refresh that worked.</summary>
-    public string? ErrorMessage
-    {
-        get => errorMessage;
-        private set => SetProperty(ref errorMessage, value);
-    }
+    [ObservableProperty]
+    public partial string? ErrorMessage { get; private set; }
 
     /// <summary>Reads the samples again.</summary>
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -85,7 +82,7 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     private static string Number(double value) => value.ToString("0.##", CultureInfo.CurrentCulture);
 
     private async Task<Result<MetricsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - HistoryPeriod), cancellationToken).MapErrorAsync(ConnectFailure.From);
+        => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - historyPeriod), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<MetricsView, ConnectFailure> result)
     {

@@ -206,7 +206,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().OrderBy(row => row.Priority).ThenBy(row => row.CreatedUtc).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -220,7 +220,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().Where(row => row.SyncJobId == jobId && statuses.Contains(row.Status)).OrderBy(row => row.Priority).ThenBy(row => row.CreatedUtc).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -234,7 +234,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().Where(row => statuses.Contains(row.Status)).OrderByDescending(row => row.CreatedUtc).ThenBy(row => row.Priority).Take(Math.Max(take, 0)).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Select(row => row.ToOperation()).ToList();
+            return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

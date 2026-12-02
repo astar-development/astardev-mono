@@ -48,7 +48,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await baselines(context).AsNoTracking().ToListAsync(token).ConfigureAwait(false);
 
-            return rows.Where(row => row.SyncJobId == jobId).Select(row => new KnownEntry(row.ItemId, row.ToSnapshot())).ToList();
+            return [.. rows.Where(row => row.SyncJobId == jobId).Select(row => new KnownEntry(row.ItemId, row.ToSnapshot()))];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);

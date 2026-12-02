@@ -21,7 +21,7 @@ internal sealed class FakeAccountStore(params Account[] accounts) : IAccountStor
         => Task.FromResult<Result<Account, StoreError>>(new Ok<Account, StoreError>(Accounts.Single(account => account.Id == id)));
 
     public Task<Result<IReadOnlyList<Account>, StoreError>> ListAsync(CancellationToken cancellationToken)
-        => Task.FromResult<Result<IReadOnlyList<Account>, StoreError>>(new Ok<IReadOnlyList<Account>, StoreError>(Accounts.ToList()));
+        => Task.FromResult<Result<IReadOnlyList<Account>, StoreError>>(new Ok<IReadOnlyList<Account>, StoreError>([.. Accounts]));
 
     public Task<Result<Unit, StoreError>> UpdateStatusAsync(AccountId id, AccountStatus status, CancellationToken cancellationToken)
     {

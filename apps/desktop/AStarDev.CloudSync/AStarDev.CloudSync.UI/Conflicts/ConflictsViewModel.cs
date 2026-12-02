@@ -41,7 +41,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         this.createClient = createClient;
         this.connection = connection;
         this.time = time;
-        Actions = choices.Select(choice => new ConflictActionViewModel(choice, localisation)).ToList();
+        Actions = [.. choices.Select(choice => new ConflictActionViewModel(choice, localisation))];
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync);
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.Conflicts.CollectionChanged += (_, _) => Rebuild();

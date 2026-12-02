@@ -15,8 +15,8 @@ namespace AStarDev.CloudSync.UI.Diagnostics;
 /// </summary>
 internal sealed class LogsViewModel : ViewModelBase, IScreen
 {
-    private static readonly TimeSpan[] WindowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
-    private static readonly string[] WindowNames = ["All", "Hour", "Day"];
+    private static readonly TimeSpan[] windowSpans = [TimeSpan.Zero, TimeSpan.FromHours(1), TimeSpan.FromDays(1)];
+    private static readonly string[] windowNames = ["All", "Hour", "Day"];
 
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
@@ -38,8 +38,8 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Levels = Enumerable.Range(0, 6).Select(level => localisation.Get(LocalisationKey.From($"Logs.Level.{level}"))).ToList();
-        Windows = WindowNames.Select(name => localisation.Get(LocalisationKey.From($"Logs.Window.{name}"))).ToList();
+        Levels = [.. Enumerable.Range(0, 6).Select(level => localisation.Get(LocalisationKey.From($"Logs.Level.{level}")))];
+        Windows = [.. windowNames.Select(name => localisation.Get(LocalisationKey.From($"Logs.Window.{name}")))];
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 
@@ -77,7 +77,7 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         get => windowIndex;
         set
         {
-            if (value >= 0 && value < WindowSpans.Length) SetProperty(ref windowIndex, value);
+            if (value >= 0 && value < windowSpans.Length) SetProperty(ref windowIndex, value);
         }
     }
 
@@ -129,7 +129,7 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<LogsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetLogs(minimumLevel, WindowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - WindowSpans[windowIndex], text), cancellationToken).MapErrorAsync(ConnectFailure.From);
+        => await client.QueryAsync(new GetLogs(minimumLevel, windowSpans[windowIndex] == TimeSpan.Zero ? default : time.GetUtcNow() - windowSpans[windowIndex], text), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private void Show(Result<LogsView, ConnectFailure> result)
     {

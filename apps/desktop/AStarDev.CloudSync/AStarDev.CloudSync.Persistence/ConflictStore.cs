@@ -37,7 +37,7 @@ internal sealed class ConflictStore(IDbContextFactory<CloudSyncDbContext> contex
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Conflicts.AsNoTracking().Where(row => row.SyncJobId == jobId && (row.Status == ConflictStatus.Open || row.Status == ConflictStatus.Deferred)).ToListAsync(token).ConfigureAwait(false);
 
-            return rows.OrderBy(row => row.CreatedUtc).Select(row => row.ToConflict()).ToList();
+            return [.. rows.OrderBy(row => row.CreatedUtc).Select(row => row.ToConflict())];
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
