@@ -62,9 +62,9 @@ internal sealed class DaemonNotificationBridge
 
     private Option<string> ScopeMessage(CrawlProgressChanged progress)
         => Option.FromNullable(accounts.Accounts.FirstOrDefault(card => card.Account.Id == progress.AccountId))
-            .Bind(account => Option.FromNullable(progress.FolderPath).Map(path => localisation.Format("Notifications.SyncScopeComplete.Named", ("folder", FolderName(path)), ("account", account.DisplayName))));
+            .Bind(account => Option.FromNullable(progress.FolderPath).Map(path => localisation.Format(NotificationsText.SyncScopeComplete_Named, ("folder", FolderName(path)), ("account", account.DisplayName))));
 
-    private string FolderName(string path) => path.Length == 0 ? localisation.Get("Notifications.SyncScopeComplete.WholeDrive") : path;
+    private string FolderName(string path) => path.Length == 0 ? localisation.Get(NotificationsText.SyncScopeComplete_WholeDrive) : path;
 
     private Option<ActivityView> PreviousOf(ActivityView activity) => Option.FromNullable(connection.Activities.FirstOrDefault(known => known.SyncJobId == activity.SyncJobId));
 

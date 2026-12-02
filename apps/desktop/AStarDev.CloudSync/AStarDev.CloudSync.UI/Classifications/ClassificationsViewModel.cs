@@ -66,10 +66,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Classifications;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Classifications.Title");
+    public string Title => localisation.Get(ClassificationsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Classifications.Glyph");
+    public string Glyph => localisation.Get(ClassificationsText.Glyph);
 
     /// <summary>The forms that add, edit and remove categories and terms.</summary>
     public ClassificationEditorViewModel Editor { get; }
@@ -113,10 +113,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IRelayCommand ShowSuggestionsCommand { get; }
 
     /// <summary>Label of the terms tab.</summary>
-    public string TermsTabText => localisation.Get("Classifications.Tab.Terms");
+    public string TermsTabText => localisation.Get(ClassificationsText.Tab_Terms);
 
     /// <summary>Label of the suggestions tab.</summary>
-    public string SuggestionsTabText => localisation.Get("Classifications.Tab.Suggestions");
+    public string SuggestionsTabText => localisation.Get(ClassificationsText.Tab_Suggestions);
 
     /// <summary>The terms that match <see cref="Filter"/>, in the chosen order.</summary>
     public ObservableCollection<TermRowViewModel> Terms { get; } = [];
@@ -162,10 +162,10 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public bool HasSelection => selectedTerm is not null;
 
     /// <summary>"Files for" and the selected term; empty when none is selected.</summary>
-    public string FilesHeading => selectedTerm is null ? string.Empty : localisation.Format("Classifications.Files.Heading", ("text", selectedTerm.Header));
+    public string FilesHeading => selectedTerm is null ? string.Empty : localisation.Format(ClassificationsText.Files_Heading, ("text", selectedTerm.Header));
 
     /// <summary>How many files of the selected term are shown and how many it has in all.</summary>
-    public string FilesSummary => localisation.Format("Classifications.Files.Summary", ("shown", Files.Count), ("total", filesTotal));
+    public string FilesSummary => localisation.Format(ClassificationsText.Files_Summary, ("shown", Files.Count), ("total", filesTotal));
 
     /// <summary>True when the selected term has more files than are shown, so the screen offers "show more".</summary>
     public bool CanLoadMoreFiles => Files.Count < filesTotal;
@@ -194,13 +194,13 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand LoadMoreTermsCommand { get; }
 
     /// <summary>How many terms are shown and how many match the filter in all.</summary>
-    public string TermsSummary => localisation.Format("Classifications.Terms.Summary", ("shown", Terms.Count), ("total", termsTotal));
+    public string TermsSummary => localisation.Format(ClassificationsText.Terms_Summary, ("shown", Terms.Count), ("total", termsTotal));
 
     /// <summary>True when more terms match than are shown, so the screen offers "show more".</summary>
     public bool CanLoadMoreTerms => Terms.Count < termsTotal;
 
     /// <summary>Label of the show more terms button.</summary>
-    public string MoreTermsText => localisation.Get("Classifications.Terms.More");
+    public string MoreTermsText => localisation.Get(ClassificationsText.Terms_More);
 
     /// <summary>Loads the next page of files of the selected term.</summary>
     public IAsyncRelayCommand LoadMoreFilesCommand { get; }
@@ -218,31 +218,31 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IRelayCommand SortByFilesCommand { get; }
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Classifications.Refresh");
+    public string RefreshText => localisation.Get(ClassificationsText.Refresh);
 
     /// <summary>Hint inside the filter box.</summary>
-    public string FilterHint => localisation.Get("Classifications.Filter.Hint");
+    public string FilterHint => localisation.Get(ClassificationsText.Filter_Hint);
 
     /// <summary>Label of the sort by term button.</summary>
-    public string SortTextLabel => localisation.Get("Classifications.Sort.Text");
+    public string SortTextLabel => localisation.Get(ClassificationsText.Sort_Text);
 
     /// <summary>Label of the sort by category button.</summary>
-    public string SortCategoryLabel => localisation.Get("Classifications.Sort.Category");
+    public string SortCategoryLabel => localisation.Get(ClassificationsText.Sort_Category);
 
     /// <summary>Label of the sort by file count button.</summary>
-    public string SortFilesLabel => localisation.Get("Classifications.Sort.Files");
+    public string SortFilesLabel => localisation.Get(ClassificationsText.Sort_Files);
 
     /// <summary>Text shown when no term matches.</summary>
-    public string EmptyText => localisation.Get("Classifications.Empty");
+    public string EmptyText => localisation.Get(ClassificationsText.Empty);
 
     /// <summary>Text shown while no term is selected.</summary>
-    public string NoSelectionText => localisation.Get("Classifications.Files.None");
+    public string NoSelectionText => localisation.Get(ClassificationsText.Files_None);
 
     /// <summary>Text shown when the selected term has no files.</summary>
-    public string NoFilesText => localisation.Get("Classifications.Files.Empty");
+    public string NoFilesText => localisation.Get(ClassificationsText.Files_Empty);
 
     /// <summary>Label of the show more files button.</summary>
-    public string MoreFilesText => localisation.Get("Classifications.Files.More");
+    public string MoreFilesText => localisation.Get(ClassificationsText.Files_More);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId)
@@ -350,7 +350,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     private string CategoryOf(ClassificationTermView term) => categoryNames.GetValueOrDefault(term.CategoryId, string.Empty);
 
     private TermRowViewModel Row(ClassificationTermView term)
-        => new(term.Id, localisation.Format(term.Ignored ? "Classifications.Term.HeaderIgnored" : "Classifications.Term.Header", ("text", term.Text)), localisation.Format("Classifications.Term.Detail", ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
+        => new(term.Id, localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)), localisation.Format(ClassificationsText.Term_Detail, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
 
     private void ClearFiles()
     {

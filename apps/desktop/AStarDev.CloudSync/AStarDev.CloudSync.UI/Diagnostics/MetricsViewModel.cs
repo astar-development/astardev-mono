@@ -40,10 +40,10 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Metrics;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Metrics.Title");
+    public string Title => localisation.Get(MetricsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Metrics.Glyph");
+    public string Glyph => localisation.Get(MetricsText.Glyph);
 
     /// <summary>One row per instrument sampled in the last hour, ordered by name.</summary>
     public ObservableCollection<MetricRowViewModel> Rows { get; } = [];
@@ -62,10 +62,10 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Metrics.Refresh");
+    public string RefreshText => localisation.Get(MetricsText.Refresh);
 
     /// <summary>Text shown when no sample exists.</summary>
-    public string EmptyText => localisation.Get("Metrics.Empty");
+    public string EmptyText => localisation.Get(MetricsText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -107,6 +107,6 @@ internal sealed class MetricsViewModel : ViewModelBase, IScreen
     {
         var newestFirst = samples.OrderByDescending(sample => sample.TimestampUtc).ToList();
 
-        return new MetricRowViewModel(samples.Key, localisation.Format("Metrics.Row.Current", ("value", Number(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => Number(sample.Value))));
+        return new MetricRowViewModel(samples.Key, localisation.Format(MetricsText.Row_Current, ("value", Number(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => Number(sample.Value))));
     }
 }

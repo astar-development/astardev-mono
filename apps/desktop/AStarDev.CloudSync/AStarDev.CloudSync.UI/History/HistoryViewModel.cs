@@ -37,10 +37,10 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
     public ScreenId Id => ScreenId.History;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("History.Title");
+    public string Title => localisation.Get(HistoryText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("History.Glyph");
+    public string Glyph => localisation.Get(HistoryText.Glyph);
 
     /// <summary>Why the last refresh failed, worded for the user. <see langword="null"/> after a refresh that worked.</summary>
     public string? ErrorMessage
@@ -79,7 +79,7 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
     /// <summary>Saves the operations the current filters leave to a file the user chooses. A failure lands in <see cref="ErrorMessage"/>; a dismissed dialog changes nothing.</summary>
     /// <param name="cancellationToken">Cancelling abandons the dialog or the write and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task ExportAsync(CancellationToken cancellationToken)
-        => ErrorMessage = await exporter.RunAsync(new ExportHistory(CurrentFilter()), localisation.Get("History.ExportFileName"), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
+        => ErrorMessage = await exporter.RunAsync(new ExportHistory(CurrentFilter()), localisation.Get(HistoryText.ExportFileName), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
 
     private GetHistory CurrentFilter()
         => new(SelectedProvider.Value, SelectedType.Value, SelectedStatus.Value, DateFrom is { } from ? new DateTimeOffset(from.Date, TimeSpan.Zero) : null, DateTo is { } to ? new DateTimeOffset(to.Date.AddDays(1), TimeSpan.Zero).AddTicks(-1) : null, PathText);

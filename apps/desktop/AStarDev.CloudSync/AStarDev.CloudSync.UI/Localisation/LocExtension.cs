@@ -4,12 +4,23 @@ using Avalonia.Markup.Xaml;
 
 namespace AStarDev.CloudSync.UI.Localisation;
 
-/// <summary>XAML markup extension giving the localised text for a key: <c>Text="{loc:Loc Common.Connect}"</c>.</summary>
-/// <param name="key">The resource key, for example <c>Common.Connect</c>.</param>
-public sealed class LocExtension(string key) : MarkupExtension
+/// <summary>XAML markup extension giving the localised text for a key: <c>Text="{loc:Loc {x:Static loc:CommonText.Connect}}"</c>.</summary>
+public sealed class LocExtension : MarkupExtension
 {
-    /// <summary>A binding to the text for the key, read again whenever the language changes. Without a service yet (designer, tests) it is the key itself.</summary>
-    public override object ProvideValue(IServiceProvider serviceProvider) => LocalisationHost.Service is { } service ? TextOf(service, key) : key;
+    private readonly LocalisationKey key;
 
-    private static Binding TextOf(ILocalisationService service, string key) => new(nameof(ILocalisationService.Language)) { Source = service, Mode = BindingMode.OneWay, Converter = new FuncValueConverter<string, string>(_ => service.Get(key)) };
+    /// <summary>Creates a binding for a typed localisation key.</summary>
+    /// <param name="key">The resource key.</param>
+    public LocExtension(LocalisationKey key) => this.key = key;
+
+    /// <summary>Creates a binding for a resource key supplied as a string.</summary>
+    /// <param name="key">The resource key.</param>
+    public LocExtension(string key) : this(LocalisationKey.From(key))
+    {
+    }
+
+    /// <summary>A binding to the text for the key, read again whenever the language changes. Without a service yet (designer, tests) it is the key itself.</summary>
+    public override object ProvideValue(IServiceProvider serviceProvider) => LocalisationHost.Service is { } service ? TextOf(service, key) : key.Value;
+
+    private static Binding TextOf(ILocalisationService service, LocalisationKey key) => new(nameof(ILocalisationService.Language)) { Source = service, Mode = BindingMode.OneWay, Converter = new FuncValueConverter<string, string>(_ => service.Get(key)) };
 }

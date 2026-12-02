@@ -110,7 +110,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
     public bool IsInitialSyncStep => step == OnboardingStep.InitialSync;
 
     /// <summary>Localised "Step n of 5" for the current step.</summary>
-    public string ProgressText => localisation.Format("Onboarding.Progress", ("current", (int)step + 1), ("total", StepCount));
+    public string ProgressText => localisation.Format(OnboardingText.Progress, ("current", (int)step + 1), ("total", StepCount));
 
     /// <summary>The existing connect view model, bound by the Connect step.</summary>
     public ConnectViewModel Connect => connect;
@@ -138,8 +138,8 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
 
     /// <summary>The connected provider and account for the review, or a generic label before the account list has loaded.</summary>
     public string ReviewProvider => accounts.Accounts.FirstOrDefault() is { } account
-        ? localisation.Format("Onboarding.Review.ProviderValue", ("account", account.DisplayName))
-        : localisation.Get("Onboarding.Review.ProviderUnknown");
+        ? localisation.Format(OnboardingText.Review_ProviderValue, ("account", account.DisplayName))
+        : localisation.Get(OnboardingText.Review_ProviderUnknown);
 
     /// <summary>The local folder the files will be stored in, as typed or picked.</summary>
     public string ReviewLocalPath => selection.LocalRoot.Trim();
@@ -152,27 +152,27 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
 
     /// <summary>The storage left and allowed by the provider, or the localised word for unknown until the provider has answered.</summary>
     public string AvailableStorageText => driveInfo.Match(
-        info => localisation.Format("Onboarding.Review.AvailableStorageValue", ("remaining", Gigabytes(info.RemainingBytes)), ("total", Gigabytes(info.TotalBytes))),
+        info => localisation.Format(OnboardingText.Review_AvailableStorageValue, ("remaining", Gigabytes(info.RemainingBytes)), ("total", Gigabytes(info.TotalBytes))),
         Unknown);
 
     /// <summary>The state of the initial synchronisation as the daemon reports it, or unknown before the first report.</summary>
-    public string PhaseText => Activity.Match(report => localisation.Get($"Activity.Daemon.State.{report.State}"), Unknown);
+    public string PhaseText => Activity.Match(report => localisation.Get(LocalisationKey.From($"Activity.Daemon.State.{report.State}")), Unknown);
 
     /// <summary>Items done, with the total when the daemon knows it, or unknown before the first report.</summary>
     public string ItemCountsText => Activity.Match(
         report => report.ItemsTotal is { } total
-            ? localisation.Format("Onboarding.Sync.ItemsOfTotal", ("done", culture.FormatNumber(report.ItemsDone)), ("total", culture.FormatNumber(total)))
+            ? localisation.Format(OnboardingText.Sync_ItemsOfTotal, ("done", culture.FormatNumber(report.ItemsDone)), ("total", culture.FormatNumber(total)))
             : culture.FormatNumber(report.ItemsDone),
         Unknown);
 
     /// <summary>Items per second over the daemon's recent window, or unknown when the daemon has no rate.</summary>
     public string ThroughputText => Activity.Bind(report => Option.FromNullable(report.ItemsPerSecond)).Match(
-        rate => localisation.Format("Onboarding.Sync.ThroughputValue", ("rate", rate.ToString("N1", culture.Culture))),
+        rate => localisation.Format(OnboardingText.Sync_ThroughputValue, ("rate", rate.ToString("N1", culture.Culture))),
         Unknown);
 
     /// <summary>The daemon's estimate of the time left for the whole job in minutes, or unknown when the daemon has none.</summary>
     public string RemainingText => Activity.Bind(report => Option.FromNullable(report.EtaSeconds)).Match(
-        seconds => seconds < 60 ? localisation.Get("Onboarding.Sync.RemainingSoon") : localisation.Format("Onboarding.Sync.RemainingMinutes", ("minutes", (long)Math.Round(seconds / 60d))),
+        seconds => seconds < 60 ? localisation.Get(OnboardingText.Sync_RemainingSoon) : localisation.Format(OnboardingText.Sync_RemainingMinutes, ("minutes", (long)Math.Round(seconds / 60d))),
         Unknown);
 
     /// <summary>
@@ -252,7 +252,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
 
     private Option<ActivityView> Activity => connection.Activities.Count > 0 ? Option.Some(connection.Activities[0]) : Option.None<ActivityView>();
 
-    private string Unknown() => localisation.Get("Onboarding.Unknown");
+    private string Unknown() => localisation.Get(OnboardingText.Unknown);
 
     private string Gigabytes(long bytes) => (bytes / 1_073_741_824d).ToString("N1", culture.Culture);
 

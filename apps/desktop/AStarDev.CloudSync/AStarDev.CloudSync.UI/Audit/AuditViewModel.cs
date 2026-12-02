@@ -48,10 +48,10 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Audit;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Audit.Title");
+    public string Title => localisation.Get(AuditText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Audit.Glyph");
+    public string Glyph => localisation.Get(AuditText.Glyph);
 
     /// <summary>The recorded entries loaded so far, newest first. Each row's message is the entry's details as JSON.</summary>
     public ObservableCollection<LogRowViewModel> Entries { get; } = [];
@@ -76,19 +76,19 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
     public bool CanLoadMore => Entries.Count < total;
 
     /// <summary>Label of the button that loads older entries.</summary>
-    public string MoreText => localisation.Get("Audit.More");
+    public string MoreText => localisation.Get(AuditText.More);
 
     /// <summary>Saves the entries to a file the user chooses.</summary>
     public IAsyncRelayCommand ExportCommand { get; }
 
     /// <summary>Label of the export button.</summary>
-    public string ExportText => localisation.Get("Audit.Export");
+    public string ExportText => localisation.Get(AuditText.Export);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Audit.Refresh");
+    public string RefreshText => localisation.Get(AuditText.Refresh);
 
     /// <summary>Text shown when nothing has been recorded.</summary>
-    public string EmptyText => localisation.Get("Audit.Empty");
+    public string EmptyText => localisation.Get(AuditText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -113,7 +113,7 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
     /// <summary>Saves every kept entry to a file the user chooses. A failure lands in <see cref="ErrorMessage"/>; a dismissed dialog changes nothing.</summary>
     /// <param name="cancellationToken">Cancelling abandons the dialog or the write and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task ExportAsync(CancellationToken cancellationToken)
-        => ErrorMessage = await exporter.RunAsync(new ExportAudit(Everything()), localisation.Get("Audit.ExportFileName"), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
+        => ErrorMessage = await exporter.RunAsync(new ExportAudit(Everything()), localisation.Get(AuditText.ExportFileName), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
 
     private GetAudit Everything() => new(DateTimeOffset.UnixEpoch, time.GetUtcNow().AddDays(1), []);
 
@@ -144,5 +144,5 @@ internal sealed class AuditViewModel : ViewModelBase, IScreen
     }
 
     private LogRowViewModel Row(AuditEntryView entry)
-        => new(localisation.Format("Audit.Row", ("date", culture.FormatDate(entry.OccurredUtc)), ("time", culture.FormatTime(entry.OccurredUtc)), ("type", entry.EventType)), entry.DetailsJson);
+        => new(localisation.Format(AuditText.Row, ("date", culture.FormatDate(entry.OccurredUtc)), ("time", culture.FormatTime(entry.OccurredUtc)), ("type", entry.EventType)), entry.DetailsJson);
 }

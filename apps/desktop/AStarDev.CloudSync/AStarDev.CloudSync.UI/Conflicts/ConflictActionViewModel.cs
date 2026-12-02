@@ -13,7 +13,7 @@ internal sealed class ConflictActionViewModel(ConflictChoice choice, ILocalisati
     public ConflictChoice Choice => choice;
 
     /// <summary>Localised button text. It also says when the choice is the safest one, so the promotion never depends on colour.</summary>
-    public string Label => localisation.Get($"Conflicts.Action.{choice}");
+    public string Label => localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"));
 
     /// <summary>False while no conflict is focused or ticked, so there is nothing to decide for.</summary>
     public bool IsEnabled

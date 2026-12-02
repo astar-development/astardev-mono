@@ -30,11 +30,11 @@ internal sealed class NotifySendNotifier(ILocalisationService localisation) : ID
     internal ProcessStartInfo StartInfo(Notification notification)
     {
         var start = new ProcessStartInfo(Program) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
-        start.ArgumentList.Add($"--app-name={localisation.Get("Tray.ToolTip")}");
-        start.ArgumentList.Add($"--action={ActivateAction}={localisation.Get("Notifications.OpenAction")}");
+        start.ArgumentList.Add($"--app-name={localisation.Get(TrayText.ToolTip)}");
+        start.ArgumentList.Add($"--action={ActivateAction}={localisation.Get(NotificationsText.OpenAction)}");
         start.ArgumentList.Add($"--urgency={UrgencyOf(notification.Category)}");
         start.ArgumentList.Add(notification.Title);
-        start.ArgumentList.Add(localisation.Format("Notifications.Body", ("message", notification.Message), ("nextStep", notification.NextStep)));
+        start.ArgumentList.Add(localisation.Format(NotificationsText.Body, ("message", notification.Message), ("nextStep", notification.NextStep)));
 
         return start;
     }

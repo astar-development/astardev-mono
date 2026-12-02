@@ -56,10 +56,10 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Conflicts;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Conflicts.Title");
+    public string Title => localisation.Get(ConflictsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Conflicts.Glyph");
+    public string Glyph => localisation.Get(ConflictsText.Glyph);
 
     /// <summary>The conflicts that wait for the user loaded so far, oldest first, deferred ones included.</summary>
     public ObservableCollection<ConflictRowViewModel> Rows { get; } = [];
@@ -77,7 +77,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public IReadOnlyList<ConflictActionViewModel> Actions { get; }
 
     /// <summary>The always-visible statement that resolving never destroys the other version at once.</summary>
-    public string RecoveryText => localisation.Get("Conflicts.Recovery");
+    public string RecoveryText => localisation.Get(ConflictsText.Recovery);
 
     /// <summary>The conflict whose detail panel is open, or <see langword="null"/> for none.</summary>
     public ConflictRowViewModel? SelectedConflict
@@ -96,7 +96,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
     public bool HasSelection => SelectedCount > 0;
 
     /// <summary>The localised "n selected" text.</summary>
-    public string SelectedCountText => localisation.Format("Conflicts.SelectedCount", ("count", SelectedCount));
+    public string SelectedCountText => localisation.Format(ConflictsText.SelectedCount, ("count", SelectedCount));
 
     /// <summary>True while waiting for the user to confirm or cancel a requested resolution.</summary>
     public bool IsConfirming => pendingChoice is not null;
@@ -106,7 +106,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 
     /// <summary>The question shown while <see cref="IsConfirming"/>, naming the action and how many conflicts it covers; empty otherwise.</summary>
     public string ConfirmationText => pendingChoice is { } choice
-        ? localisation.Format("Conflicts.Confirm", ("action", localisation.Get($"Conflicts.Action.{choice}")), ("count", Targets().Count))
+        ? localisation.Format(ConflictsText.Confirm, ("action", localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"))), ("count", Targets().Count))
         : string.Empty;
 
     /// <summary>Applies the pending resolution; the Confirm button runs it.</summary>

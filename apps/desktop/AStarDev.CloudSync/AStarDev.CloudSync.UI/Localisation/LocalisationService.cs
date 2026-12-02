@@ -33,10 +33,10 @@ internal sealed partial class LocalisationService(ICultureService culture, IRead
     }
 
     /// <inheritdoc/>
-    public string Get(string key) => Find(Language, key) ?? Find(DefaultLanguage, key) ?? $"!{key}!";
+    public string Get(LocalisationKey key) => Find(Language, key.Value) ?? Find(DefaultLanguage, key.Value) ?? $"!{key}!";
 
     /// <inheritdoc/>
-    public string Format(string key, params (string Name, object? Value)[] parameters) =>
+    public string Format(LocalisationKey key, params (string Name, object? Value)[] parameters) =>
         Placeholder().Replace(Get(key), match => parameters.Any(p => p.Name == match.Groups[1].Value) ? culture.FormatValue(parameters.First(p => p.Name == match.Groups[1].Value).Value) : match.Value);
 
     private string? Find(string catalogueLanguage, string key) => catalogues.TryGetValue(catalogueLanguage, out var catalogue) && catalogue.TryGetValue(key, out var text) ? text : null;

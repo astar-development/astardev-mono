@@ -39,5 +39,5 @@ internal sealed class ExportCommand(Func<IIpcClient> createClient, IFilePicker p
 
             return Unit.Instance;
         }, cancellationToken))
-        .ToResult(exception => new ConnectFailure(localisation.Format("Operations.ExportFailed", ("path", path), ("reason", exception.Message))));
+        .ToResult(exception => new ConnectFailure(localisation.Format(OperationsText.ExportFailed, ("path", path), ("reason", exception.Message))));
 }

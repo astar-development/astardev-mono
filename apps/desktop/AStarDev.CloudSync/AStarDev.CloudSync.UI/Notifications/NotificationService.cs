@@ -54,10 +54,10 @@ internal sealed class NotificationService(INotificationPresenter presenter, Tray
     private Notification Build(NotificationEvent notificationEvent, string key, int count)
     {
         var kind = notificationEvent.Kind;
-        var message = notificationEvent.Message.GetValueOrDefault(localisation.Get($"Notifications.{kind}.Message"));
-        var shown = count > 1 ? localisation.Format("Notifications.Repeated", ("message", message), ("count", count)) : message;
+        var message = notificationEvent.Message.GetValueOrDefault(localisation.Get(LocalisationKey.From($"Notifications.{kind}.Message")));
+        var shown = count > 1 ? localisation.Format(NotificationsText.Repeated, ("message", message), ("count", count)) : message;
 
-        return new Notification(CategoryOf(kind), key, localisation.Get($"Notifications.{kind}.Title"), shown, localisation.Get($"Notifications.{kind}.NextStep"), TargetOf(notificationEvent), count);
+        return new Notification(CategoryOf(kind), key, localisation.Get(LocalisationKey.From($"Notifications.{kind}.Title")), shown, localisation.Get(LocalisationKey.From($"Notifications.{kind}.NextStep")), TargetOf(notificationEvent), count);
     }
 
     private static NotificationCategory CategoryOf(NotificationEventKind kind) => kind switch

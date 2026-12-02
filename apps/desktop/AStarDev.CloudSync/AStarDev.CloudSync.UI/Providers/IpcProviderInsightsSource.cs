@@ -28,16 +28,16 @@ internal sealed class IpcProviderInsightsSource(IpcProvidersSource source, ILoca
 
     private string LastSync(ProviderInsightsView figures)
         => figures.LastSyncUtc is { } synced
-            ? localisation.Format("Providers.Card.LastSync", ("date", culture.FormatDate(synced.ToLocalTime())), ("time", culture.FormatTime(synced.ToLocalTime())))
-            : localisation.Get("Providers.Card.LastSync.Never");
+            ? localisation.Format(ProvidersText.Card_LastSync, ("date", culture.FormatDate(synced.ToLocalTime())), ("time", culture.FormatTime(synced.ToLocalTime())))
+            : localisation.Get(ProvidersText.Card_LastSync_Never);
 
     private string Storage(ProviderInsightsView figures)
         => figures is { StorageUsedBytes: { } used, StorageTotalBytes: { } total }
-            ? localisation.Format("Providers.Card.Storage", ("used", Gigabytes(used)), ("total", Gigabytes(total)))
-            : localisation.Get("Providers.Card.Storage.Unavailable");
+            ? localisation.Format(ProvidersText.Card_Storage, ("used", Gigabytes(used)), ("total", Gigabytes(total)))
+            : localisation.Get(ProvidersText.Card_Storage_Unavailable);
 
     private string Gigabytes(long bytes) => culture.FormatValue(Math.Round(bytes / BytesPerGigabyte, 1));
 
     private string Activity(ProviderInsightsView figures)
-        => localisation.Format("Providers.Card.Activity", ("pending", figures.Pending), ("failed", figures.Failed), ("completed", figures.Completed));
+        => localisation.Format(ProvidersText.Card_Activity, ("pending", figures.Pending), ("failed", figures.Failed), ("completed", figures.Completed));
 }

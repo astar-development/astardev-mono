@@ -43,10 +43,10 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public ScreenId Id => ScreenId.Queue;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Queue.Title");
+    public string Title => localisation.Get(QueueText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Queue.Glyph");
+    public string Glyph => localisation.Get(QueueText.Glyph);
 
     /// <summary>How many operations are in each status, as colour, icon and text, from the daemon's counts. Statuses with none are left out.</summary>
     public IReadOnlyList<StatusIndicatorViewModel> StatusCounts { get; private set; } = [];
@@ -55,7 +55,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public IReadOnlyList<string> AccountsRunning { get; private set; } = [];
 
     /// <summary>Text pointing the user to the Conflicts screen, the only place conflicts are resolved.</summary>
-    public string ConflictsNote => localisation.Get("Queue.ConflictsNote");
+    public string ConflictsNote => localisation.Get(QueueText.ConflictsNote);
 
     /// <summary>The operations that gave up loaded so far, in claim order, each with Retry and Ignore.</summary>
     public ObservableCollection<DeadLetterRowViewModel> DeadLetters { get; } = [];
@@ -70,16 +70,16 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public bool CanLoadMore => DeadLetters.Count < connection.DeadLettersTotal;
 
     /// <summary>Label of the button that loads more dead letters.</summary>
-    public string MoreText => localisation.Get("Queue.DeadLetters.More");
+    public string MoreText => localisation.Get(QueueText.DeadLetters_More);
 
     /// <summary>Heading of the dead-letter section.</summary>
-    public string DeadLettersHeading => localisation.Get("Queue.DeadLetters.Heading");
+    public string DeadLettersHeading => localisation.Get(QueueText.DeadLetters_Heading);
 
     /// <summary>Label of the button that tries an operation again.</summary>
-    public string RetryText => localisation.Get("Queue.DeadLetters.Retry");
+    public string RetryText => localisation.Get(QueueText.DeadLetters_Retry);
 
     /// <summary>Label of the button that drops an operation.</summary>
-    public string IgnoreText => localisation.Get("Queue.DeadLetters.Ignore");
+    public string IgnoreText => localisation.Get(QueueText.DeadLetters_Ignore);
 
     /// <summary>Why the last decision failed, worded for the user. <see langword="null"/> after a decision that worked.</summary>
     public string? ErrorMessage
@@ -167,14 +167,14 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     private void ShowCounts(QueueView queue)
     {
-        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get($"Operations.Status.{count.Item1}")}: {culture.FormatNumber(count.Item2)}"))];
+        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get(LocalisationKey.From($"Operations.Status.{count.Item1}"))}: {culture.FormatNumber(count.Item2)}"))];
         AccountsRunning = [.. queue.Accounts.Select(AccountRunningText)];
         OnPropertyChanged(nameof(StatusCounts));
         OnPropertyChanged(nameof(AccountsRunning));
     }
 
     private string AccountRunningText(AccountRunningView account)
-        => localisation.Format("Queue.Account.Running", ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
+        => localisation.Format(QueueText.Account_Running, ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
 
     private void Rebuild()
     {

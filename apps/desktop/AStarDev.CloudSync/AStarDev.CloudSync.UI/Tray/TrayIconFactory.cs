@@ -18,7 +18,7 @@ internal static class TrayIconFactory
     public static TrayIcon Create(TrayLifecycle lifecycle, ILocalisationService localisation)
     {
         var conflicts = Item(lifecycle.OpenConflicts);
-        (NativeMenuItem Item, string Key)[] labelled = [(Item(lifecycle.OpenDashboard), "Tray.OpenDashboard"), (Item(lifecycle.PauseSync), "Tray.PauseSync"), (Item(lifecycle.ResumeSync), "Tray.ResumeSync"), (Item(lifecycle.OpenSettings), "Tray.Settings"), (Item(lifecycle.Exit), "Tray.Exit")];
+        (NativeMenuItem Item, LocalisationKey Key)[] labelled = [(Item(lifecycle.OpenDashboard), TrayText.OpenDashboard), (Item(lifecycle.PauseSync), TrayText.PauseSync), (Item(lifecycle.ResumeSync), TrayText.ResumeSync), (Item(lifecycle.OpenSettings), TrayText.Settings), (Item(lifecycle.Exit), TrayText.Exit)];
         var menu = new NativeMenu();
         menu.Items.Add(labelled[0].Item);
         menu.Items.Add(conflicts);
@@ -49,10 +49,10 @@ internal static class TrayIconFactory
         using (var buffer = bitmap.Lock()) Marshal.Copy(TrayIconPixels.Render(level, count > 0), 0, buffer.Address, TrayIconPixels.Size * TrayIconPixels.Size * 4);
         icon.Icon = new WindowIcon(bitmap);
         icon.ToolTipText = TrayState.ToolTipFor(level, count, localisation);
-        conflicts.Header = count > 0 ? localisation.Format("Tray.Conflicts.Count", ("count", count)) : localisation.Get("Tray.Conflicts");
+        conflicts.Header = count > 0 ? localisation.Format(TrayText.Conflicts_Count, ("count", count)) : localisation.Get(TrayText.Conflicts);
     }
 
-    private static void Label((NativeMenuItem Item, string Key)[] labelled, ILocalisationService localisation)
+    private static void Label((NativeMenuItem Item, LocalisationKey Key)[] labelled, ILocalisationService localisation)
     {
         foreach (var (item, key) in labelled)
             item.Header = localisation.Get(key);

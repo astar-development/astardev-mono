@@ -38,7 +38,7 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Windows = WindowNames.Select(name => localisation.Get($"Traces.Window.{name}")).ToList();
+        Windows = WindowNames.Select(name => localisation.Get(LocalisationKey.From($"Traces.Window.{name}"))).ToList();
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 
@@ -46,10 +46,10 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Traces;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Traces.Title");
+    public string Title => localisation.Get(TracesText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Traces.Glyph");
+    public string Glyph => localisation.Get(TracesText.Glyph);
 
     /// <summary>The stored spans that match the filters, newest first.</summary>
     public ObservableCollection<SpanRowViewModel> Spans { get; } = [];
@@ -88,13 +88,13 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the trace id filter.</summary>
-    public string TraceIdLabel => localisation.Get("Traces.TraceId.Label");
+    public string TraceIdLabel => localisation.Get(TracesText.TraceId_Label);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Traces.Refresh");
+    public string RefreshText => localisation.Get(TracesText.Refresh);
 
     /// <summary>Text shown when no span matches.</summary>
-    public string EmptyText => localisation.Get("Traces.Empty");
+    public string EmptyText => localisation.Get(TracesText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -131,8 +131,8 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
     }
 
     private SpanRowViewModel Row(SpanView span)
-        => new(Header(span), localisation.Format("Traces.Row.Ids", ("trace", span.TraceId), ("span", span.SpanId), ("parent", span.ParentSpanId.Length == 0 ? localisation.Get("Traces.Root") : span.ParentSpanId)), span.Detail);
+        => new(Header(span), localisation.Format(TracesText.Row_Ids, ("trace", span.TraceId), ("span", span.SpanId), ("parent", span.ParentSpanId.Length == 0 ? localisation.Get(TracesText.Root) : span.ParentSpanId)), span.Detail);
 
     private string Header(SpanView span)
-        => localisation.Format(span.Failed ? "Traces.Row.Failed" : "Traces.Row", ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", span.DurationMilliseconds.ToString("0.##", CultureInfo.CurrentCulture)));
+        => localisation.Format(span.Failed ? TracesText.Row_Failed : TracesText.Row, ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", span.DurationMilliseconds.ToString("0.##", CultureInfo.CurrentCulture)));
 }

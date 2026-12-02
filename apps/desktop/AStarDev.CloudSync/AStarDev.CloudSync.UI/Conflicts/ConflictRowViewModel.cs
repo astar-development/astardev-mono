@@ -31,11 +31,11 @@ internal sealed class ConflictRowViewModel : ViewModelBase
         IsDeferred = view.Status == DeferredStatus;
         var type = KnownTypes.Contains(view.Type) ? view.Type : "Unknown";
         var status = IsDeferred ? DeferredStatus : "Unresolved";
-        Status = new StatusIndicatorViewModel(IsDeferred ? TrustLevel.Degraded : TrustLevel.Attention, localisation.Get($"Conflicts.Status.{status}"));
+        Status = new StatusIndicatorViewModel(IsDeferred ? TrustLevel.Degraded : TrustLevel.Attention, localisation.Get(LocalisationKey.From($"Conflicts.Status.{status}")));
         var age = now - view.DetectedUtc;
-        AgeText = age.TotalDays >= 1 ? localisation.Format("Conflicts.Age.Days", ("count", (int)age.TotalDays)) : localisation.Format("Conflicts.Age.Hours", ("count", Math.Max(0, (int)age.TotalHours)));
-        DetectedText = localisation.Format("Conflicts.Detected", ("date", culture.FormatDate(view.DetectedUtc)), ("time", culture.FormatTime(view.DetectedUtc)));
-        TypeText = localisation.Get($"Conflicts.Type.{type}");
+        AgeText = age.TotalDays >= 1 ? localisation.Format(ConflictsText.Age_Days, ("count", (int)age.TotalDays)) : localisation.Format(ConflictsText.Age_Hours, ("count", Math.Max(0, (int)age.TotalHours)));
+        DetectedText = localisation.Format(ConflictsText.Detected, ("date", culture.FormatDate(view.DetectedUtc)), ("time", culture.FormatTime(view.DetectedUtc)));
+        TypeText = localisation.Get(LocalisationKey.From($"Conflicts.Type.{type}"));
         ReasonText = localisation.Get(ReasonKey(type, view));
     }
 
@@ -94,13 +94,13 @@ internal sealed class ConflictRowViewModel : ViewModelBase
         set => SetProperty(ref isSelected, value);
     }
 
-    private static string ReasonKey(string type, ConflictView view) => type == "KeepDelete"
-        ? view.Local is null ? "Conflicts.Reason.KeepDelete.Local" : view.Remote is null ? "Conflicts.Reason.KeepDelete.Remote" : "Conflicts.Reason.KeepDelete"
-        : $"Conflicts.Reason.{type}";
+    private static LocalisationKey ReasonKey(string type, ConflictView view) => type == "KeepDelete"
+        ? view.Local is null ? ConflictsText.Reason_KeepDelete_Local : view.Remote is null ? ConflictsText.Reason_KeepDelete_Remote : ConflictsText.Reason_KeepDelete
+        : LocalisationKey.From($"Conflicts.Reason.{type}");
 
-    private string Side(ConflictSideView? side, Func<ConflictSideView, string> text) => side is null ? localisation.Get("Conflicts.Side.Missing") : text(side);
+    private string Side(ConflictSideView? side, Func<ConflictSideView, string> text) => side is null ? localisation.Get(ConflictsText.Side_Missing) : text(side);
 
-    private string Modified(ConflictSideView side) => localisation.Format("Conflicts.Modified", ("date", culture.FormatDate(side.ModifiedUtc)), ("time", culture.FormatTime(side.ModifiedUtc)));
+    private string Modified(ConflictSideView side) => localisation.Format(ConflictsText.Modified, ("date", culture.FormatDate(side.ModifiedUtc)), ("time", culture.FormatTime(side.ModifiedUtc)));
 
-    private string Size(ConflictSideView side) => localisation.Format("Conflicts.Size.Kib", ("kib", (side.SizeBytes + BytesPerKib - 1) / BytesPerKib));
+    private string Size(ConflictSideView side) => localisation.Format(ConflictsText.Size_Kib, ("kib", (side.SizeBytes + BytesPerKib - 1) / BytesPerKib));
 }

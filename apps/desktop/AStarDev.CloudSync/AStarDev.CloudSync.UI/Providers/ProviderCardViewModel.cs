@@ -30,7 +30,7 @@ internal sealed partial class ProviderCardViewModel(AccountView account, Provide
     public IReadOnlyList<ProviderCapability> Capabilities => descriptor.Capabilities;
 
     /// <summary>The capabilities as localised words, for display.</summary>
-    public IReadOnlyList<string> CapabilityLabels => [.. descriptor.Capabilities.Select(capability => localisation.Get($"Providers.Capability.{capability}"))];
+    public IReadOnlyList<string> CapabilityLabels => [.. descriptor.Capabilities.Select(capability => localisation.Get(LocalisationKey.From($"Providers.Capability.{capability}")))];
 
     /// <summary>Last sync line.</summary>
     public string LastSyncText => insights.LastSyncText;
@@ -66,7 +66,7 @@ internal sealed partial class ProviderCardViewModel(AccountView account, Provide
     public partial bool IsPaused { get; set; }
 
     /// <summary>Pause or Resume, whichever the button now does.</summary>
-    public string PauseLabel => localisation.Get(IsPaused ? "Providers.Card.Resume" : "Providers.Card.Pause");
+    public string PauseLabel => localisation.Get(IsPaused ? ProvidersText.Card_Resume : ProvidersText.Card_Pause);
 
     /// <summary>Opens the place where the account's folders are managed. Also exposed to the view as <c>ManageCommand</c>.</summary>
     [RelayCommand]

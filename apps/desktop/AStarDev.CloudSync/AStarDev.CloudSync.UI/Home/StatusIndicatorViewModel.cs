@@ -28,5 +28,5 @@ public sealed class StatusIndicatorViewModel : ViewModelBase
     /// <summary>The resource key of the icon geometry, for example <c>Icon.Trust.Healthy</c>. Each level has a different shape.</summary>
     public string IconKey => $"Icon.Trust.{Level}";
 
-    internal static StatusIndicatorViewModel For(TrustLevel level, ILocalisationService localisation) => new(level, localisation.Get($"Common.Trust.{level}"));
+    internal static StatusIndicatorViewModel For(TrustLevel level, ILocalisationService localisation) => new(level, localisation.Get(LocalisationKey.From($"Common.Trust.{level}")));
 }

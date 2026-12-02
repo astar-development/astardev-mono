@@ -11,8 +11,8 @@ internal sealed class OperationRowViewModel : ViewModelBase
     public OperationRowViewModel(OperationEntry entry, ILocalisationService localisation, ICultureService culture)
     {
         Entry = entry;
-        TypeText = localisation.Get($"Operations.Type.{entry.Type}");
-        Status = new StatusIndicatorViewModel(OperationStatusLevel.Of(entry.Status), localisation.Get($"Operations.Status.{entry.Status}"));
+        TypeText = localisation.Get(LocalisationKey.From($"Operations.Type.{entry.Type}"));
+        Status = new StatusIndicatorViewModel(OperationStatusLevel.Of(entry.Status), localisation.Get(LocalisationKey.From($"Operations.Status.{entry.Status}")));
         Date = culture.FormatDate(entry.Timestamp);
         Time = culture.FormatTime(entry.Timestamp);
         SizeText = culture.FormatNumber(entry.SizeBytes);

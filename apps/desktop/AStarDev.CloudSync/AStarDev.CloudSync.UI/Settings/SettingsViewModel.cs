@@ -96,7 +96,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public partial bool IsDaemonConfirmationShown { get; set; }
 
     /// <summary>The question the user confirms or cancels: stop the daemon, or restart it.</summary>
-    public string DaemonConfirmationText => localisation.Get(restartRequested ? "Settings.Daemon.ConfirmRestart" : "Settings.Daemon.ConfirmStop");
+    public string DaemonConfirmationText => localisation.Get(restartRequested ? SettingsText.Daemon_ConfirmRestart : SettingsText.Daemon_ConfirmStop);
 
     /// <summary>The themes that can be chosen.</summary>
     public IReadOnlyList<string> Themes => themes.Available;
@@ -105,10 +105,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public ScreenId Id => ScreenId.Settings;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Settings.Title");
+    public string Title => localisation.Get(SettingsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Settings.Glyph");
+    public string Glyph => localisation.Get(SettingsText.Glyph);
 
     /// <summary>General, Providers, Synchronisation, Appearance, Notifications and Advanced, in that order.</summary>
     public IReadOnlyList<SettingsCategoryViewModel> Categories { get; private set; } = CategoriesIn(localisation);
@@ -149,7 +149,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public bool IsAdvanced => SelectedCategory.Category == SettingsCategory.Advanced;
 
     /// <summary>Localised heading of the Advanced section.</summary>
-    public string AdvancedHeading => localisation.Get("Navigation.Advanced");
+    public string AdvancedHeading => localisation.Get(NavigationText.Advanced);
 
     /// <summary>Metrics, Logs, Traces and Diagnostics, in that order.</summary>
     public IReadOnlyList<DestinationViewModel> Advanced { get; private set; } = AdvancedIn(localisation);
@@ -165,9 +165,9 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         base.RefreshTexts();
     }
 
-    private static List<SettingsCategoryViewModel> CategoriesIn(ILocalisationService localisation) => [.. Enum.GetValues<SettingsCategory>().Select(category => new SettingsCategoryViewModel(category, localisation.Get($"Settings.Category.{category}")))];
+    private static List<SettingsCategoryViewModel> CategoriesIn(ILocalisationService localisation) => [.. Enum.GetValues<SettingsCategory>().Select(category => new SettingsCategoryViewModel(category, localisation.Get(LocalisationKey.From($"Settings.Category.{category}"))))];
 
-    private static List<DestinationViewModel> AdvancedIn(ILocalisationService localisation) => [.. AdvancedScreens.Select(id => new DestinationViewModel(id, localisation.Get($"{id}.Title"), localisation.Get($"{id}.Glyph")))];
+    private static List<DestinationViewModel> AdvancedIn(ILocalisationService localisation) => [.. AdvancedScreens.Select(id => new DestinationViewModel(id, localisation.Get(LocalisationKey.From($"{id}.Title")), localisation.Get(LocalisationKey.From($"{id}.Glyph"))))];
 
     /// <summary>The remote folders, expanded level by level.</summary>
     public FolderTreeViewModel Folders => folders;
@@ -200,7 +200,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public int MaxConcurrentOperations => ConcurrencyChoices[(int)concurrencyPosition];
 
     /// <summary>The slider's value in words, such as "6 at once".</summary>
-    public string ConcurrencyText => localisation.Format("Settings.Synchronisation.ConcurrencyValue", ("count", MaxConcurrentOperations));
+    public string ConcurrencyText => localisation.Format(SettingsText.Synchronisation_ConcurrencyValue, ("count", MaxConcurrentOperations));
 
     /// <summary>True once the shown account is known, so the slider can be moved.</summary>
     public bool HasAccount => ShownAccount() is Option<AccountView>.Some;
@@ -227,13 +227,13 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public int ExtraParallelOperations => ExtraOperationsChoices[(int)extraPosition];
 
     /// <summary>The extra operations slider's value in words, such as "4 extra".</summary>
-    public string ExtraOperationsText => localisation.Format("Settings.Synchronisation.ExtraOperationsValue", ("count", ExtraParallelOperations));
+    public string ExtraOperationsText => localisation.Format(SettingsText.Synchronisation_ExtraOperationsValue, ("count", ExtraParallelOperations));
 
     /// <summary>True while <see cref="ExtraParallelOperations"/> is 0, when every account runs one operation at a time whatever its own limit; the view then shows <see cref="AccountLimitsIgnoredText"/>.</summary>
     public bool AreAccountLimitsIgnored => ExtraParallelOperations == 0;
 
     /// <summary>Tells the user that account limits above 1 have no effect while there are no extra operations.</summary>
-    public string AccountLimitsIgnoredText => localisation.Get("Settings.Synchronisation.AccountLimitsIgnored");
+    public string AccountLimitsIgnoredText => localisation.Get(SettingsText.Synchronisation_AccountLimitsIgnored);
 
     /// <summary>Reads every setting from the daemon, shows it and applies the theme and notification preferences. A failure keeps what is shown and lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
@@ -309,7 +309,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendLimitCommandAsync(client, account, wanted, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendLimitCommandAsync(IIpcClient client, AccountView account, int wanted, CancellationToken cancellationToken)
-        => (await client.SendAsync(new SetAccountConcurrency(account.Id, wanted), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Synchronisation.ConcurrencyRejected"))));
+        => (await client.SendAsync(new SetAccountConcurrency(account.Id, wanted), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(SettingsText.Synchronisation_ConcurrencyRejected))));
 
     private Option<string> Stored(int limit)
     {
@@ -371,7 +371,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendExtraCommandAsync(client, wanted, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendExtraCommandAsync(IIpcClient client, int wanted, CancellationToken cancellationToken)
-        => (await client.SendAsync(new SetSetting(SettingKeys.ExtraParallelOperations, wanted.ToString(CultureInfo.InvariantCulture)), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Synchronisation.ExtraOperationsRejected"))));
+        => (await client.SendAsync(new SetSetting(SettingKeys.ExtraParallelOperations, wanted.ToString(CultureInfo.InvariantCulture)), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(SettingsText.Synchronisation_ExtraOperationsRejected))));
 
     private Option<string> StoredExtra(int extra)
     {
@@ -475,7 +475,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     }
 
     private async Task<Result<Unit, ConnectFailure>> SendAsync(IIpcClient client, string name, string value, CancellationToken cancellationToken)
-        => (await client.SendAsync(new SetSetting(name, value), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.SaveRejected"))));
+        => (await client.SendAsync(new SetSetting(name, value), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(SettingsText.SaveRejected))));
 
     private Option<string> Show(SettingsView view)
     {
@@ -515,7 +515,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         localisation.Use(Language.Code);
         notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
-        return themes.Apply(Theme) is Fail<Unit, ThemeError> ? Option.Some(localisation.Format("Settings.ThemeFailed", ("theme", Theme))) : Option.None<string>();
+        return themes.Apply(Theme) is Fail<Unit, ThemeError> ? Option.Some(localisation.Format(SettingsText.ThemeFailed, ("theme", Theme))) : Option.None<string>();
     }
 
     /// <summary>Asks the user to confirm stopping the daemon. Nothing is sent until <see cref="ConfirmDaemonRequestAsync"/>.</summary>
@@ -552,7 +552,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendStopAsync(client, restart, cancellationToken));
 
     private async Task<Result<Unit, ConnectFailure>> SendStopAsync(IIpcClient client, bool restart, CancellationToken cancellationToken)
-        => (await client.SendAsync(new StopDaemon(restart), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get("Settings.Daemon.Rejected"))));
+        => (await client.SendAsync(new StopDaemon(restart), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(SettingsText.Daemon_Rejected))));
 
     /// <summary>Opens the advanced screen named by the <see cref="ScreenId"/> parameter.</summary>
     [RelayCommand]

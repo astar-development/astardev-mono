@@ -34,7 +34,7 @@ public sealed class LocalisationServiceShould
         service.Use("it-IT");
 
         service.Language.ShouldBe("it-IT");
-        service.Get("Common.Hello").ShouldBe("Ciao");
+        service.Get(LocalisationKey.From("Common.Hello")).ShouldBe("Ciao");
     }
 
     [Fact]
@@ -83,18 +83,18 @@ public sealed class LocalisationServiceShould
     }
 
     [Fact]
-    public void return_the_text_of_the_active_language() => Create("it-IT").Get("Common.Hello").ShouldBe("Ciao");
+    public void return_the_text_of_the_active_language() => Create("it-IT").Get(LocalisationKey.From("Common.Hello")).ShouldBe("Ciao");
 
     [Fact]
-    public void fall_back_to_the_default_language_for_a_missing_key() => Create("it-IT").Get("Common.OnlyDefault").ShouldBe("Default only");
+    public void fall_back_to_the_default_language_for_a_missing_key() => Create("it-IT").Get(LocalisationKey.From("Common.OnlyDefault")).ShouldBe("Default only");
 
     [Fact]
-    public void return_the_marked_key_when_no_language_has_it() => Create("en-GB").Get("Common.Nope").ShouldBe("!Common.Nope!");
+    public void return_the_marked_key_when_no_language_has_it() => Create("en-GB").Get(LocalisationKey.From("Common.Nope")).ShouldBe("!Common.Nope!");
 
     [Fact]
     public void fill_template_parameters()
     {
-        var text = Create("en-GB").Format("Common.Items", ("count", 1234), ("date", Moment));
+        var text = Create("en-GB").Format(LocalisationKey.From("Common.Items"), ("count", 1234), ("date", Moment));
 
         text.ShouldBe("1,234 items synced on 21/11/2026");
     }
@@ -102,7 +102,7 @@ public sealed class LocalisationServiceShould
     [Fact]
     public void format_parameters_for_the_culture_not_the_language()
     {
-        var text = Create("en-GB", "en-US").Format("Common.Items", ("count", 5), ("date", Moment));
+        var text = Create("en-GB", "en-US").Format(LocalisationKey.From("Common.Items"), ("count", 5), ("date", Moment));
 
         text.ShouldBe("5 items synced on 11/21/2026");
     }
@@ -112,7 +112,7 @@ public sealed class LocalisationServiceShould
     {
         var service = Create("en-GB");
 
-        service.Format("Common.Twice", ("name", "A")).ShouldBe("A and A");
-        service.Format("Common.Items", ("count", 1)).ShouldBe("1 items synced on {date}");
+        service.Format(LocalisationKey.From("Common.Twice"), ("name", "A")).ShouldBe("A and A");
+        service.Format(LocalisationKey.From("Common.Items"), ("count", 1)).ShouldBe("1 items synced on {date}");
     }
 }

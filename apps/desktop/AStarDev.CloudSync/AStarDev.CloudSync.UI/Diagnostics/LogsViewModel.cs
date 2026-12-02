@@ -38,8 +38,8 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.time = time;
-        Levels = Enumerable.Range(0, 6).Select(level => localisation.Get($"Logs.Level.{level}")).ToList();
-        Windows = WindowNames.Select(name => localisation.Get($"Logs.Window.{name}")).ToList();
+        Levels = Enumerable.Range(0, 6).Select(level => localisation.Get(LocalisationKey.From($"Logs.Level.{level}"))).ToList();
+        Windows = WindowNames.Select(name => localisation.Get(LocalisationKey.From($"Logs.Window.{name}"))).ToList();
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
     }
 
@@ -47,10 +47,10 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     public ScreenId Id => ScreenId.Logs;
 
     /// <inheritdoc/>
-    public string Title => localisation.Get("Logs.Title");
+    public string Title => localisation.Get(LogsText.Title);
 
     /// <inheritdoc/>
-    public string Glyph => localisation.Get("Logs.Glyph");
+    public string Glyph => localisation.Get(LogsText.Glyph);
 
     /// <summary>The stored entries that match the filters, newest first.</summary>
     public ObservableCollection<LogRowViewModel> Entries { get; } = [];
@@ -99,19 +99,19 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Label of the level filter.</summary>
-    public string LevelLabel => localisation.Get("Logs.Level.Label");
+    public string LevelLabel => localisation.Get(LogsText.Level_Label);
 
     /// <summary>Label of the period filter.</summary>
-    public string WindowLabel => localisation.Get("Logs.Window.Label");
+    public string WindowLabel => localisation.Get(LogsText.Window_Label);
 
     /// <summary>Label of the text filter.</summary>
-    public string TextLabel => localisation.Get("Logs.Text.Label");
+    public string TextLabel => localisation.Get(LogsText.Text_Label);
 
     /// <summary>Label of the refresh button.</summary>
-    public string RefreshText => localisation.Get("Logs.Refresh");
+    public string RefreshText => localisation.Get(LogsText.Refresh);
 
     /// <summary>Text shown when no entry matches.</summary>
-    public string EmptyText => localisation.Get("Logs.Empty");
+    public string EmptyText => localisation.Get(LogsText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => RefreshCommand.Execute(null);
@@ -148,5 +148,5 @@ internal sealed class LogsViewModel : ViewModelBase, IScreen
     }
 
     private LogRowViewModel Row(LogEntryView entry)
-        => new(localisation.Format("Logs.Row", ("date", culture.FormatDate(entry.TimestampUtc)), ("time", culture.FormatTime(entry.TimestampUtc)), ("level", localisation.Get($"Logs.Level.Name.{Math.Clamp(entry.Level, 0, 5)}")), ("source", entry.Source)), entry.Message);
+        => new(localisation.Format(LogsText.Row, ("date", culture.FormatDate(entry.TimestampUtc)), ("time", culture.FormatTime(entry.TimestampUtc)), ("level", localisation.Get(LocalisationKey.From($"Logs.Level.Name.{Math.Clamp(entry.Level, 0, 5)}"))), ("source", entry.Source)), entry.Message);
 }

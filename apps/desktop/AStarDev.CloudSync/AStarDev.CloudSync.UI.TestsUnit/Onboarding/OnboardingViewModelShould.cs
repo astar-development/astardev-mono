@@ -178,7 +178,7 @@ public sealed class OnboardingViewModelShould
     {
         var rig = CreateRig();
         rig.Client.DriveInfoReply = new Ok<DriveInfoView, IpcError>(new DriveInfoView(1, 2, 3, null));
-        var unknown = RealLocalisation().Get("Onboarding.Unknown");
+        var unknown = RealLocalisation().Get(OnboardingText.Unknown);
 
         rig.Onboarding.EstimatedItemsText.ShouldBe(unknown);
         rig.Onboarding.AvailableStorageText.ShouldBe(unknown);
@@ -199,7 +199,7 @@ public sealed class OnboardingViewModelShould
 
         await ReachReviewAsync(rig);
 
-        rig.Onboarding.AvailableStorageText.ShouldBe(RealLocalisation().Get("Onboarding.Unknown"));
+        rig.Onboarding.AvailableStorageText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
     }
 
     [Fact]
@@ -229,8 +229,8 @@ public sealed class OnboardingViewModelShould
         rig.Connection.Activities.Add(Report(1500, null, null, null));
 
         rig.Onboarding.ItemCountsText.ShouldBe("1,500");
-        rig.Onboarding.ThroughputText.ShouldBe(RealLocalisation().Get("Onboarding.Unknown"));
-        rig.Onboarding.RemainingText.ShouldBe(RealLocalisation().Get("Onboarding.Unknown"));
+        rig.Onboarding.ThroughputText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
+        rig.Onboarding.RemainingText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
     }
 
     [Fact]

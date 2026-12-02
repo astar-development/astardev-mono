@@ -1,3 +1,4 @@
+using System.Reflection;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.FunctionalParadigm;
 
@@ -45,6 +46,22 @@ public sealed class LocalisationCatalogueShould
         var result = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB");
 
         result.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value.ShouldContainKey("Common.AppTitle");
+    }
+
+    [Fact]
+    public void provide_a_typed_key_for_every_resource()
+    {
+        var resources = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB")
+            .ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>()
+            .Value.Keys.Order(StringComparer.Ordinal).ToArray();
+        var typedKeys = typeof(LocalisationKey).Assembly.GetTypes()
+            .Where(type => type.Namespace == typeof(LocalisationKey).Namespace && type.Name.EndsWith("Text", StringComparison.Ordinal))
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Select(field => ((LocalisationKey)field.GetValue(null)!).Value)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        typedKeys.ShouldBe(resources);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ internal interface ILocalisationService : INotifyPropertyChanged
     public void Use(string language);
 
     /// <summary>The text for <paramref name="key"/>. A key missing from <see cref="Language"/> falls back to the default language; a key missing from both comes back as <c>!key!</c> so the gap is visible but never throws.</summary>
-    public string Get(string key);
+    public string Get(LocalisationKey key);
 
     /// <summary>
     /// The text for <paramref name="key"/> with each <c>{name}</c> placeholder replaced by the matching parameter, formatted by the <see cref="ICultureService"/>.
@@ -26,8 +26,8 @@ internal interface ILocalisationService : INotifyPropertyChanged
     /// </summary>
     /// <example>
     /// <code>
-    /// var text = localisation.Format("Common.ItemCount", ("count", 1234));
+    /// var text = localisation.Format(DashboardText.Progress_Throughput, ("rate", 1.2));
     /// </code>
     /// </example>
-    public string Format(string key, params (string Name, object? Value)[] parameters);
+    public string Format(LocalisationKey key, params (string Name, object? Value)[] parameters);
 }

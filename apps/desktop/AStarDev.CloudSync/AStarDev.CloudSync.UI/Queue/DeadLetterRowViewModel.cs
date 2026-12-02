@@ -15,10 +15,10 @@ internal sealed class DeadLetterRowViewModel
     public DeadLetterRowViewModel(DeadLetterView view, ILocalisationService localisation, ICultureService culture, QueueViewModel queue)
     {
         OperationId = view.OperationId;
-        TypeText = localisation.Get($"Queue.DeadLetters.Type.{view.Type}");
-        ItemText = localisation.Format("Queue.DeadLetters.Item", ("id", view.ItemId));
-        AttemptsText = localisation.Format("Queue.DeadLetters.Attempts", ("count", view.Attempts));
-        ErrorText = view.LastError ?? localisation.Get("Queue.DeadLetters.NoError");
+        TypeText = localisation.Get(LocalisationKey.From($"Queue.DeadLetters.Type.{view.Type}"));
+        ItemText = localisation.Format(QueueText.DeadLetters_Item, ("id", view.ItemId));
+        AttemptsText = localisation.Format(QueueText.DeadLetters_Attempts, ("count", view.Attempts));
+        ErrorText = view.LastError ?? localisation.Get(QueueText.DeadLetters_NoError);
         DateText = culture.FormatDate(view.CreatedUtc);
         TimeText = culture.FormatTime(view.CreatedUtc);
         RetryCommand = new AsyncRelayCommand(cancellationToken => queue.RetryAsync(view.OperationId, cancellationToken));

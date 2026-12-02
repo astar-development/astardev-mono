@@ -11,15 +11,13 @@ internal sealed class DaemonActivityRowViewModel
     /// <param name="localisation">Supplies every text.</param>
     public DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation)
     {
-        Title = localisation.Format("Activity.Daemon.Row", ("state", localisation.Get($"Activity.Daemon.State.{activity.State}")), ("name", activity.Name));
-        ProgressText = activity.ItemsTotal is { } total && activity.Percent is { } percent
-            ? localisation.Format("Activity.Daemon.Progress", ("done", activity.ItemsDone), ("total", total), ("percent", percent))
-            : localisation.Format("Activity.Daemon.ProgressNoTotal", ("done", activity.ItemsDone));
+        Title = FormatTitle(activity, localisation);
+        ProgressText = FormatProgress(activity, localisation);
         Percent = activity.Percent ?? 0;
         HasPercent = activity.Percent is not null;
         EtaText = activity.EtaSeconds is { } seconds ? Eta(seconds, localisation) : null;
-        RetryText = activity.RetryInSeconds is { } retry ? localisation.Format("Activity.Daemon.Retry", ("seconds", retry)) : null;
-        ActionRequiredText = activity.ActionRequired ? localisation.Get(activity.SignInRequired ? "Activity.Daemon.SignInRequired" : "Activity.Daemon.ActionRequired") : null;
+        RetryText = activity.RetryInSeconds is { } retry ? localisation.Format(ActivityText.Daemon_Retry, ("seconds", retry)) : null;
+        ActionRequiredText = FormatActionRequired(activity, localisation);
     }
 
     /// <summary>The state and the job name, for example "Initial indexing: OneDrive".</summary>
@@ -43,6 +41,19 @@ internal sealed class DaemonActivityRowViewModel
     /// <summary>Why the user must act; <see langword="null"/> when nothing is needed.</summary>
     public string? ActionRequiredText { get; }
 
+    private static string FormatTitle(ActivityView activity, ILocalisationService localisation)
+        => localisation.Format(ActivityText.Daemon_Row, ("state", localisation.Get(LocalisationKey.From($"Activity.Daemon.State.{activity.State}"))), ("name", activity.Name));
+
+    private static string FormatProgress(ActivityView activity, ILocalisationService localisation)
+        => activity.ItemsTotal is { } total && activity.Percent is { } percent
+            ? localisation.Format(ActivityText.Daemon_Progress, ("done", activity.ItemsDone), ("total", total), ("percent", percent))
+            : localisation.Format(ActivityText.Daemon_ProgressNoTotal, ("done", activity.ItemsDone));
+
     private static string Eta(int seconds, ILocalisationService localisation)
-        => seconds < 60 ? localisation.Get("Activity.Daemon.EtaSoon") : localisation.Format("Activity.Daemon.Eta", ("minutes", (long)Math.Round(seconds / 60d)));
+        => seconds < 60 ? localisation.Get(ActivityText.Daemon_EtaSoon) : localisation.Format(ActivityText.Daemon_Eta, ("minutes", (long)Math.Round(seconds / 60d)));
+
+    private static string? FormatActionRequired(ActivityView activity, ILocalisationService localisation)
+        => activity.ActionRequired
+            ? localisation.Get(activity.SignInRequired ? ActivityText.Daemon_SignInRequired : ActivityText.Daemon_ActionRequired)
+            : null;
 }

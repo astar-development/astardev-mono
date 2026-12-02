@@ -59,7 +59,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     public bool IsCut => total > Rows.Count;
 
     /// <summary>How many words are shown out of how many were found.</summary>
-    public string SummaryText => localisation.Format("Classifications.Suggestions.Summary", ("shown", Rows.Count), ("total", total));
+    public string SummaryText => localisation.Format(ClassificationsText.Suggestions_Summary, ("shown", Rows.Count), ("total", total));
 
     /// <summary>Why the last scan or change failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
@@ -75,7 +75,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     public IAsyncRelayCommand LoadMoreCommand { get; }
 
     /// <summary>Label of the button that loads less common words.</summary>
-    public string MoreText => localisation.Get("Classifications.Suggestions.More");
+    public string MoreText => localisation.Get(ClassificationsText.Suggestions_More);
 
     /// <summary>Makes the row's word an active term in <see cref="Category"/>.</summary>
     public IAsyncRelayCommand<SuggestionRowViewModel> PromoteCommand { get; }
@@ -84,19 +84,19 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     public IAsyncRelayCommand<SuggestionRowViewModel> IgnoreCommand { get; }
 
     /// <summary>Label of the scan button.</summary>
-    public string RefreshText => localisation.Get("Classifications.Suggestions.Refresh");
+    public string RefreshText => localisation.Get(ClassificationsText.Suggestions_Refresh);
 
     /// <summary>Label of the promote button.</summary>
-    public string PromoteText => localisation.Get("Classifications.Suggestions.Promote");
+    public string PromoteText => localisation.Get(ClassificationsText.Suggestions_Promote);
 
     /// <summary>Label of the ignore button.</summary>
-    public string IgnoreText => localisation.Get("Classifications.Suggestions.Ignore");
+    public string IgnoreText => localisation.Get(ClassificationsText.Suggestions_Ignore);
 
     /// <summary>Text shown when the scan found nothing.</summary>
-    public string EmptyText => localisation.Get("Classifications.Suggestions.Empty");
+    public string EmptyText => localisation.Get(ClassificationsText.Suggestions_Empty);
 
     /// <summary>Text above the category picker.</summary>
-    public string CategoryText => localisation.Get("Classifications.Suggestions.Category");
+    public string CategoryText => localisation.Get(ClassificationsText.Suggestions_Category);
 
     /// <summary>Reads the first page of suggestions from the daemon, replacing the words shown. A failure keeps the words shown and lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
@@ -156,12 +156,12 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
 
         if (category is not { } chosen)
         {
-            ErrorMessage = localisation.Get("Classifications.Suggestions.ChooseCategory");
+            ErrorMessage = localisation.Get(ClassificationsText.Suggestions_ChooseCategory);
 
             return;
         }
 
-        switch (await ClassificationRequests.SendAsync(createClient, command(chosen), localisation.Get("Classifications.Editor.Refused"), cancellationToken))
+        switch (await ClassificationRequests.SendAsync(createClient, command(chosen), localisation.Get(ClassificationsText.Editor_Refused), cancellationToken))
         {
             case Ok<Unit, ConnectFailure>:
                 if (Rows.Remove(row)) total--;
@@ -179,5 +179,5 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     }
 
     private SuggestionRowViewModel Row(ClassificationSuggestionView suggestion)
-        => new(suggestion.Word, localisation.Format(suggestion.IsFirstName ? "Classifications.Suggestion.DetailFirstName" : "Classifications.Suggestion.Detail", ("count", suggestion.FileCount)));
+        => new(suggestion.Word, localisation.Format(suggestion.IsFirstName ? ClassificationsText.Suggestion_DetailFirstName : ClassificationsText.Suggestion_Detail, ("count", suggestion.FileCount)));
 }

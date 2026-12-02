@@ -22,9 +22,9 @@ public sealed partial class StatusBarViewModel : ViewModelBase
         this.culture = culture;
         ConnectionText = source.StatusText;
         ProviderHealth = Unknown();
-        QueueActivityText = localisation.Get("StatusBar.QueueActivity.Unknown");
-        ErrorStateText = localisation.Get("StatusBar.ErrorState.Unknown");
-        LastActivityText = localisation.Get("StatusBar.LastActivity.Unknown");
+        QueueActivityText = localisation.Get(StatusBarText.QueueActivity_Unknown);
+        ErrorStateText = localisation.Get(StatusBarText.ErrorState_Unknown);
+        LastActivityText = localisation.Get(StatusBarText.LastActivity_Unknown);
         source.PropertyChanged += (_, _) => Refresh();
         Refresh();
     }
@@ -67,21 +67,21 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     private void Show(SyncStatusView status)
     {
         var level = LevelOf(status.ProviderHealth);
-        ProviderHealth = new StatusIndicatorViewModel(level, localisation.Format("StatusBar.ProviderHealth", ("state", localisation.Get($"Common.Trust.{level}"))));
-        QueueActivityText = localisation.Format("StatusBar.QueueActivity", ("count", status.QueueDepth));
-        ErrorStateText = status.ErrorCount == 0 ? localisation.Get("StatusBar.ErrorState.None") : localisation.Format("StatusBar.ErrorState", ("count", status.ErrorCount));
-        LastActivityText = status.LastActivityAt is { } at ? localisation.Format("StatusBar.LastActivity", ("time", culture.FormatTime(at.ToLocalTime()))) : localisation.Get("StatusBar.LastActivity.None");
+        ProviderHealth = new StatusIndicatorViewModel(level, localisation.Format(StatusBarText.ProviderHealth, ("state", localisation.Get(LocalisationKey.From($"Common.Trust.{level}")))));
+        QueueActivityText = localisation.Format(StatusBarText.QueueActivity, ("count", status.QueueDepth));
+        ErrorStateText = status.ErrorCount == 0 ? localisation.Get(StatusBarText.ErrorState_None) : localisation.Format(StatusBarText.ErrorState, ("count", status.ErrorCount));
+        LastActivityText = status.LastActivityAt is { } at ? localisation.Format(StatusBarText.LastActivity, ("time", culture.FormatTime(at.ToLocalTime()))) : localisation.Get(StatusBarText.LastActivity_None);
     }
 
     private void ShowUnknown()
     {
         ProviderHealth = Unknown();
-        QueueActivityText = localisation.Get("StatusBar.QueueActivity.Unknown");
-        ErrorStateText = localisation.Get("StatusBar.ErrorState.Unknown");
-        LastActivityText = localisation.Get("StatusBar.LastActivity.Unknown");
+        QueueActivityText = localisation.Get(StatusBarText.QueueActivity_Unknown);
+        ErrorStateText = localisation.Get(StatusBarText.ErrorState_Unknown);
+        LastActivityText = localisation.Get(StatusBarText.LastActivity_Unknown);
     }
 
-    private StatusIndicatorViewModel Unknown() => new(TrustLevel.Critical, localisation.Get("StatusBar.ProviderHealth.Unknown"));
+    private StatusIndicatorViewModel Unknown() => new(TrustLevel.Critical, localisation.Get(StatusBarText.ProviderHealth_Unknown));
 
     private static TrustLevel LevelOf(ProviderHealthState health) => health switch
     {
