@@ -5,13 +5,11 @@ using Avalonia.Markup.Xaml;
 namespace AStarDev.CloudSync.UI.Localisation;
 
 /// <summary>XAML markup extension giving the localised text for a key: <c>Text="{loc:Loc {x:Static loc:CommonText.Connect}}"</c>.</summary>
-public sealed class LocExtension : MarkupExtension
+/// <remarks>Creates a binding for a typed localisation key.</remarks>
+/// <param name="key">The resource key.</param>
+public sealed class LocExtension(LocalisationKey key) : MarkupExtension
 {
-    private readonly LocalisationKey key;
-
-    /// <summary>Creates a binding for a typed localisation key.</summary>
-    /// <param name="key">The resource key.</param>
-    public LocExtension(LocalisationKey key) => this.key = key;
+    private readonly LocalisationKey key = key;
 
     /// <summary>Creates a binding for a resource key supplied as a string.</summary>
     /// <param name="key">The resource key.</param>

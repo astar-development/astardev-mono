@@ -4,42 +4,32 @@ using AStarDev.CloudSync.UI.Localisation;
 namespace AStarDev.CloudSync.UI.Activity;
 
 /// <summary>One daemon activity as text. Every number comes from the daemon's <see cref="ActivityView"/>; the only work done here is wording and formatting.</summary>
-internal sealed class DaemonActivityRowViewModel
+/// <remarks>Words the activity for display.</remarks>
+/// <param name="activity">What the daemon reported.</param>
+/// <param name="localisation">Supplies every text.</param>
+internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation)
 {
-    /// <summary>Words the activity for display.</summary>
-    /// <param name="activity">What the daemon reported.</param>
-    /// <param name="localisation">Supplies every text.</param>
-    public DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation)
-    {
-        Title = FormatTitle(activity, localisation);
-        ProgressText = FormatProgress(activity, localisation);
-        Percent = activity.Percent ?? 0;
-        HasPercent = activity.Percent is not null;
-        EtaText = activity.EtaSeconds is { } seconds ? Eta(seconds, localisation) : null;
-        RetryText = activity.RetryInSeconds is { } retry ? localisation.Format(ActivityText.Daemon_Retry, ("seconds", retry)) : null;
-        ActionRequiredText = FormatActionRequired(activity, localisation);
-    }
 
     /// <summary>The state and the job name, for example "Initial indexing: OneDrive".</summary>
-    public string Title { get; }
+    public string Title { get; } = FormatTitle(activity, localisation);
 
     /// <summary>The count, with the total and percentage when the daemon gave them.</summary>
-    public string ProgressText { get; }
+    public string ProgressText { get; } = FormatProgress(activity, localisation);
 
     /// <summary>The daemon's percentage, 0 when it gave none; see <see cref="HasPercent"/>.</summary>
-    public double Percent { get; }
+    public double Percent { get; } = activity.Percent ?? 0;
 
     /// <summary>Whether the daemon gave a percentage, so a progress bar means something.</summary>
-    public bool HasPercent { get; }
+    public bool HasPercent { get; } = activity.Percent is not null;
 
     /// <summary>The daemon's time estimate in words; <see langword="null"/> when it gave none.</summary>
-    public string? EtaText { get; }
+    public string? EtaText { get; } = activity.EtaSeconds is { } seconds ? Eta(seconds, localisation) : null;
 
     /// <summary>The wait before the next try; <see langword="null"/> unless the daemon is waiting.</summary>
-    public string? RetryText { get; }
+    public string? RetryText { get; } = activity.RetryInSeconds is { } retry ? localisation.Format(ActivityText.Daemon_Retry, ("seconds", retry)) : null;
 
     /// <summary>Why the user must act; <see langword="null"/> when nothing is needed.</summary>
-    public string? ActionRequiredText { get; }
+    public string? ActionRequiredText { get; } = FormatActionRequired(activity, localisation);
 
     private static string FormatTitle(ActivityView activity, ILocalisationService localisation)
         => localisation.Format(ActivityText.Daemon_Row, ("state", localisation.Get(LocalisationKey.From($"Activity.Daemon.State.{activity.State}"))), ("name", activity.Name));

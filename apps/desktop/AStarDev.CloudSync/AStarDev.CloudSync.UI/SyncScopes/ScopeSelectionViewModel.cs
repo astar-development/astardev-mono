@@ -37,21 +37,31 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
             if (accountId.ToNullable() == value) return;
 
             accountId = Option.FromNullable(value);
-            job = Option.None<SyncJobView>();
-            localRoot = string.Empty;
-            bootstrapMode = SyncBootstrapMode.Merge;
-            Scopes.Clear();
-            SelectedFolderIds.Clear();
-            UnsyncedFolders.Clear();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(LocalRoot));
-            OnPropertyChanged(nameof(BootstrapMode));
-            OnPropertyChanged(nameof(HasJob));
-            OnPropertyChanged(nameof(JobSummary));
-            OnPropertyChanged(nameof(HasUnsyncedFolders));
-            OnPropertyChanged(nameof(CanCreateJob));
-            SelectionStateChanged?.Invoke(this, EventArgs.Empty);
+            ResetAccountSelection();
+            NotifyAccountSelectionChanged();
         }
+    }
+
+    private void ResetAccountSelection()
+    {
+        job = Option.None<SyncJobView>();
+        localRoot = string.Empty;
+        bootstrapMode = SyncBootstrapMode.Merge;
+        Scopes.Clear();
+        SelectedFolderIds.Clear();
+        UnsyncedFolders.Clear();
+    }
+
+    private void NotifyAccountSelectionChanged()
+    {
+        OnPropertyChanged(nameof(AccountId));
+        OnPropertyChanged(nameof(LocalRoot));
+        OnPropertyChanged(nameof(BootstrapMode));
+        OnPropertyChanged(nameof(HasJob));
+        OnPropertyChanged(nameof(JobSummary));
+        OnPropertyChanged(nameof(HasUnsyncedFolders));
+        OnPropertyChanged(nameof(CanCreateJob));
+        SelectionStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The selected and excluded folders with their paths, used to show inherited and partial selection.</summary>

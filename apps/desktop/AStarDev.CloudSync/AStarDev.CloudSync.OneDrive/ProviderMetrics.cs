@@ -3,7 +3,9 @@ using System.Diagnostics.Metrics;
 namespace AStarDev.CloudSync.OneDrive;
 
 /// <summary>The per-operation provider request counter of doc 12, created on the meter of <see cref="OneDriveTelemetry"/>.</summary>
-internal sealed class ProviderMetrics
+/// <remarks>Creates the counter on the given meter.</remarks>
+/// <param name="meter">The meter that owns the counter, named so OpenTelemetry collects it.</param>
+internal sealed class ProviderMetrics(Meter meter)
 {
     /// <summary>Instrument name of the counter of provider requests by operation.</summary>
     public const string RequestsName = "cloudsync.provider.requests";
@@ -11,11 +13,7 @@ internal sealed class ProviderMetrics
     /// <summary>Attribute that carries the operation of a request.</summary>
     public const string OperationAttribute = "cloudsync.provider.operation";
 
-    private readonly Counter<long> requests;
-
-    /// <summary>Creates the counter on the given meter.</summary>
-    /// <param name="meter">The meter that owns the counter, named so OpenTelemetry collects it.</param>
-    public ProviderMetrics(Meter meter) => requests = meter.CreateCounter<long>(RequestsName, "{request}", "Provider requests sent, by operation: delta, upload or download.");
+    private readonly Counter<long> requests = meter.CreateCounter<long>(RequestsName, "{request}", "Provider requests sent, by operation: delta, upload or download.");
 
     /// <summary>Counts one delta page request.</summary>
     public void CountDelta() => Count("delta");

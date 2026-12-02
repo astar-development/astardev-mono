@@ -121,13 +121,18 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         {
             if (value is null || !SetProperty(ref selectedCategory, value)) return;
 
-            OnPropertyChanged(nameof(IsGeneral));
-            OnPropertyChanged(nameof(IsProviders));
-            OnPropertyChanged(nameof(IsSynchronisation));
-            OnPropertyChanged(nameof(IsAppearance));
-            OnPropertyChanged(nameof(IsNotifications));
-            OnPropertyChanged(nameof(IsAdvanced));
+            NotifyCategoryChanged();
         }
+    }
+
+    private void NotifyCategoryChanged()
+    {
+        OnPropertyChanged(nameof(IsGeneral));
+        OnPropertyChanged(nameof(IsProviders));
+        OnPropertyChanged(nameof(IsSynchronisation));
+        OnPropertyChanged(nameof(IsAppearance));
+        OnPropertyChanged(nameof(IsNotifications));
+        OnPropertyChanged(nameof(IsAdvanced));
     }
 
     /// <summary>True while the General section is shown.</summary>
@@ -330,10 +335,15 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         if (!SetProperty(ref concurrencyPosition, Snapped(position, ConcurrencyChoices), nameof(ConcurrencyPosition))) return false;
 
-        OnPropertyChanged(nameof(MaxConcurrentOperations));
-        OnPropertyChanged(nameof(ConcurrencyText));
+        NotifyConcurrencyChanged();
 
         return true;
+    }
+
+    private void NotifyConcurrencyChanged()
+    {
+        OnPropertyChanged(nameof(MaxConcurrentOperations));
+        OnPropertyChanged(nameof(ConcurrencyText));
     }
 
     private static double PositionOf(IReadOnlyList<int> choices, int value) => Math.Max(0, choices.ToList().IndexOf(value));
@@ -400,11 +410,16 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     {
         if (!SetProperty(ref extraPosition, Snapped(position, ExtraOperationsChoices), nameof(ExtraOperationsPosition))) return false;
 
+        NotifyExtraOperationsChanged();
+
+        return true;
+    }
+
+    private void NotifyExtraOperationsChanged()
+    {
         OnPropertyChanged(nameof(ExtraParallelOperations));
         OnPropertyChanged(nameof(ExtraOperationsText));
         OnPropertyChanged(nameof(AreAccountLimitsIgnored));
-
-        return true;
     }
 
     private Option<AccountView> ShownAccount() => Option.FromNullable(accounts.Accounts.FirstOrDefault(card => card.Account.Id == selection.AccountId)).Map(card => card.Account);

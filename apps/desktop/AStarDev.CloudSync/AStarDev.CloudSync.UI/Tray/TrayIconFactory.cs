@@ -30,6 +30,13 @@ internal static class TrayIconFactory
         Label(labelled, localisation);
         var icon = new TrayIcon { Menu = menu };
         Apply(icon, conflicts, lifecycle, localisation);
+        WatchForUpdates(icon, conflicts, labelled, lifecycle, localisation);
+
+        return icon;
+    }
+
+    private static void WatchForUpdates(TrayIcon icon, NativeMenuItem conflicts, (NativeMenuItem Item, LocalisationKey Key)[] labelled, TrayLifecycle lifecycle, ILocalisationService localisation)
+    {
         icon.Clicked += (_, _) => lifecycle.OpenDashboard();
         lifecycle.IconStateChanged += (_, _) => Apply(icon, conflicts, lifecycle, localisation);
         localisation.PropertyChanged += (_, _) =>
@@ -37,8 +44,6 @@ internal static class TrayIconFactory
             Label(labelled, localisation);
             Apply(icon, conflicts, lifecycle, localisation);
         };
-
-        return icon;
     }
 
     private static void Apply(TrayIcon icon, NativeMenuItem conflicts, TrayLifecycle lifecycle, ILocalisationService localisation)
