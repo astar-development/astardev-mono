@@ -25,7 +25,7 @@
                 <StackPanel Spacing="8" IsVisible="{Binding IsGeneral}">
                     <TextBlock Text="{loc:Loc Settings.General.Heading}" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="{loc:Loc Settings.General.Language}" />
-                    <TextBlock Text="{loc:Loc Settings.General.LanguageNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
                     <TextBlock Text="{loc:Loc Settings.Retention.Heading}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
                     <TextBlock Text="{loc:Loc Settings.Retention.Audit}" />
                     <NumericUpDown Value="{Binding AuditRetentionDays, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0" HorizontalAlignment="Left" Width="160" />

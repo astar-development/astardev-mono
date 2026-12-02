@@ -1,0 +1,16 @@
+{
+  "Startup.Title": "Starting up",
+  "Startup.Waiting": "Waiting for the CloudSync daemon...",
+  "Startup.Step.StartingServices": "Starting services...",
+  "Startup.Step.PreparingDatabase": "Checking the database and applying migrations...",
+  "Startup.Step.LoadingClassification": "Loading classification terms...",
+  "Startup.Step.LoadingAccounts": "Loading accounts...",
+  "Startup.Step.SigningIn": "Signing in to {detail}...",
+  "Startup.Step.RecoveringOperations": "Recovering interrupted operations...",
+  "Startup.Step.CountingConflicts": "Counting open conflicts...",
+  "Startup.Step.ResumingSync": "Resuming sync for {detail}...",
+  "Startup.Step.AcceptingConnections": "Getting ready for the app...",
+  "Startup.Connected": "Connected. Loading the dashboard...",
+  "Startup.Failed.Title": "Cannot reach the daemon",
+  "Startup.Failed": "The CloudSync daemon did not answer within 30 seconds. Start the app with 'aspire run'."
+}

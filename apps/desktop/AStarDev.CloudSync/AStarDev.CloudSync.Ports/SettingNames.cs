@@ -6,6 +6,9 @@ public static class SettingNames
     /// <summary>The UI theme: <c>Dark</c>, <c>Light</c> or <c>System</c>. Defaults to <c>Dark</c>.</summary>
     public const string Theme = "theme";
 
+    /// <summary>The UI language, a tag such as <c>en-GB</c> or <c>es-ES</c>. Defaults to <c>en-GB</c>. The UI falls back to <c>en-GB</c> for a language it has no texts for.</summary>
+    public const string Language = "language";
+
     /// <summary>Whether a new conflict raises a notification: <c>true</c> or <c>false</c>. Defaults to <c>true</c>.</summary>
     public const string NotifyOnConflict = "notifications.conflicts";
 

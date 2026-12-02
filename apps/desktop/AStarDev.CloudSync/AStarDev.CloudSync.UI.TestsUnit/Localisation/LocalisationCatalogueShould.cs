@@ -48,6 +48,19 @@ public sealed class LocalisationCatalogueShould
     }
 
     [Fact]
+    public void list_every_language_folder() => LocalisationCatalogue.Languages(typeof(LocalisationCatalogue).Assembly).ShouldBe(["en-GB", "es-ES"]);
+
+    [Fact]
+    public void load_the_texts_of_every_language()
+    {
+        var result = LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly);
+
+        var languages = result.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>>().Value;
+        languages.Keys.ShouldBe(["en-GB", "es-ES"], ignoreOrder: true);
+        languages["en-GB"].ShouldContainKey("Common.AppTitle");
+    }
+
+    [Fact]
     public void load_nothing_for_a_language_without_resources()
     {
         var result = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "xx-XX");

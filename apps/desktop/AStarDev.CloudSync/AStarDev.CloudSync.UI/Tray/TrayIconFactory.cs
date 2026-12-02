@@ -13,22 +13,30 @@ internal static class TrayIconFactory
     /// <summary>
     /// Creates the icon with the menu Open Dashboard, Conflicts (with the count), Pause Sync, Resume Sync, Settings, Exit CloudSync. Clicking the icon opens the Dashboard.
     /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes.
+    /// Every text is read again when the language changes.
     /// </summary>
     public static TrayIcon Create(TrayLifecycle lifecycle, ILocalisationService localisation)
     {
+        var conflicts = Item(lifecycle.OpenConflicts);
+        (NativeMenuItem Item, string Key)[] labelled = [(Item(lifecycle.OpenDashboard), "Tray.OpenDashboard"), (Item(lifecycle.PauseSync), "Tray.PauseSync"), (Item(lifecycle.ResumeSync), "Tray.ResumeSync"), (Item(lifecycle.OpenSettings), "Tray.Settings"), (Item(lifecycle.Exit), "Tray.Exit")];
         var menu = new NativeMenu();
-        menu.Items.Add(Item(localisation.Get("Tray.OpenDashboard"), lifecycle.OpenDashboard));
-        var conflicts = Item(localisation.Get("Tray.Conflicts"), lifecycle.OpenConflicts);
+        menu.Items.Add(labelled[0].Item);
         menu.Items.Add(conflicts);
-        menu.Items.Add(Item(localisation.Get("Tray.PauseSync"), lifecycle.PauseSync));
-        menu.Items.Add(Item(localisation.Get("Tray.ResumeSync"), lifecycle.ResumeSync));
-        menu.Items.Add(Item(localisation.Get("Tray.Settings"), lifecycle.OpenSettings));
+        menu.Items.Add(labelled[1].Item);
+        menu.Items.Add(labelled[2].Item);
+        menu.Items.Add(labelled[3].Item);
         menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(Item(localisation.Get("Tray.Exit"), lifecycle.Exit));
+        menu.Items.Add(labelled[4].Item);
+        Label(labelled, localisation);
         var icon = new TrayIcon { Menu = menu };
         Apply(icon, conflicts, lifecycle, localisation);
         icon.Clicked += (_, _) => lifecycle.OpenDashboard();
         lifecycle.IconStateChanged += (_, _) => Apply(icon, conflicts, lifecycle, localisation);
+        localisation.PropertyChanged += (_, _) =>
+        {
+            Label(labelled, localisation);
+            Apply(icon, conflicts, lifecycle, localisation);
+        };
 
         return icon;
     }
@@ -44,9 +52,15 @@ internal static class TrayIconFactory
         conflicts.Header = count > 0 ? localisation.Format("Tray.Conflicts.Count", ("count", count)) : localisation.Get("Tray.Conflicts");
     }
 
-    private static NativeMenuItem Item(string header, Action onClick)
+    private static void Label((NativeMenuItem Item, string Key)[] labelled, ILocalisationService localisation)
     {
-        var item = new NativeMenuItem(header);
+        foreach (var (item, key) in labelled)
+            item.Header = localisation.Get(key);
+    }
+
+    private static NativeMenuItem Item(Action onClick)
+    {
+        var item = new NativeMenuItem();
         item.Click += (_, _) => onClick();
 
         return item;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 
 namespace AStarDev.CloudSync.UI.Localisation;
@@ -5,14 +6,31 @@ namespace AStarDev.CloudSync.UI.Localisation;
 /// <summary>Looks texts up in per-language catalogues merged from the per-feature resource files.</summary>
 /// <param name="culture">Formats template parameters.</param>
 /// <param name="catalogues">Texts by language, then by key. A language absent here simply falls back to <see cref="DefaultLanguage"/>.</param>
-/// <param name="language">The active language.</param>
+/// <param name="language">The starting language. The culture is not changed for it; <see cref="Use"/> changes both.</param>
 internal sealed partial class LocalisationService(ICultureService culture, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> catalogues, string language) : ILocalisationService
 {
     /// <summary>The language every key must exist in, and the fallback for the rest.</summary>
     public const string DefaultLanguage = "en-GB";
 
     /// <inheritdoc/>
-    public string Language { get; } = language;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <inheritdoc/>
+    public string Language { get; private set; } = language;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Languages { get; } = [.. catalogues.Keys.Order(StringComparer.Ordinal)];
+
+    /// <inheritdoc/>
+    public void Use(string language)
+    {
+        var chosen = catalogues.ContainsKey(language) ? language : DefaultLanguage;
+        if (chosen == Language) return;
+
+        Language = chosen;
+        culture.Use(chosen);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Language)));
+    }
 
     /// <inheritdoc/>
     public string Get(string key) => Find(Language, key) ?? Find(DefaultLanguage, key) ?? $"!{key}!";

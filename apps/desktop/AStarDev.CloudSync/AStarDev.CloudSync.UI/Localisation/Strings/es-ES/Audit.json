@@ -1,0 +1,10 @@
+{
+  "Audit.Title": "Auditoría",
+  "Audit.Glyph": "🧾",
+  "Audit.Refresh": "Refrescar",
+  "Audit.Export": "Exportar",
+  "Audit.ExportFileName": "audit.csv",
+  "Audit.More": "Mostrar entradas anteriores",
+  "Audit.Empty": "Nada se ha registrado todavía.",
+  "Audit.Row": "{date} {time}  {type}"
+}

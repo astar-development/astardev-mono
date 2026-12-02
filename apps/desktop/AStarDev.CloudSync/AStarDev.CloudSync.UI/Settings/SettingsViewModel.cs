@@ -29,6 +29,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private Dictionary<string, string> saved = new()
     {
         [SettingKeys.Theme] = "Dark",
+        [SettingKeys.Language] = LocalisationService.DefaultLanguage,
         [SettingKeys.NotifyOnConflict] = "true",
         [SettingKeys.NotifyOnError] = "true",
         [SettingKeys.NotifyOnCompletion] = "false",
@@ -55,6 +56,13 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     /// <summary>The theme chosen, one of <see cref="Themes"/>. Dark until the daemon's value is loaded; applied by <see cref="SaveAsync"/>.</summary>
     [ObservableProperty]
     public partial string Theme { get; set; } = "Dark";
+
+    /// <summary>The languages that can be chosen, one per folder of texts.</summary>
+    public IReadOnlyList<LanguageChoice> Languages { get; } = [.. localisation.Languages.Select(LanguageChoice.For)];
+
+    /// <summary>The language chosen, one of <see cref="Languages"/>. The language in use until the daemon's value is loaded; applied by <see cref="SaveAsync"/>, which redraws the window in it.</summary>
+    [ObservableProperty]
+    public partial LanguageChoice Language { get; set; } = LanguageChoice.For(localisation.Language);
 
     /// <summary>Whether a new conflict notifies.</summary>
     [ObservableProperty]
@@ -103,7 +111,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public string Glyph => localisation.Get("Settings.Glyph");
 
     /// <summary>General, Providers, Synchronisation, Appearance, Notifications and Advanced, in that order.</summary>
-    public IReadOnlyList<SettingsCategoryViewModel> Categories { get; } = Enum.GetValues<SettingsCategory>().Select(category => new SettingsCategoryViewModel(category, localisation.Get($"Settings.Category.{category}"))).ToList();
+    public IReadOnlyList<SettingsCategoryViewModel> Categories { get; private set; } = CategoriesIn(localisation);
 
     /// <summary>The category whose section is shown. General until changed; assigning <see langword="null"/> is ignored so the list can never leave the screen with no section.</summary>
     public SettingsCategoryViewModel SelectedCategory
@@ -144,7 +152,22 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public string AdvancedHeading => localisation.Get("Navigation.Advanced");
 
     /// <summary>Metrics, Logs, Traces and Diagnostics, in that order.</summary>
-    public IReadOnlyList<DestinationViewModel> Advanced { get; } = AdvancedScreens.Select(id => new DestinationViewModel(id, localisation.Get($"{id}.Title"), localisation.Get($"{id}.Glyph"))).ToList();
+    public IReadOnlyList<DestinationViewModel> Advanced { get; private set; } = AdvancedIn(localisation);
+
+    /// <inheritdoc/>
+    /// <remarks>Also rebuilds <see cref="Categories"/> and <see cref="Advanced"/>, keeping the section shown.</remarks>
+    public override void RefreshTexts()
+    {
+        var shown = SelectedCategory.Category;
+        Categories = CategoriesIn(localisation);
+        Advanced = AdvancedIn(localisation);
+        selectedCategory = Categories.Single(category => category.Category == shown);
+        base.RefreshTexts();
+    }
+
+    private static List<SettingsCategoryViewModel> CategoriesIn(ILocalisationService localisation) => [.. Enum.GetValues<SettingsCategory>().Select(category => new SettingsCategoryViewModel(category, localisation.Get($"Settings.Category.{category}")))];
+
+    private static List<DestinationViewModel> AdvancedIn(ILocalisationService localisation) => [.. AdvancedScreens.Select(id => new DestinationViewModel(id, localisation.Get($"{id}.Title"), localisation.Get($"{id}.Glyph")))];
 
     /// <summary>The remote folders, expanded level by level.</summary>
     public FolderTreeViewModel Folders => folders;
@@ -452,6 +475,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private (string Name, string Value)[] Current() =>
     [
         (SettingKeys.Theme, Theme),
+        (SettingKeys.Language, Language.Code),
         (SettingKeys.NotifyOnConflict, Flag(NotifyOnConflict)),
         (SettingKeys.NotifyOnError, Flag(NotifyOnError)),
         (SettingKeys.NotifyOnCompletion, Flag(NotifyOnCompletion)),
@@ -503,6 +527,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private Option<string> Show(SettingsView view)
     {
         Theme = Text(view, SettingKeys.Theme, Theme);
+        Language = ChoiceFor(Text(view, SettingKeys.Language, Language.Code));
         NotifyOnConflict = Flag(view, SettingKeys.NotifyOnConflict, NotifyOnConflict);
         NotifyOnError = Flag(view, SettingKeys.NotifyOnError, NotifyOnError);
         NotifyOnCompletion = Flag(view, SettingKeys.NotifyOnCompletion, NotifyOnCompletion);
@@ -530,8 +555,11 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private static decimal Number(SettingsView view, string name, decimal fallback) => view.Values.TryGetValue(name, out var text) && int.TryParse(text, out var value) ? value : fallback;
 
+    private LanguageChoice ChoiceFor(string code) => Languages.FirstOrDefault(choice => choice.Code == code, LanguageChoice.For(LocalisationService.DefaultLanguage));
+
     private Option<string> Apply()
     {
+        localisation.Use(Language.Code);
         notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
         return themes.Apply(Theme).Value is Fail<ThemeError> ? Option.Some(localisation.Format("Settings.ThemeFailed", ("theme", Theme))) : Option.None<string>();

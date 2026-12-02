@@ -89,6 +89,7 @@ internal static class UiServiceCollectionExtensions
         services.AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()));
         services.AddSingleton(provider => new OnboardingViewModel(provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>(), provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<Func<INavigationService>>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<AccountsViewModel>(), provider.GetRequiredService<ConnectViewModel>(), provider.GetRequiredService<FolderTreeViewModel>(), provider.GetRequiredService<ScopeSelectionViewModel>()));
         services.AddSingleton(provider => new MainViewModel(provider.GetRequiredService<INavigationService>(), provider.GetServices<IScreen>(), provider.GetRequiredService<StatusBarViewModel>(), provider.GetRequiredService<OnboardingViewModel>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<StartupMessagesViewModel>()));
+        services.AddSingleton<LanguageRefresh>();
         services.AddSingleton<TrayLifecycle>();
         services.AddSingleton<InAppNotificationPresenter>();
         services.AddSingleton<IDesktopNotifier, NotifySendNotifier>();
@@ -100,9 +101,9 @@ internal static class UiServiceCollectionExtensions
         return services;
     }
 
-    private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.Load(typeof(App).Assembly, LocalisationService.DefaultLanguage) switch
+    private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly) switch
     {
-        Ok<IReadOnlyDictionary<string, string>> ok => new LocalisationService(culture, new Dictionary<string, IReadOnlyDictionary<string, string>> { [LocalisationService.DefaultLanguage] = ok.Value }, LocalisationService.DefaultLanguage),
+        Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> ok => new LocalisationService(culture, ok.Value, LocalisationService.DefaultLanguage),
         Fail<LocalisationError> fail => throw new InvalidOperationException($"The embedded localisation resources are invalid: {fail.Error.Value}").WithHelpLink(UiErrorCodes.LocalisationResourcesInvalid)
     };
 }

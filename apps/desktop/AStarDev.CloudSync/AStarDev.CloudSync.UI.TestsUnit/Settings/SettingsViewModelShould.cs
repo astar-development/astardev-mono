@@ -16,20 +16,18 @@ namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 public sealed class SettingsViewModelShould
 {
     private static LocalisationService RealLocalisation()
-    {
-        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value;
-
-        return new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
-    }
+        => new(new CultureService("en-GB"), LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>>().Value, "en-GB");
 
     private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create() => Create(new FakeIpcClient([], available: true), new FakeThemeService(), new FakeNotificationService());
 
-    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications)
+    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications) => Create(client, theme, notifications, RealLocalisation());
+
+    private static (SettingsViewModel Settings, FakeNavigationService Navigation) Create(FakeIpcClient client, FakeThemeService theme, FakeNotificationService notifications, LocalisationService localisation)
     {
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var navigation = new FakeNavigationService();
 
-        return (new SettingsViewModel(RealLocalisation(), () => navigation, new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, theme, () => notifications), navigation);
+        return (new SettingsViewModel(localisation, () => navigation, new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, theme, () => notifications), navigation);
     }
 
     private static readonly Guid OtherAccount = new("22222222-2222-2222-2222-222222222222");
@@ -275,6 +273,67 @@ public sealed class SettingsViewModelShould
 
         settings.ErrorMessage.ShouldBe(ApplicationConstants.DaemonUnreachableText);
         settings.Theme.ShouldBe("Dark");
+    }
+
+    [Fact]
+    public void offer_every_language_with_texts_named_in_its_own_language()
+    {
+        var (settings, _) = Create();
+
+        settings.Languages.ShouldContain(new LanguageChoice("en-GB", "English (United Kingdom)"));
+        settings.Languages.ShouldContain(new LanguageChoice("es-ES", "español (España)"));
+        settings.Language.Code.ShouldBe("en-GB");
+    }
+
+    [Fact]
+    public async Task apply_the_loaded_language()
+    {
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(WithSettings((SettingKeys.Language, "es-ES")), new FakeThemeService(), new FakeNotificationService(), localisation);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language.Code.ShouldBe("es-ES");
+        localisation.Language.ShouldBe("es-ES");
+    }
+
+    [Fact]
+    public async Task show_the_default_language_for_a_loaded_language_without_texts()
+    {
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(WithSettings((SettingKeys.Language, "fr-FR")), new FakeThemeService(), new FakeNotificationService(), localisation);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language.Code.ShouldBe("en-GB");
+        localisation.Language.ShouldBe("en-GB");
+    }
+
+    [Fact]
+    public async Task save_and_apply_a_changed_language()
+    {
+        var client = WithSettings((SettingKeys.Language, "en-GB"));
+        var localisation = RealLocalisation();
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService(), localisation);
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Language = settings.Languages.Single(choice => choice.Code == "es-ES");
+        await settings.SaveAsync(TestContext.Current.CancellationToken);
+
+        client.Sent.ShouldBe([new SetSetting(SettingKeys.Language, "es-ES")]);
+        localisation.Language.ShouldBe("es-ES");
+    }
+
+    [Fact]
+    public void keep_the_shown_section_when_the_texts_are_refreshed()
+    {
+        var (settings, _) = Create();
+        settings.SelectedCategory = settings.Categories.Single(category => category.Category == SettingsCategory.Notifications);
+
+        settings.RefreshTexts();
+
+        settings.SelectedCategory.Category.ShouldBe(SettingsCategory.Notifications);
+        settings.IsNotifications.ShouldBeTrue();
     }
 
     [Fact]

@@ -8,23 +8,40 @@ namespace AStarDev.CloudSync.UI.Localisation;
 /// <summary>Merges the per-feature resource files of one language into a single key to text map.</summary>
 internal static class LocalisationCatalogue
 {
-    private const string FolderMarker = ".Localisation.Strings.";
+    private const string Folder = "Localisation/Strings/";
+
+    private const string Extension = ".json";
 
     /// <summary>
-    /// Reads every embedded <c>Localisation/Strings/&lt;Feature&gt;.&lt;language&gt;.json</c> of <paramref name="assembly"/> for <paramref name="language"/>, so a new feature adds a file and edits nothing shared.
+    /// Reads every embedded <c>Localisation/Strings/&lt;language&gt;/&lt;Feature&gt;.json</c> of <paramref name="assembly"/> for <paramref name="language"/>, so a new feature adds a file and edits nothing shared.
     /// </summary>
     /// <returns>The merged texts; an empty map when no file exists for the language; or the first <see cref="LocalisationError"/> found.</returns>
     public static Result<IReadOnlyDictionary<string, string>, LocalisationError> Load(Assembly assembly, string language)
     {
-        var suffix = $".{language}.json";
+        var prefix = $"{Folder}{language}/";
         var resources = assembly.GetManifestResourceNames()
-            .Where(name => name.Contains(FolderMarker, StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal))
+            .Where(name => IsResourceOf(name, prefix))
             .Order(StringComparer.Ordinal)
-            .Select(name => new LocalisationResource(FeatureOf(name, suffix), ReadText(assembly, name)))
+            .Select(name => new LocalisationResource(FeatureOf(name, prefix), ReadText(assembly, name)))
             .ToList();
 
         return Merge(resources);
     }
+
+    /// <summary>Reads the texts of every language that has a folder under <c>Localisation/Strings</c> of <paramref name="assembly"/>, so a new language adds a folder and edits no code.</summary>
+    /// <returns>The texts by language, then by key; or the first <see cref="LocalisationError"/> found in any language.</returns>
+    public static Result<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>, LocalisationError> LoadAll(Assembly assembly)
+        => Languages(assembly).Fold(ImmutableDictionary<string, IReadOnlyDictionary<string, string>>.Empty, (found, language) => Load(assembly, language).Map(texts => found.Add(language, texts)))
+            .Map(found => (IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>)found);
+
+    /// <summary>The languages with a folder of resource files in <paramref name="assembly"/>, in ordinal order; empty when there are none.</summary>
+    public static IReadOnlyList<string> Languages(Assembly assembly)
+        => [.. assembly.GetManifestResourceNames()
+            .Select(PathOf)
+            .Where(path => path.StartsWith(Folder, StringComparison.Ordinal) && path.IndexOf('/', Folder.Length) > Folder.Length)
+            .Select(path => path[Folder.Length..path.IndexOf('/', Folder.Length)])
+            .Distinct()
+            .Order(StringComparer.Ordinal)];
 
     /// <summary>Merges the resources in order.</summary>
     /// <returns>The merged texts; <see cref="MalformedResource"/> for invalid JSON, <see cref="ForeignKey"/> for a key outside its feature, <see cref="DuplicateKey"/> for a key seen twice.</returns>
@@ -46,12 +63,16 @@ internal static class LocalisationCatalogue
         return merged.ContainsKey(key) ? new Fail<LocalisationError>(new DuplicateKey(key)) : new Ok<ImmutableDictionary<string, string>>(merged.Add(key, text));
     }
 
-    private static string FeatureOf(string resourceName, string suffix)
+    private static bool IsResourceOf(string resourceName, string prefix)
     {
-        var start = resourceName.IndexOf(FolderMarker, StringComparison.Ordinal) + FolderMarker.Length;
+        var path = PathOf(resourceName);
 
-        return resourceName[start..^suffix.Length];
+        return path.StartsWith(prefix, StringComparison.Ordinal) && path.EndsWith(Extension, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0;
     }
+
+    private static string FeatureOf(string resourceName, string prefix) => PathOf(resourceName)[prefix.Length..^Extension.Length];
+
+    private static string PathOf(string resourceName) => resourceName.Replace('\\', '/');
 
     private static string ReadText(Assembly assembly, string resourceName)
     {

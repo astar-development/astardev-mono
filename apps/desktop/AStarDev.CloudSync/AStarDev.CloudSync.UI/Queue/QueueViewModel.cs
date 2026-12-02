@@ -33,7 +33,6 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         this.culture = culture;
         this.createClient = createClient;
         this.connection = connection;
-        ConflictsNote = localisation.Get("Queue.ConflictsNote");
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.DeadLetters.CollectionChanged += (_, _) => Rebuild();
         Rebuild();
@@ -56,7 +55,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     public IReadOnlyList<string> AccountsRunning { get; private set; } = [];
 
     /// <summary>Text pointing the user to the Conflicts screen, the only place conflicts are resolved.</summary>
-    public string ConflictsNote { get; }
+    public string ConflictsNote => localisation.Get("Queue.ConflictsNote");
 
     /// <summary>The operations that gave up loaded so far, in claim order, each with Retry and Ignore.</summary>
     public ObservableCollection<DeadLetterRowViewModel> DeadLetters { get; } = [];

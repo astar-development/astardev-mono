@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using AStarDev.CloudSync.Ports;
 
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>The default and the accepted values of every setting in <see cref="SettingNames"/>.</summary>
-internal static class SettingDefinitions
+internal static partial class SettingDefinitions
 {
     private static readonly string[] Themes = ["Dark", "Light", "Hacker", "Purple Unicorn", "System"];
 
@@ -12,6 +13,7 @@ internal static class SettingDefinitions
     private static readonly Dictionary<string, (string Default, Func<string, bool> IsValid)> All = new()
     {
         [SettingNames.Theme] = ("Dark", Themes.Contains),
+        [SettingNames.Language] = ("en-GB", IsLanguageTag),
         [SettingNames.NotifyOnConflict] = ("true", Booleans.Contains),
         [SettingNames.NotifyOnError] = ("true", Booleans.Contains),
         [SettingNames.NotifyOnCompletion] = ("false", Booleans.Contains),
@@ -35,6 +37,11 @@ internal static class SettingDefinitions
     /// <param name="value">The value to check.</param>
     /// <returns><see langword="true"/> when the value is accepted for the setting.</returns>
     public static bool IsValid(string name, string value) => All[name].IsValid(value);
+
+    private static bool IsLanguageTag(string value) => LanguageTag().IsMatch(value);
+
+    [GeneratedRegex("^[a-z]{2,3}-[A-Z]{2}$")]
+    private static partial Regex LanguageTag();
 
     private static bool IsExtraParallelOperations(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var extra) && SettingNames.ExtraParallelOperationsAllowedValues.Contains(extra);
 

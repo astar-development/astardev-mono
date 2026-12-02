@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Theming;
@@ -62,6 +63,29 @@ public sealed class UiServiceCollectionExtensionsShould
         localisation.Language.ShouldBe("en-GB");
         localisation.Get("Common.AppTitle").ShouldBe("AStar Cloud Sync");
         localisation.Get("Common.Missing").ShouldBe("!Common.Missing!");
+    }
+
+    [Fact]
+    public void compose_localisation_with_every_embedded_language()
+    {
+        using var host = CreateHost();
+
+        host.Services.GetRequiredService<ILocalisationService>().Languages.ShouldBe(["en-GB", "es-ES"]);
+    }
+
+    [Fact]
+    public void rebuild_the_rail_and_follow_the_culture_when_the_language_changes()
+    {
+        using var host = CreateHost();
+        var main = host.Services.GetRequiredService<MainViewModel>();
+        _ = host.Services.GetRequiredService<LanguageRefresh>();
+        var before = main.Destinations;
+
+        host.Services.GetRequiredService<ILocalisationService>().Use("es-ES");
+
+        main.Destinations.ShouldNotBeSameAs(before);
+        main.Destinations.Select(destination => destination.Id).ShouldBe(before.Select(destination => destination.Id));
+        host.Services.GetRequiredService<ICultureService>().Culture.Name.ShouldBe("es-ES");
     }
 
     [Fact]

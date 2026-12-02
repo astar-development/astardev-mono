@@ -19,6 +19,7 @@ public sealed class SettingsHandlersShould
 
         var values = result.Value.ShouldBeOfType<Ok<SettingsView>>().Value.Values;
         values[SettingNames.Theme].ShouldBe("Dark");
+        values[SettingNames.Language].ShouldBe("en-GB");
         values[SettingNames.AuditRetentionDays].ShouldBe("90");
         values[SettingNames.TelemetryRetentionDays].ShouldBe("7");
         values[SettingNames.ExtraParallelOperations].ShouldBe("4");
@@ -57,6 +58,7 @@ public sealed class SettingsHandlersShould
     [Theory]
     [InlineData("colour", "red", "does not exist")]
     [InlineData(SettingNames.Theme, "Purple", "not allowed")]
+    [InlineData(SettingNames.Language, "spanish", "not allowed")]
     [InlineData(SettingNames.ExtraParallelOperations, "3", "not allowed")]
     [InlineData(SettingNames.ExtraParallelOperations, "16", "not allowed")]
     public async Task reject_a_setting_that_cannot_be_stored(string name, string value, string reason)

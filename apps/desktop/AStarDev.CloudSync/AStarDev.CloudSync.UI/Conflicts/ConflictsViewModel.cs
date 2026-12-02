@@ -41,7 +41,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         this.createClient = createClient;
         this.connection = connection;
         this.time = time;
-        Actions = Choices.Select(choice => new ConflictActionViewModel(choice, localisation.Get($"Conflicts.Action.{choice}"))).ToList();
+        Actions = Choices.Select(choice => new ConflictActionViewModel(choice, localisation)).ToList();
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync);
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         connection.Conflicts.CollectionChanged += (_, _) => Rebuild();
@@ -282,6 +282,15 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedCountText));
         UpdateActions();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Also refreshes the action buttons.</remarks>
+    public override void RefreshTexts()
+    {
+        foreach (var action in Actions)
+            action.RefreshTexts();
+        base.RefreshTexts();
     }
 
     private void UpdateActions()

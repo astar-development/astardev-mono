@@ -15,7 +15,8 @@ internal abstract class OperationListViewModel : ViewModelBase
 {
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
-    private readonly FilterChoice all;
+    private readonly IReadOnlyCollection<OperationStatus> statuses;
+    private FilterChoice all;
     private IReadOnlyList<OperationRowViewModel> allRows = [];
     private IReadOnlyList<FilterChoice> providerChoices = [];
     private IReadOnlyList<FilterChoice> typeChoices = [];
@@ -36,12 +37,11 @@ internal abstract class OperationListViewModel : ViewModelBase
     {
         this.localisation = localisation;
         this.culture = culture;
+        this.statuses = statuses;
         ShowTools = showTools;
-        all = new FilterChoice(localisation.Get("Operations.All"), null);
-        StatusChoices = [all, .. statuses.Select(status => new FilterChoice(localisation.Get($"Operations.Status.{status}"), status.ToString()))];
+        all = AllIn(localisation);
+        StatusChoices = StatusChoicesIn(localisation, all, statuses);
         selectedProvider = selectedType = selectedStatus = all;
-        ExportText = localisation.Get("Operations.Export");
-        ExportDisabledReason = localisation.Get("Operations.ExportDisabled");
         ClearFilters = new RelayCommand(Clear);
         Load([]);
     }
@@ -62,7 +62,7 @@ internal abstract class OperationListViewModel : ViewModelBase
     public IReadOnlyList<FilterChoice> TypeChoices => typeChoices;
 
     /// <summary>Status filter entries; the first is "All".</summary>
-    public IReadOnlyList<FilterChoice> StatusChoices { get; }
+    public IReadOnlyList<FilterChoice> StatusChoices { get; private set; }
 
     /// <summary>The chosen provider filter.</summary>
     public FilterChoice SelectedProvider
@@ -113,7 +113,7 @@ internal abstract class OperationListViewModel : ViewModelBase
     public bool HasNoRows => Rows.Count == 0;
 
     /// <summary>Label of the export button.</summary>
-    public string ExportText { get; }
+    public string ExportText => localisation.Get("Operations.Export");
 
     /// <summary>True when the screen can export, so the button is enabled and <see cref="ExportDisabledReason"/> is hidden.</summary>
     public bool CanExport { get; protected set; }
@@ -122,7 +122,7 @@ internal abstract class OperationListViewModel : ViewModelBase
     public IAsyncRelayCommand Export { get; protected set; } = new AsyncRelayCommand(() => Task.CompletedTask);
 
     /// <summary>Why export is disabled.</summary>
-    public string ExportDisabledReason { get; }
+    public string ExportDisabledReason => localisation.Get("Operations.ExportDisabled");
 
     /// <summary>Text shown when no row shows: that no operation exists yet, or that the filters leave none.</summary>
     public string NoMatchesText
@@ -137,6 +137,21 @@ internal abstract class OperationListViewModel : ViewModelBase
         var match = allRows.FirstOrDefault(row => row.Entry.Id == targetId);
         if (match is not null) Details.Open(match);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>Also rebuilds the rows and every filter choice, keeping each filter's selection.</remarks>
+    public override void RefreshTexts()
+    {
+        all = AllIn(localisation);
+        StatusChoices = StatusChoicesIn(localisation, all, statuses);
+        selectedStatus = Keep(StatusChoices, selectedStatus);
+        Load([.. allRows.Select(row => row.Entry)]);
+        base.RefreshTexts();
+    }
+
+    private static FilterChoice AllIn(ILocalisationService localisation) => new(localisation.Get("Operations.All"), null);
+
+    private static List<FilterChoice> StatusChoicesIn(ILocalisationService localisation, FilterChoice all, IReadOnlyCollection<OperationStatus> statuses) => [all, .. statuses.Select(status => new FilterChoice(localisation.Get($"Operations.Status.{status}"), status.ToString()))];
 
     /// <summary>Replaces every operation the list can show, keeping each filter that still has a matching choice and resetting the others to "All".</summary>
     /// <param name="entries">The operations in any order; they show newest first.</param>

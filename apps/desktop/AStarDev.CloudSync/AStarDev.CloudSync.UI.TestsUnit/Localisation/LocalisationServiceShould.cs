@@ -24,6 +24,65 @@ public sealed class LocalisationServiceShould
     }
 
     [Fact]
+    public void list_every_language_with_texts() => Create("en-GB").Languages.ShouldBe(["en-GB", "it-IT"]);
+
+    [Fact]
+    public void switch_the_texts_to_the_chosen_language()
+    {
+        var service = Create("en-GB");
+
+        service.Use("it-IT");
+
+        service.Language.ShouldBe("it-IT");
+        service.Get("Common.Hello").ShouldBe("Ciao");
+    }
+
+    [Fact]
+    public void switch_the_culture_with_the_language()
+    {
+        var culture = new CultureService("en-GB");
+        var service = new LocalisationService(culture, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = new Dictionary<string, string>(), ["es-ES"] = new Dictionary<string, string>() }, "en-GB");
+
+        service.Use("es-ES");
+
+        culture.FormatNumber(1234567).ShouldBe("1.234.567");
+    }
+
+    [Fact]
+    public void announce_a_change_of_language()
+    {
+        var service = Create("en-GB");
+        var changed = new List<string?>();
+        service.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        service.Use("it-IT");
+
+        changed.ShouldBe([nameof(LocalisationService.Language)]);
+    }
+
+    [Fact]
+    public void announce_nothing_when_the_language_stays_the_same()
+    {
+        var service = Create("it-IT");
+        var changed = new List<string?>();
+        service.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        service.Use("it-IT");
+
+        changed.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void switch_to_the_default_language_for_a_language_without_texts()
+    {
+        var service = Create("it-IT");
+
+        service.Use("fr-FR");
+
+        service.Language.ShouldBe("en-GB");
+    }
+
+    [Fact]
     public void return_the_text_of_the_active_language() => Create("it-IT").Get("Common.Hello").ShouldBe("Ciao");
 
     [Fact]

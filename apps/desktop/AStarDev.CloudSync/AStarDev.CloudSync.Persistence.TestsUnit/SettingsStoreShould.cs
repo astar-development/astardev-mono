@@ -18,6 +18,7 @@ public sealed class SettingsStoreShould
         result.Value.ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>>>().Value.ShouldBe(new Dictionary<string, string>
         {
             [SettingNames.Theme] = "Dark",
+            [SettingNames.Language] = "en-GB",
             [SettingNames.NotifyOnConflict] = "true",
             [SettingNames.NotifyOnError] = "true",
             [SettingNames.NotifyOnCompletion] = "false",
@@ -53,6 +54,19 @@ public sealed class SettingsStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
 
         var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.Theme, theme, Token);
+
+        result.Value.ShouldBeOfType<Ok<Unit>>();
+    }
+
+    [Theory]
+    [InlineData("en-GB")]
+    [InlineData("es-ES")]
+    [InlineData("fil-PH")]
+    public async Task accept_a_language_tag(string language)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+
+        var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(SettingNames.Language, language, Token);
 
         result.Value.ShouldBeOfType<Ok<Unit>>();
     }
@@ -98,6 +112,9 @@ public sealed class SettingsStoreShould
 
     [Theory]
     [InlineData(SettingNames.Theme, "Purple")]
+    [InlineData(SettingNames.Language, "")]
+    [InlineData(SettingNames.Language, "english")]
+    [InlineData(SettingNames.Language, "en-gb")]
     [InlineData(SettingNames.NotifyOnError, "yes")]
     [InlineData(SettingNames.AuditRetentionDays, "0")]
     [InlineData(SettingNames.AuditRetentionDays, "-3")]

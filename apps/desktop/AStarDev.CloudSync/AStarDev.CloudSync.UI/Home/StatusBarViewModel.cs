@@ -49,6 +49,14 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     [ObservableProperty]
     public partial string LastActivityText { get; private set; }
 
+    /// <inheritdoc/>
+    /// <remarks>Also rebuilds every status text from the latest status.</remarks>
+    public override void RefreshTexts()
+    {
+        Refresh();
+        base.RefreshTexts();
+    }
+
     private void Refresh()
     {
         ConnectionText = source.StatusText;
