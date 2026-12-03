@@ -171,11 +171,16 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
             IpcTelemetry.ConnectionClosed(ApplicationConstants.ClientSide);
             IpcLog.ConnectionClosed(log, ApplicationConstants.ClientSide);
             disconnected.TrySetResult();
-            foreach (var id in pending.Keys)
-            {
-                if (pending.TryRemove(id, out var waiting))
-                    waiting.TrySetResult(new Fail<object, IpcError>(new ConnectionLost("The connection ended before the server answered.")));
-            }
+            FailPendingRequests();
+        }
+    }
+
+    private void FailPendingRequests()
+    {
+        foreach (var id in pending.Keys)
+        {
+            if (pending.TryRemove(id, out var waiting))
+                waiting.TrySetResult(new Fail<object, IpcError>(new ConnectionLost("The connection ended before the server answered.")));
         }
     }
 
