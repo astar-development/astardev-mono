@@ -58,6 +58,7 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<StartReclassifyHandler>(),
             services.GetRequiredService<ReclassifyStatusQuery>(),
             services.GetRequiredService<ClassificationCommands>(),
+            services.GetRequiredService<ClassificationTransferHandler>(),
             new StartupProgress(server, TimeProvider.System, NullLogger<StartupProgress>.Instance));
     }
 

@@ -81,5 +81,16 @@ public sealed record InvalidTermText(string Text) : IErrorInfo
     public string HelpLink => ErrorLinks.For(Code);
 }
 
+/// <summary>A file offered for import is not a valid classification export. Nothing was written.</summary>
+/// <param name="Reason">What is wrong with it, fit for display. Never holds a term or a path.</param>
+public sealed record InvalidImportFile(string Reason) : IErrorInfo
+{
+    /// <inheritdoc/>
+    public ErrorCode Code => PortsErrorCodes.InvalidImportFile;
+
+    /// <inheritdoc/>
+    public string HelpLink => ErrorLinks.For(Code);
+}
+
 /// <summary>Closed set of failures that cross the classification store boundary.</summary>
-public union ClassificationError(CategoryNotFound, CategoryAlreadyExists, CategoryNotEmpty, TermNotFound, TermAlreadyExists, ItemNotFound, InvalidTermText, StorageFailed);
+public union ClassificationError(CategoryNotFound, CategoryAlreadyExists, CategoryNotEmpty, TermNotFound, TermAlreadyExists, ItemNotFound, InvalidTermText, InvalidImportFile, StorageFailed);

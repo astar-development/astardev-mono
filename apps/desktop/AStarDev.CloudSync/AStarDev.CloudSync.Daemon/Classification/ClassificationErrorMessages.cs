@@ -18,6 +18,7 @@ internal static class ClassificationErrorMessages
         TermAlreadyExists => "That category already holds that term.",
         ItemNotFound => "That file is no longer synchronised.",
         InvalidTermText => "A term needs some text.",
+        InvalidImportFile e => $"The file was not imported because {e.Reason}.",
         StorageFailed e => $"The {subject} could not be {failedAction} because the database failed: {e.Message}"
     };
 }

@@ -13,6 +13,10 @@
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,8,0,8">
             <Button Content="{Binding TermsTabText}" Command="{Binding ShowTermsCommand}" />
             <Button Content="{Binding SuggestionsTabText}" Command="{Binding ShowSuggestionsCommand}" />
+            <Button Content="{Binding Transfer.ExportText}" Command="{Binding Transfer.ExportCommand}" />
+            <Button Content="{Binding Transfer.ImportText}" Command="{Binding Transfer.ImportCommand}" />
+            <TextBlock Text="{Binding Transfer.SuccessMessage}" IsVisible="{Binding Transfer.SuccessMessage, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+            <TextBlock Text="{Binding Transfer.ErrorMessage}" IsVisible="{Binding Transfer.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" Foreground="{DynamicResource Trust.Degraded.Brush}" />
         </StackPanel>
         <ContentControl IsVisible="{Binding IsSuggestionsTab}" Content="{Binding Suggestions}">
         <ContentControl.ContentTemplate>

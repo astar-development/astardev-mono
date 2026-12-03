@@ -4,6 +4,7 @@ using AStarDev.CloudSync.Classification.Integration;
 using AStarDev.CloudSync.Classification.Reclassification;
 using AStarDev.CloudSync.Classification.Seeding;
 using AStarDev.CloudSync.Classification.Suggestions;
+using AStarDev.CloudSync.Classification.Transfer;
 using AStarDev.CloudSync.Classification.Vocabularies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,7 +18,7 @@ public static class ClassificationServiceCollectionExtensions
     private const string ListResourcePrefix = "AStarDev.CloudSync.Classification.Lists.";
 
     /// <summary>
-    /// Registers the shipped seed and its seeder, the vocabulary provider, <see cref="IClassificationSuggestions"/>, <see cref="IClassificationTermEditor"/>, <see cref="IClassificationReclassifier"/> and <see cref="IClassificationStartup"/>. The stores come from Persistence, which must be registered first: the item index it registers is wrapped so every crawled or changed file is classified, and the term and category stores are wrapped so every change drops the cached vocabulary.
+    /// Registers the shipped seed and its seeder, the vocabulary provider, <see cref="IClassificationSuggestions"/>, <see cref="IClassificationTermEditor"/>, <see cref="IClassificationTransfer"/>, <see cref="IClassificationReclassifier"/> and <see cref="IClassificationStartup"/>. The stores come from Persistence, which must be registered first: the item index it registers is wrapped so every crawled or changed file is classified, and the term and category stores are wrapped so every change drops the cached vocabulary.
     /// Nothing touches the database until <see cref="IClassificationStartup.RunAsync"/> runs.
     /// </summary>
     /// <param name="services">The collection to add the classification services to.</param>
@@ -50,6 +51,7 @@ public static class ClassificationServiceCollectionExtensions
         services.AddSingleton<IFirstNameList>(provider => provider.GetRequiredService<EmbeddedWordLists>());
         services.AddSingleton<IClassificationSuggestions, ClassificationSuggestions>();
         services.AddSingleton<IClassificationTermEditor, ClassificationTermEditor>();
+        services.AddSingleton<IClassificationTransfer, ClassificationTransfer>();
         services.AddSingleton<ClassificationSeeder>();
     }
 

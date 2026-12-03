@@ -5,6 +5,8 @@ using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.UI.Exports;
+using AStarDev.CloudSync.UI.Platform;
 using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI.Classifications;
@@ -13,7 +15,7 @@ namespace AStarDev.CloudSync.UI.Classifications;
 /// The Classifications screen: the terms with their category, where they came from and how many files they have, filtered by text and ordered by term, category or file count. The daemon filters, orders and pages them, because the whole vocabulary is far larger than one message may be; the screen shows a page at a time.
 /// Selecting a term lists its files a page at a time, each with the account that holds it. The daemon does the counting and the paging; the screen only shows what it is sent.
 /// Terms load each time the screen is opened and whenever <see cref="RefreshCommand"/> runs.
-/// Beside the terms it hosts the Suggestions tab, the forms that add, edit and remove categories and terms, and the reclassify control; a change any of them makes reads the terms again.
+/// Beside the terms it hosts the Suggestions tab, the forms that add, edit and remove categories and terms, the export and import buttons, and the reclassify control; a change any of them makes reads the terms again.
 /// </summary>
 internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
 {
@@ -39,13 +41,18 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     /// <param name="culture">Formats the numbers and times of the reclassify control.</param>
     /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
     /// <param name="connection">Delivers the reclassify progress the daemon publishes.</param>
-    public ClassificationsViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, ConnectionViewModel connection)
+    /// <param name="exporter">Saves the export file.</param>
+    /// <param name="picker">Asks which file to import.</param>
+    public ClassificationsViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, ConnectionViewModel connection, ExportCommand exporter, IFilePicker picker)
     {
         this.localisation = localisation;
         this.createClient = createClient;
         Editor = new ClassificationEditorViewModel(localisation, createClient);
         Suggestions = new ClassificationSuggestionsViewModel(localisation, createClient);
         Reclassify = new ClassificationReclassifyViewModel(localisation, culture, createClient, connection);
+        Transfer = new ClassificationTransferViewModel(localisation, createClient, exporter, picker);
+        Transfer.Changed += ReadAgain;
+        Transfer.Changed += () => { if (IsSuggestionsTab) LoadSuggestionsCommand!.Execute(null); };
         Editor.Changed += ReadAgain;
         Suggestions.Changed += ReadAgain;
         Reclassify.Finished += ReadAgain;
@@ -76,6 +83,9 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
 
     /// <summary>The Suggestions tab.</summary>
     public ClassificationSuggestionsViewModel Suggestions { get; }
+
+    /// <summary>The export and import buttons.</summary>
+    public ClassificationTransferViewModel Transfer { get; }
 
     /// <summary>The reclassify control.</summary>
     public ClassificationReclassifyViewModel Reclassify { get; }
