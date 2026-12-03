@@ -21,12 +21,9 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
         => ObserveAsync("Connect", null, null, ConnectCoreAsync, cancellationToken);
 
     private async Task<Result<ProviderAccount, ProviderError>> ConnectCoreAsync(CancellationToken cancellationToken)
-        => OneDriveOptions.Create(settings.Value.ClientId) switch
-        {
-            Ok<OneDriveOptions, ProviderError> options => await new OneDriveConnector(store, accounts, new MsalBrowserSignIn(options.Value)).ConnectAsync(cancellationToken).ConfigureAwait(false),
-            Fail<OneDriveOptions, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+        => await WithOptionsAsync(
+            (options, token) => new OneDriveConnector(store, accounts, new MsalBrowserSignIn(options)).ConnectAsync(token),
+            cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc/>
     /// <remarks>The client id is read from the <c>OneDrive:ClientId</c> setting on every call; a missing one is an <see cref="AuthenticationFailed"/> value that says so. Every account keeps its own access token, so reconnecting one never changes another.</remarks>
@@ -34,12 +31,9 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
         => ObserveAsync("Reconnect", accountIdentifier, null, token => ReconnectCoreAsync(accountIdentifier, token), cancellationToken);
 
     private async Task<Result<ProviderAccount, ProviderError>> ReconnectCoreAsync(string accountIdentifier, CancellationToken cancellationToken)
-        => OneDriveOptions.Create(settings.Value.ClientId) switch
-        {
-            Ok<OneDriveOptions, ProviderError> options => await new OneDriveReconnector(store, accounts, new MsalSilentSignIn(options.Value)).ReconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<OneDriveOptions, ProviderError> fail => new Fail<ProviderAccount, ProviderError>(fail.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+        => await WithOptionsAsync(
+            (options, token) => new OneDriveReconnector(store, accounts, new MsalSilentSignIn(options)).ReconnectAsync(accountIdentifier, token),
+            cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc/>
     /// <remarks>Removes only this account from the token cache, keeping the entry while another account is signed in, and drops its access token held in memory. The client id is read from the <c>OneDrive:ClientId</c> setting on every call; a missing one is an <see cref="AuthenticationFailed"/> value that says so.</remarks>
@@ -47,10 +41,17 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
         => ObserveAsync("Disconnect", accountIdentifier, null, token => DisconnectCoreAsync(accountIdentifier, token), cancellationToken);
 
     private async Task<Result<Unit, ProviderError>> DisconnectCoreAsync(string accountIdentifier, CancellationToken cancellationToken)
+        => await WithOptionsAsync(
+            (options, token) => new OneDriveDisconnector(store, accounts, new MsalSignOut(options)).DisconnectAsync(accountIdentifier, token),
+            cancellationToken).ConfigureAwait(false);
+
+    private async Task<Result<T, ProviderError>> WithOptionsAsync<T>(
+        Func<OneDriveOptions, CancellationToken, Task<Result<T, ProviderError>>> invoke,
+        CancellationToken cancellationToken)
         => OneDriveOptions.Create(settings.Value.ClientId) switch
         {
-            Ok<OneDriveOptions, ProviderError> options => await new OneDriveDisconnector(store, accounts, new MsalSignOut(options.Value)).DisconnectAsync(accountIdentifier, cancellationToken).ConfigureAwait(false),
-            Fail<OneDriveOptions, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
+            Ok<OneDriveOptions, ProviderError> ok => await invoke(ok.Value, cancellationToken).ConfigureAwait(false),
+            Fail<OneDriveOptions, ProviderError> fail => new Fail<T, ProviderError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 

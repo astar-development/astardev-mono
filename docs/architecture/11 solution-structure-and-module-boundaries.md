@@ -310,7 +310,6 @@ UI Logic
 ## AStarDev.CloudSync.OneDrive
 
 Purpose:
-
 ```text
 OneDrive Integration
 ```
@@ -322,6 +321,9 @@ Contains:
 - Uploads
 - Downloads
 - Delta Queries
+- Responsibility folders: Authentication, Configuration, Graph, Provider, Observability and Transfer
+
+Source files retain the existing `AStarDev.CloudSync.OneDrive` namespace and public/internal identities. The folders are implementation navigation boundaries, not additional namespace or module boundaries. Matching unit-test folders mirror the implementation ownership.
 
 Dependencies:
 
