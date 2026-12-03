@@ -99,6 +99,14 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
 
     private static async Task<Result<Unit, ClassificationError>> ReplaceBatchAsync(CloudSyncDbContext context, ItemTermLinks[] batch, CancellationToken cancellationToken)
     {
+        var (remove, add) = await FindLinkChangesAsync(context, batch, cancellationToken).ConfigureAwait(false);
+        await SaveLinkChangesAsync(context, remove, add, cancellationToken).ConfigureAwait(false);
+
+        return new Ok<Unit, ClassificationError>(Unit.Instance);
+    }
+
+    private static async Task<(List<(ItemId ItemId, TermId TermId)> Remove, List<(ItemId ItemId, TermId TermId)> Add)> FindLinkChangesAsync(CloudSyncDbContext context, ItemTermLinks[] batch, CancellationToken cancellationToken)
+    {
         var itemIds = batch.Select(update => update.ItemId).Distinct().ToList();
         var stored = (await context.Items.AsNoTracking().Where(item => itemIds.Contains(item.Id)).Select(item => item.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var existing = (await context.FileLinks.AsNoTracking().Where(link => itemIds.Contains(link.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(link => link.ItemId);
@@ -113,7 +121,12 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
             add.AddRange(wanted.Where(termId => !held.Contains(termId)).Select(termId => (update.ItemId, termId)));
         }
 
-        if (remove.Count == 0 && add.Count == 0) return new Ok<Unit, ClassificationError>(Unit.Instance);
+        return (remove, add);
+    }
+
+    private static async Task SaveLinkChangesAsync(CloudSyncDbContext context, List<(ItemId ItemId, TermId TermId)> remove, List<(ItemId ItemId, TermId TermId)> add, CancellationToken cancellationToken)
+    {
+        if (remove.Count == 0 && add.Count == 0) return;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         foreach (var rows in remove.Chunk(StatementRows))
@@ -123,7 +136,5 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
             await context.Database.ExecuteSqlAsync(FormattableStringFactory.Create("INSERT OR IGNORE INTO FileLinks (ItemId, TermId, Origin) VALUES " + BulkSql.Rows(rows.Length, 3), [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value), nameof(FileLinkOrigin.Auto) })]), cancellationToken).ConfigureAwait(false);
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-        return new Ok<Unit, ClassificationError>(Unit.Instance);
     }
 }

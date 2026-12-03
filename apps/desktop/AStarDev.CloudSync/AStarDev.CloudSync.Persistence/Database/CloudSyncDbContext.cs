@@ -1,4 +1,3 @@
-using AStarDev.CloudSync.Domain;
 using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -83,136 +82,29 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<AccountEntity>(account =>
-        {
-            account.ToTable("Accounts").HasKey(entity => entity.Id);
-            account.Property(entity => entity.Status).HasConversion<string>().HasDefaultValue(AccountStatus.Connected);
-            account.Property(entity => entity.MaxConcurrentOperations).HasDefaultValue(4);
-            account.HasIndex(entity => new { entity.ProviderType, entity.AccountIdentifier }).IsUnique();
-        });
+        modelBuilder.ApplyConfiguration(new AccountEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new SyncJobEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new SyncScopeEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new CrawlCheckpointEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new DeltaStateEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new OperationEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new KnownSnapshotEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new StagedKnownEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ConflictEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new JournalEntryEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new SettingEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ItemEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ItemSnapshotEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ProviderStateEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoryEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new TermEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ClassificationStateEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new FileLinkEntityConfiguration());
+        ConfigureStronglyTypedIds(modelBuilder);
+    }
 
-        modelBuilder.Entity<SyncJobEntity>(job =>
-        {
-            job.ToTable("SyncJobs").HasKey(entity => entity.Id);
-            job.Property(entity => entity.BootstrapMode).HasConversion<string>();
-            job.HasOne<AccountEntity>().WithMany().HasForeignKey(entity => entity.AccountId).OnDelete(DeleteBehavior.Restrict);
-        });
-
-        modelBuilder.Entity<SyncScopeEntity>(scope =>
-        {
-            scope.ToTable("SyncScopes").HasKey(entity => new { entity.SyncJobId, entity.RemoteRootId });
-            scope.Property(entity => entity.IsExcluded).HasDefaultValue(false);
-            scope.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<CrawlCheckpointEntity>(checkpoint =>
-        {
-            checkpoint.ToTable("CrawlCheckpoints").HasKey(entity => new { entity.SyncJobId, entity.RemoteRootId });
-            checkpoint.HasOne<SyncScopeEntity>().WithOne().HasForeignKey<CrawlCheckpointEntity>(entity => new { entity.SyncJobId, entity.RemoteRootId }).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<DeltaStateEntity>(state =>
-        {
-            state.ToTable("DeltaStates").HasKey(entity => new { entity.SyncJobId, entity.RemoteRootId });
-            state.HasOne<SyncScopeEntity>().WithOne().HasForeignKey<DeltaStateEntity>(entity => new { entity.SyncJobId, entity.RemoteRootId }).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<OperationEntity>(operation =>
-        {
-            operation.ToTable("Operations").HasKey(entity => entity.Id);
-            operation.Property(entity => entity.Type).HasConversion<string>();
-            operation.Property(entity => entity.Status).HasConversion<string>();
-            operation.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-            operation.HasIndex(entity => new { entity.Status, entity.Priority, entity.CreatedUtc });
-            operation.HasIndex(entity => new { entity.ItemId, entity.Status });
-            operation.HasIndex(entity => new { entity.SyncJobId, entity.Status, entity.Priority, entity.CreatedUtc });
-        });
-
-        modelBuilder.Entity<KnownSnapshotEntity>(known =>
-        {
-            known.ToTable("KnownSnapshots").HasKey(entity => entity.ItemId);
-            known.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-            known.HasIndex(entity => entity.SyncJobId);
-            known.HasIndex(entity => new { entity.SyncJobId, entity.Path });
-        });
-
-        modelBuilder.Entity<StagedKnownEntity>(staged =>
-        {
-            staged.ToTable("StagedKnownSnapshots").HasKey(entity => entity.OperationId);
-            staged.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ConflictEntity>(conflict =>
-        {
-            conflict.ToTable("Conflicts").HasKey(entity => entity.Id);
-            conflict.Property(entity => entity.Type).HasConversion<string>();
-            conflict.Property(entity => entity.Status).HasConversion<string>();
-            conflict.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-            conflict.HasIndex(entity => new { entity.SyncJobId, entity.Status, entity.CreatedUtc });
-            conflict.HasIndex(entity => new { entity.ItemId, entity.Type, entity.Status });
-        });
-
-        modelBuilder.Entity<JournalEntryEntity>(entry =>
-        {
-            entry.ToTable("EventJournal").HasKey(entity => entity.Id);
-            entry.HasIndex(entity => new { entity.AggregateId, entity.OccurredUtc });
-            entry.HasIndex(entity => new { entity.EventType, entity.OccurredUtc });
-        });
-
-        modelBuilder.Entity<SettingEntity>(setting => setting.ToTable("Settings").HasKey(entity => entity.Name));
-
-        modelBuilder.Entity<ItemEntity>(item =>
-        {
-            item.ToTable("Items").HasKey(entity => entity.Id);
-            item.Property(entity => entity.ItemType).HasConversion<string>();
-            item.HasOne<SyncJobEntity>().WithMany().HasForeignKey(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-            item.HasOne<ItemEntity>().WithMany().HasForeignKey(entity => entity.ParentItemId).OnDelete(DeleteBehavior.Restrict);
-            item.HasIndex(entity => new { entity.SyncJobId, entity.RemoteItemId });
-            item.HasIndex(entity => new { entity.SyncJobId, entity.LocalPath });
-            item.HasIndex(entity => new { entity.SyncJobId, entity.IsOnDisk });
-        });
-
-        modelBuilder.Entity<ItemSnapshotEntity>(snapshot =>
-        {
-            snapshot.ToTable("ItemSnapshots").HasKey(entity => entity.Id);
-            snapshot.Property(entity => entity.SnapshotSource).HasConversion<string>();
-            snapshot.HasOne<ItemEntity>().WithMany().HasForeignKey(entity => entity.ItemId).OnDelete(DeleteBehavior.Cascade);
-            snapshot.HasIndex(entity => new { entity.ItemId, entity.SnapshotSource }).IsUnique();
-        });
-
-        modelBuilder.Entity<ProviderStateEntity>(state =>
-        {
-            state.ToTable("ProviderState").HasKey(entity => entity.SyncJobId);
-            state.HasOne<SyncJobEntity>().WithOne().HasForeignKey<ProviderStateEntity>(entity => entity.SyncJobId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<CategoryEntity>(category =>
-        {
-            category.ToTable("Categories").HasKey(entity => entity.Id);
-            category.Property(entity => entity.Name).UseCollation("NOCASE");
-            category.HasIndex(entity => entity.Name).IsUnique();
-        });
-
-        modelBuilder.Entity<TermEntity>(term =>
-        {
-            term.ToTable("Terms").HasKey(entity => entity.Id);
-            term.Property(entity => entity.Source).HasConversion<string>();
-            term.Property(entity => entity.Status).HasConversion<string>();
-            term.HasOne<CategoryEntity>().WithMany().HasForeignKey(entity => entity.CategoryId).OnDelete(DeleteBehavior.Restrict);
-            term.HasIndex(entity => new { entity.CategoryId, entity.Text }).IsUnique();
-        });
-
-        modelBuilder.Entity<ClassificationStateEntity>(state => state.ToTable("ClassificationState").HasKey(entity => entity.Name));
-
-        modelBuilder.Entity<FileLinkEntity>(link =>
-        {
-            link.ToTable("FileLinks").HasKey(entity => new { entity.ItemId, entity.TermId });
-            link.Property(entity => entity.Origin).HasConversion<string>();
-            link.HasOne<ItemEntity>().WithMany().HasForeignKey(entity => entity.ItemId).OnDelete(DeleteBehavior.Cascade);
-            link.HasOne<TermEntity>().WithMany().HasForeignKey(entity => entity.TermId).OnDelete(DeleteBehavior.Cascade);
-            link.HasIndex(entity => new { entity.TermId, entity.ItemId });
-        });
-
+    private static void ConfigureStronglyTypedIds(ModelBuilder modelBuilder)
+    {
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToList())
         {
             foreach (var property in entityType.ClrType.GetProperties())
