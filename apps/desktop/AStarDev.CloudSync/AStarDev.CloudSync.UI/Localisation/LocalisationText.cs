@@ -152,6 +152,9 @@ public static class ClassificationsText
     /// <summary>Localisation key for <c>Classifications.Import</c>.</summary>
     public static readonly LocalisationKey Import = LocalisationKey.From("Classifications.Import");
 
+    /// <summary>Localisation key for <c>Classifications.Import.Done</c>.</summary>
+    public static readonly LocalisationKey Import_Done = LocalisationKey.From("Classifications.Import.Done");
+
     /// <summary>Localisation key for <c>Classifications.Import.Title</c>.</summary>
     public static readonly LocalisationKey Import_Title = LocalisationKey.From("Classifications.Import.Title");
 

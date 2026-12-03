@@ -30,6 +30,8 @@ public sealed class ClassificationTransferHandlerShould
         }
 
         (await TermCount(target)).ShouldBe(await TermCount(source));
+        Handler(target).Summary(new GetClassificationImportSummary(importId)).ShouldBeOfType<Ok<ClassificationImportSummaryView, IpcError>>().Value.ShouldBe(new ClassificationImportSummaryView(0, 8000));
+        Handler(target).Summary(new GetClassificationImportSummary(Guid.NewGuid())).ShouldBeOfType<Fail<ClassificationImportSummaryView, IpcError>>();
     }
 
     [Fact]

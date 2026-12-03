@@ -60,6 +60,25 @@ public sealed class ClassificationTransferShould : IDisposable
     }
 
     [Fact]
+    public async Task say_how_many_categories_and_terms_an_import_added_or_updated()
+    {
+        await File.WriteAllTextAsync(path, "{}", Token);
+        var client = new FakeIpcClient([], available: true) { ImportSummaryReply = new Ok<ClassificationImportSummaryView, IpcError>(new ClassificationImportSummaryView(2, 7)) };
+        using var host = OperationScreensHost.Create(client, filePicker: new FakeFilePicker(path));
+        var transfer = host.Screen<ClassificationsViewModel>().Transfer;
+
+        await transfer.ImportCommand.ExecuteAsync(null);
+
+        transfer.SuccessMessage.ShouldBe("Import finished. Categories added: 2. Terms added or updated: 7.");
+        transfer.ErrorMessage.ShouldBeNull();
+
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.ValidationError, "Not an export."));
+        await transfer.ImportCommand.ExecuteAsync(null);
+
+        transfer.SuccessMessage.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task show_the_daemons_reason_when_the_file_is_invalid()
     {
         await File.WriteAllTextAsync(path, "nonsense", Token);

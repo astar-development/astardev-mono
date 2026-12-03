@@ -22,6 +22,7 @@ internal sealed class ClassificationTransferViewModel : ViewModelBase
     private readonly ExportCommand exporter;
     private readonly IFilePicker picker;
     private string? errorMessage;
+    private string? successMessage;
 
     /// <summary>Creates the buttons.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -53,6 +54,13 @@ internal sealed class ClassificationTransferViewModel : ViewModelBase
     /// <summary>Label of the import button.</summary>
     public string ImportText => localisation.Get(ClassificationsText.Import);
 
+    /// <summary>How many categories and terms the last import added or updated. <see langword="null"/> until an import works, and again once another export or import starts.</summary>
+    public string? SuccessMessage
+    {
+        get => successMessage;
+        private set => SetProperty(ref successMessage, value);
+    }
+
     /// <summary>Why the last export or import failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
     {
@@ -61,7 +69,10 @@ internal sealed class ClassificationTransferViewModel : ViewModelBase
     }
 
     private async Task ExportAsync(CancellationToken cancellationToken)
-        => ErrorMessage = await exporter.RunAsync(FetchAsync, SuggestedName, cancellationToken) is Fail<Unit, ConnectFailure> fail ? fail.Error.Message : null;
+    {
+        SuccessMessage = null;
+        ErrorMessage = await exporter.RunAsync(FetchAsync, SuggestedName, cancellationToken) is Fail<Unit, ConnectFailure> fail ? fail.Error.Message : null;
+    }
 
     private static async Task<Result<byte[], ConnectFailure>> FetchAsync(IIpcClient client, CancellationToken cancellationToken)
     {
@@ -85,13 +96,34 @@ internal sealed class ClassificationTransferViewModel : ViewModelBase
     {
         if (await picker.PickOpenFileAsync(localisation.Get(ClassificationsText.Import_Title), cancellationToken) is not { } path) return;
 
-        switch (await ReadAsync(path, cancellationToken).BindAsync(file => SendAsync(file, cancellationToken)))
+        SuccessMessage = null;
+        var importId = Guid.NewGuid();
+        switch (await ReadAsync(path, cancellationToken).BindAsync(file => SendAsync(importId, file, cancellationToken)))
         {
             case Ok<Unit, ConnectFailure>:
                 ErrorMessage = null;
                 Changed?.Invoke();
+                await ShowSummaryAsync(importId, cancellationToken);
                 break;
             case Fail<Unit, ConnectFailure> fail:
+                ErrorMessage = fail.Error.Message;
+                break;
+        }
+    }
+
+    private async Task ShowSummaryAsync(Guid importId, CancellationToken cancellationToken)
+    {
+        await using var client = createClient();
+        var reply = await client.ConnectAsync(cancellationToken)
+            .BindAsync(_ => client.QueryAsync(new GetClassificationImportSummary(importId), cancellationToken))
+            .MapErrorAsync(ConnectFailure.From);
+
+        switch (reply)
+        {
+            case Ok<ClassificationImportSummaryView, ConnectFailure> ok:
+                SuccessMessage = localisation.Format(ClassificationsText.Import_Done, ("categories", ok.Value.CategoriesAdded), ("terms", ok.Value.TermsChanged));
+                break;
+            case Fail<ClassificationImportSummaryView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
                 break;
         }
@@ -106,9 +138,8 @@ internal sealed class ClassificationTransferViewModel : ViewModelBase
             .ToResult(exception => new ConnectFailure(localisation.Format(ClassificationsText.Import_Unreadable, ("path", path), ("reason", exception.Message))));
     }
 
-    private async Task<Result<Unit, ConnectFailure>> SendAsync(byte[] file, CancellationToken cancellationToken)
+    private async Task<Result<Unit, ConnectFailure>> SendAsync(Guid importId, byte[] file, CancellationToken cancellationToken)
     {
-        var importId = Guid.NewGuid();
         var parts = ClassificationTransferLimits.PartsOf(file.Length);
         Result<Unit, ConnectFailure> sent = new Ok<Unit, ConnectFailure>(Unit.Instance);
         for (var part = 0; part < parts && sent is Ok<Unit, ConnectFailure>; part++)

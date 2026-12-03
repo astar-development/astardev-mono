@@ -170,7 +170,8 @@ normalised text; on a clash the file's source and status win. It never deletes,
 never reads counts or suggestions, and starts no reclassify. The whole file is
 checked before anything is written, so an invalid file changes nothing. A
 database failure during the writes can leave part of the file imported;
-importing it again completes it.
+importing it again completes it. After an import the screen says how many
+categories were added and how many terms were added or updated.
 
 ## Logging
 

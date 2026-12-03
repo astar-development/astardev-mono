@@ -17,6 +17,7 @@ internal sealed class ClassificationTransferHandler(IClassificationTransfer tran
     private readonly Lock gate = new();
     private Held? export;
     private Upload? upload;
+    private (Guid Id, ClassificationImportSummaryView View)? imported;
 
     /// <summary>Returns the asked part of the export, building the file for part zero.</summary>
     public async Task<Result<ClassificationExportPartView, IpcError>> ExportAsync(ExportClassification query, CancellationToken cancellationToken)
@@ -71,10 +72,28 @@ internal sealed class ClassificationTransferHandler(IClassificationTransfer tran
 
         return await transfer.ImportAsync(file, cancellationToken) switch
         {
-            Ok<Unit, ClassificationError> => Answer(CommandOutcome.Accepted),
-            Fail<Unit, ClassificationError> fail => Refuse(fail.Error),
+            Ok<ClassificationImportSummary, ClassificationError> done => Remember(command.ImportId, done.Value),
+            Fail<ClassificationImportSummary, ClassificationError> fail => Refuse(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
+    }
+
+    /// <summary>Returns what the latest import changed.</summary>
+    public Result<ClassificationImportSummaryView, IpcError> Summary(GetClassificationImportSummary query)
+    {
+        lock (gate)
+        {
+            return imported is { } latest && latest.Id == query.ImportId
+                ? new Ok<ClassificationImportSummaryView, IpcError>(latest.View)
+                : new Fail<ClassificationImportSummaryView, IpcError>(new HandlerFailed("The result of that import is no longer available."));
+        }
+    }
+
+    private Ok<CommandResult, IpcError> Remember(Guid importId, ClassificationImportSummary summary)
+    {
+        lock (gate) imported = (importId, new ClassificationImportSummaryView(summary.CategoriesAdded, summary.TermsChanged));
+
+        return Answer(CommandOutcome.Accepted);
     }
 
     private Ok<CommandResult, IpcError> Refuse(ClassificationError error)

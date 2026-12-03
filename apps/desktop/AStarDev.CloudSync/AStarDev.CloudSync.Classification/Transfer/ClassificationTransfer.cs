@@ -21,11 +21,11 @@ internal sealed class ClassificationTransfer(ICategoryStore categories, ITermSto
                         .Map(found => Write(categoryList, termList, counts, found)))));
 
     /// <inheritdoc />
-    public async Task<Result<Unit, ClassificationError>> ImportAsync(ReadOnlyMemory<byte> file, CancellationToken cancellationToken)
+    public async Task<Result<ClassificationImportSummary, ClassificationError>> ImportAsync(ReadOnlyMemory<byte> file, CancellationToken cancellationToken)
         => TransferFileReader.Read(file) switch
         {
             Ok<ImportPlan, ClassificationError> plan => await ApplyAsync(plan.Value, cancellationToken).ConfigureAwait(false),
-            Fail<ImportPlan, ClassificationError> fail => new Fail<Unit, ClassificationError>(fail.Error),
+            Fail<ImportPlan, ClassificationError> fail => new Fail<ClassificationImportSummary, ClassificationError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
@@ -42,29 +42,34 @@ internal sealed class ClassificationTransfer(ICategoryStore categories, ITermSto
             TransferFileReader.Options);
     }
 
-    private async Task<Result<Unit, ClassificationError>> ApplyAsync(ImportPlan plan, CancellationToken cancellationToken)
+    private async Task<Result<ClassificationImportSummary, ClassificationError>> ApplyAsync(ImportPlan plan, CancellationToken cancellationToken)
     {
         var ids = new Dictionary<string, CategoryId>(StringComparer.Ordinal);
+        var added = 0;
         foreach (var name in plan.Categories)
         {
-            var stored = await categories.GetOrAddAsync(new Category(new CategoryId(Guid.NewGuid()), name), cancellationToken).ConfigureAwait(false);
-            if (stored is Fail<Category, ClassificationError> fail) return new Fail<Unit, ClassificationError>(fail.Error);
+            var candidate = new Category(new CategoryId(Guid.NewGuid()), name);
+            var stored = await categories.GetOrAddAsync(candidate, cancellationToken).ConfigureAwait(false);
+            if (stored is Fail<Category, ClassificationError> fail) return new Fail<ClassificationImportSummary, ClassificationError>(fail.Error);
 
             ids[name] = ((Ok<Category, ClassificationError>)stored).Value.Id;
+            if (ids[name] == candidate.Id) added++;
         }
 
         return await terms.ListAsync(cancellationToken)
             .BindAsync(existing => MergeAsync(existing, plan.Terms, ids, cancellationToken))
+            .BindAsync(changed => Task.FromResult<Result<ClassificationImportSummary, ClassificationError>>(new Ok<ClassificationImportSummary, ClassificationError>(new ClassificationImportSummary(added, changed))))
             .ConfigureAwait(false);
     }
 
-    private async Task<Result<Unit, ClassificationError>> MergeAsync(IReadOnlyList<Term> existing, IReadOnlyList<PlannedTerm> planned, Dictionary<string, CategoryId> ids, CancellationToken cancellationToken)
+    private async Task<Result<int, ClassificationError>> MergeAsync(IReadOnlyList<Term> existing, IReadOnlyList<PlannedTerm> planned, Dictionary<string, CategoryId> ids, CancellationToken cancellationToken)
     {
         var stored = existing.ToDictionary(term => (term.CategoryId, term.Text));
         var wanted = new Dictionary<(CategoryId, string), PlannedTerm>();
         foreach (var term in planned) wanted[(ids[term.Category], term.Text)] = term;
 
         List<Term> missing = [];
+        var updates = 0;
         foreach (var (key, term) in wanted)
         {
             if (!stored.TryGetValue(key, out var current))
@@ -76,9 +81,11 @@ internal sealed class ClassificationTransfer(ICategoryStore categories, ITermSto
             if (current.Source == term.Source && current.Status == term.Status) continue;
 
             var updated = await terms.UpdateAsync(current with { Source = term.Source, Status = term.Status }, cancellationToken).ConfigureAwait(false);
-            if (updated is Fail<Unit, ClassificationError>) return updated;
+            if (updated is Fail<Unit, ClassificationError> fail) return new Fail<int, ClassificationError>(fail.Error);
+
+            updates++;
         }
 
-        return await terms.AddMissingAsync(missing, cancellationToken).ConfigureAwait(false);
+        return (await terms.AddMissingAsync(missing, cancellationToken).ConfigureAwait(false)).Map(_ => updates + missing.Count);
     }
 }

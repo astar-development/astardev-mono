@@ -89,6 +89,19 @@ public sealed class ClassificationTransferShould
     }
 
     [Fact]
+    public async Task count_the_categories_added_and_the_terms_added_or_updated()
+    {
+        await using var host = await ClassificationTestHost.CreateAsync(Token);
+        var category = await AddCategoryAsync(host, "Weather");
+        await AddTermAsync(host, "storm", category, TermSource.Seed, TermStatus.Active);
+        await AddTermAsync(host, "rain", category, TermSource.User, TermStatus.Active);
+        var file = Encoding.UTF8.GetBytes("""{"version":1,"categories":[{"name":"weather"},{"name":"Place"}],"terms":[{"text":"storm","category":"weather","source":"User","status":"Active"},{"text":"rain","category":"weather","source":"User","status":"Active"},{"text":"hill","category":"Place","source":"User","status":"Active"}]}""");
+
+        (await ImportedAsync(host, file)).ShouldBe(new ClassificationImportSummary(1, 2));
+        (await ImportedAsync(host, file)).ShouldBe(new ClassificationImportSummary(0, 0));
+    }
+
+    [Fact]
     public async Task ignore_counts_and_never_import_suggestions()
     {
         await using var host = await ClassificationTestHost.CreateAsync(Token);
@@ -129,7 +142,7 @@ public sealed class ClassificationTransferShould
 
         var result = await Transfer(host).ImportAsync(Encoding.UTF8.GetBytes(content), Token);
 
-        result.ShouldBeOfType<Fail<Unit, ClassificationError>>().Error.Value.ShouldBeOfType<InvalidImportFile>();
+        result.ShouldBeOfType<Fail<ClassificationImportSummary, ClassificationError>>().Error.Value.ShouldBeOfType<InvalidImportFile>();
         (await CategoryNamesAsync(host)).ShouldBeEmpty();
         (await StateAsync(host)).ShouldBeEmpty();
     }
@@ -141,8 +154,8 @@ public sealed class ClassificationTransferShould
     private static async Task<byte[]> ExportAsync(ClassificationTestHost host)
         => (await Transfer(host).ExportAsync(Token)).ShouldBeOfType<Ok<byte[], ClassificationError>>().Value;
 
-    private static async Task ImportedAsync(ClassificationTestHost host, byte[] file)
-        => (await Transfer(host).ImportAsync(file, Token)).ShouldBeOfType<Ok<Unit, ClassificationError>>();
+    private static async Task<ClassificationImportSummary> ImportedAsync(ClassificationTestHost host, byte[] file)
+        => (await Transfer(host).ImportAsync(file, Token)).ShouldBeOfType<Ok<ClassificationImportSummary, ClassificationError>>().Value;
 
     private static async Task<CategoryId> AddCategoryAsync(ClassificationTestHost host, string name)
     {

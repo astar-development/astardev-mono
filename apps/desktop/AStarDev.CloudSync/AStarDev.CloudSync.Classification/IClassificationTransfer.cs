@@ -17,6 +17,6 @@ public interface IClassificationTransfer
     /// </summary>
     /// <param name="file">The bytes of the file.</param>
     /// <param name="cancellationToken">Cancels the import; what was already written stays, and importing again completes it.</param>
-    /// <returns>Success, <see cref="InvalidImportFile"/> when the file is not a valid export, in which case nothing was written, or <see cref="StorageFailed"/>, which can leave part of the file imported.</returns>
-    Task<Result<Unit, ClassificationError>> ImportAsync(ReadOnlyMemory<byte> file, CancellationToken cancellationToken);
+    /// <returns>What changed, <see cref="InvalidImportFile"/> when the file is not a valid export, in which case nothing was written, or <see cref="StorageFailed"/>, which can leave part of the file imported.</returns>
+    Task<Result<ClassificationImportSummary, ClassificationError>> ImportAsync(ReadOnlyMemory<byte> file, CancellationToken cancellationToken);
 }

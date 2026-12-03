@@ -47,6 +47,7 @@
   "Classifications.Suggestions.More": "Show more words",
   "Classifications.Export": "Exportar",
   "Classifications.Import": "Importar",
+  "Classifications.Import.Done": "Importación terminada. Categorías añadidas: {categories}. Términos añadidos o actualizados: {terms}.",
   "Classifications.Import.Title": "Elija un archivo de clasificación para importar",
   "Classifications.Import.Unreadable": "No se pudo leer el archivo {path}: {reason}",
   "Classifications.Import.TooLarge": "El archivo {path} es demasiado grande para importarlo."

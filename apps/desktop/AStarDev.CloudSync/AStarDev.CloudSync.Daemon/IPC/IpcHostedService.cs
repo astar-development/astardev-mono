@@ -57,6 +57,7 @@ internal sealed class IpcHostedService(IIpcServer server, ConnectAccountHandler 
         server.MapQuery<GetClassificationSuggestions, ClassificationSuggestionsView>(suggestions.HandleAsync);
         server.MapQuery<ExportClassification, ClassificationExportPartView>(transfer.ExportAsync);
         server.MapCommand<ImportClassification>(transfer.ImportAsync);
+        server.MapQuery<GetClassificationImportSummary, ClassificationImportSummaryView>((query, _) => Task.FromResult(transfer.Summary(query)));
         server.MapCommand<StartReclassify>(startReclassify.HandleAsync);
         server.MapQuery<GetReclassifyStatus, ReclassifyStatusView>(reclassifyStatus.HandleAsync);
         server.MapCommand<AssignTerm>(classification.AssignAsync);
