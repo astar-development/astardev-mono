@@ -16,30 +16,35 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     /// <summary>Fetches one page of the whole tree under a remote root through Graph's delta endpoint, which lists every descendant flat, asking for 1000 items a page. Paths are built from parent ids and are relative to the drive root, so a scope folder stays in them; <paramref name="root"/> itself and items outside it are left out. The resume token is Graph's next link, used as the request URL.</summary>
     /// <returns>The page, with the final page carrying Graph's delta link as the delta token, or the <see cref="ProviderError"/> met. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<ProviderSnapshotPage, ProviderError>> GetSnapshotAsync(RemoteItemId root, string? resumeToken, CancellationToken cancellationToken)
-        => await GetPageAsync(resumeToken ?? $"me/drive/items/{Uri.EscapeDataString(root.Value)}/delta?{PageSizeQuery}", cancellationToken).ConfigureAwait(false) switch
-        {
-            Ok<GraphChildrenPage, ProviderError> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
-            {
-                Ok<IReadOnlyDictionary<string, string>, ProviderError> paths => new Ok<ProviderSnapshotPage, ProviderError>(DeltaMapping.ToSnapshotPage(root, ok.Value, paths.Value)),
-                Fail<IReadOnlyDictionary<string, string>, ProviderError> fail => new Fail<ProviderSnapshotPage, ProviderError>(fail.Error),
-                _ => throw new InvalidOperationException("Unexpected result type.")
-            },
-            Fail<GraphChildrenPage, ProviderError> fail => new Fail<ProviderSnapshotPage, ProviderError>(fail.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+        => await ResolvePageAsync<ProviderSnapshotPage>(
+            resumeToken ?? $"me/drive/items/{Uri.EscapeDataString(root.Value)}/delta?{PageSizeQuery}",
+            paths => page => DeltaMapping.ToSnapshotPage(root, page, paths),
+            root,
+            cancellationToken).ConfigureAwait(false);
 
     /// <summary>Fetches one page of changes. Graph's delta links and next links are absolute URLs, so the delta token and resume token are used as the request URL.</summary>
     /// <returns>The page, or the <see cref="ProviderError"/> met; a 410 is <see cref="InvalidDeltaToken"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<ProviderDeltaPage, ProviderError>> GetDeltasAsync(RemoteItemId root, DeltaToken token, string? resumeToken, CancellationToken cancellationToken)
-        => await GetPageAsync(CountDelta(resumeToken ?? token.Value), cancellationToken).ConfigureAwait(false) switch
+        => await ResolvePageAsync<ProviderDeltaPage>(
+            CountDelta(resumeToken ?? token.Value),
+            paths => page => DeltaMapping.ToDeltaPage(page, paths),
+            root,
+            cancellationToken).ConfigureAwait(false);
+
+    private async Task<Result<T, ProviderError>> ResolvePageAsync<T>(
+        string url,
+        Func<IReadOnlyDictionary<string, string>, Func<GraphChildrenPage, T>> map,
+        RemoteItemId root,
+        CancellationToken cancellationToken)
+        => await GetPageAsync(url, cancellationToken).ConfigureAwait(false) switch
         {
             Ok<GraphChildrenPage, ProviderError> ok => await resolver.ResolveAsync(root, ok.Value.Value ?? [], cancellationToken).ConfigureAwait(false) switch
             {
-                Ok<IReadOnlyDictionary<string, string>, ProviderError> paths => new Ok<ProviderDeltaPage, ProviderError>(DeltaMapping.ToDeltaPage(ok.Value, paths.Value)),
-                Fail<IReadOnlyDictionary<string, string>, ProviderError> fail => new Fail<ProviderDeltaPage, ProviderError>(fail.Error),
+                Ok<IReadOnlyDictionary<string, string>, ProviderError> paths => new Ok<T, ProviderError>(map(paths.Value)(ok.Value)),
+                Fail<IReadOnlyDictionary<string, string>, ProviderError> fail => new Fail<T, ProviderError>(fail.Error),
                 _ => throw new InvalidOperationException("Unexpected result type.")
             },
-            Fail<GraphChildrenPage, ProviderError> fail => new Fail<ProviderDeltaPage, ProviderError>(fail.Error),
+            Fail<GraphChildrenPage, ProviderError> fail => new Fail<T, ProviderError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
