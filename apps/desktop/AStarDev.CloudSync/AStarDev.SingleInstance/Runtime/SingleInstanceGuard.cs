@@ -51,7 +51,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
         var listener = Listen(socketFile.FullName);
         _ = listener.Match(_ => Unit.Instance, LogHandOffUnavailable);
 
-        return InstanceClaimFactory.CreatePrimary(PrimaryInstance.Start(heldLock, listener, socketFile, logger));
+        return new Primary(PrimaryInstance.Start(heldLock, listener, socketFile, logger));
     }
 
     private static Unit DeleteStaleSocketFile(IFileInfo socketFile)
@@ -100,20 +100,20 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
     {
         SingleInstanceLog.HandedOff(logger, Location);
 
-        return InstanceClaimFactory.CreateHandedOff();
+        return new HandedOff();
     }
 
     private InstanceClaim NotAnswered(string errorType)
     {
         SingleInstanceLog.HandOffNotAnswered(logger, Location, errorType);
 
-        return InstanceClaimFactory.CreateNotAnswered();
+        return new NotAnswered();
     }
 
     private InstanceClaim LockUnavailable(Exception exception)
     {
         SingleInstanceLog.LockUnavailable(logger, Location, exception.GetType().Name);
 
-        return InstanceClaimFactory.CreateLockUnavailable();
+        return new LockUnavailable();
     }
 }
