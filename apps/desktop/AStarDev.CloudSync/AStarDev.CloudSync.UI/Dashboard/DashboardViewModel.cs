@@ -41,6 +41,7 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
             if (args.PropertyName == nameof(ConnectionViewModel.State)) OnLinkChanged();
             if (args.PropertyName == nameof(ConnectionViewModel.ConflictsTotal)) OnPropertyChanged(nameof(ConflictsText));
             if (args.PropertyName == nameof(ConnectionViewModel.Queue)) OnPropertyChanged(nameof(AccountsRunning));
+            if (args.PropertyName == nameof(ConnectionViewModel.SyncStatus)) OnPropertyChanged(nameof(IsSyncPaused));
         };
         connection.EventReceived += OnEvent;
         OnLinkChanged();
@@ -59,6 +60,12 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
     /// <summary>Says the daemon is not connected, so the values are not current.</summary>
     public string DisconnectedNotice => localisation.Get(DashboardText.Disconnected);
+
+    /// <summary>Whether the connected daemon reports syncing as paused. The view shows <see cref="PausedNotice"/> then.</summary>
+    public bool IsSyncPaused => connection.State == ConnectionState.Connected && connection.SyncStatus is Option<IPC.SyncStatusView>.Some { Value.IsPaused: true };
+
+    /// <summary>Says that syncing is paused.</summary>
+    public string PausedNotice => localisation.Get(DashboardText.Paused);
 
     /// <summary>Whether the daemon values are missing: the link is down, or its first snapshot has not arrived. The view shows <see cref="DisconnectedNotice"/> then.</summary>
     public bool IsDisconnected => shown is not Option<DashboardSnapshot>.Some;

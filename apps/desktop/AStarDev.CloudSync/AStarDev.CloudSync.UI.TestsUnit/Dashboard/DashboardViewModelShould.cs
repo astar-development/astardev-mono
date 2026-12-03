@@ -59,6 +59,25 @@ public sealed class DashboardViewModelShould
     ];
 
     [Fact]
+    public void show_a_paused_notice_only_while_the_connected_daemon_reports_a_pause()
+    {
+        var culture = new CultureService("en-GB");
+        var connection = Connected();
+        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]), new FixedSource(Snapshot(SyncHealth.Healthy)), connection);
+        var changes = 0;
+        dashboard.PropertyChanged += (_, _) => changes++;
+        dashboard.IsSyncPaused.ShouldBeFalse();
+
+        connection.SyncStatus = Option.Some(new SyncStatusView(ProviderHealthState.Healthy, 0, 0, null, true));
+
+        changes.ShouldBeGreaterThan(0);
+        dashboard.IsSyncPaused.ShouldBeTrue();
+        dashboard.PausedNotice.ShouldBe("Sync is paused. Nothing new is synced until syncing resumes.");
+        connection.State = ConnectionState.Disconnected;
+        dashboard.IsSyncPaused.ShouldBeFalse();
+    }
+
+    [Fact]
     public void report_progress_as_a_percentage_of_items_analysed()
     {
         var (dashboard, _) = Create();

@@ -82,6 +82,14 @@ public sealed class TraySyncPauseShould
     private static FakeIpcClient Client(bool paused) => new([], available: true) { SyncStatusReply = new Ok<SyncStatusView, IpcError>(new SyncStatusView(ProviderHealthState.Healthy, 0, 0, null, paused)) };
 
     [Fact]
+    public void label_the_pause_item_in_spanish()
+    {
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "es-ES").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+
+        strings["Tray.PauseSync"].ShouldBe("Pausar sincronización");
+    }
+
+    [Fact]
     public void enable_neither_item_while_the_state_is_unknown()
     {
         var fixture = Create(Client(false));

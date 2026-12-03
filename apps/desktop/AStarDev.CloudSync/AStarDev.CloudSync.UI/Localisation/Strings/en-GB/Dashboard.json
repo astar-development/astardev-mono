@@ -2,6 +2,7 @@
   "Dashboard.Title": "Dashboard",
   "Dashboard.Glyph": "🏠",
   "Dashboard.Disconnected": "The background sync service is not connected. The values on this page are out of date.",
+  "Dashboard.Paused": "Sync is paused. Nothing new is synced until syncing resumes.",
   "Dashboard.Time.None": "none yet",
   "Dashboard.Health.Healthy.Headline": "YOUR DATA IS SAFE",
   "Dashboard.Health.Healthy.Summary": "All selected folders are synchronised. No action required.",

@@ -280,6 +280,8 @@ public static class ConflictsText
 
 public static class DashboardText
 {
+    /// <summary>Localisation key for <c>Dashboard.Paused</c>.</summary>
+    public static readonly LocalisationKey Paused = LocalisationKey.From("Dashboard.Paused");
     /// <summary>Localisation key for <c>Dashboard.Activity.Heading</c>.</summary>
     public static readonly LocalisationKey Activity_Heading = LocalisationKey.From("Dashboard.Activity.Heading");
     /// <summary>Localisation key for <c>Dashboard.Activity.Row</c>.</summary>
