@@ -224,6 +224,8 @@ AddLocalFolderScope   (one name from GetSyncScopes' UnsyncedFolders: the daemon 
                        folder of that name at the top of the job account's drive, reusing one already
                        there, then adds it as AddSyncScope does)
 StartSync, StopSync
+PauseSync              (pauses all sync jobs: no new operation, crawl or delta poll starts, running operations finish;
+                       the pause survives a restart; while paused StartSync is Accepted but crawls nothing)
 StopDaemon
 ResolveConflict, RetryOperation, IgnoreOperation
 SetSetting
@@ -264,7 +266,8 @@ ConflictDetected, ConflictResolved
 CrawlProgressChanged (phase, items done and total; the finishing report also names account and folder)
 ActivityChanged
 DaemonStatusChanged
-SyncStatusChanged   (published only when the status differs from the last one)
+SyncStatusChanged   (published only when the status differs from the last one; the status says whether syncing is paused)
+SyncPaused          (published once when PauseSync pauses syncing)
 DashboardChanged
 QueueChanged        (the daemon polls the queue every 2 seconds and publishes on change)
 ReclassifyProgressChanged (after each batch of files, and once more when the run ends)

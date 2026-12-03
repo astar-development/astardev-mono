@@ -540,6 +540,12 @@ public static class NavigationText
 
 public static class NotificationsText
 {
+    /// <summary>Localisation key for <c>Notifications.SyncPauseFailed.Title</c>.</summary>
+    public static readonly LocalisationKey SyncPauseFailed_Title = LocalisationKey.From("Notifications.SyncPauseFailed.Title");
+    /// <summary>Localisation key for <c>Notifications.SyncPauseFailed.NextStep</c>.</summary>
+    public static readonly LocalisationKey SyncPauseFailed_NextStep = LocalisationKey.From("Notifications.SyncPauseFailed.NextStep");
+    /// <summary>Localisation key for <c>Notifications.SyncPauseFailed.Message</c>.</summary>
+    public static readonly LocalisationKey SyncPauseFailed_Message = LocalisationKey.From("Notifications.SyncPauseFailed.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.Message</c>.</summary>
     public static readonly LocalisationKey AuthenticationExpired_Message = LocalisationKey.From("Notifications.AuthenticationExpired.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.NextStep</c>.</summary>
@@ -1066,6 +1072,8 @@ public static class StartupText
 
 public static class StatusBarText
 {
+    /// <summary>Localisation key for <c>StatusBar.SyncPaused</c>.</summary>
+    public static readonly LocalisationKey SyncPaused = LocalisationKey.From("StatusBar.SyncPaused");
     /// <summary>Localisation key for <c>StatusBar.ErrorState</c>.</summary>
     public static readonly LocalisationKey ErrorState = LocalisationKey.From("StatusBar.ErrorState");
     /// <summary>Localisation key for <c>StatusBar.ErrorState.None</c>.</summary>
@@ -1120,6 +1128,10 @@ public static class TracesText
 
 public static class TrayText
 {
+    /// <summary>Localisation key for <c>Tray.State.Paused</c>.</summary>
+    public static readonly LocalisationKey State_Paused = LocalisationKey.From("Tray.State.Paused");
+    /// <summary>Localisation key for <c>Tray.PauseSync.Rejected</c>.</summary>
+    public static readonly LocalisationKey PauseSync_Rejected = LocalisationKey.From("Tray.PauseSync.Rejected");
     /// <summary>Localisation key for <c>Tray.Conflicts</c>.</summary>
     public static readonly LocalisationKey Conflicts = LocalisationKey.From("Tray.Conflicts");
     /// <summary>Localisation key for <c>Tray.Conflicts.Count</c>.</summary>

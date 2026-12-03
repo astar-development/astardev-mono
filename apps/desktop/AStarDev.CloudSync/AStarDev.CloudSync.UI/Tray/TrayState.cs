@@ -19,7 +19,11 @@ internal sealed record TrayState(TrustLevel Level, string IconKey, string ToolTi
     /// <param name="level">The level to convey.</param>
     /// <param name="conflictCount">How many conflicts wait for the user. Zero or less adds nothing.</param>
     /// <param name="localisation">Supplies the tooltip text.</param>
-    public static string ToolTipFor(TrustLevel level, int conflictCount, ILocalisationService localisation) => conflictCount > 0
-        ? localisation.Format(TrayText.ToolTip_Conflicts, ("state", For(level, localisation).ToolTip), ("count", conflictCount))
-        : For(level, localisation).ToolTip;
+    /// <param name="paused">Whether syncing is paused, which the tooltip then says instead of the level.</param>
+    public static string ToolTipFor(TrustLevel level, int conflictCount, ILocalisationService localisation, bool paused = false)
+    {
+        var state = paused ? localisation.Get(TrayText.State_Paused) : For(level, localisation).ToolTip;
+
+        return conflictCount > 0 ? localisation.Format(TrayText.ToolTip_Conflicts, ("state", state), ("count", conflictCount)) : state;
+    }
 }

@@ -15,7 +15,7 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
 {
     private bool exiting;
 
-    /// <summary>Raised after <see cref="IconState"/> or <see cref="ConflictCount"/> changes. The tray icon listens to redraw itself.</summary>
+    /// <summary>Raised after <see cref="IconState"/>, <see cref="ConflictCount"/> or <see cref="SyncPaused"/> changes. The tray icon listens to redraw itself.</summary>
     public event EventHandler? IconStateChanged;
 
     /// <summary>What the tray icon should convey. Healthy until <see cref="SetIconState"/> says otherwise.</summary>
@@ -23,6 +23,26 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
 
     /// <summary>How many conflicts wait for the user. Zero until <see cref="SetConflictCount"/> says otherwise; the tray shows a badge and a count while it is above zero.</summary>
     public int ConflictCount { get; private set; }
+
+    /// <summary>Raised by <see cref="PauseSync"/>. <see cref="TraySyncPause"/> listens and asks the daemon.</summary>
+    public event EventHandler? PauseRequested;
+
+    /// <summary>Whether the daemon reports syncing as paused; none while that is unknown. None until <see cref="SetSyncPaused"/> says otherwise.</summary>
+    public Option<bool> SyncPaused { get; private set; } = Option.None<bool>();
+
+    /// <summary>Whether the Pause Sync item is enabled: only while the daemon reports that it syncs.</summary>
+    public bool CanPauseSync => SyncPaused is Option<bool>.Some { Value: false };
+
+    /// <summary>Whether the Resume Sync item is enabled: only while the daemon reports a pause.</summary>
+    public bool CanResumeSync => SyncPaused is Option<bool>.Some { Value: true };
+
+    /// <summary>Changes <see cref="SyncPaused"/> and raises <see cref="IconStateChanged"/>.</summary>
+    /// <param name="paused">What the daemon reports, or none while unknown.</param>
+    public void SetSyncPaused(Option<bool> paused)
+    {
+        SyncPaused = paused;
+        IconStateChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Call when the main window is closing.</summary>
     /// <returns><see langword="true"/> when the close must be cancelled because the window was hidden to the tray instead; <see langword="false"/> once <see cref="Exit"/> was called, so the close goes ahead.</returns>
@@ -55,11 +75,8 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Tray menu: Conflicts. Opens the Conflict Centre.</summary>
     public void OpenConflicts() => Open(ScreenId.Conflicts);
 
-    /// <summary>Tray menu: Pause Sync. Does nothing until the daemon has a pause command.</summary>
-    public void PauseSync()
-    {
-        // astar-development/astardev-mono#468 — Implement Pause Sync tray command
-    }
+    /// <summary>Tray menu: Pause Sync. Raises <see cref="PauseRequested"/>.</summary>
+    public void PauseSync() => PauseRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Tray menu: Resume Sync. Does nothing until the daemon has a resume command.</summary>
     public void ResumeSync()

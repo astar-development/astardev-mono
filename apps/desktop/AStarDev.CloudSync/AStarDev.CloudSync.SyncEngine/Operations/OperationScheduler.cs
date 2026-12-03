@@ -27,6 +27,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     private CancellationTokenSource? cancellation;
     private Task supervisor = Task.CompletedTask;
     private int wanted;
+    private bool pausedAll;
 
     /// <summary>Starts matching the workers to the work. Calling it again while running does nothing.</summary>
     public void Start()
@@ -110,6 +111,21 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         }
     }
 
+    /// <summary>Stops starting operations for every job, including jobs added later. Operations already being executed finish; nothing further is claimed. Safe to call twice.</summary>
+    public void Pause()
+    {
+        lock (gate) pausedAll = true;
+    }
+
+    /// <summary>Whether <see cref="Pause"/> was called.</summary>
+    public bool IsPaused
+    {
+        get
+        {
+            lock (gate) return pausedAll;
+        }
+    }
+
     /// <summary>Resumes operations for a job paused by <see cref="PauseJobAsync"/>.</summary>
     /// <param name="syncJobId">The job to resume.</param>
     public void ResumeJob(SyncJobId syncJobId)
@@ -154,6 +170,8 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
 
     private async Task<Result<bool, StoreError>> ProcessAsync(CancellationToken cancellationToken)
     {
+        if (IsPaused) return new Ok<bool, StoreError>(false);
+
         var claimed = await store.ClaimNextAsync(timeProvider.GetUtcNow(), 1, cancellationToken);
 
         return claimed switch
@@ -242,7 +260,8 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
             lock (gate)
             {
                 if (held.Contains(operation.SyncJobId)) return new Ok<bool, StoreError>(true);
-                if (paused.TryGetValue(operation.SyncJobId, out var state)) resume = state.Resumed.Task;
+                if (pausedAll) resume = Task.Delay(options.Value.PollInterval, timeProvider, cancellationToken);
+                else if (paused.TryGetValue(operation.SyncJobId, out var state)) resume = state.Resumed.Task;
                 else
                 {
                     executing[operation.Id] = (operation.SyncJobId, done);

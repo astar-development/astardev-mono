@@ -8,6 +8,7 @@
         <StackPanel Orientation="Horizontal" Spacing="24">
             <TextBlock Text="{Binding ConnectionText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
             <views:StatusIndicatorView DataContext="{Binding ProviderHealth}" />
+            <TextBlock Text="{Binding SyncPausedText}" IsVisible="{Binding SyncPausedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
             <TextBlock Text="{Binding QueueActivityText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
             <TextBlock Text="{Binding ErrorStateText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
             <TextBlock Text="{Binding LastActivityText}" Foreground="{DynamicResource Text.Secondary.Brush}" />

@@ -52,6 +52,12 @@ internal static partial class DaemonLog
     [LoggerMessage(EventId = 6016, Level = LogLevel.Warning, Message = "Adding a local folder as a sync scope failed: {Message} ({ErrorCode})")]
     internal static partial void AddLocalFolderScopeFailed(ILogger logger, string message, ErrorCode errorCode);
 
+    [LoggerMessage(EventId = 6017, Level = LogLevel.Warning, Message = "Pausing the sync failed: {Message} ({ErrorCode})")]
+    internal static partial void PauseSyncFailed(ILogger logger, string message, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 6018, Level = LogLevel.Information, Message = "All syncing is paused")]
+    internal static partial void SyncPaused(ILogger logger);
+
     [LoggerMessage(EventId = 6030, Level = LogLevel.Warning, Message = "The drive information of the providers screen could not be read: {Message} ({ErrorCode})")]
     internal static partial void DriveInfoUnavailable(ILogger logger, string message, ErrorCode errorCode);
 

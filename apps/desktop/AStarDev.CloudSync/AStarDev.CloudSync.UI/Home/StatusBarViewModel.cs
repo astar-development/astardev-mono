@@ -49,6 +49,10 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     [ObservableProperty]
     public partial string LastActivityText { get; private set; }
 
+    /// <summary>Says that syncing is paused; empty while it is not, or unknown.</summary>
+    [ObservableProperty]
+    public partial string SyncPausedText { get; private set; } = string.Empty;
+
     /// <inheritdoc/>
     /// <remarks>Also rebuilds every status text from the latest status.</remarks>
     public override void RefreshTexts()
@@ -69,6 +73,7 @@ public sealed partial class StatusBarViewModel : ViewModelBase
         var level = LevelOf(status.ProviderHealth);
         ProviderHealth = new StatusIndicatorViewModel(level, localisation.Format(StatusBarText.ProviderHealth, ("state", localisation.Get(LocalisationKey.From($"Common.Trust.{level}")))));
         QueueActivityText = localisation.Format(StatusBarText.QueueActivity, ("count", status.QueueDepth));
+        SyncPausedText = status.IsPaused ? localisation.Get(StatusBarText.SyncPaused) : string.Empty;
         ErrorStateText = status.ErrorCount == 0 ? localisation.Get(StatusBarText.ErrorState_None) : localisation.Format(StatusBarText.ErrorState, ("count", status.ErrorCount));
         LastActivityText = status.LastActivityAt is { } at ? localisation.Format(StatusBarText.LastActivity, ("time", culture.FormatTime(at.ToLocalTime()))) : localisation.Get(StatusBarText.LastActivity_None);
     }
@@ -77,6 +82,7 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     {
         ProviderHealth = Unknown();
         QueueActivityText = localisation.Get(StatusBarText.QueueActivity_Unknown);
+        SyncPausedText = string.Empty;
         ErrorStateText = localisation.Get(StatusBarText.ErrorState_Unknown);
         LastActivityText = localisation.Get(StatusBarText.LastActivity_Unknown);
     }
