@@ -11,7 +11,7 @@ public static class ScopeCoverage
     /// <returns><see langword="true"/> when the most specific matching scope includes <paramref name="path"/>. Names are compared case-sensitively and only whole path segments match, so <c>Docs</c> does not cover <c>Docs2</c>.</returns>
     public static bool Covers(IReadOnlyList<SyncScope> scopes, RelativePath path)
         => scopes
-            .Where(scope => scope.RemoteRootId.Value == DriveRootAlias || Contains(scope.Path.Value, path.Value))
+            .Where(scope => Matches(scope, path))
             .OrderByDescending(scope => scope.Path.Value?.Length ?? 0)
             .ThenByDescending(scope => scope.IsExcluded)
             .FirstOrDefault() is { IsExcluded: false };
@@ -22,6 +22,9 @@ public static class ScopeCoverage
     /// <returns><see langword="true"/> when some scope's non-empty path is <paramref name="folder"/> or below it.</returns>
     public static bool Touches(IReadOnlyList<SyncScope> scopes, RelativePath folder)
         => scopes.Any(scope => !scope.IsExcluded && Contains(folder.Value, scope.Path.Value) && Covers(scopes, scope.Path));
+
+    private static bool Matches(SyncScope scope, RelativePath path)
+        => scope.RemoteRootId.Value == DriveRootAlias || Contains(scope.Path.Value, path.Value);
 
     private static bool Contains(string? folder, string? path)
         => !string.IsNullOrEmpty(folder) && !string.IsNullOrEmpty(path) && (path == folder || path.StartsWith($"{folder}/", StringComparison.Ordinal));

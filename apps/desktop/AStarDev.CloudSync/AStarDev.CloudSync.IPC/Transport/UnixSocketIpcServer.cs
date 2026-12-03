@@ -168,19 +168,24 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
         }
         finally
         {
-            listener.Dispose();
-            foreach (var connection in connections.Keys)
-            {
-                await connection.Channel.DisposeAsync();
-            }
-
-            if (Try.Run(() =>
-            {
-                File.Delete(socketPath);
-                return Unit.Instance;
-            }) is Failure<Unit> deleteFailure)
-                report(IpcErrors.AsListenFailed(deleteFailure.Exception));
+            await CloseListenerAsync(listener);
         }
+    }
+
+    private async Task CloseListenerAsync(Socket listener)
+    {
+        listener.Dispose();
+        foreach (var connection in connections.Keys)
+        {
+            await connection.Channel.DisposeAsync();
+        }
+
+        if (Try.Run(() =>
+        {
+            File.Delete(socketPath);
+            return Unit.Instance;
+        }) is Failure<Unit> deleteFailure)
+            report(IpcErrors.AsListenFailed(deleteFailure.Exception));
     }
 
     private async Task ServeConnectionAsync(Socket socket, CancellationToken stopping)
