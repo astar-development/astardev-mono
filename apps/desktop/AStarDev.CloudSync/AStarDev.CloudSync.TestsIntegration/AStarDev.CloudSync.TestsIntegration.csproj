@@ -35,7 +35,7 @@
     <ProjectReference Include="..\AStarDev.CloudSync.FakeProvider\AStarDev.CloudSync.FakeProvider.csproj" />
     <ProjectReference Include="..\AStarDev.CloudSync.OneDrive\AStarDev.CloudSync.OneDrive.csproj" />
     <ProjectReference Include="..\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
-    <ProjectReference Include="..\..\..\..\nuget-packages\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
   </ItemGroup>
 
 </Project>

@@ -42,7 +42,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="../AStarDev.Utilities/AStarDev.Utilities.csproj" />
+      <ProjectReference Include="../../utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
         <ProjectReference Include="..\AStarDev.LoggingExtensions\AStarDev.LoggingExtensions.csproj" />
     </ItemGroup>
 

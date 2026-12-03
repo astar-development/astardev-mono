@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../nuget-packages/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
-    <ProjectReference Include="../../../../nuget-packages/AStarDev.Utilities/AStarDev.Utilities.csproj" />
+    <ProjectReference Include="../../../../nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
+    <ProjectReference Include="../../../../nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
   </ItemGroup>
 
 </Project>
