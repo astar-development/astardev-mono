@@ -220,6 +220,12 @@ Contains:
 - Conflict Detection
 - Operation Planning
 - State Transitions
+- Responsibility folders: `Crawling`, `Planning`, `ConflictResolution`, `LocalFiles`, `Operations`, and `Telemetry`
+
+These are source-folder boundaries only: files retain the existing
+`AStarDev.CloudSync.SyncEngine` namespace and public/internal identities.
+Matching unit-test folders mirror the implementation ownership; composition
+and workflow entry points remain at the project root.
 
 Dependencies:
 
