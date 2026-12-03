@@ -24,6 +24,16 @@ public static class PersistenceServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddCloudSyncPersistence(this IServiceCollection services)
     {
+        AddDatabaseServices(services)
+            .AddStateStores()
+            .AddTelemetryServices();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(ApplicationConstants.DatabaseHealthCheckName);
+
+        return services;
+    }
+
+    private static IServiceCollection AddDatabaseServices(this IServiceCollection services)
+    {
         services.AddOptions<DatabaseOptions>().BindConfiguration(DatabaseOptions.ConfigurationSection);
         services.AddSingleton<DatabaseWriteCounter>();
         services.AddSingleton<IDatabaseWrites>(provider => provider.GetRequiredService<DatabaseWriteCounter>());
@@ -31,6 +41,12 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<DatabaseState>();
         services.AddSingleton<IDatabaseState>(provider => provider.GetRequiredService<DatabaseState>());
         services.AddSingleton<IDatabaseInitialiser, DatabaseInitialiser>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddStateStores(this IServiceCollection services)
+    {
         services.AddSingleton<IAccountStore, AccountStore>();
         services.AddSingleton<ISyncJobStore, SyncJobStore>();
         services.AddSingleton<IJobAccounts, JobAccounts>();
@@ -55,6 +71,12 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IClassificationStateStore, ClassificationStateStore>();
         services.AddSingleton<IClassifiableFileSource, ClassifiableFileSource>();
         services.AddSingleton<IReclassifyRunStore, ReclassifyRunStore>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddTelemetryServices(this IServiceCollection services)
+    {
         services.AddOptions<TelemetryDatabaseOptions>().BindConfiguration(TelemetryDatabaseOptions.ConfigurationSection);
         services.AddDbContextFactory<TelemetryDbContext>((provider, builder) => builder.UseSqlite($"Data Source={provider.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.Path}"));
         services.TryAddSingleton(TimeProvider.System);
@@ -64,7 +86,6 @@ public static class PersistenceServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<TelemetryBatchWriter>());
         services.AddHostedService<TelemetryPruningService>();
         services.AddHostedService<OperationPruningService>();
-        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(ApplicationConstants.DatabaseHealthCheckName);
 
         return services;
     }
