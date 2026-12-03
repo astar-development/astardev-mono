@@ -64,9 +64,9 @@ Last provider poll             : 14:32:58
 Last queue activity            : 14:33:02
 
 SYNC PROGRESS
-183,442 / 702,144 items analysed
+183,442 / 702,144 items checked
 Phase               : Building remote state
-Throughput          : 4,232 items/sec
+Checking speed      : 4,232 items/sec
 Estimated Remaining : 17 minutes
 
 PROVIDERS
@@ -89,10 +89,10 @@ Upload: Photos/2026/Holiday/Image123.jpg
 Rename: ProjectA -> ProjectArchive
 
 RECENT EVENTS
-Queue drained
-Remote rename detected
-Reconciliation completed
-Sync scope updated
+Queued sync jobs completed
+A cloud item was renamed
+Folder changes checked
+Selected folders updated
 ```
 
 ## Trust Status Card
@@ -113,8 +113,8 @@ Never show only "Synchronising". Always show measurable progress, throughput and
 
 Expose pipeline stages:
 
-- Enumerate Local State
-- Enumerate Remote State
+- Check Local Files
+- Check Cloud Files
 - Build Known State
 - Analyse Changes
 - Generate Operations

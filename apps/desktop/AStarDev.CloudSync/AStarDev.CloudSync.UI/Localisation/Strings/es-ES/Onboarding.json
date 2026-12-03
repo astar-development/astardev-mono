@@ -32,7 +32,7 @@
   "Onboarding.Sync.Phase": "Current phase",
   "Onboarding.Sync.Items": "Items synchronised",
   "Onboarding.Sync.ItemsOfTotal": "{done} of {total}",
-  "Onboarding.Sync.Throughput": "Throughput",
+  "Onboarding.Sync.Throughput": "Checking speed",
   "Onboarding.Sync.ThroughputValue": "{rate} items per second",
   "Onboarding.Sync.Remaining": "Estimated time remaining",
   "Onboarding.Sync.RemainingSoon": "Less than a minute",
