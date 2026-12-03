@@ -85,7 +85,7 @@
                 <StackPanel Spacing="8" IsVisible="{Binding IsAppearance}">
                     <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Appearance_Heading}}" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Appearance_Theme}}" />
-                    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" />
+                    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" HorizontalAlignment="Left" Width="200" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsNotifications}">
                     <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Notifications_Heading}}" FontSize="18" FontWeight="SemiBold" />
