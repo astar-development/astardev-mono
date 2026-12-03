@@ -50,7 +50,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="../AStarDev.Utilities/AStarDev.Utilities.csproj" />
+      <ProjectReference Include="../../utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
       <ProjectReference Include="../AStarDev.LoggingOTel/AStarDev.LoggingOTel.csproj" />
     </ItemGroup>
 
