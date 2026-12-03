@@ -12,7 +12,7 @@ internal static class TrayIconFactory
 {
     /// <summary>
     /// Creates the icon with the menu Open Dashboard, Conflicts (with the count), Pause Sync, Resume Sync, Settings, Exit CloudSync. Clicking the icon opens the Dashboard.
-    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes.
+    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes. Pause Sync and Resume Sync are enabled as <see cref="TrayLifecycle.CanPauseSync"/> and <see cref="TrayLifecycle.CanResumeSync"/> say, and the tooltip says when syncing is paused.
     /// Every text is read again when the language changes.
     /// </summary>
     public static TrayIcon Create(TrayLifecycle lifecycle, ILocalisationService localisation)
@@ -30,6 +30,8 @@ internal static class TrayIconFactory
         Label(labelled, localisation);
         var icon = new TrayIcon { Menu = menu };
         Apply(icon, conflicts, lifecycle, localisation);
+        ApplyPause(labelled[1].Item, labelled[2].Item, lifecycle);
+        lifecycle.IconStateChanged += (_, _) => ApplyPause(labelled[1].Item, labelled[2].Item, lifecycle);
         WatchForUpdates(icon, conflicts, labelled, lifecycle, localisation);
 
         return icon;
@@ -53,8 +55,14 @@ internal static class TrayIconFactory
         var bitmap = new WriteableBitmap(new PixelSize(TrayIconPixels.Size, TrayIconPixels.Size), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using (var buffer = bitmap.Lock()) Marshal.Copy(TrayIconPixels.Render(level, count > 0), 0, buffer.Address, TrayIconPixels.Size * TrayIconPixels.Size * 4);
         icon.Icon = new WindowIcon(bitmap);
-        icon.ToolTipText = TrayState.ToolTipFor(level, count, localisation);
+        icon.ToolTipText = TrayState.ToolTipFor(level, count, localisation, lifecycle.CanResumeSync);
         conflicts.Header = count > 0 ? localisation.Format(TrayText.Conflicts_Count, ("count", count)) : localisation.Get(TrayText.Conflicts);
+    }
+
+    private static void ApplyPause(NativeMenuItem pause, NativeMenuItem resume, TrayLifecycle lifecycle)
+    {
+        pause.IsEnabled = lifecycle.CanPauseSync;
+        resume.IsEnabled = lifecycle.CanResumeSync;
     }
 
     private static void Label((NativeMenuItem Item, LocalisationKey Key)[] labelled, ILocalisationService localisation)

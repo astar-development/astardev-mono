@@ -64,6 +64,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IConflictStore, ConflictStore>();
         services.AddSingleton<IEventJournal, EventJournalStore>();
         services.AddSingleton<ISettingsStore, SettingsStore>();
+        services.AddSingleton<ISyncPauseStore, SettingsStore>();
         services.AddSingleton<IProviderStateStore, ProviderStateStore>();
         services.AddSingleton<ICategoryStore, CategoryStore>();
         services.AddSingleton<ITermStore, TermStore>();

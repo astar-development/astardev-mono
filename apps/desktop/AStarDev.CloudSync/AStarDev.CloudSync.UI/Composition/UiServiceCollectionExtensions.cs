@@ -112,7 +112,8 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<INotificationPresenter>(provider => new DesktopNotificationPresenter(provider.GetRequiredService<InAppNotificationPresenter>(), provider.GetRequiredService<IDesktopNotifier>(), provider.GetRequiredService<IHostApplicationLifetime>(), provider.GetRequiredService<Func<INotificationService>>(), action => Dispatcher.UIThread.Post(action)))
             .AddSingleton<INotificationService>(provider => new NotificationService(provider.GetRequiredService<INotificationPresenter>(), provider.GetRequiredService<TrayLifecycle>(), provider.GetRequiredService<ILocalisationService>(), TimeProvider.System, notificationAggregationWindow))
             .AddSingleton<DaemonNotificationBridge>()
-            .AddSingleton<TrayConflictBadge>();
+            .AddSingleton<TrayConflictBadge>()
+            .AddSingleton<TraySyncPause>();
 
     private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly).Match(
         resources => new LocalisationService(culture, resources, LocalisationService.DefaultLanguage),

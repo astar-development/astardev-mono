@@ -1,5 +1,6 @@
 {
   "StatusBar.ProviderHealth": "Provider health: {state}",
+  "StatusBar.SyncPaused": "Sincronización: en pausa",
   "StatusBar.ProviderHealth.Unknown": "Provider health: unknown",
   "StatusBar.QueueActivity": "Queue: {count} waiting",
   "StatusBar.QueueActivity.Unknown": "Queue: unknown",

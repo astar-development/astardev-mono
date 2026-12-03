@@ -1,7 +1,9 @@
 {
   "Tray.ToolTip": "CloudSync",
   "Tray.OpenDashboard": "Open Dashboard",
-  "Tray.PauseSync": "Pause Sync",
+  "Tray.PauseSync": "Pausar sincronización",
+  "Tray.PauseSync.Rejected": "CloudSync no pudo pausar la sincronización.",
+  "Tray.State.Paused": "CloudSync: en pausa. No se sincroniza nada nuevo hasta que se reanude.",
   "Tray.ResumeSync": "Resume Sync",
   "Tray.Settings": "Settings",
   "Tray.Conflicts": "Conflicts",

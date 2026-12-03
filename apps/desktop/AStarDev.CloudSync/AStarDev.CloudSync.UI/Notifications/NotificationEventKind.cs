@@ -34,5 +34,8 @@ internal enum NotificationEventKind
     SyncScopeComplete,
 
     /// <summary>The daemon says a job needs the user to start it again.</summary>
-    UserActionRequired
+    UserActionRequired,
+
+    /// <summary>The daemon could not be asked, or declined, to pause syncing.</summary>
+    SyncPauseFailed
 }

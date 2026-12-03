@@ -22,6 +22,7 @@ public sealed class SyncRunner : IAsyncDisposable
     private readonly DeltaPollingOptions options;
     private readonly TimeProvider timeProvider;
     private readonly ILogger<SyncRunner> logger;
+    private bool paused;
 
     internal SyncRunner(ISyncJobStore jobs, InitialCrawler crawler, DeltaProcessingService deltas, SyncPlanner planner, IOptions<DeltaPollingOptions> options, TimeProvider timeProvider, ILogger<SyncRunner> logger)
     {
@@ -34,10 +35,26 @@ public sealed class SyncRunner : IAsyncDisposable
         this.logger = logger;
     }
 
+    /// <summary>Stops the crawl and delta polling of every job and waits for them to end. From the moment of the call <see cref="StartAsync"/> starts nothing, though it still succeeds. Safe to call twice.</summary>
+    /// <param name="cancellationToken">Cancelling stops the waiting, not the pause.</param>
+    public async Task PauseAsync(CancellationToken cancellationToken)
+    {
+        RunningCrawl[] crawls;
+        lock (running)
+        {
+            paused = true;
+            crawls = [.. running.Values];
+        }
+
+        foreach (var crawl in crawls) await crawl.Cancellation.CancelAsync();
+
+        await Task.WhenAll(crawls.Select(crawl => Task.WhenAny(crawl.Task))).WaitAsync(cancellationToken);
+    }
+
     /// <summary>Starts crawling the job's selected scopes, continuing from the stored checkpoints. Returns before the crawl finishes; progress arrives through <see cref="ICrawlProgressSink"/>.</summary>
     /// <param name="syncJobId">The job to crawl.</param>
     /// <param name="cancellationToken">Cancelling abandons the start, not a crawl already running.</param>
-    /// <returns>Success once the crawl runs, also when it was already running, in which case the next crawl round begins at once instead of after the polling interval, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>.</returns>
+    /// <returns>Success once the crawl runs, also when it was already running, in which case the next crawl round begins at once instead of after the polling interval, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>. While paused (see <see cref="PauseAsync"/>) an existing job succeeds without being crawled.</returns>
     public async Task<Result<Unit, StoreError>> StartAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await jobs.GetAsync(syncJobId, cancellationToken) switch
         {
@@ -74,6 +91,8 @@ public sealed class SyncRunner : IAsyncDisposable
     {
         lock (running)
         {
+            if (paused) return new Ok<Unit, StoreError>(Unit.Instance);
+
             if (running.TryGetValue(syncJobId, out var current))
             {
                 current.Wake();

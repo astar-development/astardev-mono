@@ -34,6 +34,9 @@
   "Notifications.UserActionRequired.Title": "Action needed",
   "Notifications.UserActionRequired.Message": "A sync job stopped on an error and needs to be started again.",
   "Notifications.UserActionRequired.NextStep": "Open Activity to see which job.",
+  "Notifications.SyncPauseFailed.Title": "Sync not paused",
+  "Notifications.SyncPauseFailed.Message": "CloudSync could not pause syncing.",
+  "Notifications.SyncPauseFailed.NextStep": "Open the Dashboard to check the daemon, then try again.",
   "Notifications.OpenAction": "Open",
   "Notifications.Body": "{message} {nextStep}",
   "Notifications.Repeated": "{message} ({count} times)"

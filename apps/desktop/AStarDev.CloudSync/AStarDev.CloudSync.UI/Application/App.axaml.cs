@@ -124,6 +124,7 @@ public partial class App : Avalonia.Application
         var window = new MainWindow { DataContext = host.Services.GetRequiredService<MainViewModel>() };
         var tray = host.Services.GetRequiredService<TrayLifecycle>();
         _ = host.Services.GetRequiredService<TrayConflictBadge>();
+        _ = host.Services.GetRequiredService<TraySyncPause>();
         _ = host.Services.GetRequiredService<DaemonNotificationBridge>();
         var shell = host.Services.GetRequiredService<AvaloniaShell>();
         shell.Attach(window, desktop);

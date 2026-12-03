@@ -8,6 +8,9 @@
     <ScrollViewer>
         <StackPanel Margin="20" Spacing="16">
             <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+            <Border Classes="card" IsVisible="{Binding IsSyncPaused}">
+                <TextBlock Text="{Binding PausedNotice}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+            </Border>
             <TextBlock Text="{Binding DisconnectedNotice}" IsVisible="{Binding IsDisconnected}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
 
             <Border Classes="card" Padding="0" IsVisible="{Binding IsSetupNeeded}">

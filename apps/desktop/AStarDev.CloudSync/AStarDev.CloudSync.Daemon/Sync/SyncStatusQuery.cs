@@ -2,13 +2,14 @@ using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Persistence;
 using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Answers <see cref="GetSyncStatus"/> from the operation store, the provider health check and the <see cref="ActivityTracker"/>, and publishes <see cref="SyncStatusChanged"/> when the answer changes.</summary>
-internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckService health, ActivityTracker tracker, IIpcServer server, IDatabaseWrites writes)
+internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckService health, ActivityTracker tracker, IIpcServer server, IDatabaseWrites writes, OperationScheduler scheduler)
 {
     private readonly StoreReadCache<(HealthStatus Health, IReadOnlyDictionary<OperationStatus, int> Counts)> reads = new(writes);
     private readonly Lock gate = new();
@@ -61,7 +62,7 @@ internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckSer
     }
 
     private SyncStatusView ViewOf(HealthStatus health, IReadOnlyDictionary<OperationStatus, int> counts)
-        => new(ProviderHealthOf(health), counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed), counts.GetValueOrDefault(OperationStatus.DeadLetter) + tracker.StoppedJobs(), tracker.Current().Activities.Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max());
+        => new(ProviderHealthOf(health), counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed), counts.GetValueOrDefault(OperationStatus.DeadLetter) + tracker.StoppedJobs(), tracker.Current().Activities.Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max(), scheduler.IsPaused);
 
     private static ProviderHealthState ProviderHealthOf(HealthStatus health) => health switch
     {

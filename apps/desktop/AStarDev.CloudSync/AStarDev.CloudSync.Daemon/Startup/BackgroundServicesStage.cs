@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon.Startup;
 
 /// <summary>Stage 5: start the background work. Today that is the crawl of every enabled job, which continues from its checkpoints, and the observation of its local root; the operation scheduler, workers and delta processing arrive in later slices.</summary>
-internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, ConflictResolver conflictResolver, IDatabaseState databaseState, StartupProgress progress, ILogger<BackgroundServicesStage> logger) : IStartupStage
+internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, ConflictResolver conflictResolver, ISyncPauseStore pause, IDatabaseState databaseState, StartupProgress progress, ILogger<BackgroundServicesStage> logger) : IStartupStage
 {
     /// <inheritdoc/>
     public string Name => ApplicationConstants.BackgroundServicesStageName;
@@ -18,11 +18,21 @@ internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner run
     /// <inheritdoc/>
     /// <remarks>
     /// Returns without waiting for any crawl. A database in recovery mode is skipped, because its jobs cannot be trusted. A job that cannot be started is logged and the others still start;
-    /// jobs that cannot be listed are a <see cref="StartupError"/>.
+    /// jobs that cannot be listed are a <see cref="StartupError"/>, as is a pause that cannot be read, so a paused daemon never starts syncing by mistake. A saved pause is applied before anything starts.
     /// </remarks>
     public async Task<Result<Unit, StartupError>> ExecuteAsync(CancellationToken cancellationToken)
     {
         if (databaseState.Mode == DatabaseMode.Recovery) return new Ok<Unit, StartupError>(Unit.Instance);
+
+        switch (await pause.IsPausedAsync(cancellationToken))
+        {
+            case Fail<bool, StoreError> pauseFail:
+                return new Fail<Unit, StartupError>(new StartupError(Name, StoreErrorMessages.Describe(pauseFail.Error, "read", "pause")));
+            case Ok<bool, StoreError> { Value: true }:
+                scheduler.Pause();
+                await runner.PauseAsync(cancellationToken);
+                break;
+        }
 
         scheduler.Start();
         await progress.ReportAsync(StartupStep.CountingConflicts, cancellationToken);

@@ -94,6 +94,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<SyncScopesQuery>();
         services.AddSingleton<StartSyncHandler>();
         services.AddSingleton<StopSyncHandler>();
+        services.AddSingleton<PauseSyncHandler>();
         services.AddSingleton<DaemonExit>();
         services.AddSingleton<StopDaemonHandler>();
         services.AddSingleton<ActivitiesQuery>();
