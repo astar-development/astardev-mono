@@ -52,6 +52,4 @@ internal static class ApplicationConstants
     public static string PickFolderTitle => "Choose the local sync folder";
 
     public static string SaveFileTitle => "Save the export";
-
-    public static string CsvExtension => "csv";
 }

@@ -44,5 +44,10 @@
   "Classifications.Terms.Summary": "Showing {shown} of {total} terms",
   "Classifications.Terms.More": "Show more terms",
   "Classifications.Suggestions.Summary": "Showing the {shown} most common of {total} words",
-  "Classifications.Suggestions.More": "Show more words"
+  "Classifications.Suggestions.More": "Show more words",
+  "Classifications.Export": "Export",
+  "Classifications.Import": "Import",
+  "Classifications.Import.Title": "Choose a classification file to import",
+  "Classifications.Import.Unreadable": "The file could not be read from {path}: {reason}",
+  "Classifications.Import.TooLarge": "The file {path} is too large to import."
 }

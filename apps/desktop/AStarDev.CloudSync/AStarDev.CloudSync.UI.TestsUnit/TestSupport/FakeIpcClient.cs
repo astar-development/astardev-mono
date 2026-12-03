@@ -57,6 +57,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Func<IQuery<ExportView>, Result<ExportView, IpcError>> ExportReply { get; set; } = _ => new Ok<ExportView, IpcError>(new ExportView(""));
 
+    public Func<ExportClassification, Result<ClassificationExportPartView, IpcError>> ClassificationExportReply { get; set; } = _ => new Ok<ClassificationExportPartView, IpcError>(new ClassificationExportPartView([], 1));
+
     public Result<SettingsView, IpcError> SettingsReply { get; set; } = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string>()));
 
     public List<GetRemoteFolders> FolderQueries { get; } = [];
@@ -120,6 +122,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             GetClassificationTerms terms => (Result<TResult, IpcError>)(object)ClassificationTermsReply(terms),
             GetClassificationSuggestions suggestions => (Result<TResult, IpcError>)(object)SuggestionsReply(suggestions),
             GetReclassifyStatus => (Result<TResult, IpcError>)(object)ReclassifyStatusReply,
+            ExportClassification export => (Result<TResult, IpcError>)(object)ClassificationExportReply(export),
             GetTermFiles files => (Result<TResult, IpcError>)(object)TermFilesReply(files),
             GetTraces traces => (Result<TResult, IpcError>)(object)TracesReply(traces),
             GetDiagnostics => (Result<TResult, IpcError>)(object)DiagnosticsReply,

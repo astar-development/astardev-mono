@@ -146,6 +146,21 @@ public static class ClassificationsText
     public static readonly LocalisationKey Terms_More = LocalisationKey.From("Classifications.Terms.More");
     /// <summary>Localisation key for <c>Classifications.Terms.Summary</c>.</summary>
     public static readonly LocalisationKey Terms_Summary = LocalisationKey.From("Classifications.Terms.Summary");
+    /// <summary>Localisation key for <c>Classifications.Export</c>.</summary>
+    public static readonly LocalisationKey Export = LocalisationKey.From("Classifications.Export");
+
+    /// <summary>Localisation key for <c>Classifications.Import</c>.</summary>
+    public static readonly LocalisationKey Import = LocalisationKey.From("Classifications.Import");
+
+    /// <summary>Localisation key for <c>Classifications.Import.Title</c>.</summary>
+    public static readonly LocalisationKey Import_Title = LocalisationKey.From("Classifications.Import.Title");
+
+    /// <summary>Localisation key for <c>Classifications.Import.Unreadable</c>.</summary>
+    public static readonly LocalisationKey Import_Unreadable = LocalisationKey.From("Classifications.Import.Unreadable");
+
+    /// <summary>Localisation key for <c>Classifications.Import.TooLarge</c>.</summary>
+    public static readonly LocalisationKey Import_TooLarge = LocalisationKey.From("Classifications.Import.TooLarge");
+
     /// <summary>Localisation key for <c>Classifications.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Classifications.Title");
 }

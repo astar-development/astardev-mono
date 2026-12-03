@@ -158,6 +158,20 @@ typed. A reclassify button starts a run and shows its progress from the
 daemon's events, also for a run the daemon started at startup. Any accepted
 change, and the end of a run, makes the screen read the terms again.
 
+## Export and Import
+
+The screen exports one JSON file (`version` 1) holding the categories, every
+term (`text`, `category`, `source`, `status`, `imageCount`) and every
+unreviewed suggestion (`word`, `imageCount`, `isFirstName`). `imageCount` is
+the file count the screen shows.
+
+Import adds missing categories and terms, matched on category name and
+normalised text; on a clash the file's source and status win. It never deletes,
+never reads counts or suggestions, and starts no reclassify. The whole file is
+checked before anything is written, so an invalid file changes nothing. A
+database failure during the writes can leave part of the file imported;
+importing it again completes it.
+
 ## Logging
 
 Classification log messages use the 9000 block of event ids, in a
