@@ -956,6 +956,46 @@ public static class QueueText
     public static readonly LocalisationKey Title = LocalisationKey.From("Queue.Title");
 }
 
+public static class SearchText
+{
+    /// <summary>Localisation key for <c>Search.Categories</c>.</summary>
+    public static readonly LocalisationKey Categories = LocalisationKey.From("Search.Categories");
+    /// <summary>Localisation key for <c>Search.Empty</c>.</summary>
+    public static readonly LocalisationKey Empty = LocalisationKey.From("Search.Empty");
+    /// <summary>Localisation key for <c>Search.Glyph</c>.</summary>
+    public static readonly LocalisationKey Glyph = LocalisationKey.From("Search.Glyph");
+    /// <summary>Localisation key for <c>Search.Name.Hint</c>.</summary>
+    public static readonly LocalisationKey Name_Hint = LocalisationKey.From("Search.Name.Hint");
+    /// <summary>Localisation key for <c>Search.Next</c>.</summary>
+    public static readonly LocalisationKey Next = LocalisationKey.From("Search.Next");
+    /// <summary>Localisation key for <c>Search.Previous</c>.</summary>
+    public static readonly LocalisationKey Previous = LocalisationKey.From("Search.Previous");
+    /// <summary>Localisation key for <c>Search.Run</c>.</summary>
+    public static readonly LocalisationKey Run = LocalisationKey.From("Search.Run");
+    /// <summary>Localisation key for <c>Search.Size.Invalid</c>.</summary>
+    public static readonly LocalisationKey Size_Invalid = LocalisationKey.From("Search.Size.Invalid");
+    /// <summary>Localisation key for <c>Search.Size.LargerThan</c>.</summary>
+    public static readonly LocalisationKey Size_LargerThan = LocalisationKey.From("Search.Size.LargerThan");
+    /// <summary>Localisation key for <c>Search.Size.SmallerThan</c>.</summary>
+    public static readonly LocalisationKey Size_SmallerThan = LocalisationKey.From("Search.Size.SmallerThan");
+    /// <summary>Localisation key for <c>Search.Sort.Category</c>.</summary>
+    public static readonly LocalisationKey Sort_Category = LocalisationKey.From("Search.Sort.Category");
+    /// <summary>Localisation key for <c>Search.Sort.Name</c>.</summary>
+    public static readonly LocalisationKey Sort_Name = LocalisationKey.From("Search.Sort.Name");
+    /// <summary>Localisation key for <c>Search.Sort.Size</c>.</summary>
+    public static readonly LocalisationKey Sort_Size = LocalisationKey.From("Search.Sort.Size");
+    /// <summary>Localisation key for <c>Search.Summary</c>.</summary>
+    public static readonly LocalisationKey Summary = LocalisationKey.From("Search.Summary");
+    /// <summary>Localisation key for <c>Search.Thumbnails</c>.</summary>
+    public static readonly LocalisationKey Thumbnails = LocalisationKey.From("Search.Thumbnails");
+    /// <summary>Localisation key for <c>Search.Thumbnails.NotSaved</c>.</summary>
+    public static readonly LocalisationKey Thumbnails_NotSaved = LocalisationKey.From("Search.Thumbnails.NotSaved");
+    /// <summary>Localisation key for <c>Search.Tile.Generic</c>.</summary>
+    public static readonly LocalisationKey Tile_Generic = LocalisationKey.From("Search.Tile.Generic");
+    /// <summary>Localisation key for <c>Search.Title</c>.</summary>
+    public static readonly LocalisationKey Title = LocalisationKey.From("Search.Title");
+}
+
 public static class SettingsText
 {
     /// <summary>Localisation key for <c>Settings.Advanced.Description</c>.</summary>

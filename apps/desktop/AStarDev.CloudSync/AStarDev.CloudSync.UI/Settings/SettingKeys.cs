@@ -29,4 +29,7 @@ internal static class SettingKeys
 
     /// <summary>How many operations may run on top of the one every account with work always gets, one of <c>SetSetting.ExtraParallelOperationsAllowedValues</c>.</summary>
     public const string ExtraParallelOperations = "scheduler.extra-operations";
+
+    /// <summary>Whether the Search screen shows thumbnails: <c>true</c> or <c>false</c>.</summary>
+    public const string SearchThumbnails = "search.thumbnails";
 }

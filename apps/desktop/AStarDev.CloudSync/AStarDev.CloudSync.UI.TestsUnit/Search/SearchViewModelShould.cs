@@ -1,0 +1,234 @@
+using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.FunctionalParadigm;
+using Avalonia.Media;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using AStarDev.CloudSync.UI.Composition;
+
+namespace AStarDev.CloudSync.UI.TestsUnit.Search;
+
+public sealed class SearchViewModelShould
+{
+    private static readonly Guid Photo = Guid.NewGuid();
+    private static readonly Guid Document = Guid.NewGuid();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void be_the_search_screen()
+    {
+        using var fixture = Create(Client([]));
+
+        fixture.Screen.Id.ShouldBe(ScreenId.Search);
+        fixture.Screen.Title.ShouldBe("Search");
+        ScreenIds.Primary.ShouldContain(ScreenId.Search);
+    }
+
+    [Fact]
+    public async Task send_every_filter_with_sizes_in_bytes()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked));
+        await fixture.Screen.OpenAsync(Token);
+        fixture.Screen.NameFilter = " holiday ";
+        fixture.Screen.LargerThan = "1.5";
+        fixture.Screen.LargerThanUnit = SearchSizeUnit.KB;
+        fixture.Screen.SmallerThan = "2";
+        fixture.Screen.SmallerThanUnit = SearchSizeUnit.GB;
+        fixture.Screen.Categories.Single(category => category.Id == Photo).IsSelected = true;
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        var query = asked[^1];
+        (query.Name, query.LargerThan, query.SmallerThan, query.Skip, query.Take).ShouldBe(("holiday", 1536L, 2147483648L, 0, 100));
+        query.CategoryIds.ShouldBe([Photo]);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("-1")]
+    [InlineData("99999999999999999999")]
+    public async Task refuse_a_size_that_is_not_a_usable_number(string size)
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked));
+        fixture.Screen.SmallerThan = size;
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        asked.ShouldBeEmpty();
+        fixture.Screen.ErrorMessage.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task page_through_the_results_of_the_search_that_was_run()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked, total: 250));
+        fixture.Screen.NameFilter = "a";
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        fixture.Screen.NameFilter = "typed but not searched";
+
+        await fixture.Screen.NextPageCommand.ExecuteAsync(null);
+        await fixture.Screen.NextPageCommand.ExecuteAsync(null);
+
+        (asked[^1].Name, asked[^1].Skip).ShouldBe(("a", 200));
+        fixture.Screen.CanGoNext.ShouldBeFalse();
+        fixture.Screen.CanGoPrevious.ShouldBeTrue();
+
+        await fixture.Screen.PreviousPageCommand.ExecuteAsync(null);
+
+        asked[^1].Skip.ShouldBe(100);
+    }
+
+    [Fact]
+    public async Task order_in_the_daemon_from_the_first_page_and_reverse_on_a_second_choice()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked, total: 250));
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        await fixture.Screen.NextPageCommand.ExecuteAsync(null);
+
+        await fixture.Screen.SortBySizeCommand.ExecuteAsync(null);
+
+        (asked[^1].Sort, asked[^1].Descending, asked[^1].Skip).ShouldBe((FileSearchOrder.Size, false, 0));
+
+        await fixture.Screen.SortBySizeCommand.ExecuteAsync(null);
+
+        asked[^1].Descending.ShouldBeTrue();
+
+        await fixture.Screen.SortByCategoryCommand.ExecuteAsync(null);
+
+        (asked[^1].Sort, asked[^1].Descending).ShouldBe((FileSearchOrder.Category, false));
+    }
+
+    [Fact]
+    public async Task show_each_result_with_its_name_path_size_categories_and_account()
+    {
+        using var fixture = Create(Client([], files: [File("Docs/report.pdf", 1536, null, null, "Document", "Pdf")]));
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        var row = fixture.Screen.Results.ShouldHaveSingleItem();
+        (row.Name, row.Path, row.SizeText, row.CategoriesText, row.AccountName).ShouldBe(("report.pdf", "Docs/report.pdf", "1.5 KB", "Document, Pdf", "me@example.com"));
+        fixture.Screen.IsEmpty.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task load_a_thumbnail_only_for_a_local_image_and_otherwise_name_the_term()
+    {
+        using var fixture = Create(Client([], files:
+        [
+            File("a/photo.JPG", 1, "/root/a/photo.JPG", "beach"),
+            File("a/online.png", 1, null, "lake"),
+            File("a/raw.heic", 1, "/root/a/raw.heic", null),
+            File("a/doc.txt", 1, "/root/a/doc.txt", null)
+        ]));
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
+
+        fixture.Loader.Asked.ShouldBe(["/root/a/photo.JPG"]);
+        fixture.Screen.Results.Select(row => row.HasThumbnail).ShouldBe([true, false, false, false]);
+        fixture.Screen.Results.Select(row => row.TileText).ShouldBe(["beach", "lake", "File", "File"]);
+    }
+
+    [Fact]
+    public async Task keep_the_placeholder_when_the_image_cannot_be_read()
+    {
+        using var fixture = Create(Client([], files: [File("broken.png", 1, "/root/broken.png", "beach")]));
+        fixture.Loader.Reply = null;
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
+
+        fixture.Screen.Results[0].HasThumbnail.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task remember_the_thumbnail_toggle_in_the_daemon()
+    {
+        var client = Client([], files: [File("photo.jpg", 1, "/root/photo.jpg", null)]);
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { ["search.thumbnails"] = "false" }));
+        using var fixture = Create(client);
+
+        await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
+
+        fixture.Screen.ShowThumbnails.ShouldBeFalse();
+        fixture.Loader.Asked.ShouldBeEmpty();
+        client.Sent.ShouldBeEmpty();
+
+        fixture.Screen.ShowThumbnails = true;
+        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
+
+        client.Sent.ShouldHaveSingleItem().ShouldBe(new SetSetting("search.thumbnails", "true"));
+        fixture.Screen.Results[0].HasThumbnail.ShouldBeTrue();
+
+        fixture.Screen.ShowThumbnails = false;
+
+        fixture.Screen.Results[0].HasThumbnail.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task keep_the_results_and_say_why_when_the_daemon_fails()
+    {
+        var client = Client([], files: [File("a.txt", 1, null, null)]);
+        using var fixture = Create(client);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        client.SearchReply = _ => new Fail<FileSearchView, IpcError>(new HandlerFailed("No files."));
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        fixture.Screen.ErrorMessage.ShouldBe("No files.");
+        fixture.Screen.Results.Count.ShouldBe(1);
+    }
+
+    private static FileSearchResultView File(string path, long size, string? localPath, string? term, params string[] categories)
+        => new(Guid.NewGuid(), path, size, categories, "me@example.com", localPath, term);
+
+    private static FakeIpcClient Client(List<SearchFiles> asked, int? total = null, FileSearchResultView[]? files = null) => new([], available: true)
+    {
+        SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new ClassificationCategoryView(Document, "Document"), new ClassificationCategoryView(Photo, "Photo")])),
+        SearchReply = query =>
+        {
+            asked.Add(query);
+
+            return new Ok<FileSearchView, IpcError>(new FileSearchView(total ?? files?.Length ?? 0, files ?? []));
+        }
+    };
+
+    private static Fixture Create(FakeIpcClient client)
+    {
+        var loader = new FakeThumbnailLoader();
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddCloudSyncUi();
+        builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
+        builder.Services.AddSingleton<IThumbnailLoader>(loader);
+        var host = builder.Build();
+
+        return new Fixture(host, host.Screen<SearchViewModel>(), loader);
+    }
+
+    private sealed record Fixture(IHost Host, SearchViewModel Screen, FakeThumbnailLoader Loader) : IDisposable
+    {
+        public void Dispose() => Host.Dispose();
+    }
+
+    private sealed class FakeThumbnailLoader : IThumbnailLoader
+    {
+        public List<string> Asked { get; } = [];
+
+        public IImage? Reply { get; set; } = new DrawingImage();
+
+        public Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken)
+        {
+            Asked.Add(path);
+
+            return Task.FromResult(Reply);
+        }
+    }
+}

@@ -43,6 +43,10 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Func<GetTermFiles, Result<TermFilesView, IpcError>> TermFilesReply { get; set; } = _ => new Ok<TermFilesView, IpcError>(new TermFilesView(0, []));
 
+    public Func<SearchFiles, Result<FileSearchView, IpcError>> SearchReply { get; set; } = _ => new Ok<FileSearchView, IpcError>(new FileSearchView(0, []));
+
+    public Result<SearchCategoriesView, IpcError> SearchCategoriesReply { get; set; } = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([]));
+
     public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView, IpcError>(new TracesView([]));
 
     public Result<DiagnosticsView, IpcError> DiagnosticsReply { get; set; } = new Ok<DiagnosticsView, IpcError>(new DiagnosticsView(DaemonState.Running, "1.0.0", DateTimeOffset.UnixEpoch, []));
@@ -127,6 +131,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             ExportClassification export => (Result<TResult, IpcError>)(object)ClassificationExportReply(export),
             GetClassificationImportSummary => (Result<TResult, IpcError>)(object)ImportSummaryReply,
             GetTermFiles files => (Result<TResult, IpcError>)(object)TermFilesReply(files),
+            SearchFiles search => (Result<TResult, IpcError>)(object)SearchReply(search),
+            GetSearchCategories => (Result<TResult, IpcError>)(object)SearchCategoriesReply,
             GetTraces traces => (Result<TResult, IpcError>)(object)TracesReply(traces),
             GetDiagnostics => (Result<TResult, IpcError>)(object)DiagnosticsReply,
             GetDriveInfo => (Result<TResult, IpcError>)(object)DriveInfoReply,

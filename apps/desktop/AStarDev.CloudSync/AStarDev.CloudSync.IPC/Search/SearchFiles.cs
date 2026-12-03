@@ -1,0 +1,24 @@
+namespace AStarDev.CloudSync.IPC;
+
+/// <summary>
+/// Asks the daemon for one page of the files, across all accounts, that match every filter. The daemon filters, orders and pages, because the files are far more than one message may hold.
+/// Fails with <see cref="HandlerFailed"/>, carrying a message fit for display, when the files cannot be read. The name comes from the user, so <see cref="ToString"/> is redacted.
+/// </summary>
+/// <param name="Name">The file name must contain this, ignoring case. Empty matches every name; the daemon reads at most 255 characters.</param>
+/// <param name="LargerThan">The size in bytes must be greater than this; <see langword="null"/> for no lower bound.</param>
+/// <param name="SmallerThan">The size in bytes must be less than this; <see langword="null"/> for no upper bound.</param>
+/// <param name="CategoryIds">The file must be in at least one of these categories, as in <see cref="ClassificationCategoryView.Id"/>. Empty matches every file.</param>
+/// <param name="Sort">What the files are ordered by.</param>
+/// <param name="Descending"><see langword="true"/> to reverse the order. Files with no category stay last when ordered by category.</param>
+/// <param name="Skip">How many matching files to skip, in the chosen order. Zero or more.</param>
+/// <param name="Take">The most files to return. At least one; the daemon returns at most 100.</param>
+/// <example>
+/// <code>
+/// var page = await client.QueryAsync(new SearchFiles("holiday", null, 1048576, [], FileSearchOrder.Size, true, 0, 100), cancellationToken);
+/// </code>
+/// </example>
+public sealed record SearchFiles(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<Guid> CategoryIds, FileSearchOrder Sort = FileSearchOrder.Name, bool Descending = false, int Skip = 0, int Take = 100) : IQuery<FileSearchView>
+{
+    /// <summary>Returns a redacted form, because the name comes from the user.</summary>
+    public override string ToString() => "SearchFiles(redacted)";
+}

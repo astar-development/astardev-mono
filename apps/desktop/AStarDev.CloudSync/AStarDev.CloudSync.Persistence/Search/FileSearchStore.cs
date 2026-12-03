@@ -1,0 +1,92 @@
+using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace AStarDev.CloudSync.Persistence;
+
+internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IFileSearchStore
+{
+    private const string NameContains = "name_contains";
+
+    public async Task<Result<FileSearchPage, StoreError>> SearchAsync(FileSearchCriteria criteria, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync(token => ReadAsync(criteria, token), cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(StoreError (exception) => new StorageFailed(exception.Message));
+    }
+
+    private async Task<FileSearchPage> ReadAsync(FileSearchCriteria criteria, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var matches = Filter(context, criteria);
+        var total = await matches.CountAsync(cancellationToken).ConfigureAwait(false);
+        var ids = await Order(matches, criteria).Skip(criteria.Skip).Take(criteria.Take).Select(file => file.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return new FileSearchPage(total, await DescribeAsync(context, ids, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static IQueryable<FileSearchEntity> Filter(CloudSyncDbContext context, FileSearchCriteria criteria)
+    {
+        var files = NamedLike(context, criteria.Name).AsNoTracking().Where(file => file.Size >= 0);
+        if (criteria.LargerThan is { } larger) files = files.Where(file => file.Size > larger);
+        if (criteria.SmallerThan is { } smaller) files = files.Where(file => file.Size < smaller);
+        if (criteria.CategoryIds.Count == 0) return files;
+
+        var categories = criteria.CategoryIds;
+
+        return files.Where(file => context.FileLinks.Any(link => link.ItemId == file.ItemId && context.Terms.Any(term => term.Id == link.TermId && term.Status == TermStatus.Active && categories.Contains(term.CategoryId))));
+    }
+
+    // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET.
+    private static IQueryable<FileSearchEntity> NamedLike(CloudSyncDbContext context, string name)
+    {
+        if (name.Length == 0) return context.FileSearch;
+
+        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(NameContains, (string value, string part) => value.Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+
+        return context.FileSearch.FromSql($"SELECT * FROM FileSearch WHERE name_contains(Name, {name})");
+    }
+
+    private static IQueryable<FileSearchEntity> Order(IQueryable<FileSearchEntity> files, FileSearchCriteria criteria) => (criteria.Sort, criteria.Descending) switch
+    {
+        (FileSearchSort.Size, false) => files.OrderBy(file => file.Size).ThenBy(file => file.ItemId),
+        (FileSearchSort.Size, true) => files.OrderByDescending(file => file.Size).ThenByDescending(file => file.ItemId),
+        (FileSearchSort.Category, false) => files.OrderBy(file => file.Uncategorised).ThenBy(file => file.Category).ThenBy(file => file.Name).ThenBy(file => file.ItemId),
+        (FileSearchSort.Category, true) => files.OrderBy(file => file.Uncategorised).ThenByDescending(file => file.Category).ThenByDescending(file => file.Name).ThenByDescending(file => file.ItemId),
+        (_, false) => files.OrderBy(file => file.Name).ThenBy(file => file.ItemId),
+        (_, true) => files.OrderByDescending(file => file.Name).ThenByDescending(file => file.ItemId)
+    };
+
+    private static async Task<IReadOnlyList<FoundFile>> DescribeAsync(CloudSyncDbContext context, List<ItemId> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0) return [];
+
+        var rows = await (from file in context.FileSearch.AsNoTracking()
+                          where ids.Contains(file.ItemId)
+                          join item in context.Items on file.ItemId equals item.Id
+                          join job in context.SyncJobs on item.SyncJobId equals job.Id
+                          join account in context.Accounts on job.AccountId equals account.Id
+                          select new { file.ItemId, file.Size, item.LocalPath, item.IsOnDisk, job.LocalRootPath, account.DisplayName }).ToDictionaryAsync(row => row.ItemId, cancellationToken).ConfigureAwait(false);
+        var terms = (await (from link in context.FileLinks.AsNoTracking()
+                            where ids.Contains(link.ItemId)
+                            join term in context.Terms on link.TermId equals term.Id
+                            where term.Status == TermStatus.Active
+                            join category in context.Categories on term.CategoryId equals category.Id
+                            select new { link.ItemId, term.Text, Category = category.Name }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(row => row.ItemId);
+
+        return [.. ids.Where(rows.ContainsKey).Select(id => rows[id]).Select(row => new FoundFile(row.ItemId, row.LocalPath, row.LocalRootPath, row.IsOnDisk, row.Size, row.DisplayName,
+            [.. terms[row.ItemId].Select(term => term.Category).Distinct().Order(StringComparer.OrdinalIgnoreCase)],
+            FirstTerm(row.LocalPath, terms[row.ItemId].Select(term => term.Text))))];
+    }
+
+    // An extension term is one the classifier matched against the file's own extension, which says nothing the name does not.
+    private static Option<string> FirstTerm(RelativePath path, IEnumerable<string> terms)
+    {
+        var extension = System.IO.Path.GetExtension(path.Value).TrimStart('.');
+
+        return Option.FromNullable(terms.Where(text => !text.TrimStart('.').Equals(extension, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault());
+    }
+}

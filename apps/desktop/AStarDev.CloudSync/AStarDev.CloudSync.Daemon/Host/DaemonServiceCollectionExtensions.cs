@@ -119,6 +119,8 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<ProvidersQuery>();
         services.AddSingleton<TermsQuery>();
         services.AddSingleton<TermFilesQuery>();
+        services.AddSingleton<FileSearchQuery>();
+        services.AddSingleton<SearchCategoriesQuery>();
         services.AddSingleton<SuggestionsQuery>();
         services.AddSingleton<ReclassifyTracker>();
         services.AddSingleton<StartReclassifyHandler>();

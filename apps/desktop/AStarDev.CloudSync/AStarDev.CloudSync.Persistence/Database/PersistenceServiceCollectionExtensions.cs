@@ -70,6 +70,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<ITermStore, TermStore>();
         services.AddSingleton<IFileClassificationStore, FileClassificationStore>();
         services.AddSingleton<IClassificationStateStore, ClassificationStateStore>();
+        services.AddSingleton<IFileSearchStore, FileSearchStore>();
         services.AddSingleton<IClassifiableFileSource, ClassifiableFileSource>();
         services.AddSingleton<IReclassifyRunStore, ReclassifyRunStore>();
 

@@ -21,7 +21,8 @@ internal static partial class SettingDefinitions
         [SettingNames.AuditRetentionDays] = ("90", IsPositiveWholeNumber),
         [SettingNames.TelemetryRetentionDays] = ("7", IsPositiveWholeNumber),
         [SettingNames.OperationRetentionDays] = ("30", IsPositiveWholeNumber),
-        [SettingNames.ExtraParallelOperations] = ("4", IsExtraParallelOperations)
+        [SettingNames.ExtraParallelOperations] = ("4", IsExtraParallelOperations),
+        [SettingNames.SearchThumbnails] = ("true", booleans.Contains)
     };
 
     /// <summary>The default of every known setting, by name.</summary>

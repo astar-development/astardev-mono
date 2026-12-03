@@ -26,7 +26,8 @@ public sealed class SettingsStoreShould
             [SettingNames.AuditRetentionDays] = "90",
             [SettingNames.TelemetryRetentionDays] = "7",
             [SettingNames.OperationRetentionDays] = "30",
-            [SettingNames.ExtraParallelOperations] = "4"
+            [SettingNames.ExtraParallelOperations] = "4",
+            [SettingNames.SearchThumbnails] = "true"
         }, ignoreOrder: true);
     }
 
