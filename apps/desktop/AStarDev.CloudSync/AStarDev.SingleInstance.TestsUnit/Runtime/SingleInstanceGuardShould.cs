@@ -37,7 +37,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        second.ShouldBe(InstanceClaimFactory.CreateHandedOff());
+        second.ShouldBe(new HandedOff());
         activations.ShouldBe(1);
     }
 
@@ -61,7 +61,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        second.ShouldBe(InstanceClaimFactory.CreateHandedOff());
+        second.ShouldBe(new HandedOff());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var claim = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        claim.ShouldBe(InstanceClaimFactory.CreateNotAnswered());
+        claim.ShouldBe(new NotAnswered());
         logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning);
     }
 
@@ -87,7 +87,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var claim = await Guard.ClaimAsync(data.Options(TimeSpan.FromMilliseconds(300)), CancellationToken);
 
-        claim.ShouldBe(InstanceClaimFactory.CreateNotAnswered());
+        claim.ShouldBe(new NotAnswered());
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var claim = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        claim.ShouldBe(InstanceClaimFactory.CreateLockUnavailable());
+        claim.ShouldBe(new LockUnavailable());
         logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Error);
     }
 
@@ -131,7 +131,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var claim = await Guard.ClaimAsync(options, CancellationToken);
 
-        claim.ShouldBe(InstanceClaimFactory.CreateLockUnavailable());
+        claim.ShouldBe(new LockUnavailable());
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
         var claim = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
         File.SetUnixFileMode(data.Folder.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        claim.ShouldBe(InstanceClaimFactory.CreateLockUnavailable());
+        claim.ShouldBe(new LockUnavailable());
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        (second, activations).ShouldBe((InstanceClaimFactory.CreateHandedOff(), 1));
+        (second, activations).ShouldBe((new HandedOff(), 1));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
 
-        second.ShouldBe(InstanceClaimFactory.CreateHandedOff());
+        second.ShouldBe(new HandedOff());
     }
 
     [Fact]

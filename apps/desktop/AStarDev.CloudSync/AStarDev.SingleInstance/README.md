@@ -2,6 +2,16 @@
 
 One running instance per user for AStar Development desktop apps.
 
+## Project layout
+
+- `Configuration/` creates the lock and hand-off settings.
+- `Contracts/` contains the public claim and guard contracts.
+- `DependencyInjection/` registers the guard.
+- `Runtime/` owns the lock, instance lifetime, and logging.
+- `Protocol/` implements the Unix domain socket hand-off.
+
+All public types remain in the `AStarDev.SingleInstance` namespace.
+
 ## Usage
 
 ```csharp
