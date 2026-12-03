@@ -276,6 +276,11 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         RecordOutcome(operation, result);
         if (result is Fail<Unit, ProviderError> failed) WorkflowTelemetry.Fail(span, failed.Error.Value?.GetType().Name ?? "unknown", failed.Error.Value?.ToString() ?? string.Empty);
 
+        return await SettleOperationAsync(operation, result, cancellationToken);
+    }
+
+    private async Task<Result<bool, StoreError>> SettleOperationAsync(Operation operation, Result<Unit, ProviderError> result, CancellationToken cancellationToken)
+    {
         var settled = result switch
         {
             Ok<Unit, ProviderError> => await CompleteAsync(operation, cancellationToken),
