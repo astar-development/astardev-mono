@@ -47,22 +47,20 @@
     <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web.TestsIntegration/Fab4Kids.Web.TestsIntegration.csproj" />
     <Project Path="apps/web/fab4kids-csharp/Fab4Kids.Web.TestsUnit/Fab4Kids.Web.TestsUnit.csproj" />
   </Folder>
-  <Folder Name="/nuget-packages/">
-    <Folder Name="/nuget-packages/core/">
-      <Folder Name="/nuget-packages/core/functional/">
-        <Project Path="nuget-packages/core/functional/AStarDev.FunctionalParadigm/AStarDev.FunctionalParadigm.csproj" />
-        <Project Path="nuget-packages/core/functional/AStarDev.FunctionalParadigm.TestsUnit/AStarDev.FunctionalParadigm.TestsUnit.csproj" />
-      </Folder>
-      <Folder Name="/nuget-packages/core/logging/">
-        <Project Path="nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
-        <Project Path="nuget-packages/core/logging/AStarDev.LoggingExtensions.TestsUnit/AStarDev.LoggingExtensions.TestsUnit.csproj" />
-        <Project Path="nuget-packages/core/logging/AStarDev.LoggingOTel/AStarDev.LoggingOTel.csproj" />
-        <Project Path="nuget-packages/core/logging/AStarDev.LoggingOTel.TestsUnit/AStarDev.LoggingOTel.TestsUnit.csproj" />
-      </Folder>
-      <Folder Name="/nuget-packages/core/utilities/">
-        <Project Path="nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
-        <Project Path="nuget-packages/core/utilities/AStarDev.Utilities.TestsUnit/AStarDev.Utilities.TestsUnit.csproj" />
-      </Folder>
-    </Folder>
+  <Folder Name="/nuget-packages/" />
+  <Folder Name="/nuget-packages/core/" />
+  <Folder Name="/nuget-packages/core/functional/">
+    <Project Path="nuget-packages/core/functional/AStarDev.FunctionalParadigm/AStarDev.FunctionalParadigm.csproj" />
+    <Project Path="nuget-packages/core/functional/AStarDev.FunctionalParadigm.TestsUnit/AStarDev.FunctionalParadigm.TestsUnit.csproj" />
+  </Folder>
+  <Folder Name="/nuget-packages/core/logging/">
+    <Project Path="nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
+    <Project Path="nuget-packages/core/logging/AStarDev.LoggingExtensions.TestsUnit/AStarDev.LoggingExtensions.TestsUnit.csproj" />
+    <Project Path="nuget-packages/core/logging/AStarDev.LoggingOTel/AStarDev.LoggingOTel.csproj" />
+    <Project Path="nuget-packages/core/logging/AStarDev.LoggingOTel.TestsUnit/AStarDev.LoggingOTel.TestsUnit.csproj" />
+  </Folder>
+  <Folder Name="/nuget-packages/core/utilities/">
+    <Project Path="nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
+    <Project Path="nuget-packages/core/utilities/AStarDev.Utilities.TestsUnit/AStarDev.Utilities.TestsUnit.csproj" />
   </Folder>
 </Solution>
