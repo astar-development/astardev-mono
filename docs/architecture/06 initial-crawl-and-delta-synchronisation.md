@@ -29,6 +29,8 @@ Only selected content becomes part of the sync scope.
 
 An unchecked child of a selected folder is stored as an exclusion, so its subtree is left alone while the rest of the parent continues to sync. If scopes overlap, the most-specific path wins; a more-specific include can re-enable content inside an exclusion. Excluding or removing a scope does not delete already-synced local files.
 
+Pending sync operations within an excluded or removed subtree are discarded, so work queued before the selection change does not continue afterward.
+
 ---
 
 ### Nothing Is Synced By Default

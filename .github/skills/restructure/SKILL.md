@@ -18,8 +18,11 @@ Group implementation by cohesive responsibility while preserving runtime behavio
 3. **Map responsibilities.** Identify a small number of cohesive groups from the code's actual responsibilities and dependencies. Keep a stable public facade at its current namespace when external compatibility is required. Avoid namespaces for isolated types, generic buckets such as `Common` or `Helpers`, and splits that merely mirror filenames.
 4. **Preserve visibility.** By default, keep public/protected fully qualified names, signatures, nullability, and behavior unchanged. Move internal implementation types only when every friend assembly that binds to them can be updated. If a friend is outside the workspace or a public identity must change, stop and follow the compatibility workflow instead of claiming the move is invisible.
 5. **Move semantically.** Use IDE/Roslyn or language-server refactorings when available. Otherwise, make the smallest compiler-checked namespace and path edits, update imports and in-workspace friend references, and never edit generated output.
+   - Include every associated unit, integration, architecture, and public-surface test project in scope.
+   - For a type moved into a subnamespace, move its associated test source and namespace to the matching responsibility folder and namespace.
+   - Move shared test helpers only when their ownership changes; otherwise update their imports while preserving their existing namespace.
 6. **Keep the design discoverable.** Preserve clear entry points and explicit imports. Do not add broad global usings or compatibility wrappers solely to conceal a namespace move.
-7. **Validate and document.** Build and run the narrowest relevant tests for every target framework. Run architecture/public-surface checks that guard the boundary, inspect the final diff, and update directly related architecture documentation.
+7. **Validate and document.** Build and run the narrowest relevant tests for every target framework, including tests moved with the implementation. Run architecture/public-surface checks that guard the boundary, inspect the final diff, and update directly related architecture documentation.
 
 ## Public-boundary decision
 

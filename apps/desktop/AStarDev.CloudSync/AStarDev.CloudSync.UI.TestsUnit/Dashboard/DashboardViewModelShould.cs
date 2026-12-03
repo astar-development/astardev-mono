@@ -138,7 +138,7 @@ public sealed class DashboardViewModelShould
         var (indexing, _) = Create(Snapshot(SyncHealth.Active, stage: Option.Some(ReconciliationStage.EnumerateRemoteState)));
         var (transferring, _) = Create(Snapshot(SyncHealth.Active, stage: Option.Some(ReconciliationStage.ExecuteQueue)));
 
-        indexing.ItemsAnalysedText.ShouldContain("items analysed");
+        indexing.ItemsAnalysedText.ShouldContain("items checked");
         transferring.ItemsAnalysedText.ShouldContain("items synced");
     }
 
@@ -277,7 +277,7 @@ public sealed class DashboardViewModelShould
         dashboard.PendingText.ShouldBe("Pending : 3");
         dashboard.ItemsAnalysedText.ShouldContain("5 / 10");
         dashboard.Activities.ShouldBe(["Download: a.txt"]);
-        dashboard.Events.ShouldBe(["Queue drained"]);
+        dashboard.Events.ShouldBe(["Queued sync jobs completed"]);
         await source.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(() => run);
     }
