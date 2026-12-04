@@ -51,7 +51,7 @@
                 <TextBlock Text="{Binding ExportDisabledReason}" IsVisible="{Binding !CanExport}" Foreground="{DynamicResource Text.Secondary.Brush}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
         </StackPanel>
-        <Border DockPanel.Dock="Right" IsVisible="{Binding Details.IsOpen}" Width="300" Margin="12,0,0,0" Padding="12" Background="{DynamicResource Surface.Raised.Brush}" BorderBrush="{DynamicResource Border.Brush}" BorderThickness="1">
+        <Border DockPanel.Dock="Right" Classes="details" IsVisible="{Binding Details.IsOpen}">
             <StackPanel Spacing="6" x:DataType="vm:OperationDetailsViewModel" DataContext="{Binding Details}">
                 <TextBlock Text="{loc:Loc {x:Static loc:OperationsText.Details_Title}}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
                 <StackPanel DataContext="{Binding Row}" x:DataType="vm:OperationRowViewModel" Spacing="6">
