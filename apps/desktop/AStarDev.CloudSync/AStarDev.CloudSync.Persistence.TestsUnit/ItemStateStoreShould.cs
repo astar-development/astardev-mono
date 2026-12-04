@@ -172,6 +172,51 @@ public sealed class ItemStateStoreShould
         listed.ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(item => item.ItemId).ShouldBe([deletedKnown, unseenKnown, created], ignoreOrder: true);
     }
 
+    [Theory]
+    [InlineData(ILocalObservationStore.DeletedSize, true, true)]
+    [InlineData(null, true, true)]
+    [InlineData(4L, true, false)]
+    [InlineData(ILocalObservationStore.DeletedSize, false, false)]
+    public async Task report_a_file_missing_locally_only_when_it_has_a_baseline_and_no_copy_on_disk(long? localSize, bool known, bool expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var local = localSize is { } size ? Local(size, null, null) : null;
+        if (known) await AddKnownItemAsync(host, job.Id, "remote-a", "a.txt", local, Remote(4, null, null, null));
+        else await AddItemAsync(host, job.Id, ItemType.File, "remote-a", "a.txt", local, Remote(4, null, null, null));
+        var other = await AddOtherJobAsync(host);
+        await AddKnownItemAsync(host, other.Id, "remote-b", "b.txt", null, Remote(4, null, null, null));
+
+        var missing = await host.Services.GetRequiredService<IItemStateStore>().HasLocallyMissingAsync(job.Id, Token);
+
+        missing.ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task honour_cancellation_when_looking_for_a_locally_missing_file()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IItemStateStore>().HasLocallyMissingAsync(new SyncJobId(Guid.NewGuid()), cancelled.Token));
+    }
+
+    [Fact]
+    public async Task find_a_locally_missing_file_through_the_on_disk_index()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = ItemStateStore.LocallyMissing(context, new SyncJobId(Guid.NewGuid())).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldContain(detail => detail.Contains("USING INDEX IX_Items_SyncJobId_IsOnDisk (SyncJobId=? AND IsOnDisk=?)"));
+        plan.ShouldNotContain(detail => detail.StartsWith("SCAN"));
+    }
+
     [Fact]
     public async Task honour_cancellation_when_given_paths()
     {

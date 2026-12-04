@@ -43,4 +43,10 @@ public interface IItemStateStore
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>The candidate files, each row exactly as the whole-job listing returns it; empty when none; or <see cref="StorageFailed"/>. After a mass local delete this holds every deleted file.</returns>
     Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListRenameCandidatesAsync(SyncJobId jobId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the job has a file with a baseline and no local copy on disk, the missing side local rename detection needs. Without one, no new local file of the job can be a rename.</summary>
+    /// <param name="jobId">The job whose items to look at.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>Whether such a file exists, <see langword="false"/> for an unknown job; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<bool, StoreError>> HasLocallyMissingAsync(SyncJobId jobId, CancellationToken cancellationToken);
 }
