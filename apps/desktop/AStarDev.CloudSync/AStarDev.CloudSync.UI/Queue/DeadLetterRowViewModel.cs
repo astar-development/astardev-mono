@@ -31,6 +31,12 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
     /// <summary>Whether the daemon reported a path, so the view can hide the line when it did not.</summary>
     public bool HasPath => PathText.Length > 0;
 
+    /// <summary>The account the operation belongs to; empty when the daemon named none.</summary>
+    public string AccountText { get; } = string.IsNullOrEmpty(view.AccountName) ? string.Empty : localisation.Format(QueueText.DeadLetters_Account, ("account", view.AccountName));
+
+    /// <summary>Whether the daemon named an account, so the view can hide the text when it did not.</summary>
+    public bool HasAccount => AccountText.Length > 0;
+
     /// <summary>How many times the daemon tried before giving up.</summary>
     public string AttemptsText { get; } = localisation.Format(QueueText.DeadLetters_Attempts, ("count", view.Attempts));
 

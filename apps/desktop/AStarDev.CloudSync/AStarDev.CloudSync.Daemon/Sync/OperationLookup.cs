@@ -13,9 +13,12 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
     /// <summary>Maps each job to the provider type of its account. A job whose account is gone is left out.</summary>
     /// <returns>The provider of every known job, or the first store failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<IReadOnlyDictionary<SyncJobId, string>, StoreError>> ProvidersAsync(CancellationToken cancellationToken)
-        => jobs.ListAsync(cancellationToken)
-            .BindAsync(async Task<Result<IReadOnlyDictionary<SyncJobId, string>, StoreError>> (allJobs) => (await accounts.ListAsync(cancellationToken))
-                .Map(allAccounts => ProvidersOf(allJobs, allAccounts.ToDictionary(account => account.Id, account => account.ProviderType))));
+        => ByJobAsync(account => account.ProviderType, cancellationToken);
+
+    /// <summary>Maps each job to the display name of its account. A job whose account is gone is left out.</summary>
+    /// <returns>The account name of every known job, or the first store failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<IReadOnlyDictionary<SyncJobId, string>, StoreError>> AccountNamesAsync(CancellationToken cancellationToken)
+        => ByJobAsync(account => account.DisplayName, cancellationToken);
 
     /// <summary>Sums the running operations of each account's jobs, so every account shows its progress against its own limit.</summary>
     /// <param name="countsByJob">The operation counts per job and status, as the operation store reports them.</param>
@@ -43,8 +46,13 @@ internal sealed class OperationLookup(ISyncJobStore jobs, IAccountStore accounts
     /// <param name="state">The item state, or <see langword="null"/> when unknown.</param>
     public static long SizeOf(CanonicalItemState? state) => state?.Remote?.Size ?? state?.Local?.Size ?? state?.Known?.Size ?? 0;
 
-    private static IReadOnlyDictionary<SyncJobId, string> ProvidersOf(IReadOnlyList<SyncJob> allJobs, Dictionary<AccountId, string> typeOf)
-        => allJobs.Where(job => typeOf.ContainsKey(job.AccountId)).ToDictionary(job => job.Id, job => typeOf[job.AccountId]);
+    private Task<Result<IReadOnlyDictionary<SyncJobId, string>, StoreError>> ByJobAsync(Func<Account, string> valueOf, CancellationToken cancellationToken)
+        => jobs.ListAsync(cancellationToken)
+            .BindAsync(async Task<Result<IReadOnlyDictionary<SyncJobId, string>, StoreError>> (allJobs) => (await accounts.ListAsync(cancellationToken))
+                .Map(allAccounts => PerJob(allJobs, allAccounts.ToDictionary(account => account.Id, valueOf))));
+
+    private static IReadOnlyDictionary<SyncJobId, string> PerJob(IReadOnlyList<SyncJob> allJobs, Dictionary<AccountId, string> ofAccount)
+        => allJobs.Where(job => ofAccount.ContainsKey(job.AccountId)).ToDictionary(job => job.Id, job => ofAccount[job.AccountId]);
 
     private static int RunningOf(Account account, IReadOnlyList<SyncJob> jobList, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> countsByJob)
         => jobList.Where(job => job.AccountId == account.Id).Sum(job => countsByJob.TryGetValue(job.Id, out var counts) ? counts.GetValueOrDefault(OperationStatus.Running) : 0);

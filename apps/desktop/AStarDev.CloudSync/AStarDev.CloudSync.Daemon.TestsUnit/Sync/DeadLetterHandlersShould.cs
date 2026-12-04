@@ -1,6 +1,7 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
+using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,7 +89,7 @@ public sealed class DeadLetterHandlersShould
         var result = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
 
         result.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.Select(view => (view.OperationId, view.AccountName))
-            .ShouldBe([(first.Id.Value, "ada"), (second.Id.Value, "grace")], ignoreOrder: true);
+            .ShouldBe([(first.Id.Value, "ada@example.com"), (second.Id.Value, "grace@example.com")], ignoreOrder: true);
     }
 
     [Theory]
@@ -97,10 +98,11 @@ public sealed class DeadLetterHandlersShould
     public async Task list_and_resolve_a_dead_letter_of_an_unknown_account(DeadLetterResolution resolution)
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
-        await host.InitialiseDatabaseAsync(Token);
-        var dead = await DeadLetterAsync(host, await SeedPendingAsync(host, new SyncJobId(Guid.NewGuid())));
+        var dead = await SeedDeadLetterAsync(host);
+        // The database ties every operation to a job and every job to an account, so only the account list can miss one, as when a disconnect lands mid-query.
+        var query = new DeadLettersQuery(host.Services.GetRequiredService<IOperationStore>(), new OperationLookup(host.Services.GetRequiredService<ISyncJobStore>(), new NoAccounts(), host.Services.GetRequiredService<CanonicalStateReader>()));
 
-        var listed = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
+        var listed = await query.HandleAsync(new GetDeadLetters(), Token);
         var resolved = resolution == DeadLetterResolution.Retry
             ? await host.Services.GetRequiredService<RetryOperationHandler>().HandleAsync(new RetryOperation(dead.Id.Value), Token)
             : await host.Services.GetRequiredService<IgnoreOperationHandler>().HandleAsync(new IgnoreOperation(dead.Id.Value), Token);
@@ -231,4 +233,19 @@ public sealed class DeadLetterHandlersShould
 
     private static async Task<Operation> StoredAsync(DaemonTestHost host, OperationId id)
         => (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Single(operation => operation.Id == id);
+
+    private sealed class NoAccounts : IAccountStore
+    {
+        public Task<Result<IReadOnlyList<Account>, StoreError>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<Result<IReadOnlyList<Account>, StoreError>>(new Ok<IReadOnlyList<Account>, StoreError>([]));
+
+        public Task<Result<Unit, StoreError>> AddAsync(Account account, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<Account, StoreError>> GetAsync(AccountId id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<Unit, StoreError>> UpdateStatusAsync(AccountId id, AccountStatus status, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<Unit, StoreError>> UpdateConcurrencyAsync(AccountId id, int maxConcurrentOperations, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<Unit, StoreError>> RemoveAsync(AccountId id, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
 }

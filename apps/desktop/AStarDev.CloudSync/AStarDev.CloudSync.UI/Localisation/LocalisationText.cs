@@ -950,6 +950,8 @@ public static class QueueText
 {
     /// <summary>Localisation key for <c>Queue.ConflictsNote</c>.</summary>
     public static readonly LocalisationKey ConflictsNote = LocalisationKey.From("Queue.ConflictsNote");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Account</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Account = LocalisationKey.From("Queue.DeadLetters.Account");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Attempts</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Attempts = LocalisationKey.From("Queue.DeadLetters.Attempts");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Error</c>.</summary>
