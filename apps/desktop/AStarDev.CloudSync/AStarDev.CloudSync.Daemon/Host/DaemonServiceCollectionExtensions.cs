@@ -16,7 +16,7 @@ namespace AStarDev.CloudSync.Daemon;
 internal static class DaemonServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers telemetry first, so everything after it is observed, then options, health checks, persistence, classification, the cloud provider, the sync engine, the single-instance guard, the startup stages, the IPC handlers and the hosted services. In debug builds the provider switch comes last, so <c>CloudSync:Provider=Fake</c> can replace the provider. <see cref="StartupHostedService"/> is registered
+    /// Registers telemetry first, so everything after it is observed, then options, health checks, persistence, classification, the cloud provider, the sync engine, the single-instance guard, the startup stages, the IPC handlers, the IPC route groups and the hosted services. In debug builds the provider switch comes last, so <c>CloudSync:Provider=Fake</c> can replace the provider. <see cref="StartupHostedService"/> is registered
     /// before <see cref="IpcHostedService"/>, so the IPC server only listens once every startup stage has finished.
     /// </summary>
     /// <example>
@@ -33,6 +33,7 @@ internal static class DaemonServiceCollectionExtensions
             .AddProviderAndSyncEngine()
             .AddStartupAndInfrastructure()
             .AddIpcHandlers()
+            .AddIpcRouteGroups()
             .AddHealthChecksAndHostedServices();
 
     private static IServiceCollection AddTelemetryAndOptions(this IServiceCollection services)
@@ -132,6 +133,21 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<ClassificationTransferHandler>();
         return services;
     }
+
+    private static IServiceCollection AddIpcRouteGroups(this IServiceCollection services)
+        => services
+            .AddSingleton<IIpcRouteGroup, AccountRoutes>()
+            .AddSingleton<IIpcRouteGroup, SyncJobRoutes>()
+            .AddSingleton<IIpcRouteGroup, SyncControlRoutes>()
+            .AddSingleton<IIpcRouteGroup, SyncStatusRoutes>()
+            .AddSingleton<IIpcRouteGroup, SyncRecoveryRoutes>()
+            .AddSingleton<IIpcRouteGroup, SettingsRoutes>()
+            .AddSingleton<IIpcRouteGroup, AuditRoutes>()
+            .AddSingleton<IIpcRouteGroup, ObservabilityRoutes>()
+            .AddSingleton<IIpcRouteGroup, SearchRoutes>()
+            .AddSingleton<IIpcRouteGroup, ClassificationTermRoutes>()
+            .AddSingleton<IIpcRouteGroup, ClassificationTransferRoutes>()
+            .AddSingleton<IIpcRouteGroup, ClassificationReclassifyRoutes>();
 
     private static IServiceCollection AddHealthChecksAndHostedServices(this IServiceCollection services)
     {

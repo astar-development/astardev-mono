@@ -83,6 +83,28 @@ public sealed class DaemonServiceCollectionExtensionsShould
     }
 
     [Fact]
+    public async Task register_an_ipc_route_group_for_each_responsibility()
+    {
+        await using var host = DaemonTestHost.Create();
+
+        host.Services.GetServices<IIpcRouteGroup>().Select(group => group.GetType()).ShouldBe(
+        [
+            typeof(AccountRoutes),
+            typeof(SyncJobRoutes),
+            typeof(SyncControlRoutes),
+            typeof(SyncStatusRoutes),
+            typeof(SyncRecoveryRoutes),
+            typeof(SettingsRoutes),
+            typeof(AuditRoutes),
+            typeof(ObservabilityRoutes),
+            typeof(SearchRoutes),
+            typeof(ClassificationTermRoutes),
+            typeof(ClassificationTransferRoutes),
+            typeof(ClassificationReclassifyRoutes)
+        ]);
+    }
+
+    [Fact]
     public async Task map_the_ipc_handlers_only_after_the_startup_sequence()
     {
         await using var host = DaemonTestHost.Create();
