@@ -28,6 +28,14 @@ public interface IEventJournal
     /// <returns>The entries oldest first; empty when none match; or <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<JournalEntry>, StoreError>> ListAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes, CancellationToken cancellationToken);
 
+    /// <summary>Tells when one of the entries <see cref="ListAsync(DateTimeOffset, DateTimeOffset, IReadOnlyList{string}, CancellationToken)"/> would list last occurred, without reading the entries.</summary>
+    /// <param name="fromUtc">The start of the range, inclusive.</param>
+    /// <param name="toUtc">The end of the range, inclusive.</param>
+    /// <param name="eventTypes">The kinds of occurrence to look at; empty looks at every kind.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The latest time; none when nothing matches; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<Option<DateTimeOffset>, StoreError>> LatestAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes, CancellationToken cancellationToken);
+
     /// <summary>Reads one page of the entries <see cref="ListAsync(DateTimeOffset, DateTimeOffset, IReadOnlyList{string}, CancellationToken)"/> would list, newest first, so a long trail can be shown a page at a time.</summary>
     /// <param name="fromUtc">The start of the range, inclusive.</param>
     /// <param name="toUtc">The end of the range, inclusive.</param>

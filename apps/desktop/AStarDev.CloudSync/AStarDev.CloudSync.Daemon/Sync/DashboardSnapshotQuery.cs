@@ -14,7 +14,7 @@ namespace AStarDev.CloudSync.Daemon;
 /// While a job is indexing, items done and total, throughput and time left are the <see cref="ActivityTracker"/>'s (<see cref="ActivityView.ItemsPerSecond"/>, <see cref="ActivityView.EtaSeconds"/>), the same the Activity screen shows.
 /// Afterwards they describe transfers: operations completed out of all operations, the <see cref="TransferRate"/> and the time left at that rate.
 /// </summary>
-internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConflictStore conflicts, IAccountStore accounts, ISyncJobStore jobs, ISyncScopeStore scopes, IEventJournal journal, CanonicalStateReader states, HealthCheckService health, ActivityTracker tracker, TransferRate transferRate, IIpcServer server, TimeProvider timeProvider, IDatabaseWrites writes)
+internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConflictStore conflicts, IAccountStore accounts, ISyncScopeStore scopes, IEventJournal journal, CanonicalStateReader states, HealthCheckService health, ActivityTracker tracker, TransferRate transferRate, IIpcServer server, TimeProvider timeProvider, IDatabaseWrites writes)
 {
     private static readonly string[] scopeEvents = ["SyncScopeAdded", "SyncScopeExcluded", "SyncScopeRemoved"];
 
@@ -52,7 +52,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             .BindAsync(counts => Read(conflicts.CountOpenAsync(cancellationToken), "conflicts")
                 .BindAsync(open => AccountsAsync(cancellationToken)
                     .BindAsync(async Task<Result<DashboardReads, IpcError>> (found) => (await QueueAsync(cancellationToken))
-                        .Map(queue => new DashboardReads(report.Status, counts, open, found.Accounts, queue.Newest, queue.Running, queue.ScopeEntries, found.Setup)))));
+                        .Map(queue => new DashboardReads(report.Status, counts, open, found.Accounts, queue.LastQueued, queue.Running, queue.ScopeUpdated, found.Setup)))));
     }
 
     private Task<Result<(IReadOnlyList<Account> Accounts, DashboardSetup Setup), IpcError>> AccountsAsync(CancellationToken cancellationToken)
@@ -60,15 +60,15 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             .BindAsync(async Task<Result<(IReadOnlyList<Account> Accounts, DashboardSetup Setup), IpcError>> (accountList) => (await Read(SetupAsync(accountList, cancellationToken), "folder selection"))
                 .Map(setup => (accountList, setup)));
 
-    private Task<Result<(IReadOnlyList<Operation> Newest, IReadOnlyList<DashboardOperationView> Running, IReadOnlyList<JournalEntry> ScopeEntries), IpcError>> QueueAsync(CancellationToken cancellationToken)
-        => Read(operations.ListNewestAsync(Enum.GetValues<OperationStatus>(), 1, cancellationToken), "operation queue")
-            .BindAsync(newest => Read(operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken), "operation queue")
-                .BindAsync(runningOperations => Read(journal.ListAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), scopeEvents, cancellationToken), "recent events")
-                    .BindAsync(async Task<Result<(IReadOnlyList<Operation> Newest, IReadOnlyList<DashboardOperationView> Running, IReadOnlyList<JournalEntry> ScopeEntries), IpcError>> (scopeEntries) => (await Read(RunningAsync(runningOperations, cancellationToken), "running operations"))
-                        .Map(running => (newest, running, scopeEntries)))));
+    private Task<Result<(Option<DateTimeOffset> LastQueued, IReadOnlyList<DashboardOperationView> Running, Option<DateTimeOffset> ScopeUpdated), IpcError>> QueueAsync(CancellationToken cancellationToken)
+        => Read(operations.LatestCreatedUtcAsync(cancellationToken), "operation queue")
+            .BindAsync(lastQueued => Read(operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken), "operation queue")
+                .BindAsync(runningOperations => Read(journal.LatestAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), scopeEvents, cancellationToken), "recent events")
+                    .BindAsync(async Task<Result<(Option<DateTimeOffset> LastQueued, IReadOnlyList<DashboardOperationView> Running, Option<DateTimeOffset> ScopeUpdated), IpcError>> (scopeUpdated) => (await Read(RunningAsync(runningOperations, cancellationToken), "running operations"))
+                        .Map(running => (lastQueued, running, scopeUpdated)))));
 
     private Result<DashboardView, IpcError> ViewOf(Result<DashboardReads, IpcError> read)
-        => read.Map(ok => ViewOf(ok.ProviderHealth, ok.Counts, ok.OpenConflicts, ok.Accounts, ok.Newest, ok.Running, ok.ScopeEntries, ok.Setup));
+        => read.Map(ok => ViewOf(ok.ProviderHealth, ok.Counts, ok.OpenConflicts, ok.Accounts, ok.LastQueued, ok.Running, ok.ScopeUpdated, ok.Setup));
 
     private Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)
         => running.GroupBy(operation => operation.SyncJobId)
@@ -95,7 +95,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             && left.Activities.SequenceEqual(right.Activities)
             && left.Events.SequenceEqual(right.Events);
 
-    private DashboardView ViewOf(HealthStatus providerHealth, IReadOnlyDictionary<OperationStatus, int> counts, int openConflicts, IReadOnlyList<Account> accountList, IReadOnlyList<Operation> queue, IReadOnlyList<DashboardOperationView> running, IReadOnlyList<JournalEntry> scopeEntries, DashboardSetup setup)
+    private DashboardView ViewOf(HealthStatus providerHealth, IReadOnlyDictionary<OperationStatus, int> counts, int openConflicts, IReadOnlyList<Account> accountList, Option<DateTimeOffset> lastQueued, IReadOnlyList<DashboardOperationView> running, Option<DateTimeOffset> scopeUpdated, DashboardSetup setup)
     {
         var activities = tracker.Current().Activities;
         var pending = counts.GetValueOrDefault(OperationStatus.Pending);
@@ -103,7 +103,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
         var completed = counts.GetValueOrDefault(OperationStatus.Completed);
         var providers = ProvidersOf(accountList);
         var reconciled = activities.Where(activity => activity.State == ActivityState.Healthy).Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max();
-        var queued = queue.Select(operation => (DateTimeOffset?)operation.CreatedUtc).Max();
+        var queued = lastQueued.ToNullable();
         var (done, total, rate, remaining) = ProgressOf(activities, counts);
 
         return new DashboardView(
@@ -125,7 +125,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
             counts.GetValueOrDefault(OperationStatus.DeadLetter) + tracker.StoppedJobs(),
             providers.Count(provider => provider.Health != ProviderHealthState.Healthy),
             running,
-            EventsOf(reconciled, pending + executing == 0 && completed > 0 ? queued ?? DateTimeOffset.UnixEpoch : null, scopeEntries.Select(entry => (DateTimeOffset?)entry.OccurredUtc).Max()),
+            EventsOf(reconciled, pending + executing == 0 && completed > 0 ? queued ?? DateTimeOffset.UnixEpoch : null, scopeUpdated.ToNullable()),
             setup);
     }
 
@@ -162,18 +162,7 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
         => [.. accountList.Select(account => new DashboardProviderView(account.DisplayName, account.Status == AccountStatus.ReauthenticationRequired ? ProviderHealthState.Degraded : ProviderHealthState.Healthy))];
 
     private async Task<Result<DashboardSetup, StoreError>> SetupAsync(IReadOnlyList<Account> accountList, CancellationToken cancellationToken)
-        => accountList.Count == 0 ? new Ok<DashboardSetup, StoreError>(DashboardSetup.NoAccount) : await jobs.ListAsync(cancellationToken).BindAsync(jobList => SetupOfAsync(jobList, cancellationToken));
-
-    private async Task<Result<DashboardSetup, StoreError>> SetupOfAsync(IReadOnlyList<SyncJob> jobList, CancellationToken cancellationToken)
-    {
-        foreach (var job in jobList)
-        {
-            var selected = (await scopes.ListAsync(job.Id, cancellationToken)).Map(found => found.Any(scope => !scope.IsExcluded));
-            if (selected is not Ok<bool, StoreError> { Value: false }) return selected.Map(_ => DashboardSetup.Ready);
-        }
-
-        return new Ok<DashboardSetup, StoreError>(DashboardSetup.NoFolders);
-    }
+        => accountList.Count == 0 ? new Ok<DashboardSetup, StoreError>(DashboardSetup.NoAccount) : (await scopes.HasAnyIncludedAsync(cancellationToken)).Map(included => included ? DashboardSetup.Ready : DashboardSetup.NoFolders);
 
     private static Option<DashboardStage> StageOf(IReadOnlyList<ActivityView> activities, int queued, int completed)
     {

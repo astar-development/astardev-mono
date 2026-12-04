@@ -14,5 +14,7 @@ internal sealed class OperationEntityConfiguration : IEntityTypeConfiguration<Op
         operation.HasIndex(entity => new { entity.Status, entity.Priority, entity.CreatedUtc });
         operation.HasIndex(entity => new { entity.ItemId, entity.Status });
         operation.HasIndex(entity => new { entity.SyncJobId, entity.Status, entity.Priority, entity.CreatedUtc });
+        // The finish-time index is an expression index EF cannot model; the migration AddOperationAgeIndexes creates it.
+        operation.HasIndex(entity => entity.CreatedUtc);
     }
 }

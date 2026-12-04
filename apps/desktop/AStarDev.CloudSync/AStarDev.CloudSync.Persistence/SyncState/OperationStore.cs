@@ -1,6 +1,8 @@
+using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.CloudSync.Persistence;
@@ -8,6 +10,25 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog. The queue is counted once per write version and every count is answered from that read.</summary>
 internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory, TimeProvider timeProvider, IDatabaseWrites writes) : IOperationStore, IOperationQueuePruner
 {
+    private const string PathContains = "path_contains";
+    private const string SelectWhere = "SELECT o.* FROM Operations AS o WHERE ";
+
+    // The path matched is the one the history shows: the file's own path while either side is seen, else its baseline's.
+    private const string MatchingNewestFirst = """
+         IN (SELECT value FROM json_each({0}))
+          AND ({1} = '' OR path_contains(COALESCE(
+                (SELECT i.LocalPath FROM Items AS i
+                 WHERE i.Id = o.ItemId AND i.SyncJobId = o.SyncJobId AND i.ItemType = 'File'
+                   AND EXISTS (SELECT 1 FROM ItemSnapshots AS s WHERE s.ItemId = i.Id AND ((s.SnapshotSource = 'Local' AND s.Size <> {3}) OR (s.SnapshotSource = 'Remote' AND i.RemoteItemId <> '')))),
+                (SELECT k.Path FROM KnownSnapshots AS k WHERE k.ItemId = o.ItemId AND k.SyncJobId = o.SyncJobId),
+                ''), {1}))
+        ORDER BY COALESCE(o.FinishedUtc, o.CreatedUtc) DESC, o.Priority
+        LIMIT {2}
+        """;
+
+    private const string WalkFinishOrder = SelectWhere + "+o.Status" + MatchingNewestFirst;
+    private const string SeekByStatus = SelectWhere + "o.Status" + MatchingNewestFirst;
+
     private volatile Counted? counted;
 
     /// <inheritdoc/>
@@ -256,15 +277,43 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <inheritdoc/>
-    public async Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken)
+    public async Task<Result<Option<DateTimeOffset>, StoreError>> LatestCreatedUtcAsync(CancellationToken cancellationToken)
+    {
+        return await RunStoreAsync(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return Option.FromNullable(await NewestCreated(context).FirstOrDefaultAsync(token).ConfigureAwait(false));
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, string pathText, int take, CancellationToken cancellationToken)
     {
         return await RunStoreAsync<IReadOnlyList<Operation>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            var rows = await context.Operations.AsNoTracking().Where(row => statuses.Contains(row.Status)).OrderByDescending(row => row.FinishedUtc ?? row.CreatedUtc).ThenBy(row => row.Priority).Take(Math.Max(take, 0)).ToListAsync(token).ConfigureAwait(false);
+            var rows = await LatestFinished(context, statuses, pathText, take).ToListAsync(token).ConfigureAwait(false);
 
             return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The creation time of the newest operation, read from the <c>CreatedUtc</c> index alone.</summary>
+    internal static IQueryable<DateTimeOffset?> NewestCreated(CloudSyncDbContext context)
+        => context.Operations.AsNoTracking().OrderByDescending(row => row.CreatedUtc).Select(row => (DateTimeOffset?)row.CreatedUtc).Take(1);
+
+    /// <summary>
+    /// The query behind <see cref="ListLatestFinishedAsync"/>. Completed operations are most of a long history, so a list that includes them walks the finish-time index and stops at <paramref name="take"/>;
+    /// the unary plus stops SQLite preferring the status index, which would read and sort every row. Other statuses are rare and are sought by status.
+    /// </summary>
+    internal static IQueryable<OperationEntity> LatestFinished(CloudSyncDbContext context, IReadOnlyCollection<OperationStatus> statuses, string pathText, int take)
+    {
+        // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET.
+        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(PathContains, (string path, string text) => path.Contains(text, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        var wanted = JsonSerializer.Serialize(statuses.Select(status => status.ToString()));
+
+        return context.Operations.FromSqlRaw(statuses.Contains(OperationStatus.Completed) ? WalkFinishOrder : SeekByStatus, wanted, pathText, Math.Max(take, 0), ILocalObservationStore.DeletedSize).AsNoTracking();
     }
 
     /// <inheritdoc/>

@@ -104,12 +104,21 @@ public interface IOperationStore
     /// <returns>The operations newest first by <see cref="Operation.CreatedUtc"/>, then in priority order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken);
 
+    /// <summary>Tells when the most recently queued operation was created, so a caller needing only that time reads no operation.</summary>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The latest <see cref="Operation.CreatedUtc"/> of any stored operation; none when nothing is stored. <see cref="StorageFailed"/> on a database failure.</returns>
+    Task<Result<Option<DateTimeOffset>, StoreError>> LatestCreatedUtcAsync(CancellationToken cancellationToken);
+
     /// <summary>Lists the most recently finished operations in the given statuses, so the history reads only the rows it shows. An operation with no <see cref="Operation.FinishedUtc"/> is placed by its <see cref="Operation.CreatedUtc"/>.</summary>
     /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
+    /// <param name="pathText">
+    /// Empty keeps every operation. Otherwise keeps those whose item's path contains this text, ignoring case as <see cref="StringComparison.OrdinalIgnoreCase"/> does, with every character taken literally.
+    /// The path is the one stored for the file while it is seen on disk or by the provider, else the path of its baseline; an item with neither matches nothing.
+    /// </param>
     /// <param name="take">The most operations to return. Zero or less returns none.</param>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>The operations newest first by that time, then in priority order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
-    Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, string pathText, int take, CancellationToken cancellationToken);
 
     /// <summary>Does what <see cref="RequeueDeadLetterAsync"/> does to every dead-lettered operation, in one transaction, only when there are exactly <paramref name="expectedTotal"/> of them.</summary>
     /// <param name="expectedTotal">How many dead-lettered operations the caller expects.</param>

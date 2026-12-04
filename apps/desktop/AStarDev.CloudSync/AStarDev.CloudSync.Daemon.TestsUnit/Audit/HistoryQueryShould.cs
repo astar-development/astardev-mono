@@ -3,6 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AStarDev.CloudSync.Daemon.TestsUnit.Audit;
 
@@ -14,9 +15,13 @@ public sealed class HistoryQueryShould
 
     private static readonly string[] sourceArray = ["Reports/a.txt", "Photos/b.jpg", "Docs/c.md"];
 
-    private static async Task<(DaemonTestHost Host, SyncJob Job, IReadOnlyDictionary<string, ItemId> Items)> SeedAsync()
+    private static async Task<(DaemonTestHost Host, SyncJob Job, IReadOnlyDictionary<string, ItemId> Items)> SeedAsync(Action<IServiceCollection>? configure = null)
     {
-        var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var host = DaemonTestHost.Create(configureServices: services =>
+        {
+            services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider());
+            configure?.Invoke(services);
+        });
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, "/tmp/cloudsync-history", Token);
         var local = sourceArray.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null)).ToList();
@@ -154,6 +159,58 @@ public sealed class HistoryQueryShould
 
         matching.ShouldHaveSingleItem().Path.ShouldBe("Photos/b.jpg");
         blank.Count.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("ÄRGER", "Docs/ärger_100%.txt")]
+    [InlineData("σ", "Docs/Σ.txt")]
+    [InlineData("100%", "Docs/ärger_100%.txt")]
+    [InlineData("_1", "Docs/ärger_100%.txt")]
+    [InlineData("%", "Docs/ärger_100%.txt")]
+    [InlineData("moved/from", "Moved/From.txt")]
+    [InlineData("gone", "Gone/Baseline.txt")]
+    public async Task match_the_path_the_entry_shows_ignoring_case_and_taking_every_character_literally(string text, string expected)
+    {
+        var (host, job, items) = await SeedAsync();
+        await using var _ = host;
+        var observations = host.Services.GetRequiredService<ILocalObservationStore>();
+        string[] more = ["Docs/ärger_100%.txt", "Docs/Σ.txt", "Docs/x100.txt", "Renamed/To.txt"];
+        await observations.RecordAsync(job.Id, [.. more.Select(path => new LocalSnapshot(new RelativePath(path), 42, Stamp, null, null))], [], Stamp, Token);
+        var rows = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ToDictionary(item => item.Path.Value, item => item.ItemId);
+        await observations.RecordAsync(job.Id, [], [new RelativePath("Renamed/To.txt")], Stamp.AddMinutes(1), Token);
+        await BaselineAsync(host, job, rows["Renamed/To.txt"], "Moved/From.txt");
+        var rowless = new ItemId(Guid.NewGuid());
+        await BaselineAsync(host, job, rowless, "Gone/Baseline.txt");
+        foreach (var item in items.Values.Concat(more.Select(path => rows[path])).Append(rowless).Append(new ItemId(Guid.NewGuid())))
+            await AddAsync(host, job, item, OperationType.UploadFile, OperationStatus.Completed, Stamp);
+
+        var matching = await QueryAsync(host, new GetHistory(Path: text));
+
+        matching.ShouldHaveSingleItem().Path.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task find_matches_older_than_the_screen_limit_and_read_the_state_of_only_the_matches()
+    {
+        var reads = new RequestedItemIds();
+        var (host, job, items) = await SeedAsync(services => services.AddSingleton<IItemStateStore>(provider => reads.Wrap(provider)));
+        await using var _ = host;
+        var match = await AddAsync(host, job, items["Photos/b.jpg"], OperationType.UploadFile, OperationStatus.Completed, Stamp.AddDays(-1));
+        for (var index = 0; index < ApplicationConstants.HistoryListLimit + 5; index++) await AddAsync(host, job, items["Docs/c.md"], OperationType.DownloadFile, OperationStatus.Completed, Stamp.AddSeconds(index));
+        reads.Requested.Clear();
+
+        var entries = await QueryAsync(host, new GetHistory(Path: "photos"));
+
+        entries.ShouldHaveSingleItem().OperationId.ShouldBe(match.Id.Value);
+        reads.Requested.ShouldBe([items["Photos/b.jpg"]]);
+    }
+
+    private static async Task BaselineAsync(DaemonTestHost host, SyncJob job, ItemId item, string path)
+    {
+        var staged = host.Services.GetRequiredService<IKnownSnapshotStore>();
+        var operation = new OperationId(Guid.NewGuid());
+        await staged.StageAsync(job.Id, operation, item, new KnownSnapshot(new RelativePath(path), 42, Stamp, null, null), Token);
+        (await staged.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
     [Fact]
