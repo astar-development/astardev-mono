@@ -238,6 +238,15 @@ OneDrive
 
 A row with an empty `RemoteItemId` is local-only: it exists on disk but the provider has no item for it. A local scan creates one for a new file, and a remote delete turns the row of a file that is still on disk into one (doc 06).
 
+### RemovedFolders
+
+Folders a remote delete removed from `Items` whose local folders still have to be dealt with (doc 06). Written in the transaction that removes the rows.
+
+| Column | Notes |
+| -------- | -------- |
+| SyncJobId | FK, part of the PK; deleting the job deletes its records |
+| Path | The folder's path when it was deleted, part of the PK |
+
 ### ItemSnapshots
 
 | Column | Notes |

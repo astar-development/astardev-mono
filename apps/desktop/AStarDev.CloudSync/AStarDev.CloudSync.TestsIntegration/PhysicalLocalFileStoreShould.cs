@@ -38,6 +38,64 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         await Should.ThrowAsync<OperationCanceledException>(async () => await new PhysicalLocalFileStore().WriteAsync(root, new RelativePath("file.bin"), new MemoryStream(new byte[16]), DateTimeOffset.UtcNow, cancelled.Token));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(".")]
+    [InlineData("./")]
+    [InlineData("docs/..")]
+    [InlineData("..")]
+    public void never_remove_the_root_or_anything_outside_it(string path)
+    {
+        var inner = Directory.CreateDirectory(Path.Combine(root, "outer", "inner")).FullName;
+
+        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+
+        Directory.Exists(inner).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void never_remove_an_empty_folder_given_by_an_absolute_path_outside_the_root()
+    {
+        var inner = Directory.CreateDirectory(Path.Combine(root, "inner")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(root, "other")).FullName;
+
+        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(other)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+
+        Directory.Exists(other).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("link")]
+    [InlineData("link/")]
+    [InlineData("link/empty")]
+    public void never_remove_a_symbolic_link_or_a_folder_reached_through_one(string path)
+    {
+        var inner = Directory.CreateDirectory(Path.Combine(root, "inner")).FullName;
+        var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+        if (path == "link/empty") Directory.CreateDirectory(Path.Combine(outside, "empty"));
+        Directory.CreateSymbolicLink(Path.Combine(inner, "link"), outside);
+
+        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+
+        new DirectoryInfo(Path.Combine(inner, "link")).LinkTarget.ShouldBe(outside);
+        Directory.Exists(Path.Combine(root, path == "link/empty" ? "outside/empty" : "outside")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task remove_only_an_empty_folder_and_never_a_file()
+    {
+        Directory.CreateDirectory(Path.Combine(root, "empty"));
+        Directory.CreateDirectory(Path.Combine(root, "full"));
+        await File.WriteAllTextAsync(Path.Combine(root, "full", ".directory"), string.Empty, Token);
+        var store = new PhysicalLocalFileStore();
+
+        foreach (var path in (string[])["empty", "full", "full/.directory", "missing"])
+            store.RemoveEmptyFolder(root, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+
+        Directory.Exists(Path.Combine(root, "empty")).ShouldBeFalse();
+        File.Exists(Path.Combine(root, "full", ".directory")).ShouldBeTrue();
+    }
+
     private sealed class TricklingStream(byte[] content) : MemoryStream(content)
     {
         private const int ReadSize = 1000;

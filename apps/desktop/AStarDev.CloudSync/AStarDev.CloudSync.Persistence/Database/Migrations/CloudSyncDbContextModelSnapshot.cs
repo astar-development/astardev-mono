@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204085137_AddOperationFinishedUtc";
+    public override string LastMigrationId => "20261204094239_AddRemovedFolders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -441,6 +441,19 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ProviderState");
             });
 
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.RemovedFolderEntity", b =>
+            {
+                b.Property<Guid>("SyncJobId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Path")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("SyncJobId", "Path");
+
+                b.ToTable("RemovedFolders");
+            });
+
         modelBuilder.Entity("AStarDev.CloudSync.Persistence.SettingEntity", b =>
             {
                 b.Property<string>("Name")
@@ -679,6 +692,15 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("AStarDev.CloudSync.Persistence.SyncJobEntity", null)
                     .WithOne()
                     .HasForeignKey("AStarDev.CloudSync.Persistence.ProviderStateEntity", "SyncJobId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.RemovedFolderEntity", b =>
+            {
+                b.HasOne("AStarDev.CloudSync.Persistence.SyncJobEntity", null)
+                    .WithMany()
+                    .HasForeignKey("SyncJobId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

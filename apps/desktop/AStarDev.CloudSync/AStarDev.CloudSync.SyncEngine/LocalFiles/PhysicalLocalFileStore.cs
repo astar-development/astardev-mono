@@ -34,6 +34,10 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
     public Task<Result<Unit, ProviderError>> DeleteAsync(string root, RelativePath path, KnownSnapshot expected, CancellationToken cancellationToken)
         => Inside(root, path).BindAsync(full => Try.RunAsync(token => DeleteUnchangedAsync(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), full, expected, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(deleted => Task.FromResult(deleted)));
 
+    /// <inheritdoc/>
+    public Result<Unit, ProviderError> RemoveEmptyFolder(string root, RelativePath path)
+        => Try.Run(() => RemoveIfEmpty(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(root, path.Value))))).ToResult(ToFailure);
+
     private static Option<string> Resolve(string root, RelativePath path)
     {
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
@@ -138,6 +142,16 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         File.Delete(full);
 
         return new Ok<Unit, ProviderError>(Unit.Instance);
+    }
+
+    private static Unit RemoveIfEmpty(string root, string full)
+    {
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !Directory.Exists(full) || IsReachedThroughLink(root, full) || Directory.EnumerateFileSystemEntries(full).Any()) return Unit.Instance;
+
+        // shortcut: a folder swapped for a link between the check and the removal loses that link, never its target; closing that needs rmdir relative to an open parent.
+        Directory.Delete(full, recursive: false);
+
+        return Unit.Instance;
     }
 
     private static bool IsReachedThroughLink(string root, string full)

@@ -177,7 +177,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <summary>Forgets the remote side of the items a delta page reported as deleted, and of every row still linked below them, with set-based statements after the page's other writes.</summary>
-    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. A file whose <c>Local</c> snapshot says it is on disk stays as a local-only row (no remote id, parent link or <c>Remote</c> snapshot), because a remote delete raises no local event and nothing would observe the file again before planning; every other row is deleted. Baselines are not touched, so the planner still decides each file's local delete or conflict. Links inside the set are cleared first because the self-referencing restrict key is checked row by row.</remarks>
+    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. A file whose <c>Local</c> snapshot says it is on disk stays as a local-only row (no remote id, parent link or <c>Remote</c> snapshot), because a remote delete raises no local event and nothing would observe the file again before planning; every other row is deleted, and the path of each deleted folder is recorded for <see cref="IRemovedFolderStore"/>. Baselines are not touched, so the planner still decides each file's local delete or conflict. Links inside the set are cleared first because the self-referencing restrict key is checked row by row.</remarks>
     private static async Task DeleteItemsAsync(CloudSyncDbContext context, HashSet<ItemId> doomed, CancellationToken cancellationToken)
     {
         if (doomed.Count == 0) return;
@@ -186,7 +186,9 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var ids = StoredIds(doomed.Concat(descendants));
         var file = nameof(ItemType.File);
         var remote = nameof(SnapshotSource.Remote);
+        var folder = nameof(ItemType.Folder);
         await context.Database.ExecuteSqlAsync($"""
+            INSERT OR IGNORE INTO RemovedFolders (SyncJobId, Path) SELECT SyncJobId, LocalPath FROM Items WHERE ItemType = {folder} AND Id IN (SELECT value FROM json_each({ids}));
             DELETE FROM ItemSnapshots WHERE SnapshotSource = {remote} AND ItemId IN (SELECT value FROM json_each({ids}));
             DELETE FROM Items WHERE Id IN (SELECT value FROM json_each({ids})) AND NOT (ItemType = {file} AND IsOnDisk);
             UPDATE Items SET RemoteItemId = '', ParentItemId = NULL WHERE Id IN (SELECT value FROM json_each({ids}));

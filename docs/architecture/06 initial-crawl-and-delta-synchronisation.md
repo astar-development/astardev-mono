@@ -293,6 +293,8 @@ File With A Local Snapshot On Disk?
 
 Baselines are untouched. Planning follows delta processing directly, and a remote delete raises no local event, so the kept `Local` snapshot is what lets the planner decide without a rescan: an unchanged file is deleted locally (`DeleteLocal`), a changed file raises a KeepDelete conflict. Dropping the row instead would make the item look gone on both sides, forget its baseline and later upload the file again.
 
+The path of every removed folder row, the deleted folder and its id-linked subfolders, is recorded in the same transaction that removes the rows, so the record survives a restart. Once the planned work under a recorded folder has finished, the local folder is removed if it is empty (doc 05). Folders emptied by local actions or by file-only deletes are left alone.
+
 A file on disk that was never synchronised has no baseline, so it is treated as a new local file and uploaded; it is never deleted.
 
 The `Local` snapshot can be older than the disk, so a local delete checks the file itself before removing it (doc 05).
