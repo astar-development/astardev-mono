@@ -28,7 +28,7 @@ public interface IOperationStore
     /// </returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ClaimNextAsync(DateTimeOffset nowUtc, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Marks a running operation <see cref="OperationStatus.Completed"/>, which frees its item for the next operation.</summary>
+    /// <summary>Marks a running operation <see cref="OperationStatus.Completed"/>, which frees its item for the next operation, and records now as its <see cref="Operation.FinishedUtc"/>.</summary>
     /// <param name="id">The operation to complete.</param>
     /// <param name="cancellationToken">Cancelling before the write completes leaves the operation running.</param>
     /// <returns>Success, <see cref="OperationNotRunning"/> when it is missing or not running, or <see cref="StorageFailed"/>.</returns>
@@ -37,7 +37,7 @@ public interface IOperationStore
     /// <summary>Records a failed attempt of a running operation and frees its item.</summary>
     /// <param name="id">The operation that failed.</param>
     /// <param name="error">Why it failed; kept as <see cref="Operation.LastError"/>.</param>
-    /// <param name="retryAtUtc">When to try again, which puts the operation back to <see cref="OperationStatus.Pending"/>; <see langword="null"/> gives up and makes it <see cref="OperationStatus.DeadLetter"/>.</param>
+    /// <param name="retryAtUtc">When to try again, which puts the operation back to <see cref="OperationStatus.Pending"/>; <see langword="null"/> gives up, makes it <see cref="OperationStatus.DeadLetter"/> and records now as its <see cref="Operation.FinishedUtc"/>.</param>
     /// <param name="cancellationToken">Cancelling before the write completes leaves the operation running.</param>
     /// <returns>Success, <see cref="OperationNotRunning"/> when it is missing or not running, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, StoreError>> FailAsync(OperationId id, string error, DateTimeOffset? retryAtUtc, CancellationToken cancellationToken);
@@ -60,7 +60,7 @@ public interface IOperationStore
     /// <returns>The page of <see cref="OperationStatus.DeadLetter"/> operations in claim order (priority, then age) with how many there are in all; an empty page with a total of zero when there are none. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<Page<Operation>, StoreError>> ListDeadLettersAsync(int skip, int take, CancellationToken cancellationToken);
 
-    /// <summary>Puts a dead-lettered operation back to <see cref="OperationStatus.Pending"/> with its attempts reset to zero, so it is claimed again. Its last error is kept until the next failure replaces it.</summary>
+    /// <summary>Puts a dead-lettered operation back to <see cref="OperationStatus.Pending"/> with its attempts reset to zero and its <see cref="Operation.FinishedUtc"/> cleared, so it is claimed again. Its last error is kept until the next failure replaces it.</summary>
     /// <param name="id">The operation to requeue.</param>
     /// <param name="cancellationToken">Cancelling before the write completes leaves the operation dead-lettered.</param>
     /// <returns>Success, <see cref="OperationNotDeadLettered"/> when it is missing or in another status, or <see cref="StorageFailed"/>.</returns>
@@ -84,12 +84,19 @@ public interface IOperationStore
     /// <returns>The matching operations in claim order (priority, then age); empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken);
 
-    /// <summary>Lists the newest operations in the given statuses, so a view of the queue or the history reads only the rows it shows instead of every operation ever stored.</summary>
+    /// <summary>Lists the newest operations in the given statuses, so a view of the queue or the dashboard reads only the rows it shows instead of every operation ever stored.</summary>
     /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
     /// <param name="take">The most operations to return. Zero or less returns none.</param>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>The operations newest first by <see cref="Operation.CreatedUtc"/>, then in priority order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken);
+
+    /// <summary>Lists the most recently finished operations in the given statuses, so the history reads only the rows it shows. An operation with no <see cref="Operation.FinishedUtc"/> is placed by its <see cref="Operation.CreatedUtc"/>.</summary>
+    /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
+    /// <param name="take">The most operations to return. Zero or less returns none.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The operations newest first by that time, then in priority order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
+    Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken);
 
     /// <summary>Does what <see cref="RequeueDeadLetterAsync"/> does to every dead-lettered operation, in one transaction, only when there are exactly <paramref name="expectedTotal"/> of them.</summary>
     /// <param name="expectedTotal">How many dead-lettered operations the caller expects.</param>

@@ -38,13 +38,16 @@ internal sealed class OperationEntity
     /// <summary>The W3C <c>traceparent</c> of the planning span; <see langword="null"/> when none was recorded.</summary>
     public string? TraceParent { get; set; }
 
+    /// <summary>When the operation completed or was dead-lettered; always stored in UTC so stored values compare by time. <see langword="null"/> when it has not, or finished before the time was recorded.</summary>
+    public DateTimeOffset? FinishedUtc { get; set; }
+
     /// <summary>Copies the domain operation into its stored form, converting times to UTC.</summary>
     /// <param name="operation">The operation to store.</param>
     /// <returns>A new, untracked entity.</returns>
     public static OperationEntity From(Operation operation)
-        => new() { Id = operation.Id, SyncJobId = operation.SyncJobId, ItemId = operation.ItemId, Type = operation.Type, Priority = operation.Priority, Status = operation.Status, Attempts = operation.Attempts, NextAttemptUtc = operation.NextAttemptUtc.ToUniversalTime(), LastError = operation.LastError, CreatedUtc = operation.CreatedUtc.ToUniversalTime(), TraceParent = operation.TraceParent };
+        => new() { Id = operation.Id, SyncJobId = operation.SyncJobId, ItemId = operation.ItemId, Type = operation.Type, Priority = operation.Priority, Status = operation.Status, Attempts = operation.Attempts, NextAttemptUtc = operation.NextAttemptUtc.ToUniversalTime(), LastError = operation.LastError, CreatedUtc = operation.CreatedUtc.ToUniversalTime(), TraceParent = operation.TraceParent, FinishedUtc = operation.FinishedUtc?.ToUniversalTime() };
 
     /// <summary>Builds the domain operation from the stored row.</summary>
     /// <returns>An immutable operation with the same values.</returns>
-    public Operation ToOperation() => new(Id, SyncJobId, ItemId, Type, Priority, Status, Attempts, NextAttemptUtc, LastError, CreatedUtc, TraceParent);
+    public Operation ToOperation() => new(Id, SyncJobId, ItemId, Type, Priority, Status, Attempts, NextAttemptUtc, LastError, CreatedUtc, TraceParent, FinishedUtc);
 }

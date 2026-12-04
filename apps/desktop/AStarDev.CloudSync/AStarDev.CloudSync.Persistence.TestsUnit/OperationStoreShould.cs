@@ -30,6 +30,72 @@ public sealed class OperationStoreShould
     }
 
     [Fact]
+    public async Task keep_the_most_recently_finished_operations_placing_untimed_ones_by_creation()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var queuedFirstFinishedLast = NewOperation(job, OperationStatus.Completed, Start) with { FinishedUtc = Start.AddMinutes(9) };
+        var withoutFinishTime = NewOperation(job, OperationStatus.Completed, Start.AddMinutes(5));
+        var finishedEarlier = NewOperation(job, OperationStatus.DeadLetter, Start.AddMinutes(1)) with { FinishedUtc = Start.AddMinutes(3).ToOffset(TimeSpan.FromHours(5)) };
+        var overTheLimit = NewOperation(job, OperationStatus.Completed, Start.AddMinutes(2));
+        await EnqueueAsync(store, overTheLimit, finishedEarlier, withoutFinishTime, queuedFirstFinishedLast);
+
+        var listed = await store.ListLatestFinishedAsync([OperationStatus.Completed, OperationStatus.DeadLetter], 3, Token);
+
+        listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([queuedFirstFinishedLast.Id, withoutFinishTime.Id, finishedEarlier.Id]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task record_when_an_operation_completes_or_is_dead_lettered(bool deadLettered)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var operation = NewOperation(job, OperationStatus.Running, Start);
+        await EnqueueAsync(store, operation);
+        var before = DateTimeOffset.UtcNow;
+
+        var result = deadLettered ? await store.FailAsync(operation.Id, "forbidden", null, Token) : await store.CompleteAsync(operation.Id, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await SingleAsync(store)).FinishedUtc.ShouldNotBeNull().ShouldBeInRange(before, DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task record_no_finish_time_for_an_attempt_that_will_be_retried()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var operation = NewOperation(job, OperationStatus.Running, Start);
+        await EnqueueAsync(store, operation);
+
+        await store.FailAsync(operation.Id, "busy", Start.AddMinutes(1), Token);
+
+        (await SingleAsync(store)).FinishedUtc.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task clear_the_finish_time_of_a_requeued_dead_letter(bool all)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var operation = NewOperation(job, OperationStatus.DeadLetter, Start) with { FinishedUtc = Start.AddMinutes(1) };
+        await EnqueueAsync(store, operation);
+
+        var result = all ? await store.RequeueAllDeadLettersAsync(1, Token) : await store.RequeueDeadLetterAsync(operation.Id, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await SingleAsync(store)).FinishedUtc.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task list_operations_created_one_tick_apart_in_creation_order()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -265,6 +331,9 @@ public sealed class OperationStoreShould
 
     private static Operation NewOperation(SyncJobId job, ItemId itemId, OperationStatus status, DateTimeOffset createdUtc)
         => new(new OperationId(Guid.NewGuid()), job, itemId, OperationType.UploadFile, OperationPriority.Background, status, 0, createdUtc, null, createdUtc);
+
+    private static async Task<Operation> SingleAsync(IOperationStore store)
+        => (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldHaveSingleItem();
 
     private static async Task EnqueueAsync(IOperationStore store, params Operation[] operations)
     {
