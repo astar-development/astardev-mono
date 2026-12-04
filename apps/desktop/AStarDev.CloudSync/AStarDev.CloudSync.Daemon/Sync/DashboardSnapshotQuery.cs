@@ -25,23 +25,30 @@ internal sealed class DashboardSnapshotQuery(IOperationStore operations, IConfli
     /// <summary>Reads the dashboard values now.</summary>
     /// <returns>The snapshot, or <see cref="HandlerFailed"/> carrying the first store failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<DashboardView, IpcError>> HandleAsync(GetDashboardSnapshot query, CancellationToken cancellationToken)
-        => ViewOf(await ReadAsync(cancellationToken));
+        => ViewOf(await ReadAsync(await QueueCounts.ReadAsync(operations, writes, cancellationToken), cancellationToken));
 
     /// <summary>Publishes <see cref="DashboardChanged"/> when the dashboard differs from the one published last. The first call always publishes. Skips the database reads while no write was committed since the last one; the <see cref="ActivityTracker"/> and the <see cref="TransferRate"/> are read every call, so progress, throughput and time left keep moving.</summary>
     /// <returns>Success when nothing needed publishing or the event went out; otherwise the read or publish failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(CancellationToken cancellationToken)
-        => ViewOf(await reads.ReadAsync(ReadAsync, cancellationToken)) switch
+        => await PublishIfChangedAsync(await QueueCounts.ReadAsync(operations, writes, cancellationToken), cancellationToken);
+
+    /// <summary>Like <see cref="PublishIfChangedAsync(CancellationToken)"/>, built from a count the caller already read.</summary>
+    /// <param name="counts">The count of the queue to build from.</param>
+    /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>Success when nothing needed publishing or the event went out; otherwise the read or publish failure.</returns>
+    public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(QueueCounts counts, CancellationToken cancellationToken)
+        => ViewOf(await reads.ReadAsync(counts.Version, token => ReadAsync(counts, token), cancellationToken)) switch
         {
             Ok<DashboardView, IpcError> dashboard => HasChanged(dashboard.Value) ? await server.PublishAsync(new DashboardChanged(dashboard.Value), cancellationToken) : new Ok<Unit, IpcError>(Unit.Instance),
             Fail<DashboardView, IpcError> fail => new Fail<Unit, IpcError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private async Task<Result<DashboardReads, IpcError>> ReadAsync(CancellationToken cancellationToken)
+    private async Task<Result<DashboardReads, IpcError>> ReadAsync(QueueCounts queued, CancellationToken cancellationToken)
     {
         var report = await health.CheckHealthAsync(registration => registration.Name == ApplicationConstants.ProviderHealthCheckName, cancellationToken);
 
-        return await Read(operations.CountByStatusAsync(cancellationToken), "operation queue")
+        return await Read(Task.FromResult(queued.ByStatus), "operation queue")
             .BindAsync(counts => Read(conflicts.CountOpenAsync(cancellationToken), "conflicts")
                 .BindAsync(open => AccountsAsync(cancellationToken)
                     .BindAsync(async Task<Result<DashboardReads, IpcError>> (found) => (await QueueAsync(cancellationToken))

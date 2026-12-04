@@ -24,34 +24,47 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return await operations.CountByStatusAsync(cancellationToken)
-            .BindAsync(counts => operations.ListNewestAsync(open, ApplicationConstants.QueueListLimit, cancellationToken)
-                .BindAsync(open => DescribeAsync(counts, open, cancellationToken)))
-            .MapErrorAsync(Failure);
+        return await DescribeAsync(await QueueCounts.ReadAsync(operations, writes, cancellationToken), cancellationToken);
     }
 
     /// <summary>Publishes <see cref="QueueChanged"/> when the queue differs from the one published last. The first call always publishes. Reads nothing while no write was committed since the last read, since every value of the queue comes from the database.</summary>
     /// <returns>Success when nothing needed publishing or the event went out; otherwise the read or publish failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(CancellationToken cancellationToken)
-        => await reads.ReadAsync(token => HandleAsync(new GetQueue(), token), cancellationToken) switch
+        => await PublishIfChangedAsync(await QueueCounts.ReadAsync(operations, writes, cancellationToken), cancellationToken);
+
+    /// <summary>Like <see cref="PublishIfChangedAsync(CancellationToken)"/>, built from a count the caller already read.</summary>
+    /// <param name="counts">The count of the queue to build from.</param>
+    /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>Success when nothing needed publishing or the event went out; otherwise the read or publish failure.</returns>
+    public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(QueueCounts counts, CancellationToken cancellationToken)
+        => await reads.ReadAsync(counts.Version, token => DescribeAsync(counts, token), cancellationToken) switch
         {
             Ok<QueueView, IpcError> queue => HasChanged(queue.Value) ? await server.PublishAsync(new QueueChanged(queue.Value), cancellationToken) : new Ok<Unit, IpcError>(Unit.Instance),
             Fail<QueueView, IpcError> fail => new Fail<Unit, IpcError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private Task<Result<QueueView, StoreError>> DescribeAsync(IReadOnlyDictionary<OperationStatus, int> counts, IReadOnlyList<Operation> open, CancellationToken cancellationToken)
-        => lookup.ProvidersAsync(cancellationToken)
-            .BindAsync(providerOf => lookup.ItemsAsync(open, cancellationToken)
-                .BindAsync(async Task<Result<QueueView, StoreError>> (stateOf) => (await operations.CountByJobAndStatusAsync(cancellationToken)
-                    .BindAsync(countsByJob => lookup.RunningByAccountAsync(countsByJob, cancellationToken)))
+    private Task<Result<QueueView, IpcError>> DescribeAsync(QueueCounts counts, CancellationToken cancellationToken)
+        => counts.ByJob
+            .BindAsync(byJob => operations.ListNewestAsync(open, ApplicationConstants.QueueListLimit, cancellationToken)
+                .BindAsync(newest => DescribeAsync(byJob, newest, cancellationToken)))
+            .MapErrorAsync(Failure);
+
+    private Task<Result<QueueView, StoreError>> DescribeAsync(IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> byJob, IReadOnlyList<Operation> newest, CancellationToken cancellationToken)
+    {
+        var counts = OperationCounts.ByStatus(byJob);
+
+        return lookup.ProvidersAsync(cancellationToken)
+            .BindAsync(providerOf => lookup.ItemsAsync(newest, cancellationToken)
+                .BindAsync(async Task<Result<QueueView, StoreError>> (stateOf) => (await lookup.RunningByAccountAsync(byJob, cancellationToken))
                     .Map(running => new QueueView(
                         Count(counts, OperationStatus.Pending),
                         Count(counts, OperationStatus.Running),
                         Count(counts, OperationStatus.Completed),
                         Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
-                        [.. open.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId)))],
+                        [.. newest.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId)))],
                         running))));
+    }
 
     private bool HasChanged(QueueView queue)
     {

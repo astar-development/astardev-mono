@@ -168,14 +168,7 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
     /// <returns><see langword="true"/> when an operation was processed, <see langword="false"/> when none was due, or the <see cref="StoreError"/> that stopped the queue.</returns>
     public async Task<Result<bool, StoreError>> RunOnceAsync(CancellationToken cancellationToken)
     {
-        var outcome = await ProcessAsync(cancellationToken);
-        if (await store.CountByStatusAsync(cancellationToken) is Ok<IReadOnlyDictionary<OperationStatus, int>, StoreError> counts) metrics.UpdateDepth(counts.Value);
-
-        return outcome;
-    }
-
-    private async Task<Result<bool, StoreError>> ProcessAsync(CancellationToken cancellationToken)
-    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (IsPaused) return new Ok<bool, StoreError>(false);
 
         var claimed = await store.ClaimNextAsync(timeProvider.GetUtcNow(), 1, cancellationToken);
@@ -206,13 +199,21 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         }
     }
 
+    // The depth gauges are refreshed here, once a poll interval, so finishing an operation never counts the queue.
     private async Task<Result<int, StoreError>> WorkerTargetAsync(CancellationToken cancellationToken)
-        => await store.CountByJobAndStatusAsync(cancellationToken) switch
+    {
+        switch (await store.CountByJobAndStatusAsync(cancellationToken))
         {
-            Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> counts => new Ok<int, StoreError>(AccountsWithWork(counts.Value) + await ExtraParallelOperationsAsync(cancellationToken)),
-            Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> fail => new Fail<int, StoreError>(fail.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+            case Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> counts:
+                metrics.UpdateDepth(OperationCounts.ByStatus(counts.Value));
+
+                return new Ok<int, StoreError>(AccountsWithWork(counts.Value) + await ExtraParallelOperationsAsync(cancellationToken));
+            case Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> fail:
+                return new Fail<int, StoreError>(fail.Error);
+            default:
+                throw new InvalidOperationException("Unexpected result type.");
+        }
+    }
 
     private static int AccountsWithWork(IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
         => counts.Values.Count(byStatus => byStatus.GetValueOrDefault(OperationStatus.Pending) + byStatus.GetValueOrDefault(OperationStatus.Running) > 0);
