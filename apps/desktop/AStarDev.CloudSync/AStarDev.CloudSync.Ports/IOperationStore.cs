@@ -91,6 +91,18 @@ public interface IOperationStore
     /// <returns>The operations newest first by <see cref="Operation.CreatedUtc"/>, then in priority order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken);
 
+    /// <summary>Does what <see cref="RequeueDeadLetterAsync"/> does to every dead-lettered operation, in one transaction, only when there are exactly <paramref name="expectedTotal"/> of them.</summary>
+    /// <param name="expectedTotal">How many dead-lettered operations the caller expects.</param>
+    /// <param name="cancellationToken">Cancelling before the commit leaves every operation dead-lettered.</param>
+    /// <returns>Success, <see cref="DeadLetterCountChanged"/> when the number differs, or <see cref="StorageFailed"/>. A failure changes nothing.</returns>
+    Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken);
+
+    /// <summary>Does what <see cref="DiscardDeadLetterAsync"/> does to every dead-lettered operation, in one transaction, only when there are exactly <paramref name="expectedTotal"/> of them.</summary>
+    /// <param name="expectedTotal">How many dead-lettered operations the caller expects.</param>
+    /// <param name="cancellationToken">Cancelling before the commit leaves every operation dead-lettered.</param>
+    /// <returns>Success, <see cref="DeadLetterCountChanged"/> when the number differs, or <see cref="StorageFailed"/>. A failure changes nothing.</returns>
+    Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken);
+
     /// <summary>Puts every operation left <see cref="OperationStatus.Running"/> back to <see cref="OperationStatus.Pending"/> for the daemon to run again after a restart. The attempt already counted stays counted and the next attempt time is kept, which is already past because the operation was claimed.</summary>
     /// <param name="reason">Kept as <see cref="Operation.LastError"/> of each requeued operation.</param>
     /// <param name="cancellationToken">Cancelling before the write completes requeues nothing.</param>

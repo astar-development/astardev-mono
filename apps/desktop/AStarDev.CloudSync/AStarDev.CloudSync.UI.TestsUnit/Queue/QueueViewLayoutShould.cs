@@ -21,6 +21,20 @@ public sealed class QueueViewLayoutShould
     }
 
     [Theory]
+    [InlineData("ItemsSource", "ResolutionChoices")]
+    [InlineData("Command", "RequestResolveAllCommand")]
+    [InlineData("Command", "ConfirmResolveAllCommand")]
+    [InlineData("Command", "CancelResolveAllCommand")]
+    public void offer_resolve_all_above_the_list_only_while_there_are_dead_letters(string attribute, string path)
+    {
+        var control = Bound(attribute, path);
+
+        Scrolls(control).ShouldBeFalse();
+        control.Ancestors().ShouldContain(ancestor => (string?)ancestor.Attribute("IsVisible") == "{Binding HasDeadLetters}");
+        control.IsBefore(Bound("ItemsSource", "DeadLetters")).ShouldBeTrue();
+    }
+
+    [Theory]
     [InlineData("Text", "Title")]
     [InlineData("ItemsSource", "StatusCounts")]
     [InlineData("Text", "ConflictsNote")]

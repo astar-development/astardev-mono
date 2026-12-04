@@ -155,6 +155,29 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <inheritdoc/>
+    public Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
+        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0), token), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
+        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteDeleteAsync(token), cancellationToken);
+
+    private async Task<Result<Unit, StoreError>> ChangeAllDeadLettersAsync(int expectedTotal, Func<IQueryable<OperationEntity>, CancellationToken, Task<int>> change, CancellationToken cancellationToken)
+    {
+        return await RunStoreResultAsync<Unit>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+            var changed = await change(context.Operations.Where(row => row.Status == OperationStatus.DeadLetter), token).ConfigureAwait(false);
+            if (changed != expectedTotal) return new Fail<Unit, StoreError>(new DeadLetterCountChanged(expectedTotal, changed));
+
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+
+            return new Ok<Unit, StoreError>(Unit.Instance);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<int, StoreError>> RequeueRunningAsync(string reason, CancellationToken cancellationToken)
     {
         return await RunStoreAsync(async token =>

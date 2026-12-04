@@ -948,6 +948,20 @@ public static class QueueText
     public static readonly LocalisationKey DeadLetters_More = LocalisationKey.From("Queue.DeadLetters.More");
     /// <summary>Localisation key for <c>Queue.DeadLetters.NoError</c>.</summary>
     public static readonly LocalisationKey DeadLetters_NoError = LocalisationKey.From("Queue.DeadLetters.NoError");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Button</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Button = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Button");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Changed</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Changed = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Changed");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Ignore</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Ignore = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Ignore");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Retry</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Retry = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Retry");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Label</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Label = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Label");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.No</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_No = LocalisationKey.From("Queue.DeadLetters.ResolveAll.No");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Yes</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Yes = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Yes");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Retry</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Retry = LocalisationKey.From("Queue.DeadLetters.Retry");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Type.DeleteLocal</c>.</summary>

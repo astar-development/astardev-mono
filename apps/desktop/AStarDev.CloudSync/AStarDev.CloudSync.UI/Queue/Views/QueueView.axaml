@@ -30,6 +30,22 @@
         <TextBlock DockPanel.Dock="Top" Text="{Binding ConflictsNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" Margin="0,8,0,0" />
         <StackPanel DockPanel.Dock="Top" IsVisible="{Binding HasDeadLetters}" Spacing="8" Margin="0,8,0,0">
             <TextBlock Text="{Binding DeadLettersHeading}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+            <WrapPanel>
+                <TextBlock Text="{Binding ResolveAllLabel}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Text.Primary.Brush}" />
+                <ComboBox ItemsSource="{Binding ResolutionChoices}" SelectedItem="{Binding SelectedResolution}" AutomationProperties.Name="{Binding ResolveAllLabel}" MinWidth="150" Margin="0,0,8,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ResolutionChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="{Binding ResolveAllText}" Command="{Binding RequestResolveAllCommand}" />
+            </WrapPanel>
+            <StackPanel IsVisible="{Binding IsConfirmingResolveAll}" Spacing="8">
+                <TextBlock Text="{Binding ResolveAllConfirmationText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding ConfirmText}" Command="{Binding ConfirmResolveAllCommand}" />
+                    <Button Content="{Binding CancelText}" Command="{Binding CancelResolveAllCommand}" />
+                </StackPanel>
+            </StackPanel>
             <!-- shortcut: fixed cap so the operation list below keeps room; size by window share if short windows need it -->
             <ScrollViewer MaxHeight="300">
                 <StackPanel Spacing="8">

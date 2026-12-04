@@ -221,6 +221,45 @@ public sealed class OperationStoreShould
         result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.ShouldBe(new OperationNotRunning(id));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task resolve_every_dead_letter_when_the_expected_count_matches(bool requeue)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var completed = NewOperation(job, OperationStatus.Completed, Start);
+        var dead = new[] { NewOperation(job, OperationStatus.DeadLetter, Start) with { Attempts = 5 }, NewOperation(job, OperationStatus.DeadLetter, Start) with { Attempts = 5 } };
+        await EnqueueAsync(store, [completed, .. dead]);
+
+        var result = requeue ? await store.RequeueAllDeadLettersAsync(2, Token) : await store.DiscardAllDeadLettersAsync(2, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        var left = (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
+        left.Single(operation => operation.Id == completed.Id).Status.ShouldBe(OperationStatus.Completed);
+        left.Where(operation => operation.Id != completed.Id).Select(operation => (operation.Status, operation.Attempts))
+            .ShouldBe(requeue ? [(OperationStatus.Pending, 0), (OperationStatus.Pending, 0)] : []);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(true, 3)]
+    [InlineData(false, 1)]
+    [InlineData(false, 3)]
+    public async Task change_no_dead_letter_when_the_expected_count_differs(bool requeue, int expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        await EnqueueAsync(store, NewOperation(job, OperationStatus.DeadLetter, Start), NewOperation(job, OperationStatus.DeadLetter, Start));
+
+        var result = requeue ? await store.RequeueAllDeadLettersAsync(expected, Token) : await store.DiscardAllDeadLettersAsync(expected, Token);
+
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new DeadLetterCountChanged(expected, 2));
+        (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Status).ShouldBe([OperationStatus.DeadLetter, OperationStatus.DeadLetter]);
+    }
+
     private static Operation NewOperation(SyncJobId job, OperationStatus status, DateTimeOffset createdUtc)
         => new(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, status, 0, createdUtc, null, createdUtc);
 

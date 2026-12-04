@@ -11,7 +11,7 @@ using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Queue;
 
-/// <summary>The Queue screen: the daemon's dead-lettered operations with Retry and Ignore and a pointer to the Conflicts screen. It never resolves conflicts.</summary>
+/// <summary>The Queue screen: the daemon's dead-lettered operations with Retry and Ignore, one at a time or all at once, and a pointer to the Conflicts screen. It never resolves conflicts.</summary>
 internal sealed class QueueViewModel : OperationListViewModel, IScreen
 {
     private readonly ILocalisationService localisation;
@@ -19,6 +19,8 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private readonly Func<IIpcClient> createClient;
     private readonly ConnectionViewModel connection;
     private string? errorMessage;
+    private ResolveAllDeadLetters? pendingResolveAll;
+    private ResolutionChoice selectedResolution;
     private CancellationTokenSource refresh = new();
 
     /// <summary>Creates the screen with no filters and starts following the dead letters and the queue the daemon reported.</summary>
@@ -34,6 +36,11 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         this.createClient = createClient;
         this.connection = connection;
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
+        RequestResolveAllCommand = new AsyncRelayCommand(RequestResolveAllAsync);
+        ConfirmResolveAllCommand = new AsyncRelayCommand(ConfirmResolveAllAsync);
+        CancelResolveAllCommand = new RelayCommand(() => Ask(null));
+        ResolutionChoices = ChoicesIn(localisation);
+        selectedResolution = ResolutionChoices[0];
         connection.DeadLetters.CollectionChanged += (_, _) => Rebuild();
         Rebuild();
         FollowQueue(connection, ShowCounts);
@@ -80,6 +87,115 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     /// <summary>Label of the button that drops an operation.</summary>
     public string IgnoreText => localisation.Get(QueueText.DeadLetters_Ignore);
+
+    /// <summary>Every <see cref="DeadLetterResolution"/> the "Resolve all" dropdown offers, in the current language.</summary>
+    public IReadOnlyList<ResolutionChoice> ResolutionChoices { get; private set; }
+
+    /// <summary>The resolution chosen in the dropdown. A <see langword="null"/>, which the dropdown writes while its entries are replaced, is ignored.</summary>
+    public ResolutionChoice SelectedResolution
+    {
+        get => selectedResolution;
+        set
+        {
+            if (value is not null) SetProperty(ref selectedResolution, value);
+        }
+    }
+
+    /// <summary>Label before the dropdown.</summary>
+    public string ResolveAllLabel => localisation.Get(QueueText.DeadLetters_ResolveAll_Label);
+
+    /// <summary>Label of the button that asks to resolve every dead letter.</summary>
+    public string ResolveAllText => localisation.Get(QueueText.DeadLetters_ResolveAll_Button);
+
+    /// <summary>Label of the button that confirms resolving every dead letter.</summary>
+    public string ConfirmText => localisation.Get(QueueText.DeadLetters_ResolveAll_Yes);
+
+    /// <summary>Label of the button that abandons resolving every dead letter.</summary>
+    public string CancelText => localisation.Get(QueueText.DeadLetters_ResolveAll_No);
+
+    /// <summary>True while waiting for the user to confirm or cancel resolving every dead letter.</summary>
+    public bool IsConfirmingResolveAll => pendingResolveAll is not null;
+
+    /// <summary>The question shown while <see cref="IsConfirmingResolveAll"/>, naming the resolution and how many operations it covers; empty otherwise.</summary>
+    public string ResolveAllConfirmationText => pendingResolveAll is { } pending
+        ? localisation.Format(LocalisationKey.From($"Queue.DeadLetters.ResolveAll.Confirm.{pending.Resolution}"), ("count", culture.FormatNumber(pending.ExpectedTotal)))
+        : string.Empty;
+
+    /// <summary>Runs <see cref="RequestResolveAllAsync"/>.</summary>
+    public IAsyncRelayCommand RequestResolveAllCommand { get; }
+
+    /// <summary>Runs <see cref="ConfirmResolveAllAsync"/>.</summary>
+    public IAsyncRelayCommand ConfirmResolveAllCommand { get; }
+
+    /// <summary>Drops the question without resolving anything.</summary>
+    public IRelayCommand CancelResolveAllCommand { get; }
+
+    /// <summary>Reads how many dead letters the daemon holds now, then asks the user to confirm applying <see cref="SelectedResolution"/> to that many. Nothing is resolved here. Asks nothing when there are none or they cannot be read.</summary>
+    /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
+    public async Task RequestResolveAllAsync(CancellationToken cancellationToken)
+    {
+        var resolution = SelectedResolution.Value;
+        await using var client = createClient();
+        var result = await ConnectAsync(client, cancellationToken).BindAsync(_ => ListAsync(client, 0, cancellationToken));
+
+        Show(result);
+        if (result is Ok<DeadLettersView, ConnectFailure> ok) Ask(resolution, ok.Value.Total);
+    }
+
+    /// <summary>
+    /// Sends the confirmed resolution with the confirmed count, then shows the dead letters that remain. When the daemon refuses because the count changed, nothing was resolved and the user is asked again with the new count.
+    /// Any other refusal lands in <see cref="ErrorMessage"/>. Does nothing when nothing awaits confirmation, so confirming twice sends once.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
+    public async Task ConfirmResolveAllAsync(CancellationToken cancellationToken)
+    {
+        if (pendingResolveAll is not { } command) return;
+
+        Ask(null);
+        await using var client = createClient();
+
+        switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From)))
+        {
+            case Ok<CommandResult, ConnectFailure> sent:
+                var remaining = await ListAsync(client, 0, cancellationToken);
+                Show(remaining);
+                if (sent.Value.Outcome != CommandOutcome.Accepted && remaining is Ok<DeadLettersView, ConnectFailure> list) ExplainRefusal(command, list.Value.Total, sent.Value.Message);
+                else if (sent.Value.Outcome != CommandOutcome.Accepted) ErrorMessage = sent.Value.Message ?? ApplicationConstants.RequestRejectedText;
+                break;
+            case Fail<CommandResult, ConnectFailure> fail:
+                ErrorMessage = fail.Error.Message;
+                break;
+        }
+    }
+
+    private void ExplainRefusal(ResolveAllDeadLetters refused, int total, string? reason)
+    {
+        var askAgain = total > 0 && total != refused.ExpectedTotal;
+        ErrorMessage = askAgain ? localisation.Get(QueueText.DeadLetters_ResolveAll_Changed) : reason ?? ApplicationConstants.RequestRejectedText;
+        if (askAgain) Ask(refused.Resolution, total);
+    }
+
+    private void Ask(DeadLetterResolution resolution, int total) => Ask(total > 0 ? new ResolveAllDeadLetters(resolution, total) : null);
+
+    private void Ask(ResolveAllDeadLetters? command)
+    {
+        pendingResolveAll = command;
+        OnPropertyChanged(nameof(IsConfirmingResolveAll));
+        OnPropertyChanged(nameof(ResolveAllConfirmationText));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Also rebuilds the dead-letter rows and the resolution choices, keeping the chosen resolution.</remarks>
+    public override void RefreshTexts()
+    {
+        ResolutionChoices = ChoicesIn(localisation);
+        selectedResolution = ResolutionChoices.First(choice => choice.Value == selectedResolution.Value);
+        Rebuild();
+        base.RefreshTexts();
+    }
+
+    private static List<ResolutionChoice> ChoicesIn(ILocalisationService localisation)
+        => [.. Enum.GetValues<DeadLetterResolution>().Select(resolution => new ResolutionChoice(resolution, localisation.Get(LocalisationKey.From($"Queue.DeadLetters.{resolution}"))))];
 
     /// <summary>Why the last decision failed, worded for the user. <see langword="null"/> after a decision that worked.</summary>
     public string? ErrorMessage
@@ -182,5 +298,6 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         foreach (var deadLetter in connection.DeadLetters) DeadLetters.Add(new DeadLetterRowViewModel(deadLetter, localisation, culture, this));
         OnPropertyChanged(nameof(HasDeadLetters));
         OnPropertyChanged(nameof(CanLoadMore));
+        if (connection.DeadLettersTotal == 0 && IsConfirmingResolveAll) Ask(null);
     }
 }

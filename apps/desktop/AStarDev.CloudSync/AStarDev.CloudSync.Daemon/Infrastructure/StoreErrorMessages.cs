@@ -16,6 +16,7 @@ internal static class StoreErrorMessages
         SyncScopeNotFound => "That folder is not selected.",
         OperationNotRunning => "That operation is not running.",
         OperationNotDeadLettered => "That operation is not waiting for a decision any more.",
+        DeadLetterCountChanged e => $"Nothing was changed: {e.Actual} operations are waiting for a decision, not {e.Expected}.",
         ConflictNotFound => "That conflict no longer exists.",
         UnknownSetting => "That setting does not exist.",
         InvalidSettingValue => "That value is not allowed for this setting.",

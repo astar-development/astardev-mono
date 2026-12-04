@@ -102,6 +102,18 @@ public sealed record OperationNotDeadLettered(OperationId Id) : IErrorInfo
     public string HelpLink => ErrorLinks.For(Code);
 }
 
+/// <summary>The number of dead-lettered operations is not the number the caller expected, so some gave up or were resolved since it last looked. Nothing was changed.</summary>
+/// <param name="Expected">How many the caller expected.</param>
+/// <param name="Actual">How many there are.</param>
+public sealed record DeadLetterCountChanged(int Expected, int Actual) : IErrorInfo
+{
+    /// <inheritdoc/>
+    public ErrorCode Code => PortsErrorCodes.DeadLetterCountChanged;
+
+    /// <inheritdoc/>
+    public string HelpLink => ErrorLinks.For(Code);
+}
+
 /// <summary>No conflict has the identity. Retrying will not help; the conflict was never stored or went with its job. Nothing was changed.</summary>
 /// <param name="Id">The identity that was looked up.</param>
 public sealed record ConflictNotFound(ConflictId Id) : IErrorInfo
@@ -137,4 +149,4 @@ public sealed record InvalidSettingValue(string Name, string Value) : IErrorInfo
 }
 
 /// <summary>Closed set of failures that cross the state store boundary.</summary>
-public union StoreError(AccountNotFound, AccountAlreadyExists, StorageFailed, SyncJobNotFound, SyncJobAlreadyExists, SyncScopeAlreadyExists, SyncScopeNotFound, OperationNotRunning, OperationNotDeadLettered, ConflictNotFound, UnknownSetting, InvalidSettingValue);
+public union StoreError(AccountNotFound, AccountAlreadyExists, StorageFailed, SyncJobNotFound, SyncJobAlreadyExists, SyncScopeAlreadyExists, SyncScopeNotFound, OperationNotRunning, OperationNotDeadLettered, ConflictNotFound, UnknownSetting, InvalidSettingValue, DeadLetterCountChanged);

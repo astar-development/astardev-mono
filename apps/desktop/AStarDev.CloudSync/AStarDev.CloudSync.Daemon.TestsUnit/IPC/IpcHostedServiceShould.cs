@@ -38,6 +38,7 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<DeadLettersQuery>(),
             services.GetRequiredService<RetryOperationHandler>(),
             services.GetRequiredService<IgnoreOperationHandler>(),
+            services.GetRequiredService<ResolveAllDeadLettersHandler>(),
             services.GetRequiredService<ResolveConflictHandler>(),
             services.GetRequiredService<SettingsQuery>(),
             services.GetRequiredService<SetSettingHandler>(),

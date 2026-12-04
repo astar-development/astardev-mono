@@ -15,5 +15,12 @@
   "Queue.DeadLetters.Type.RenameRemote": "Rename remote item",
   "Queue.DeadLetters.Type.RenameLocal": "Rename local item",
   "Queue.DeadLetters.Type.DeleteRemote": "Delete remote item",
-  "Queue.DeadLetters.Type.DeleteLocal": "Delete local item"
+  "Queue.DeadLetters.Type.DeleteLocal": "Delete local item",
+  "Queue.DeadLetters.ResolveAll.Label": "Resolve all with",
+  "Queue.DeadLetters.ResolveAll.Button": "Resolve all",
+  "Queue.DeadLetters.ResolveAll.Confirm.Retry": "Retry all {count} failed operation(s), including any not shown?",
+  "Queue.DeadLetters.ResolveAll.Confirm.Ignore": "Ignore all {count} failed operation(s), including any not shown? They are permanently dropped from the queue.",
+  "Queue.DeadLetters.ResolveAll.Yes": "Confirm",
+  "Queue.DeadLetters.ResolveAll.No": "Cancel",
+  "Queue.DeadLetters.ResolveAll.Changed": "The number of failed operations changed, so nothing was done."
 }
