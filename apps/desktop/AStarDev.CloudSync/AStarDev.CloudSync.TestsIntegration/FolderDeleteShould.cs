@@ -28,7 +28,7 @@ public sealed class FolderDeleteShould : IDisposable
     }
 
     [Fact]
-    public async Task forget_the_child_rows_and_snapshots_of_a_folder_graph_reports_alone_but_keep_their_baselines()
+    public async Task forget_the_remote_side_of_the_children_of_a_folder_graph_reports_alone_but_keep_what_is_on_disk_and_the_baselines()
     {
         await using var host = CreateHost();
         var job = await SeedAsync(host);
@@ -36,17 +36,18 @@ public sealed class FolderDeleteShould : IDisposable
         var enumerator = Enumerator(telemetry);
         await SyncedTreeAsync(host, job, enumerator);
         var baselines = await KnownIdsAsync(host, job);
-        var children = (await Items(host, job)).Where(item => item.Path.Value.StartsWith("Docs/", StringComparison.Ordinal)).Select(item => item.ItemId).ToList();
 
         await ApplyFolderDeleteAsync(host, job, enumerator);
 
         (await RemoteIdsAsync(host)).ShouldBe(["FAKE!105"]);
-        (await SnapshotsOfAsync(host, children)).ShouldBe(0);
+        var children = (await Items(host, job)).Where(item => item.Path.Value.StartsWith("Docs/", StringComparison.Ordinal)).ToList();
+        children.Count.ShouldBe(2);
+        children.ShouldAllBe(item => item.RemoteItemId.Value.Length == 0 && item.Remote == null && item.Local != null);
         (await KnownIdsAsync(host, job)).ShouldBe(baselines, ignoreOrder: true);
     }
 
     [Fact]
-    public async Task delete_the_unchanged_local_files_of_a_folder_graph_reports_alone_through_the_plan()
+    public async Task delete_the_unchanged_local_files_of_a_folder_graph_reports_alone_without_a_rescan_and_upload_nothing_after_a_restart()
     {
         await using var host = CreateHost();
         var job = await SeedAsync(host);
@@ -55,14 +56,16 @@ public sealed class FolderDeleteShould : IDisposable
         await SyncedTreeAsync(host, job, enumerator);
 
         await ApplyFolderDeleteAsync(host, job, enumerator);
-        await RecordLocalAsync(host, job, Files.Keys);
         await PlanAsync(host, job);
         await RunAllAsync(host);
 
-        File.Exists(Path.Combine(localRoot, "Docs", "a.txt")).ShouldBeFalse();
-        File.Exists(Path.Combine(localRoot, "Docs", "sub", "b.txt")).ShouldBeFalse();
-        File.Exists(Path.Combine(localRoot, "keep.txt")).ShouldBeTrue();
+        File.Exists(Full("Docs/a.txt")).ShouldBeFalse();
+        File.Exists(Full("Docs/sub/b.txt")).ShouldBeFalse();
+        File.Exists(Full("keep.txt")).ShouldBeTrue();
+        await ObserverStartScanAsync(host, job);
+        (await PlanAsync(host, job)).ShouldBe(new PlanSummary(0, 0));
         (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Path.ShouldBe(new RelativePath("keep.txt"));
+        (await Items(host, job)).ShouldHaveSingleItem().Path.ShouldBe(new RelativePath("keep.txt"));
     }
 
     [Fact]
@@ -74,16 +77,134 @@ public sealed class FolderDeleteShould : IDisposable
         var enumerator = Enumerator(telemetry);
         await SyncedTreeAsync(host, job, enumerator);
         await WriteLocalAsync("Docs/sub/b.txt", "changed locally");
+        await ObserverStartScanAsync(host, job);
 
         await ApplyFolderDeleteAsync(host, job, enumerator);
-        await RecordLocalAsync(host, job, Files.Keys);
         await PlanAsync(host, job);
         await RunAllAsync(host);
 
-        File.Exists(Path.Combine(localRoot, "Docs", "a.txt")).ShouldBeFalse();
-        (await File.ReadAllTextAsync(Path.Combine(localRoot, "Docs", "sub", "b.txt"), Token)).ShouldBe("changed locally");
-        (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem().Type.ShouldBe(ConflictType.KeepDelete);
+        File.Exists(Full("Docs/a.txt")).ShouldBeFalse();
+        (await File.ReadAllTextAsync(Full("Docs/sub/b.txt"), Token)).ShouldBe("changed locally");
+        (await ConflictsAsync(host, job)).ShouldHaveSingleItem().Type.ShouldBe(ConflictType.KeepDelete);
+        await ObserverStartScanAsync(host, job);
+        (await PlanAsync(host, job)).ShouldBe(new PlanSummary(0, 0));
     }
+
+    [Fact]
+    public async Task delete_a_changed_file_once_the_user_keeps_the_remote_delete()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/sub/b.txt", "changed locally");
+        await ObserverStartScanAsync(host, job);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        var conflict = (await ConflictsAsync(host, job)).ShouldHaveSingleItem();
+
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepRemote, Token)).ShouldHaveSingleItem().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+        await RunAllAsync(host);
+
+        File.Exists(Full("Docs/sub/b.txt")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task never_delete_a_file_changed_since_the_observer_last_saw_it_even_when_size_and_time_match()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/sub/b.txt", "EDITS");
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        (await File.ReadAllTextAsync(Full("Docs/sub/b.txt"), Token)).ShouldBe("EDITS");
+        File.Exists(Full("Docs/a.txt")).ShouldBeFalse();
+        (await DeadLettersAsync(host)).ShouldHaveSingleItem().Type.ShouldBe(OperationType.DeleteLocal);
+    }
+
+    [Fact]
+    public async Task never_delete_a_file_the_observer_saw_change_after_its_delete_was_planned()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await WriteLocalAsync("Docs/sub/b.txt", "changed after planning");
+        await ObserverStartScanAsync(host, job);
+
+        await RunAllAsync(host);
+
+        (await File.ReadAllTextAsync(Full("Docs/sub/b.txt"), Token)).ShouldBe("changed after planning");
+        (await DeadLettersAsync(host)).ShouldHaveSingleItem().Type.ShouldBe(OperationType.DeleteLocal);
+    }
+
+    [Fact]
+    public async Task never_delete_an_untracked_file_inside_a_folder_deleted_remotely()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/untracked.txt", "mine");
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        File.Exists(Full("Docs/untracked.txt")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task never_delete_through_a_folder_that_has_become_a_link()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        var outside = $"{localRoot}-outside";
+        try
+        {
+            Directory.Move(Full("Docs"), outside);
+            Directory.CreateSymbolicLink(Full("Docs"), outside);
+
+            await ApplyFolderDeleteAsync(host, job, enumerator);
+            await PlanAsync(host, job);
+            await RunAllAsync(host);
+
+            File.Exists(Path.Combine(outside, "a.txt")).ShouldBeTrue();
+            File.Exists(Path.Combine(outside, "sub", "b.txt")).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(outside)) Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    private string Full(string path) => Path.Combine(localRoot, path);
+
+    private async Task ObserverStartScanAsync(DatabaseTestHost host, SyncJobId job)
+    {
+        var stored = (await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(job, Token)).ShouldBeOfType<Ok<SyncJob, StoreError>>().Value;
+        (await host.Services.GetRequiredService<LocalObserver>().ScanAsync(stored, default, Token)).ShouldBeOfType<Ok<Unit, LocalObservationError>>();
+    }
+
+    private static async Task<IReadOnlyList<Conflict>> ConflictsAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value;
+
+    private static async Task<List<Operation>> DeadLettersAsync(DatabaseTestHost host)
+        => [.. (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Where(operation => operation.Status == OperationStatus.DeadLetter)];
 
     private static DatabaseTestHost CreateHost()
         => DatabaseTestHost.Create(services =>
@@ -122,9 +243,9 @@ public sealed class FolderDeleteShould : IDisposable
         foreach (var (path, content) in Files)
             await WriteLocalAsync(path, content);
 
-        await RecordLocalAsync(host, job, Files.Keys);
+        await ObserverStartScanAsync(host, job);
         foreach (var item in await Items(host, job))
-            await CommitKnownAsync(host, job, item.ItemId, new KnownSnapshot(item.Path, Files[item.Path.Value].Length, Stamp, null, null));
+            await CommitKnownAsync(host, job, item.ItemId, new KnownSnapshot(item.Path, Files[item.Path.Value].Length, Stamp, null, item.Local?.Fingerprint));
     }
 
     private static async Task ApplyFolderDeleteAsync(DatabaseTestHost host, SyncJobId job, RootEnumerator enumerator)
@@ -142,12 +263,6 @@ public sealed class FolderDeleteShould : IDisposable
         File.SetLastWriteTimeUtc(full, Stamp.UtcDateTime);
     }
 
-    private async Task RecordLocalAsync(DatabaseTestHost host, SyncJobId job, IEnumerable<string> paths)
-    {
-        var snapshots = paths.Select(path => new LocalSnapshot(new RelativePath(path), new FileInfo(Path.Combine(localRoot, path)).Length, Stamp, null, null)).ToList();
-        (await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job, snapshots, [], Stamp.AddHours(4), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
-    }
-
     private static async Task CommitKnownAsync(DatabaseTestHost host, SyncJobId job, ItemId item, KnownSnapshot known)
     {
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();
@@ -156,8 +271,8 @@ public sealed class FolderDeleteShould : IDisposable
         (await store.CommitAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
-    private static async Task PlanAsync(DatabaseTestHost host, SyncJobId job)
-        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>();
+    private static async Task<PlanSummary> PlanAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value;
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
@@ -178,12 +293,5 @@ public sealed class FolderDeleteShould : IDisposable
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
 
         return [.. (await context.Items.Where(row => row.RemoteItemId != new RemoteItemId(string.Empty)).Select(row => row.RemoteItemId).ToListAsync(Token)).Select(id => id.Value).Order(StringComparer.Ordinal)];
-    }
-
-    private static async Task<int> SnapshotsOfAsync(DatabaseTestHost host, List<ItemId> items)
-    {
-        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
-
-        return await context.ItemSnapshots.CountAsync(snapshot => items.Contains(snapshot.ItemId), Token);
     }
 }

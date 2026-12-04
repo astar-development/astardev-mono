@@ -290,7 +290,7 @@ public sealed class ExecutorsShould : IDisposable
     }
 
     [Fact]
-    public async Task delete_a_local_file_the_user_deleted_remotely()
+    public async Task delete_a_local_file_the_user_deleted_remotely_without_a_rescan_and_upload_nothing_after_a_restart()
     {
         var provider = new FakeCloudProvider(10);
         await using var host = CreateHost(provider);
@@ -299,10 +299,10 @@ public sealed class ExecutorsShould : IDisposable
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item, new KnownSnapshot(new RelativePath("a.txt"), 10, Stamp, null, null));
         await File.WriteAllTextAsync(Path.Combine(localRoot, "a.txt"), "0123456789", Token);
-        await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
+        File.SetLastWriteTimeUtc(Path.Combine(localRoot, "a.txt"), Stamp.UtcDateTime);
+        await ObserverStartScanAsync(host, job);
         var deleted = new ProviderChange(ChangeKind.Deleted, new RemoteItemId("r1"));
         (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [deleted], null, Stamp.AddHours(3), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
-        await RecordLocalAsync(host, job, "a.txt", 10, Stamp);
         await PlanAsync(host, job);
 
         await RunAllAsync(host);
@@ -310,6 +310,14 @@ public sealed class ExecutorsShould : IDisposable
         File.Exists(Path.Combine(localRoot, "a.txt")).ShouldBeFalse();
         provider.Deletes.ShouldBeEmpty();
         (await KnownAsync(host, job)).ShouldBeEmpty();
+        await ObserverStartScanAsync(host, job);
+        (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.ShouldBe(new PlanSummary(0, 0));
+    }
+
+    private static async Task ObserverStartScanAsync(DatabaseTestHost host, SyncJobId job)
+    {
+        var stored = (await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(job, Token)).ShouldBeOfType<Ok<SyncJob, StoreError>>().Value;
+        (await host.Services.GetRequiredService<LocalObserver>().ScanAsync(stored, default, Token)).ShouldBeOfType<Ok<Unit, LocalObservationError>>();
     }
 
     [Fact]

@@ -35,9 +35,11 @@ internal interface ILocalFileStore
     /// <returns>Success, also when the file is already at the new path and nothing is left at the old one; or <see cref="Permanent"/> when the target is occupied, the file is locked or access is denied.</returns>
     Result<Unit, ProviderError> Move(string root, RelativePath from, RelativePath to);
 
-    /// <summary>Deletes a file.</summary>
+    /// <summary>Deletes a file only while it still holds the content the delete was decided on.</summary>
     /// <param name="root">Absolute path of the job's local root.</param>
     /// <param name="path">The file, relative to the root.</param>
-    /// <returns>Success, also when the file is already gone, so calling twice is safe; or <see cref="Permanent"/> when the file is locked or access is denied.</returns>
-    Result<Unit, ProviderError> Delete(string root, RelativePath path);
+    /// <param name="expected">The content that may be deleted: its fingerprint when it has one, otherwise its size and modified time. Its path is ignored.</param>
+    /// <param name="cancellationToken">Cancelling before the delete leaves the file.</param>
+    /// <returns>Success, also when the file is already gone, so calling twice is safe; or <see cref="Permanent"/>, leaving the file, when its content differs, it or a folder between it and the root is a symbolic link, it is locked, access is denied, or the path leaves the root.</returns>
+    Task<Result<Unit, ProviderError>> DeleteAsync(string root, RelativePath path, KnownSnapshot expected, CancellationToken cancellationToken);
 }

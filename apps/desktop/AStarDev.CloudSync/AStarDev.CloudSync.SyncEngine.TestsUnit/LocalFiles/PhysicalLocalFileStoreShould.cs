@@ -93,8 +93,43 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
     }
 
     [Fact]
-    public void name_the_help_link_in_the_failure_for_a_path_that_escapes_the_root()
-        => store.Delete(root, new RelativePath("../escape.txt")).ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>().Message.ShouldContain(ErrorLinks.Root + "CS-SYNC-0012");
+    public async Task name_the_help_link_in_the_failure_for_a_path_that_escapes_the_root()
+        => (await store.DeleteAsync(root, new RelativePath("../escape.txt"), Content("a"), Token)).ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>().Message.ShouldContain(ErrorLinks.Root + "CS-SYNC-0012");
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(1, 1)]
+    public async Task keep_a_file_whose_size_or_modified_time_differs_from_the_expected_content(long size, int secondsLater)
+    {
+        Directory.CreateDirectory(root);
+        var full = Path.Combine(root, "a.txt");
+        File.WriteAllText(full, "a");
+        File.SetLastWriteTimeUtc(full, DateTime.UnixEpoch.AddSeconds(secondsLater));
+
+        var result = await store.DeleteAsync(root, new RelativePath("a.txt"), Content("a") with { Size = size }, Token);
+
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        File.Exists(full).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task keep_a_file_that_is_a_symbolic_link()
+    {
+        Directory.CreateDirectory(root);
+        var target = Path.Combine(root, "target.txt");
+        File.WriteAllText(target, "a");
+        File.SetLastWriteTimeUtc(target, DateTime.UnixEpoch);
+        var link = Path.Combine(root, "a.txt");
+        File.CreateSymbolicLink(link, target);
+
+        var result = await store.DeleteAsync(root, new RelativePath("a.txt"), Content("a"), Token);
+
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        new FileInfo(link).LinkTarget.ShouldNotBeNull();
+        File.Exists(target).ShouldBeTrue();
+    }
+
+    private static KnownSnapshot Content(string text) => new(new RelativePath("a.txt"), text.Length, DateTimeOffset.UnixEpoch, null, null);
 
     [Fact]
     public void refuse_to_open_a_path_that_leaves_the_root()
@@ -129,15 +164,17 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
     }
 
     [Fact]
-    public void treat_a_repeated_move_and_delete_as_done()
+    public async Task treat_a_repeated_move_and_delete_as_done()
     {
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, "a.txt"), "a");
 
         store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
         store.Move(root, new RelativePath("a.txt"), new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
-        store.Delete(root, new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
-        store.Delete(root, new RelativePath("x/b.txt")).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        var moved = Content("a") with { ModifiedUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(root, "x", "b.txt")), TimeSpan.Zero) };
+        (await store.DeleteAsync(root, new RelativePath("x/b.txt"), moved, Token)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        (await store.DeleteAsync(root, new RelativePath("x/b.txt"), moved, Token)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        File.Exists(Path.Combine(root, "x", "b.txt")).ShouldBeFalse();
     }
 
     [Fact]

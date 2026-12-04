@@ -14,7 +14,7 @@ internal sealed class ItemEntity
     /// <summary>Whether the item is a file or a folder.</summary>
     public ItemType ItemType { get; set; }
 
-    /// <summary>The row of the folder the provider last reported the item in; <see langword="null"/> when that folder is not stored for the job, as for a top-level item. Deleting a folder through delta also deletes every row linked below it.</summary>
+    /// <summary>The row of the folder the provider last reported the item in; <see langword="null"/> when that folder is not stored for the job, as for a top-level item. Deleting a folder through delta also forgets the remote side of every row linked below it; a file still on disk stays as a local-only row.</summary>
     public ItemId? ParentItemId { get; set; }
 
     /// <summary>The provider's stable id for the item.</summary>

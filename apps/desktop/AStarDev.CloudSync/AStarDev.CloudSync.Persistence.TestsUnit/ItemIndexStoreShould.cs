@@ -120,6 +120,31 @@ public sealed class ItemIndexStoreShould
     }
 
     [Fact]
+    public async Task keep_a_deleted_file_that_is_on_disk_as_a_local_only_row_and_remove_one_that_is_not()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var store = host.Services.GetRequiredService<IItemIndexStore>();
+        var observations = host.Services.GetRequiredService<ILocalObservationStore>();
+        (await store.SavePageAsync(scope, Tree(), CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await observations.RecordAsync(scope.SyncJobId, [Seen("Docs/a.txt"), Seen("Docs/sub/b.txt")], [], Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await observations.RecordAsync(scope.SyncJobId, [], [new RelativePath("Docs/sub/b.txt")], Stamp.AddMinutes(1), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+        var applied = await store.ApplyDeltaPageAsync(scope, [Deleted("docs")], null, Stamp.AddHours(1), Token);
+
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        var kept = (await context.Items.AsNoTracking().ToListAsync(Token)).Where(row => row.RemoteItemId.Value != "other").ShouldHaveSingleItem();
+        kept.LocalPath.ShouldBe(new RelativePath("Docs/a.txt"));
+        kept.RemoteItemId.Value.ShouldBeEmpty();
+        kept.ParentItemId.ShouldBeNull();
+        kept.IsOnDisk.ShouldBeTrue();
+        (await context.ItemSnapshots.AsNoTracking().Where(row => row.ItemId == kept.Id).Select(row => row.SnapshotSource).ToListAsync(Token)).ShouldBe([SnapshotSource.Local]);
+    }
+
+    private static LocalSnapshot Seen(string path) => new(new RelativePath(path), 1, Stamp, null, null);
+
+    [Fact]
     public async Task keep_a_row_that_is_not_linked_to_the_deleted_folder_even_when_its_path_is_inside_it()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

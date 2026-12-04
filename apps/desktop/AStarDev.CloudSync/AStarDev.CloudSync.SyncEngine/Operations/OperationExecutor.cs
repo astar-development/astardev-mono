@@ -16,6 +16,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     /// A local file that is locked, access-denied or outside the root is <see cref="Permanent"/>, so the operation dead-letters at once.
     /// A download, upload or rename whose item has vanished is <see cref="Permanent"/>; a delete whose item has vanished is success, so every operation is safe to repeat.
     /// A finished upload or download stages the snapshot it actually transferred as the baseline, replacing the one planned, because the file may have changed since planning; a staging failure is <see cref="Transient"/>.
+    /// A local delete is refused as <see cref="Permanent"/>, keeping the file, when its content on disk no longer matches the baseline, or, for a delete the user chose in a conflict, the last local observation.
     /// A remote delete is refused as <see cref="Permanent"/>, so it dead-letters for the user to decide, when the file is on disk at its remote, baseline or local path: nothing is deleted from the provider while a local copy exists.
     /// </remarks>
     public async Task<Result<Unit, ProviderError>> ExecuteAsync(Operation operation, CancellationToken cancellationToken)
@@ -70,7 +71,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
         if (type == OperationType.RenameLocal) return Task.FromResult(RenameLocal(target.Root, state));
         if (type == OperationType.DeleteRemote) return DeleteRemoteAsync(target, state, cancellationToken);
 
-        return Task.FromResult(DeleteLocal(target.Root, state));
+        return DeleteLocalAsync(operation, target.Root, state, cancellationToken);
     }
 
     private async Task<Result<Unit, ProviderError>> DownloadAsync(Operation operation, JobTarget target, CanonicalItemState? state, CancellationToken cancellationToken)
@@ -145,6 +146,15 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     private bool IsOnDisk(string root, CanonicalItemState state, RemoteSnapshot remote)
         => files.Exists(root, remote.Path) || (state.Known is { } known && files.Exists(root, known.Path)) || (state.Local is { } local && files.Exists(root, local.Path));
 
-    private Result<Unit, ProviderError> DeleteLocal(string root, CanonicalItemState? state)
-        => state?.Local is { } local ? files.Delete(root, local.Path) : Done();
+    private Task<Result<Unit, ProviderError>> DeleteLocalAsync(Operation operation, string root, CanonicalItemState? state, CancellationToken cancellationToken)
+    {
+        if (state?.Local is not { } local) return Task.FromResult(Done());
+
+        // A planned delete may only remove what was last synchronised; the user's own resolution may remove the changed file they were shown.
+        var expected = operation.Priority == OperationPriority.UserInitiated ? Uploaded(local.Path, local) : state.Known;
+
+        return expected is null
+            ? Task.FromResult<Result<Unit, ProviderError>>(Missing("baseline"))
+            : files.DeleteAsync(root, local.Path, expected, cancellationToken);
+    }
 }

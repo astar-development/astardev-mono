@@ -91,9 +91,9 @@ public sealed class KnownCleanupShould : IDisposable
         var item = (await Items(host, job)).Single().ItemId;
         await CommitKnownAsync(host, job, item);
         await File.WriteAllTextAsync(Path.Combine(localRoot, "a.txt"), "0123456789", Token);
+        File.SetLastWriteTimeUtc(Path.Combine(localRoot, "a.txt"), Stamp.UtcDateTime);
         await RecordLocalAsync(host, job, 10);
         await DeleteRemoteAsync(host, job, "r1");
-        await RecordLocalAsync(host, job, 10);
         (await PlanAsync(host, job)).ShouldBe(new PlanSummary(1, 0));
 
         await RunAllAsync(host);

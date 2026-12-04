@@ -277,6 +277,28 @@ Store New Delta Token
 
 ---
 
+### Remote Deletes
+
+A delta delete covers the reported item and every item linked below it by its provider-reported parent, never by path.
+
+```text
+Item Reported Deleted
+    ↓
+File With A Local Snapshot On Disk?
+    ├─ Yes → Keep As Local-Only Item
+    │        (no remote id, no parent link, no Remote snapshot,
+    │         Local snapshot kept)
+    └─ No  → Remove Item And Snapshots
+```
+
+Baselines are untouched. Planning follows delta processing directly, and a remote delete raises no local event, so the kept `Local` snapshot is what lets the planner decide without a rescan: an unchanged file is deleted locally (`DeleteLocal`), a changed file raises a KeepDelete conflict. Dropping the row instead would make the item look gone on both sides, forget its baseline and later upload the file again.
+
+A file on disk that was never synchronised has no baseline, so it is treated as a new local file and uploaded; it is never deleted.
+
+The `Local` snapshot can be older than the disk, so a local delete checks the file itself before removing it (doc 05).
+
+---
+
 ### Token Failure
 
 If a delta token becomes invalid:
