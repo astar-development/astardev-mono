@@ -5,9 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.CloudSync.Persistence;
 
-/// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog.</summary>
-internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory, TimeProvider timeProvider) : IOperationStore, IOperationQueuePruner
+/// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog. The queue is counted once per write version and every count is answered from that read.</summary>
+internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory, TimeProvider timeProvider, IDatabaseWrites writes) : IOperationStore, IOperationQueuePruner
 {
+    private volatile Counted? counted;
+
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> EnqueueAsync(Operation operation, CancellationToken cancellationToken)
     {
@@ -193,15 +195,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
 
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyDictionary<OperationStatus, int>, StoreError>> CountByStatusAsync(CancellationToken cancellationToken)
-    {
-        return await RunStoreAsync<IReadOnlyDictionary<OperationStatus, int>>(async token =>
-        {
-            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            var rows = await context.Operations.AsNoTracking().GroupBy(row => row.Status).Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(token).ConfigureAwait(false);
-
-            return rows.ToDictionary(row => row.Status, row => row.Count);
-        }, cancellationToken).ConfigureAwait(false);
-    }
+        => (await CountByJobAndStatusAsync(cancellationToken).ConfigureAwait(false)).Map(OperationCounts.ByStatus);
 
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(CancellationToken cancellationToken)
@@ -254,13 +248,22 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>> CountByJobAndStatusAsync(CancellationToken cancellationToken)
     {
-        return await RunStoreAsync<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>(async token =>
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Read before counting: a write during the count leaves the entry behind the version, so the next call counts again.
+        var version = writes.Version;
+        if (counted is { } last && last.Version == version) return new Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>(last.ByJob);
+
+        var read = await RunStoreAsync<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().GroupBy(row => new { row.SyncJobId, row.Status }).Select(group => new { group.Key.SyncJobId, group.Key.Status, Count = group.Count() }).ToListAsync(token).ConfigureAwait(false);
 
             return rows.GroupBy(row => row.SyncJobId).ToDictionary(job => job.Key, job => (IReadOnlyDictionary<OperationStatus, int>)job.ToDictionary(row => row.Status, row => row.Count));
         }, cancellationToken).ConfigureAwait(false);
+        if (read is Ok<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError> ok) counted = new Counted(version, ok.Value);
+
+        return read;
     }
 
     /// <inheritdoc/>
@@ -312,4 +315,6 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);
+
+    private sealed record Counted(long Version, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> ByJob);
 }

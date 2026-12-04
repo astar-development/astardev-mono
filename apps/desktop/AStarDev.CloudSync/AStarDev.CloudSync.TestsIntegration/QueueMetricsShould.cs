@@ -21,7 +21,8 @@ public sealed class QueueMetricsShould
         var executor = new ScriptedOperationExecutor(operation => operation.Priority == OperationPriority.UserInitiated ? new Fail<Unit, ProviderError>(new Permanent("forbidden")) : new Ok<Unit, ProviderError>(Unit.Instance));
         await using var host = DatabaseTestHost.Create(services =>
         {
-            services.AddSingleton<TimeProvider>(new ManualTimeProvider(Start));
+            services.AddSingleton(TimeProvider.System);
+            services.Configure<OperationSchedulerOptions>(options => options.PollInterval = TimeSpan.FromMilliseconds(20));
             services.AddSingleton<IOperationExecutor>(executor);
             services.AddSyncEngine();
         });
@@ -50,7 +51,16 @@ public sealed class QueueMetricsShould
         listener.Start();
 
         (await scheduler.RunOnceAsync(Token)).ShouldBeOfType<Ok<bool, StoreError>>();
-        listener.RecordObservableInstruments();
+        scheduler.Pause();
+        scheduler.Start();
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        do
+        {
+            await Task.Delay(20, Token);
+            listener.RecordObservableInstruments();
+        }
+        while (gauges.GetValueOrDefault("cloudsync.queue.dead_lettered") != 1 && DateTimeOffset.UtcNow < deadline);
+        await scheduler.StopAsync(Token);
 
         gauges["cloudsync.queue.pending"].ShouldBe(2);
         gauges["cloudsync.queue.running"].ShouldBe(0);

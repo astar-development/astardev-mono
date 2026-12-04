@@ -16,11 +16,18 @@ internal sealed class StoreReadCache<T>(IDatabaseWrites writes)
     /// <param name="read">Reads the value from the database.</param>
     /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>, also when the cached value would have been returned.</param>
     /// <returns>The cached or fresh value, or the failure of <paramref name="read"/>, which is never kept, so the next call reads again.</returns>
-    public async Task<Result<T, IpcError>> ReadAsync(Func<CancellationToken, Task<Result<T, IpcError>>> read, CancellationToken cancellationToken)
+    public Task<Result<T, IpcError>> ReadAsync(Func<CancellationToken, Task<Result<T, IpcError>>> read, CancellationToken cancellationToken)
+        => ReadAsync(writes.Version, read, cancellationToken);
+
+    /// <summary>Like <see cref="ReadAsync(Func{CancellationToken, Task{Result{T, IpcError}}}, CancellationToken)"/> for a read that builds on values already read: the result is cached under the version taken before those.</summary>
+    /// <param name="version">The <see cref="IDatabaseWrites.Version"/> taken before the oldest value <paramref name="read"/> uses.</param>
+    /// <param name="read">Reads the rest of the value from the database.</param>
+    /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>, also when the cached value would have been returned.</param>
+    /// <returns>The value cached under <paramref name="version"/> or the result of <paramref name="read"/>.</returns>
+    public async Task<Result<T, IpcError>> ReadAsync(long version, Func<CancellationToken, Task<Result<T, IpcError>>> read, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var version = writes.Version;
         if (CachedAt(version) is Option<T>.Some hit) return new Ok<T, IpcError>(hit.Value);
 
         var result = await read(cancellationToken);

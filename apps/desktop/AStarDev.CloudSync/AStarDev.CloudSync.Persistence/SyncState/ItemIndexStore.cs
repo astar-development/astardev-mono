@@ -73,6 +73,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncScopeNotFound(scope));
 
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+            context.WritesNoPlanInput = changes.Count == 0;
             var doomed = await ApplyChangesAsync(context, scope.SyncJobId, changes, observedUtc, token).ConfigureAwait(false);
             if (newToken is { } fresh) await UpsertDeltaStateAsync(context, scope, fresh, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);

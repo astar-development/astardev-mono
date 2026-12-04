@@ -7,6 +7,9 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>The EF Core view of the SQLite database. Only Persistence uses it: the UI, providers and Domain never see it.</summary>
 internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> options) : DbContext(options)
 {
+    /// <summary>Set on a context whose transaction stores only bookkeeping the planner never reads, so <see cref="DatabaseWriteCounter"/> does not count it as a change of what is planned from.</summary>
+    public bool WritesNoPlanInput { get; set; }
+
     /// <summary>Connected accounts.</summary>
     public DbSet<AccountEntity> Accounts => Set<AccountEntity>();
 
