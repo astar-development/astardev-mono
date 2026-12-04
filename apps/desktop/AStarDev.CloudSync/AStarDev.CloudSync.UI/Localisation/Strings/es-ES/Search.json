@@ -1,0 +1,20 @@
+{
+  "Search.Title": "Buscar",
+  "Search.Glyph": "🔍",
+  "Search.Name.Hint": "El nombre del archivo contiene",
+  "Search.Size.LargerThan": "Mayor que",
+  "Search.Size.SmallerThan": "Menor que",
+  "Search.Size.Invalid": "Introduce cada tamaño como un número igual o mayor que cero.",
+  "Search.Categories": "Categorías",
+  "Search.Run": "Buscar",
+  "Search.Thumbnails": "Mostrar miniaturas",
+  "Search.Thumbnails.NotSaved": "No se pudo guardar la opción de miniaturas.",
+  "Search.Sort.Name": "Ordenar por nombre",
+  "Search.Sort.Size": "Ordenar por tamaño",
+  "Search.Sort.Category": "Ordenar por categoría",
+  "Search.Next": "Siguiente",
+  "Search.Previous": "Anterior",
+  "Search.Empty": "Ningún archivo coincide.",
+  "Search.Summary": "{from}–{to} de {total} archivos",
+  "Search.Tile.Generic": "Archivo"
+}

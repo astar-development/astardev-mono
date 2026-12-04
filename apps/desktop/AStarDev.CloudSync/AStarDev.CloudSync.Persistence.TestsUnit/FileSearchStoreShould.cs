@@ -1,0 +1,264 @@
+using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Ports;
+using AStarDev.FunctionalParadigm;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using static AStarDev.CloudSync.Persistence.TestsUnit.ClassificationTestData;
+
+namespace AStarDev.CloudSync.Persistence.TestsUnit;
+
+public sealed class FileSearchStoreShould
+{
+    private const string PreviousMigration = "20261202190344_AddSyncScopeExclusions";
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task return_files_only_with_their_account_size_and_path()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        await AddAsync(host, job, "Docs", local: 1, type: ItemType.Folder);
+        await AddAsync(host, job, "Docs/a.txt", local: 7);
+
+        var found = (await SearchAsync(host)).Files.ShouldHaveSingleItem();
+
+        found.Path.Value.ShouldBe("Docs/a.txt");
+        found.Size.ShouldBe(7);
+        found.IsOnDisk.ShouldBeTrue();
+        found.LocalRootPath.ShouldBe(job.LocalRootPath);
+        found.AccountName.ShouldNotBeNullOrEmpty();
+        found.Categories.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("REPORT", "Docs/Annual Report.pdf")]
+    [InlineData("été", "ÉTÉ.jpg")]
+    [InlineData("100%", "100% done.txt")]
+    [InlineData("a_b", "a_b.txt")]
+    public async Task match_the_file_name_ignoring_case_and_taking_every_character_literally(string name, string expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        foreach (var path in new[] { "Docs/Annual Report.pdf", "report folder/other.txt", "ÉTÉ.jpg", "100% done.txt", "1000 done.txt", "a_b.txt", "axb.txt" })
+            await AddAsync(host, job, path, local: 1);
+
+        var page = await SearchAsync(host, name: name);
+
+        Paths(page).ShouldBe([expected]);
+        page.Total.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(10L, null, new[] { "c", "d" })]
+    [InlineData(null, 20L, new[] { "a", "b" })]
+    [InlineData(5L, 30L, new[] { "b", "c" })]
+    [InlineData(10L, 20L, new string[0])]
+    public async Task bound_the_size_strictly(long? larger, long? smaller, string[] expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        foreach (var (path, size) in new[] { ("a", 5L), ("b", 10L), ("c", 20L), ("d", 30L) })
+            await AddAsync(host, job, path, local: size);
+
+        var page = await SearchAsync(host, larger: larger, smaller: smaller);
+
+        Paths(page).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task use_the_local_size_on_disk_otherwise_the_remote_one_and_leave_out_files_stored_nowhere()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        await AddAsync(host, job, "both", local: 5, remote: 50);
+        await AddAsync(host, job, "deleted", local: ILocalObservationStore.DeletedSize, remote: 60);
+        await AddAsync(host, job, "online", remote: 70);
+        await AddAsync(host, job, "gone", local: ILocalObservationStore.DeletedSize);
+
+        var page = await SearchAsync(host, sort: FileSearchSort.Size);
+
+        page.Files.Select(file => (file.Path.Value, file.Size, file.IsOnDisk)).ShouldBe([("both", 5L, true), ("deleted", 60L, false), ("online", 70L, false)]);
+    }
+
+    [Fact]
+    public async Task match_any_of_the_categories_through_active_terms_only()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var colour = await AddCategoryAsync(host, "Colour", Token);
+        var place = await AddCategoryAsync(host, "Place", Token);
+        var car = await AddCategoryAsync(host, "Car", Token);
+        var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var york = await AddTermAsync(host, place.Id, "york", Token);
+        var ford = await AddTermAsync(host, car.Id, "ford", Token);
+        await LinkAsync(host, await AddAsync(host, job, "a", local: 1), red.Id, york.Id);
+        await LinkAsync(host, await AddAsync(host, job, "b", local: 1), york.Id);
+        await LinkAsync(host, await AddAsync(host, job, "c", local: 1), ford.Id);
+        await AddAsync(host, job, "d", local: 1);
+
+        var page = await SearchAsync(host, categories: [colour.Id, place.Id]);
+
+        Paths(page).ShouldBe(["a", "b"]);
+        page.Files[0].Categories.ShouldBe(["Colour", "Place"]);
+
+        await UpdateAsync(host, york with { Status = TermStatus.Ignored });
+
+        Paths(await SearchAsync(host, categories: [colour.Id, place.Id])).ShouldBe(["a"]);
+    }
+
+    [Fact]
+    public async Task combine_every_filter_with_and()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var colour = await AddCategoryAsync(host, "Colour", Token);
+        var red = await AddTermAsync(host, colour.Id, "red", Token);
+        await LinkAsync(host, await AddAsync(host, job, "match.txt", local: 15), red.Id);
+        await LinkAsync(host, await AddAsync(host, job, "match-small.txt", local: 1), red.Id);
+        await LinkAsync(host, await AddAsync(host, job, "match-big.txt", local: 99), red.Id);
+        await LinkAsync(host, await AddAsync(host, job, "other.txt", local: 15), red.Id);
+        await AddAsync(host, job, "match-uncategorised.txt", local: 15);
+
+        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, categories: [colour.Id]);
+
+        Paths(page).ShouldBe(["match.txt"]);
+    }
+
+    [Theory]
+    [InlineData(FileSearchSort.Name, false, new[] { "z/Apple", "a/banana", "m/Cherry", "date" })]
+    [InlineData(FileSearchSort.Name, true, new[] { "date", "m/Cherry", "a/banana", "z/Apple" })]
+    [InlineData(FileSearchSort.Size, false, new[] { "date", "m/Cherry", "a/banana", "z/Apple" })]
+    [InlineData(FileSearchSort.Size, true, new[] { "z/Apple", "a/banana", "m/Cherry", "date" })]
+    [InlineData(FileSearchSort.Category, false, new[] { "m/Cherry", "a/banana", "z/Apple", "date" })]
+    [InlineData(FileSearchSort.Category, true, new[] { "a/banana", "m/Cherry", "date", "z/Apple" })]
+    public async Task order_across_pages(FileSearchSort sort, bool descending, string[] expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var animal = await AddCategoryAsync(host, "Animal", Token);
+        var zoo = await AddCategoryAsync(host, "zoo", Token);
+        var cat = await AddTermAsync(host, animal.Id, "cat", Token);
+        var cage = await AddTermAsync(host, zoo.Id, "cage", Token);
+        await AddAsync(host, job, "z/Apple", local: 40);
+        await LinkAsync(host, await AddAsync(host, job, "a/banana", local: 30), cage.Id);
+        await LinkAsync(host, await AddAsync(host, job, "m/Cherry", local: 20), cage.Id, cat.Id);
+        await AddAsync(host, job, "date", local: 10);
+
+        var first = await SearchAsync(host, sort: sort, descending: descending, take: 2);
+        var second = await SearchAsync(host, sort: sort, descending: descending, skip: 2, take: 2);
+
+        Paths(first).Concat(Paths(second)).ShouldBe(expected);
+        second.Total.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task pick_the_first_term_alphabetically_leaving_out_the_files_own_extension()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var photo = await AddCategoryAsync(host, "Photo", Token);
+        var jpg = await AddTermAsync(host, photo.Id, "jpg", Token);
+        var zebra = await AddTermAsync(host, photo.Id, "zebra", Token);
+        var lake = await AddTermAsync(host, photo.Id, "Lake", Token);
+        await LinkAsync(host, await AddAsync(host, job, "a.JPG", local: 1), jpg.Id, zebra.Id, lake.Id);
+        await LinkAsync(host, await AddAsync(host, job, "b.jpg", local: 1), jpg.Id);
+        await AddAsync(host, job, "c.jpg", local: 1);
+
+        var page = await SearchAsync(host);
+
+        page.Files.Select(file => file.Term.ToNullable()).ShouldBe(["Lake", null, null]);
+    }
+
+    [Fact]
+    public async Task follow_changes_to_snapshots_paths_links_categories_and_items()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var colour = await AddCategoryAsync(host, "Colour", Token);
+        var other = await AddCategoryAsync(host, "Other", Token);
+        var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var item = await AddAsync(host, job, "old", local: 1);
+        await LinkAsync(host, item, red.Id);
+        await using (var context = await ContextAsync(host))
+        {
+            (await context.Items.SingleAsync(row => row.Id == item, Token)).LocalPath = new RelativePath("folder/new");
+            (await context.ItemSnapshots.SingleAsync(row => row.ItemId == item, Token)).Size = 9;
+            await context.SaveChangesAsync(Token);
+        }
+
+        await UpdateAsync(host, red with { CategoryId = other.Id });
+        await host.Services.GetRequiredService<ICategoryStore>().RenameAsync(other.Id, "Renamed", Token);
+
+        var found = (await SearchAsync(host, name: "new")).Files.ShouldHaveSingleItem();
+        found.Size.ShouldBe(9);
+        found.Categories.ShouldBe(["Renamed"]);
+
+        await host.Services.GetRequiredService<ITermStore>().RemoveAsync(red.Id, Token);
+        (await SearchAsync(host, categories: [other.Id])).Total.ShouldBe(0);
+
+        await using (var context = await ContextAsync(host))
+            await context.Items.Where(row => row.Id == item).ExecuteDeleteAsync(Token);
+
+        (await SearchAsync(host)).Total.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task find_files_stored_before_the_search_index_existed()
+    {
+        await using var host = PersistenceTestHost.Create();
+        Directory.CreateDirectory(Path.GetDirectoryName(host.DatabasePath)!);
+        await using (var context = await ContextAsync(host))
+            await context.GetService<IMigrator>().MigrateAsync(PreviousMigration, Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id.Value.ToString().ToUpperInvariant();
+        var item = Guid.NewGuid().ToString().ToUpperInvariant();
+        var category = Guid.NewGuid().ToString().ToUpperInvariant();
+        var term = Guid.NewGuid().ToString().ToUpperInvariant();
+        await using (var context = await ContextAsync(host))
+        {
+            await context.Database.ExecuteSqlAsync($"INSERT INTO Items (Id, SyncJobId, ItemType, RemoteItemId, LocalPath, CreatedUtc, UpdatedUtc, IsOnDisk) VALUES ({item}, {job}, 'File', 'r', 'a/b/old.txt', 0, 0, 0)", Token);
+            await context.Database.ExecuteSqlAsync($"INSERT INTO ItemSnapshots (Id, ItemId, Size, ModifiedUtc, ObservedUtc, SnapshotSource) VALUES ({Guid.NewGuid().ToString().ToUpperInvariant()}, {item}, 12, 0, 0, 'Remote')", Token);
+            await context.Database.ExecuteSqlAsync($"INSERT INTO Categories (Id, Name) VALUES ({category}, 'Colour')", Token);
+            await context.Database.ExecuteSqlAsync($"INSERT INTO Terms (Id, Text, CategoryId, Source, Status) VALUES ({term}, 'red', {category}, 'Seed', 'Active')", Token);
+            await context.Database.ExecuteSqlAsync($"INSERT INTO FileLinks (ItemId, TermId, Origin) VALUES ({item}, {term}, 'Auto')", Token);
+        }
+
+        await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
+
+        var found = (await SearchAsync(host, name: "old")).Files.ShouldHaveSingleItem();
+        found.Size.ShouldBe(12);
+        found.Categories.ShouldBe(["Colour"]);
+    }
+
+    private static IEnumerable<string> Paths(FileSearchPage page) => page.Files.Select(file => file.Path.Value);
+
+    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<CategoryId>? categories = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100)
+        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, categories ?? [], sort, descending, skip, take), Token))
+            .ShouldBeOfType<Ok<FileSearchPage, StoreError>>().Value;
+
+    private static Task<CloudSyncDbContext> ContextAsync(PersistenceTestHost host)
+        => host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+
+    private static async Task<SyncJob> JobAsync(PersistenceTestHost host) => await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+
+    private static async Task<ItemId> AddAsync(PersistenceTestHost host, SyncJob job, string path, long? local = null, long? remote = null, ItemType type = ItemType.File)
+    {
+        var id = new ItemId(Guid.NewGuid());
+        var now = DateTimeOffset.UtcNow;
+        await using var context = await ContextAsync(host);
+        context.Items.Add(new ItemEntity { Id = id, SyncJobId = job.Id, ItemType = type, RemoteItemId = new RemoteItemId(id.Value.ToString()), LocalPath = new RelativePath(path), IsOnDisk = local >= 0, CreatedUtc = now, UpdatedUtc = now });
+        foreach (var (size, source) in new[] { (local, SnapshotSource.Local), (remote, SnapshotSource.Remote) })
+            if (size is { } bytes) context.ItemSnapshots.Add(new ItemSnapshotEntity { Id = new SnapshotId(Guid.NewGuid()), ItemId = id, Size = bytes, SnapshotSource = source, ModifiedUtc = now, ObservedUtc = now });
+        await context.SaveChangesAsync(Token);
+
+        return id;
+    }
+
+    private static async Task LinkAsync(PersistenceTestHost host, ItemId item, params TermId[] terms)
+        => Ok(await host.Services.GetRequiredService<IFileClassificationStore>().ReplaceAutoLinksAsync([new ItemTermLinks(item, terms)], Token));
+
+    private static async Task UpdateAsync(PersistenceTestHost host, Term term)
+        => Ok(await host.Services.GetRequiredService<ITermStore>().UpdateAsync(term, Token));
+}

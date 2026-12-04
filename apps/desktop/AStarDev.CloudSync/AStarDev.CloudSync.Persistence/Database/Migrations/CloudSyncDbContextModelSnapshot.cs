@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202190344_AddSyncScopeExclusions";
+    public override string LastMigrationId => "20261203221419_AddFileSearch";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -186,6 +186,41 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TermId", "ItemId");
 
                 b.ToTable("FileLinks");
+            });
+
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.FileSearchEntity", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<long>("Size")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Uncategorised")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ItemId");
+
+                b.HasIndex("Name", "ItemId", "Size");
+
+                b.HasIndex("Size", "ItemId", "Name");
+
+                b.HasIndex(new[] { "Uncategorised", "Category", "Name", "ItemId", "Size" }, "IX_FileSearch_Category");
+
+                b.HasIndex(new[] { "Uncategorised", "Category", "Name", "ItemId", "Size" }, "IX_FileSearch_CategoryDescending")
+                    .IsDescending(false, true, true, true, false);
+
+                b.ToTable("FileSearch");
             });
 
         modelBuilder.Entity("AStarDev.CloudSync.Persistence.ItemEntity", b =>
@@ -582,6 +617,15 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("AStarDev.CloudSync.Persistence.TermEntity", null)
                     .WithMany()
                     .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.FileSearchEntity", b =>
+            {
+                b.HasOne("AStarDev.CloudSync.Persistence.ItemEntity", null)
+                    .WithOne()
+                    .HasForeignKey("AStarDev.CloudSync.Persistence.FileSearchEntity", "ItemId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

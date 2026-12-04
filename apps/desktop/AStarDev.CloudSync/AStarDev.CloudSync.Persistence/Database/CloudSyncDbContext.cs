@@ -61,6 +61,9 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
     /// <summary>Links between items and classification terms.</summary>
     public DbSet<FileLinkEntity> FileLinks => Set<FileLinkEntity>();
 
+    /// <summary>The searchable values of every file, written by database triggers.</summary>
+    public DbSet<FileSearchEntity> FileSearch => Set<FileSearchEntity>();
+
     /// <summary>Saves inside a <c>persistence.save</c> span; see <see cref="PersistenceTelemetry"/>.</summary>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -100,6 +103,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         modelBuilder.ApplyConfiguration(new TermEntityConfiguration());
         modelBuilder.ApplyConfiguration(new ClassificationStateEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FileLinkEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new FileSearchEntityConfiguration());
         ConfigureStronglyTypedIds(modelBuilder);
     }
 

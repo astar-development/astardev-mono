@@ -27,6 +27,9 @@ public enum ScreenId
     /// <summary>Classification: the categories and terms files are grouped by, and the files behind each term.</summary>
     Classifications,
 
+    /// <summary>Files found by category, name or size.</summary>
+    Search,
+
     /// <summary>Configuration.</summary>
     Settings,
 

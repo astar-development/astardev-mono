@@ -19,7 +19,7 @@ public sealed class MigrationsShould
 
         result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
-        tables.ShouldBe(["Accounts", "Categories", "ClassificationState", "Conflicts", "CrawlCheckpoints", "DeltaStates", "EventJournal", "FileLinks", "ItemSnapshots", "Items", "KnownSnapshots", "Operations", "ProviderState", "Settings", "StagedKnownSnapshots", "SyncJobs", "SyncScopes", "Terms"]);
+        tables.ShouldBe(["Accounts", "Categories", "ClassificationState", "Conflicts", "CrawlCheckpoints", "DeltaStates", "EventJournal", "FileLinks", "FileSearch", "ItemSnapshots", "Items", "KnownSnapshots", "Operations", "ProviderState", "Settings", "StagedKnownSnapshots", "SyncJobs", "SyncScopes", "Terms"]);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class MigrationsShould
         var second = await initialiser.InitialiseAsync(Token);
 
         second.ShouldBeOfType<Ok<Unit, DatabaseError>>();
-        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(18);
+        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(19);
     }
 
     [Fact]

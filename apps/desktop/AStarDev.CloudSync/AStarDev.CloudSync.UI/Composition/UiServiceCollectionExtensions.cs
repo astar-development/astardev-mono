@@ -22,6 +22,7 @@ using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.Application;
 using AStarDev.CloudSync.UI.Errors;
 using AStarDev.CloudSync.UI.Platform;
+using AStarDev.CloudSync.UI.Search;
 
 namespace AStarDev.CloudSync.UI.Composition;
 
@@ -86,6 +87,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IFilePicker, AvaloniaFilePicker>()
             .AddSingleton<IUriLauncher, AvaloniaUriLauncher>()
             .AddSingleton<ExportCommand>()
+            .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()))
             .AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
             .AddSingleton<RefreshCoordinator>();

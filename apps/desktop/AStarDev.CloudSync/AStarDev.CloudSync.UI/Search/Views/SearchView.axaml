@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AStarDev.CloudSync.UI.Search"
+             x:Class="AStarDev.CloudSync.UI.Search.Views.SearchView"
+             x:DataType="vm:SearchViewModel">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+            <TextBox Text="{Binding NameFilter}" PlaceholderText="{Binding NameHint}" AutomationProperties.Name="{Binding NameHint}" MinWidth="240" Margin="0,0,16,8">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+                <TextBlock Text="{Binding LargerThanLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                <TextBox Text="{Binding LargerThan}" AutomationProperties.Name="{Binding LargerThanLabel}" MinWidth="80" />
+                <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding LargerThanUnit}" AutomationProperties.Name="{Binding LargerThanLabel}" Width="80" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+                <TextBlock Text="{Binding SmallerThanLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                <TextBox Text="{Binding SmallerThan}" AutomationProperties.Name="{Binding SmallerThanLabel}" MinWidth="80" />
+                <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding SmallerThanUnit}" AutomationProperties.Name="{Binding SmallerThanLabel}" Width="80" />
+            </StackPanel>
+            <Button Content="{Binding SearchLabel}" Command="{Binding SearchCommand}" Margin="0,0,0,8" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+            <TextBlock Text="{Binding CategoriesLabel}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+            <ItemsControl ItemsSource="{Binding Categories}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SearchCategoryChoiceViewModel">
+                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,0,16,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <Button Content="{Binding SortNameLabel}" Command="{Binding SortByNameCommand}" />
+            <Button Content="{Binding SortSizeLabel}" Command="{Binding SortBySizeCommand}" />
+            <Button Content="{Binding SortCategoryLabel}" Command="{Binding SortByCategoryCommand}" />
+            <CheckBox Content="{Binding ThumbnailsLabel}" IsChecked="{Binding ShowThumbnails}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="{Binding PreviousLabel}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}" />
+            <Button Content="{Binding NextLabel}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}" />
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        </StackPanel>
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Results}" Margin="0,0,24,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SearchResultRowViewModel">
+                        <DockPanel Margin="0,0,0,8">
+                            <Border DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}">
+                                <Panel>
+                                    <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
+                                    <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center" Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                </Panel>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                    <TextBlock Text="{Binding CategoriesText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                    <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,20 @@
+{
+  "Search.Title": "Search",
+  "Search.Glyph": "🔍",
+  "Search.Name.Hint": "File name contains",
+  "Search.Size.LargerThan": "Larger than",
+  "Search.Size.SmallerThan": "Smaller than",
+  "Search.Size.Invalid": "Enter each size as a number of zero or more.",
+  "Search.Categories": "Categories",
+  "Search.Run": "Search",
+  "Search.Thumbnails": "Show thumbnails",
+  "Search.Thumbnails.NotSaved": "The thumbnail choice could not be saved.",
+  "Search.Sort.Name": "Sort by name",
+  "Search.Sort.Size": "Sort by size",
+  "Search.Sort.Category": "Sort by category",
+  "Search.Next": "Next",
+  "Search.Previous": "Previous",
+  "Search.Empty": "No files match.",
+  "Search.Summary": "{from}–{to} of {total} files",
+  "Search.Tile.Generic": "File"
+}

@@ -54,6 +54,8 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<ExportQuery>(),
             services.GetRequiredService<TermsQuery>(),
             services.GetRequiredService<TermFilesQuery>(),
+            services.GetRequiredService<FileSearchQuery>(),
+            services.GetRequiredService<SearchCategoriesQuery>(),
             services.GetRequiredService<SuggestionsQuery>(),
             services.GetRequiredService<StartReclassifyHandler>(),
             services.GetRequiredService<ReclassifyStatusQuery>(),

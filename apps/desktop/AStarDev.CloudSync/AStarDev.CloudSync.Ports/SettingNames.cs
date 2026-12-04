@@ -36,6 +36,9 @@ public static class SettingNames
     /// </summary>
     public const string ExtraParallelOperations = "scheduler.extra-operations";
 
+    /// <summary>Whether the Search screen shows thumbnails: <c>true</c> or <c>false</c>.</summary>
+    public const string SearchThumbnails = "search.thumbnails";
+
     /// <summary>The values <see cref="ExtraParallelOperations"/> accepts, smallest first.</summary>
     public static IReadOnlyList<int> ExtraParallelOperationsAllowedValues { get; } = [0, 1, 2, 4, 6, 8];
 }
