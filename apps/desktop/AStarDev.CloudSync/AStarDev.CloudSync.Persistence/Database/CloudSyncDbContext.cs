@@ -25,6 +25,9 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
     /// <summary>Folders remote deletes removed from the index whose local folders are still to be dealt with.</summary>
     public DbSet<RemovedFolderEntity> RemovedFolders => Set<RemovedFolderEntity>();
 
+    /// <summary>Local folder moves still owed to remote renames.</summary>
+    public DbSet<PendingFolderMoveEntity> PendingFolderMoves => Set<PendingFolderMoveEntity>();
+
     /// <summary>Observations of items over time, local and remote.</summary>
     public DbSet<ItemSnapshotEntity> ItemSnapshots => Set<ItemSnapshotEntity>();
 
@@ -111,6 +114,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         modelBuilder.ApplyConfiguration(new FileLinkEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FileSearchEntityConfiguration());
         modelBuilder.ApplyConfiguration(new RemovedFolderEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new PendingFolderMoveEntityConfiguration());
         ConfigureStronglyTypedIds(modelBuilder);
     }
 

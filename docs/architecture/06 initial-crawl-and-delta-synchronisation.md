@@ -392,3 +392,24 @@ Delta Mode Forever
 ```
 
 is the desired operational model.
+
+---
+
+# Remote Folder Rename and Move
+
+A delta reports a renamed or moved folder alone, without its descendants.
+
+Applying the delta, in one transaction:
+
+- rewrites the paths of the folder, of every item linked below it by parent id, and of their baselines;
+- rewrites the paths of selected and excluded folders at or below it;
+- records the local move still owed.
+
+Before planning, the local folder is moved once. Rows recorded on disk under the old folder, such as local-only files, follow it.
+
+While a move is owed:
+
+- no operation of the job is claimed, and the job is not planned;
+- local scans ignore both the old and the new folder.
+
+The move waits for running operations to end. It never deletes, replaces or merges. A refused move (occupied target, symbolic link, access denied) is logged and retried every round.

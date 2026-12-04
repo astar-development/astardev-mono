@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204191023_AddUnlinkedParentRemoteItemId";
+    public override string LastMigrationId => "20261204193655_AddPendingFolderMoves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -430,6 +430,30 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Operations");
             });
 
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.PendingFolderMoveEntity", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("FromPath")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SyncJobId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ToPath")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SyncJobId");
+
+                b.ToTable("PendingFolderMoves");
+            });
+
         modelBuilder.Entity("AStarDev.CloudSync.Persistence.ProviderStateEntity", b =>
             {
                 b.Property<Guid>("SyncJobId")
@@ -687,6 +711,15 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("AStarDev.CloudSync.Persistence.OperationEntity", b =>
+            {
+                b.HasOne("AStarDev.CloudSync.Persistence.SyncJobEntity", null)
+                    .WithMany()
+                    .HasForeignKey("SyncJobId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.PendingFolderMoveEntity", b =>
             {
                 b.HasOne("AStarDev.CloudSync.Persistence.SyncJobEntity", null)
                     .WithMany()

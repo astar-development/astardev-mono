@@ -77,6 +77,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
 
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             context.WritesNoPlanInput = changes.Count == 0;
+            await MoveFoldersAsync(context, scope.SyncJobId, changes, token).ConfigureAwait(false);
             var doomed = await ApplyChangesAsync(context, scope.SyncJobId, changes, observedUtc, token).ConfigureAwait(false);
             if (newToken is { } fresh) await UpsertDeltaStateAsync(context, scope, fresh, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
@@ -154,6 +155,43 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         }
 
         ItemSnapshotRows.Observe(context, snapshots, existing, SnapshotSource.Remote, new SnapshotObservation(item.Size, item.ModifiedUtc, Option.None<string>(), Option.None<string>(), observedUtc));
+    }
+
+    /// <summary>Rewrites the paths of every renamed or moved folder, of the rows linked below it and of their baselines, records the local move still owed, and moves the paths of the job's selected and excluded folders at or below it along. Shallowest first, so a child renamed with its parent is moved from where the parent's move leaves it.</summary>
+    /// <remarks>Only rows linked by parent id are rewritten here, never paths; <see cref="IFolderMoveStore.CompleteAsync"/> moves along what is on disk under the old folder once the disk has moved.</remarks>
+    private static async Task MoveFoldersAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderChange> changes, CancellationToken cancellationToken)
+    {
+        var reported = new Dictionary<RemoteItemId, RelativePath>();
+        foreach (var item in changes.Where(change => change.Kind != ChangeKind.Deleted).Select(change => change.Item).OfType<ProviderItem>().Where(item => item.ItemType == ItemType.Folder))
+            reported[item.RemoteItemId] = item.Path;
+
+        if (reported.Count == 0) return;
+
+        var ids = reported.Keys.ToList();
+        var stored = await context.Items.AsNoTracking().Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.Folder && EF.Parameter(ids).Contains(row.RemoteItemId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var folder in stored.Where(folder => folder.LocalPath != reported[folder.RemoteItemId]).OrderBy(folder => folder.LocalPath.Value.Count(character => character == '/')))
+        {
+            // Read again: moving a folder above this one has already rewritten its path.
+            var from = await context.Items.Where(row => row.Id == folder.Id).Select(row => row.LocalPath).SingleAsync(cancellationToken).ConfigureAwait(false);
+            var to = reported[folder.RemoteItemId];
+            if (from != to) await MoveFolderAsync(context, jobId, folder.Id, FolderPathRewrite.Of(from, to), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static Task MoveFolderAsync(CloudSyncDbContext context, SyncJobId jobId, ItemId folderId, FolderPathRewrite rewrite, CancellationToken cancellationToken)
+    {
+        var job = BulkSql.Text(jobId.Value);
+        var folder = BulkSql.Text(folderId.Value);
+
+        return context.Database.ExecuteSqlAsync($"""
+            INSERT INTO PendingFolderMoves (SyncJobId, FromPath, ToPath) VALUES ({job}, {rewrite.From}, {rewrite.To});
+            UPDATE SyncScopes SET Path = {rewrite.To} || substr(Path, {rewrite.Suffix}) WHERE SyncJobId = {job} AND (Path = {rewrite.From} OR (Path >= {rewrite.Below} AND Path < {rewrite.Past}));
+            WITH RECURSIVE subtree(Id) AS (SELECT {folder} UNION SELECT Items.Id FROM Items JOIN subtree ON Items.ParentItemId = subtree.Id)
+            UPDATE KnownSnapshots SET Path = {rewrite.To} || substr(Path, {rewrite.Suffix}) WHERE ItemId IN (SELECT Id FROM subtree) AND (Path = {rewrite.From} OR (Path >= {rewrite.Below} AND Path < {rewrite.Past}));
+            WITH RECURSIVE subtree(Id) AS (SELECT {folder} UNION SELECT Items.Id FROM Items JOIN subtree ON Items.ParentItemId = subtree.Id)
+            UPDATE Items SET LocalPath = {rewrite.To} || substr(LocalPath, {rewrite.Suffix}) WHERE Id IN (SELECT Id FROM subtree) AND (LocalPath = {rewrite.From} OR (LocalPath >= {rewrite.Below} AND LocalPath < {rewrite.Past}));
+            """, cancellationToken);
     }
 
     private static async Task<HashSet<ItemId>> ApplyChangesAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderChange> changes, DateTimeOffset observedUtc, CancellationToken cancellationToken)

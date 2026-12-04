@@ -59,7 +59,7 @@ public sealed class EngineQueryCountShould
         (await host.Services.GetRequiredService<InitialCrawler>().CrawlAsync(job, Token)).ShouldBeOfType<Ok<CrawlSummary, StoreError>>();
         provider.ScriptChanges(Docs, [.. Enumerable.Range(0, 5).Select(index => new ProviderChange(ChangeKind.Created, new RemoteItemId($"n{index}"), new ProviderItem(new RemoteItemId($"n{index}"), new RelativePath($"n{index}.txt"), ItemType.File, 1, Stamp)))]);
         var accounts = new CountingJobAccounts(host.Services.GetRequiredService<IJobAccounts>());
-        var deltas = new DeltaProcessingService(new CrawlContext(provider, accounts, host.Services.GetRequiredService<IItemIndexStore>(), host.Services.GetRequiredService<ISyncScopeStore>(), new RecordingProgressSink()), host.Services.GetRequiredService<InitialCrawler>(), TimeProvider.System, NullLogger<DeltaProcessingService>.Instance);
+        var deltas = new DeltaProcessingService(new CrawlContext(provider, accounts, host.Services.GetRequiredService<IItemIndexStore>(), host.Services.GetRequiredService<ISyncScopeStore>(), new RecordingProgressSink()), host.Services.GetRequiredService<InitialCrawler>(), host.Services.GetRequiredService<JobDiskGate>(), TimeProvider.System, NullLogger<DeltaProcessingService>.Instance);
 
         var outcome = await deltas.ProcessScopeAsync(new SyncScope(job, Docs), Token);
 

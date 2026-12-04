@@ -64,6 +64,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                                 SELECT candidate.Id FROM Operations AS candidate
                                 WHERE candidate.SyncJobId = job.Id AND candidate.Status = 'Pending' AND candidate.NextAttemptUtc <= {due}
                                   AND NOT EXISTS (SELECT 1 FROM Operations AS running WHERE running.ItemId = candidate.ItemId AND running.Status = 'Running')
+                                  AND NOT EXISTS (SELECT 1 FROM PendingFolderMoves AS owed WHERE owed.SyncJobId = job.Id)
                                 ORDER BY candidate.Priority, candidate.CreatedUtc
                                 LIMIT 1) AS Id,
                               (SELECT COUNT(*) FROM Operations AS busy JOIN SyncJobs AS busyJob ON busyJob.Id = busy.SyncJobId

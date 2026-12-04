@@ -43,4 +43,10 @@ internal static partial class EngineLog
 
     [LoggerMessage(EventId = 1212, Level = LogLevel.Warning, Message = "The downloaded file {RelativePath} of job {Job} could not be recorded and will be read by a later scan: {Failure} ({ErrorCode})")]
     internal static partial void DownloadNotRecorded(ILogger logger, string relativePath, Guid job, object? failure, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 1213, Level = LogLevel.Warning, Message = "The folder {From} of job {Job} could not be moved to {To}; the job is held until it can be: {Error} ({ErrorCode})")]
+    internal static partial void FolderNotMoved(ILogger logger, string from, string to, Guid job, object? error, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 1214, Level = LogLevel.Warning, Message = "Moving renamed folders of job {Job} failed and will be retried next round: {Error} ({ErrorCode})")]
+    internal static partial void FolderMovesFailed(ILogger logger, Guid job, object? error, ErrorCode errorCode);
 }

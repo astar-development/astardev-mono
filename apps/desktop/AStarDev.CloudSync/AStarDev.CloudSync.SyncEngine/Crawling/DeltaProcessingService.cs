@@ -11,7 +11,7 @@ namespace AStarDev.CloudSync.SyncEngine;
 /// Brings the stored items and remote snapshots of a crawled scope up to date with the provider's delta pages. It only records remote state; no operation is created or run.
 /// Each page is stored together with the token that follows it, so a failure leaves the old token and the next run asks again from there.
 /// </summary>
-internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawler crawler, TimeProvider timeProvider, ILogger<DeltaProcessingService> logger)
+internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawler crawler, JobDiskGate gate, TimeProvider timeProvider, ILogger<DeltaProcessingService> logger)
 {
     /// <summary>Processes every scope of the job in order. A scope that fails keeps its old token and the others still run.</summary>
     /// <param name="syncJobId">The job whose scopes to process.</param>
@@ -136,10 +136,18 @@ internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawle
         };
 
     private async Task<Result<(int Applied, string? Resume), DeltaError>> StorePageAsync(SyncScope scope, ProviderDeltaPage page, CancellationToken cancellationToken)
-        => await context.Index.ApplyDeltaPageAsync(scope, page.Changes, page.DeltaToken, timeProvider.GetUtcNow(), cancellationToken) switch
+        => await ApplyAsync(scope, page, cancellationToken) switch
         {
             Ok<Unit, StoreError> => new Ok<(int Applied, string? Resume), DeltaError>((page.Changes.Count, page.ResumeToken)),
             Fail<Unit, StoreError> fail => new Fail<(int Applied, string? Resume), DeltaError>(new DeltaStoreFailed(fail.Error)),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
+
+    // A folder reported in the page may have been renamed, so no local scan may be half way through while the paths are rewritten.
+    private async Task<Result<Unit, StoreError>> ApplyAsync(SyncScope scope, ProviderDeltaPage page, CancellationToken cancellationToken)
+    {
+        using var held = page.Changes.Any(change => change.Item?.ItemType == ItemType.Folder) ? await gate.EnterAsync(scope.SyncJobId, cancellationToken) : null;
+
+        return await context.Index.ApplyDeltaPageAsync(scope, page.Changes, page.DeltaToken, timeProvider.GetUtcNow(), cancellationToken);
+    }
 }

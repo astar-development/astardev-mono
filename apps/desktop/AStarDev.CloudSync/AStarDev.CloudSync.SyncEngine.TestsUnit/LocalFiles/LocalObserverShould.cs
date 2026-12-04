@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -21,7 +22,7 @@ public sealed class LocalObserverShould
 
     private LocalObserver Observer(params SyncScope[] scopes) => Observer(new LocalObservationOptions { Debounce = Debounce }, scopes);
 
-    private LocalObserver Observer(LocalObservationOptions observation, params SyncScope[] scopes) => new(fileSystem, store, new FakeScopeStore(scopes), Options.Create(observation), time, NullLogger<LocalObserver>.Instance);
+    private LocalObserver Observer(LocalObservationOptions observation, params SyncScope[] scopes) => new(fileSystem, store, new FakeScopeStore(scopes), new NoFolderMoves(), new JobDiskGate(), Options.Create(observation), time, NullLogger<LocalObserver>.Instance);
 
     private LocalObserver ObserverHashing(int parallelism) => Observer(new LocalObservationOptions { Debounce = Debounce, FingerprintParallelism = parallelism }, new SyncScope(Job.Id, new RemoteItemId("root")));
 
@@ -206,7 +207,7 @@ public sealed class LocalObserverShould
     public async Task read_the_scopes_and_the_stored_files_once_for_a_batch_of_changed_paths()
     {
         var scopes = new FakeScopeStore(new SyncScope(Job.Id, new RemoteItemId("root")));
-        await using var running = await StartAsync(new LocalObserver(fileSystem, store, scopes, Options.Create(new LocalObservationOptions { Debounce = Debounce }), time, NullLogger<LocalObserver>.Instance));
+        await using var running = await StartAsync(new LocalObserver(fileSystem, store, scopes, new NoFolderMoves(), new JobDiskGate(), Options.Create(new LocalObservationOptions { Debounce = Debounce }), time, NullLogger<LocalObserver>.Instance));
         var names = Enumerable.Range(0, 20).Select(index => $"f{index}.txt").ToArray();
         foreach (var name in names) fileSystem.Put(name, 1, Stamp);
         Raise(names);
@@ -449,5 +450,14 @@ public sealed class LocalObserverShould
             await Task.WhenAny(task);
             cancellation.Dispose();
         }
+    }
+
+    private sealed class NoFolderMoves : IFolderMoveStore
+    {
+        public Task<Result<PendingFolderMoves, StoreError>> ListAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
+            => Task.FromResult<Result<PendingFolderMoves, StoreError>>(new Ok<PendingFolderMoves, StoreError>(new PendingFolderMoves([], false)));
+
+        public Task<Result<Unit, StoreError>> CompleteAsync(SyncJobId syncJobId, FolderMove move, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }
