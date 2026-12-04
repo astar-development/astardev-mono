@@ -4,7 +4,7 @@ using Avalonia.Media;
 namespace AStarDev.CloudSync.UI.Search;
 
 /// <summary>One found file, as text, with its thumbnail when one has been read. The path comes from the user's files, so <see cref="ToString"/> is redacted.</summary>
-internal sealed class SearchResultRowViewModel : ViewModelBase
+internal class SearchResultRowViewModel : ViewModelBase
 {
     private IImage? thumbnail;
 

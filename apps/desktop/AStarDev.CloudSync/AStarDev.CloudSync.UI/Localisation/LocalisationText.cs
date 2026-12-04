@@ -526,6 +526,26 @@ public static class DuplicatesText
     public static readonly LocalisationKey Next = LocalisationKey.From("Duplicates.Next");
     /// <summary>Localisation key for <c>Duplicates.Previous</c>.</summary>
     public static readonly LocalisationKey Previous = LocalisationKey.From("Duplicates.Previous");
+    /// <summary>Localisation key for <c>Duplicates.Remove</c>.</summary>
+    public static readonly LocalisationKey Remove = LocalisationKey.From("Duplicates.Remove");
+    /// <summary>Localisation key for <c>Duplicates.Remove.Confirm</c>.</summary>
+    public static readonly LocalisationKey Remove_Confirm = LocalisationKey.From("Duplicates.Remove.Confirm");
+    /// <summary>Localisation key for <c>Duplicates.Remove.Confirm.One</c>.</summary>
+    public static readonly LocalisationKey Remove_Confirm_One = LocalisationKey.From("Duplicates.Remove.Confirm.One");
+    /// <summary>Localisation key for <c>Duplicates.Remove.No</c>.</summary>
+    public static readonly LocalisationKey Remove_No = LocalisationKey.From("Duplicates.Remove.No");
+    /// <summary>Localisation key for <c>Duplicates.Remove.Yes</c>.</summary>
+    public static readonly LocalisationKey Remove_Yes = LocalisationKey.From("Duplicates.Remove.Yes");
+    /// <summary>Localisation key for <c>Duplicates.Result.EveryCopyChosen</c>.</summary>
+    public static readonly LocalisationKey Result_EveryCopyChosen = LocalisationKey.From("Duplicates.Result.EveryCopyChosen");
+    /// <summary>Localisation key for <c>Duplicates.Result.Failed</c>.</summary>
+    public static readonly LocalisationKey Result_Failed = LocalisationKey.From("Duplicates.Result.Failed");
+    /// <summary>Localisation key for <c>Duplicates.Result.GroupChanged</c>.</summary>
+    public static readonly LocalisationKey Result_GroupChanged = LocalisationKey.From("Duplicates.Result.GroupChanged");
+    /// <summary>Localisation key for <c>Duplicates.Result.Removed</c>.</summary>
+    public static readonly LocalisationKey Result_Removed = LocalisationKey.From("Duplicates.Result.Removed");
+    /// <summary>Localisation key for <c>Duplicates.Result.TrashFailed</c>.</summary>
+    public static readonly LocalisationKey Result_TrashFailed = LocalisationKey.From("Duplicates.Result.TrashFailed");
     /// <summary>Localisation key for <c>Duplicates.Size.Invalid</c>.</summary>
     public static readonly LocalisationKey Size_Invalid = LocalisationKey.From("Duplicates.Size.Invalid");
     /// <summary>Localisation key for <c>Duplicates.Size.Minimum</c>.</summary>
@@ -536,6 +556,10 @@ public static class DuplicatesText
     public static readonly LocalisationKey Summary_One = LocalisationKey.From("Duplicates.Summary.One");
     /// <summary>Localisation key for <c>Duplicates.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Duplicates.Title");
+    /// <summary>Localisation key for <c>Duplicates.Unavailable.NotLinux</c>.</summary>
+    public static readonly LocalisationKey Unavailable_NotLinux = LocalisationKey.From("Duplicates.Unavailable.NotLinux");
+    /// <summary>Localisation key for <c>Duplicates.Unavailable.TrashToolMissing</c>.</summary>
+    public static readonly LocalisationKey Unavailable_TrashToolMissing = LocalisationKey.From("Duplicates.Unavailable.TrashToolMissing");
     /// <summary>Localisation key for <c>Duplicates.Unhashed</c>.</summary>
     public static readonly LocalisationKey Unhashed = LocalisationKey.From("Duplicates.Unhashed");
     /// <summary>Localisation key for <c>Duplicates.Unhashed.One</c>.</summary>

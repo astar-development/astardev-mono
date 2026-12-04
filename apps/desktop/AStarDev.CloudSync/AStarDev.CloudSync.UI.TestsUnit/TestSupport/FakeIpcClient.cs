@@ -49,6 +49,10 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Func<GetDuplicateCopies, Result<DuplicateCopiesView, IpcError>> DuplicateCopiesReply { get; set; } = _ => new Ok<DuplicateCopiesView, IpcError>(new DuplicateCopiesView(0, []));
 
+    public Result<DuplicateRemovalSupportView, IpcError> DuplicateRemovalSupportReply { get; set; } = new Ok<DuplicateRemovalSupportView, IpcError>(new DuplicateRemovalSupportView(DuplicateRemovalSupport.Available));
+
+    public Func<GetDuplicateRemoval, Result<DuplicateRemovalView, IpcError>> DuplicateRemovalReply { get; set; } = _ => new Ok<DuplicateRemovalView, IpcError>(new DuplicateRemovalView([]));
+
     public Result<SearchCategoriesView, IpcError> SearchCategoriesReply { get; set; } = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([]));
 
     public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView, IpcError>(new TracesView([]));
@@ -141,6 +145,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             GetSearchCategories => (Result<TResult, IpcError>)(object)SearchCategoriesReply,
             GetDuplicateGroups groups => (Result<TResult, IpcError>)(object)DuplicateGroupsReply(groups),
             GetDuplicateCopies copies => (Result<TResult, IpcError>)(object)DuplicateCopiesReply(copies),
+            GetDuplicateRemovalSupport => (Result<TResult, IpcError>)(object)DuplicateRemovalSupportReply,
+            GetDuplicateRemoval removal => (Result<TResult, IpcError>)(object)DuplicateRemovalReply(removal),
             GetTraces traces => (Result<TResult, IpcError>)(object)TracesReply(traces),
             GetDiagnostics => (Result<TResult, IpcError>)(object)DiagnosticsReply,
             GetDriveInfo => (Result<TResult, IpcError>)(object)DriveInfoReply,

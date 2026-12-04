@@ -26,6 +26,10 @@ public static class ErrorCatalog
             "A stage of the CloudSync background service's startup failed, for example because another instance already holds it, the database could not be prepared, or stored data could not be read.",
             "Check the application log for the name of the failed stage and its cause, resolve that cause, and start CloudSync again."),
 
+        new("CS-DAEMON-0002", "Could not move a file to the trash",
+            "CloudSync tried to move a duplicate copy to the desktop trash with gio trash, but the move failed, for example because the drive has no trash folder or the file cannot be moved. The file was left where it was; CloudSync never deletes it permanently instead.",
+            "Check that the gio tool is installed and that the drive holding the file supports a trash folder, then try again. You can also move or delete the file yourself."),
+
         new("CS-DB-0001", "Database is unavailable",
             "CloudSync could not reach or prepare its database, for example because its folder is missing or cannot be written to, or the file is locked. The same code is logged when the database fails its integrity check and CloudSync enters recovery mode, leaving the file untouched.",
             "Check the application log for the reason. Make sure the database folder exists and is writable and that no other program is locking the file, then restart CloudSync. If the integrity check failed, keep a copy of the database file and include this code when reporting the issue."),
