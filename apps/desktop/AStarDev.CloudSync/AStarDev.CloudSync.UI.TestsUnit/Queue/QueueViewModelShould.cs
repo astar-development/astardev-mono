@@ -15,7 +15,7 @@ public sealed class QueueViewModelShould
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static DeadLetterView DeadLetter(string error) => new(Guid.NewGuid(), Guid.NewGuid(), "UploadFile", 5, error, Created);
+    private static DeadLetterView DeadLetter(string error) => new(Guid.NewGuid(), Guid.NewGuid(), "Docs/a.txt", "UploadFile", 5, error, Created);
 
     private static Result<DeadLettersView, IpcError> Reply(params DeadLetterView[] views) => new Ok<DeadLettersView, IpcError>(new DeadLettersView(views.Length, views));
 

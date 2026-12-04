@@ -8,6 +8,8 @@
   "Queue.DeadLetters.Retry": "Retry",
   "Queue.DeadLetters.Ignore": "Ignore",
   "Queue.DeadLetters.Item": "Item: {id}",
+  "Queue.DeadLetters.Path": "Path: {path}",
+  "Queue.DeadLetters.Error": "{message} (error code {code})",
   "Queue.DeadLetters.Attempts": "Attempts: {count}",
   "Queue.DeadLetters.NoError": "No reason was recorded.",
   "Queue.DeadLetters.Type.UploadFile": "Upload file",

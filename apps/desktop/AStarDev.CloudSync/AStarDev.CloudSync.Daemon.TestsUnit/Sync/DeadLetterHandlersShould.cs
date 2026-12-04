@@ -51,6 +51,32 @@ public sealed class DeadLetterHandlersShould
     }
 
     [Fact]
+    public async Task name_the_path_of_each_item()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var account = await host.AddAccountAsync("ada", AccountStatus.Connected, Token);
+        var job = await host.AddJobAsync(account, "/home/ada/OneDrive", Token);
+        await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("Reports/a.txt"), 42, Start, null, null)], [], Start, Token);
+        var item = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldHaveSingleItem();
+        await DeadLetterAsync(host, await SeedPendingAsync(host, job.Id, item.ItemId));
+
+        var result = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
+
+        result.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.ShouldHaveSingleItem().Path.ShouldBe("Reports/a.txt");
+    }
+
+    [Fact]
+    public async Task leave_the_path_empty_when_the_item_is_unknown()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        await SeedDeadLetterAsync(host);
+
+        var result = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
+
+        result.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.ShouldHaveSingleItem().Path.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task requeue_on_retry()
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
@@ -149,7 +175,12 @@ public sealed class DeadLetterHandlersShould
     {
         var account = await host.AddAccountAsync("ada", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, "/home/ada/OneDrive", Token);
-        var operation = await SeedPendingAsync(host, job.Id);
+
+        return await DeadLetterAsync(host, await SeedPendingAsync(host, job.Id));
+    }
+
+    private static async Task<Operation> DeadLetterAsync(DaemonTestHost host, Operation operation)
+    {
         var store = host.Services.GetRequiredService<IOperationStore>();
         (await store.ClaimNextAsync(Start.AddHours(1), 1, Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldHaveSingleItem();
         (await store.FailAsync(operation.Id, "access denied", null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
@@ -157,9 +188,9 @@ public sealed class DeadLetterHandlersShould
         return operation;
     }
 
-    private static async Task<Operation> SeedPendingAsync(DaemonTestHost host, SyncJobId job)
+    private static async Task<Operation> SeedPendingAsync(DaemonTestHost host, SyncJobId job, ItemId? item = null)
     {
-        var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, Start, null, Start);
+        var operation = new Operation(new OperationId(Guid.NewGuid()), job, item ?? new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, Start, null, Start);
         (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
         return operation;

@@ -8,6 +8,7 @@ using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Operations;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Application;
+using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Queue;
 
@@ -18,6 +19,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private readonly ICultureService culture;
     private readonly Func<IIpcClient> createClient;
     private readonly ConnectionViewModel connection;
+    private readonly IUriLauncher launcher;
     private string? errorMessage;
     private ResolveAllDeadLetters? pendingResolveAll;
     private ResolutionChoice selectedResolution;
@@ -28,13 +30,15 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     /// <param name="culture">Formats every date, time and number.</param>
     /// <param name="createClient">Creates a fresh client per decision; one client is one connection.</param>
     /// <param name="connection">Holds the dead letters and the queue the daemon reported; the screen rebuilds its rows whenever they change.</param>
-    public QueueViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, ConnectionViewModel connection)
+    /// <param name="launcher">Opens the help link of a dead-lettered error in the browser.</param>
+    public QueueViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, ConnectionViewModel connection, IUriLauncher launcher)
         : base(localisation, culture, [OperationStatus.Pending, OperationStatus.Running], false)
     {
         this.localisation = localisation;
         this.culture = culture;
         this.createClient = createClient;
         this.connection = connection;
+        this.launcher = launcher;
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync);
         RequestResolveAllCommand = new AsyncRelayCommand(RequestResolveAllAsync);
         ConfirmResolveAllCommand = new AsyncRelayCommand(ConfirmResolveAllAsync);
@@ -232,6 +236,11 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     /// <param name="operationId">The operation to drop.</param>
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
     public Task IgnoreAsync(Guid operationId, CancellationToken cancellationToken) => DecideAsync(new IgnoreOperation(operationId), cancellationToken);
+
+    /// <summary>Opens a dead letter's help page in the browser. Does nothing when no browser could be started.</summary>
+    /// <param name="page">The address to open.</param>
+    /// <param name="cancellationToken">Cancelling abandons the request.</param>
+    public Task OpenLinkAsync(Uri page, CancellationToken cancellationToken) => launcher.LaunchAsync(page, cancellationToken);
 
     /// <summary>Reads the page of dead letters after those shown and adds it to them. A failure keeps the dead letters shown and lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
