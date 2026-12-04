@@ -222,6 +222,28 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <inheritdoc/>
+    public async Task<Result<IReadOnlyList<ItemId>, StoreError>> ListItemIdsAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken)
+    {
+        return await RunStoreAsync<IReadOnlyList<ItemId>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return await context.Operations.AsNoTracking().Where(row => row.SyncJobId == jobId && statuses.Contains(row.Status)).Select(row => row.ItemId).Distinct().ToListAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<bool, StoreError>> HasAnyAsync(SyncJobId jobId, CancellationToken cancellationToken)
+    {
+        return await RunStoreAsync(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return await context.Operations.AnyAsync(row => row.SyncJobId == jobId, token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken)
     {
         return await RunStoreAsync<IReadOnlyList<Operation>>(async token =>

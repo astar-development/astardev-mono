@@ -77,9 +77,9 @@ public sealed class SyncPlanner
             scopeStore.ListAsync(jobId, cancellationToken).BindAsync(scopes =>
                 itemStore.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
                     knownStore.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
-                        operationStore.CountByJobAndStatusAsync(cancellationToken).BindAsync(counts =>
-                            operationStore.ListAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
-                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, counts), [.. rowIds.Union(knownIds)], candidates, scopes, BusyItems(busy), cancellationToken))))))));
+                        operationStore.HasAnyAsync(jobId, cancellationToken).BindAsync(hasOperations =>
+                            operationStore.ListItemIdsAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
+                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, hasOperations), [.. rowIds.Union(knownIds)], candidates, scopes, [.. busy], cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
 
         return outcome
@@ -95,8 +95,8 @@ public sealed class SyncPlanner
     internal static HashSet<ItemId> BusyItems(IReadOnlyList<Operation> existing)
         => [.. existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId)];
 
-    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
-        => known.Count == 0 && !counts.ContainsKey(job.Id) ? job.BootstrapMode : BootstrapMode.Merge;
+    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, bool hasOperations)
+        => known.Count == 0 && !hasOperations ? job.BootstrapMode : BootstrapMode.Merge;
 
     private static ConflictType ToConflictType(ConflictReason reason) => conflictTypes[reason];
 

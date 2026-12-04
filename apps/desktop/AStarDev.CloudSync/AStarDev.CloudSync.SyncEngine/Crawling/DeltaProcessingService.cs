@@ -95,12 +95,16 @@ internal sealed class DeltaProcessingService(ICloudProvider provider, IJobAccoun
 
     private async Task<Result<int, DeltaError>> ApplyPagesAsync(SyncScope scope, DeltaToken token, CancellationToken cancellationToken)
     {
+        var account = await accounts.AccountIdentifierAsync(scope.SyncJobId, cancellationToken);
+        if (account is Fail<string, StoreError> unknown) return new Fail<int, DeltaError>(new DeltaStoreFailed(unknown.Error));
+        if (account is not Ok<string, StoreError> owner) throw new InvalidOperationException("Unexpected result type.");
+
         string? resume = null;
         var applied = 0;
 
         do
         {
-            var next = await ApplyPageAsync(scope, token, resume, cancellationToken);
+            var next = await ApplyPageAsync(owner.Value, scope, token, resume, cancellationToken);
             if (next is Fail<(int Applied, string? Resume), DeltaError> failed) return new Fail<int, DeltaError>(failed.Error);
 
             if (next is Ok<(int Applied, string? Resume), DeltaError> page)
@@ -114,15 +118,10 @@ internal sealed class DeltaProcessingService(ICloudProvider provider, IJobAccoun
         return new Ok<int, DeltaError>(applied);
     }
 
-    private async Task<Result<(int Applied, string? Resume), DeltaError>> ApplyPageAsync(SyncScope scope, DeltaToken token, string? resume, CancellationToken cancellationToken)
+    private async Task<Result<(int Applied, string? Resume), DeltaError>> ApplyPageAsync(string account, SyncScope scope, DeltaToken token, string? resume, CancellationToken cancellationToken)
     {
         using var span = WorkflowTelemetry.StartDeltaPage(scope.SyncJobId);
-        var outcome = await accounts.AccountIdentifierAsync(scope.SyncJobId, cancellationToken) switch
-        {
-            Ok<string, StoreError> account => await FetchPageAsync(account.Value, scope, token, resume, cancellationToken),
-            Fail<string, StoreError> fail => new Fail<(int Applied, string? Resume), DeltaError>(new DeltaStoreFailed(fail.Error)),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+        var outcome = await FetchPageAsync(account, scope, token, resume, cancellationToken);
         if (outcome is Fail<(int Applied, string? Resume), DeltaError> failed) WorkflowTelemetry.Fail(span, failed.Error.Value?.GetType().Name ?? "unknown", "The delta page could not be fetched or stored.");
 
         return outcome;

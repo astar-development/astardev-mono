@@ -84,6 +84,19 @@ public interface IOperationStore
     /// <returns>The matching operations in claim order (priority, then age); empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken);
 
+    /// <summary>Lists the items that have an operation of one job in the given statuses, so the planner learns which items are busy without reading the operations.</summary>
+    /// <param name="jobId">The job whose operations to look at. A job with none, or one that is not stored, lists nothing.</param>
+    /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>Each matching item once, in no set order; empty when none matches. <see cref="StorageFailed"/> on a database failure.</returns>
+    Task<Result<IReadOnlyList<ItemId>, StoreError>> ListItemIdsAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken);
+
+    /// <summary>Tells whether a job has any stored operation, whatever its status.</summary>
+    /// <param name="jobId">The job to look for.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns><see langword="false"/> also for a job that is not stored. <see cref="StorageFailed"/> on a database failure.</returns>
+    Task<Result<bool, StoreError>> HasAnyAsync(SyncJobId jobId, CancellationToken cancellationToken);
+
     /// <summary>Lists the newest operations in the given statuses, so a view of the queue or the dashboard reads only the rows it shows instead of every operation ever stored.</summary>
     /// <param name="statuses">The statuses to keep. Empty lists nothing.</param>
     /// <param name="take">The most operations to return. Zero or less returns none.</param>

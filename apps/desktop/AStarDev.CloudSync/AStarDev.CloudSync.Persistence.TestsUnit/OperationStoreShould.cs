@@ -30,6 +30,22 @@ public sealed class OperationStoreShould
     }
 
     [Fact]
+    public async Task list_each_busy_item_once_and_tell_whether_a_job_has_any_operation()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var twice = new ItemId(Guid.NewGuid());
+        await EnqueueAsync(store, NewOperation(job, twice, OperationStatus.Pending, Start), NewOperation(job, twice, OperationStatus.DeadLetter, Start), NewOperation(job, OperationStatus.Completed, Start));
+
+        var listed = await store.ListItemIdsAsync(job, [OperationStatus.Pending, OperationStatus.DeadLetter], Token);
+
+        listed.ShouldBeOfType<Ok<IReadOnlyList<ItemId>, StoreError>>().Value.ShouldBe([twice]);
+        (await store.HasAnyAsync(job, Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBeTrue();
+        (await store.HasAnyAsync(new SyncJobId(Guid.NewGuid()), Token)).ShouldBeOfType<Ok<bool, StoreError>>().Value.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task keep_the_most_recently_finished_operations_placing_untimed_ones_by_creation()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

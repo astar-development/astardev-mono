@@ -24,7 +24,7 @@ internal sealed class PlanStore(IDbContextFactory<CloudSyncDbContext> contextFac
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (NeedsJob(batch) && !await context.SyncJobs.AnyAsync(job => job.Id == batch.JobId, cancellationToken).ConfigureAwait(false)) return new Fail<IReadOnlyList<ConflictId>, StoreError>(new SyncJobNotFound(batch.JobId));
 
-        foreach (var item in batch.Forgotten) await KnownSnapshotStore.RemoveBaselineAndRowsAsync(context, batch.JobId, item, cancellationToken).ConfigureAwait(false);
+        if (batch.Forgotten.Count > 0) await KnownSnapshotStore.RemoveBaselinesAndRowsAsync(context, batch.JobId, batch.Forgotten, cancellationToken).ConfigureAwait(false);
         await StageAndQueueAsync(context, batch, cancellationToken).ConfigureAwait(false);
         var stored = await AddConflictsAsync(context, batch.Conflicts, cancellationToken).ConfigureAwait(false);
         // Rolling back a batch that changed nothing keeps the write version still, so a waiting conflict does not force a new plan every cycle.
