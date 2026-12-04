@@ -21,6 +21,7 @@ public sealed class QueueViewLayoutShould
     }
 
     [Theory]
+    [InlineData("AccountText")]
     [InlineData("PathText")]
     [InlineData("ErrorText")]
     [InlineData("LinkText")]
@@ -59,4 +60,13 @@ public sealed class QueueViewLayoutShould
     [InlineData("Text", "DeadLettersHeading")]
     public void keep_the_surrounding_text_out_of_the_scrolling_area(string attribute, string path)
         => Scrolls(Bound(attribute, path)).ShouldBeFalse();
+
+    [Fact]
+    public void show_the_account_in_the_card_header_only_when_there_is_one()
+    {
+        var account = Bound("Text", "AccountText");
+
+        account.Attribute("IsVisible")?.Value.ShouldBe("{Binding HasAccount}");
+        account.Parent.ShouldBe(Bound("Text", "AttemptsText").Parent);
+    }
 }

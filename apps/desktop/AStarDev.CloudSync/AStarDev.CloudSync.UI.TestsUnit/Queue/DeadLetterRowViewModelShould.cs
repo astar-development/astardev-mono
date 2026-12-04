@@ -14,10 +14,10 @@ public sealed class DeadLetterRowViewModelShould
 
     private static string Recorded(string message, string link = Page, string type = "Permanent") => $"{type} {{ Message = {message}, Code = CS-PORTS-0004, HelpLink = {link} }}";
 
-    private static DeadLetterRowViewModel Row(IHost host, string? error, string path = "Docs/a.txt")
+    private static DeadLetterRowViewModel Row(IHost host, string? error, string path = "Docs/a.txt", string account = "Ada")
     {
         var queue = host.Screen<QueueViewModel>();
-        host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(1, [new DeadLetterView(Guid.NewGuid(), Guid.Parse("0b7f6e42-6d1d-4487-a0b7-bac62cc4c619"), path, "RenameRemote", 1, error, DateTimeOffset.UnixEpoch)]));
+        host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(1, [new DeadLetterView(Guid.NewGuid(), Guid.Parse("0b7f6e42-6d1d-4487-a0b7-bac62cc4c619"), path, "RenameRemote", 1, error, DateTimeOffset.UnixEpoch, account)]));
 
         return queue.DeadLetters.ShouldHaveSingleItem();
     }
@@ -115,5 +115,41 @@ public sealed class DeadLetterRowViewModelShould
 
         row.HasPath.ShouldBeFalse();
         row.ItemText.ShouldBe(ItemLine);
+    }
+
+    [Fact]
+    public void label_the_account()
+    {
+        using var host = OperationScreensHost.Create();
+
+        var row = Row(host, null);
+
+        row.HasAccount.ShouldBeTrue();
+        row.AccountText.ShouldBe("Account: Ada");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)] // an older daemon sends no account name
+    public void hide_the_account_when_the_daemon_names_none(string? account)
+    {
+        using var host = OperationScreensHost.Create();
+
+        var row = Row(host, null, account: account!);
+
+        row.HasAccount.ShouldBeFalse();
+        row.AccountText.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void name_each_cards_own_account()
+    {
+        using var host = OperationScreensHost.Create();
+        var queue = host.Screen<QueueViewModel>();
+        DeadLetterView Dead(string account) => new(Guid.NewGuid(), Guid.NewGuid(), "a.txt", "UploadFile", 1, null, DateTimeOffset.UnixEpoch, account);
+
+        host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(2, [Dead("Ada"), Dead("Grace")]));
+
+        queue.DeadLetters.Select(row => row.AccountText).ShouldBe(["Account: Ada", "Account: Grace"]);
     }
 }

@@ -77,6 +77,39 @@ public sealed class DeadLetterHandlersShould
     }
 
     [Fact]
+    public async Task name_the_account_of_each_dead_letter()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var first = await SeedDeadLetterAsync(host);
+        var other = await host.AddAccountAsync("grace", AccountStatus.Connected, Token);
+        var job = await host.AddJobAsync(other, "/home/grace/OneDrive", Token);
+        var second = await DeadLetterAsync(host, await SeedPendingAsync(host, job.Id));
+
+        var result = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
+
+        result.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.Select(view => (view.OperationId, view.AccountName))
+            .ShouldBe([(first.Id.Value, "ada"), (second.Id.Value, "grace")], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData(DeadLetterResolution.Retry)]
+    [InlineData(DeadLetterResolution.Ignore)]
+    public async Task list_and_resolve_a_dead_letter_of_an_unknown_account(DeadLetterResolution resolution)
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        await host.InitialiseDatabaseAsync(Token);
+        var dead = await DeadLetterAsync(host, await SeedPendingAsync(host, new SyncJobId(Guid.NewGuid())));
+
+        var listed = await host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), Token);
+        var resolved = resolution == DeadLetterResolution.Retry
+            ? await host.Services.GetRequiredService<RetryOperationHandler>().HandleAsync(new RetryOperation(dead.Id.Value), Token)
+            : await host.Services.GetRequiredService<IgnoreOperationHandler>().HandleAsync(new IgnoreOperation(dead.Id.Value), Token);
+
+        listed.ShouldBeOfType<Ok<DeadLettersView, IpcError>>().Value.DeadLetters.ShouldHaveSingleItem().AccountName.ShouldBeEmpty();
+        resolved.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+    }
+
+    [Fact]
     public async Task requeue_on_retry()
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
