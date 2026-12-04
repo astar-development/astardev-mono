@@ -79,7 +79,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     public void OnNavigatedTo(string? targetId) => _ = LoadAsync(lifetime.Token);
 
     /// <inheritdoc/>
-    public void Dispose() => lifetime.Dispose();
+    public void Dispose() => lifetime.Cancel(); // Not disposed: a late account list still reads lifetime.Token.
 
     /// <summary>Busy state of the sign-in, which the view shows as a progress bar.</summary>
     public ConnectViewModel Connect { get; }
@@ -139,7 +139,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit, IpcError>) Rebuild();
+        if (await insights.RefreshAsync(cancellationToken) is Ok<Unit, IpcError> && !cancellationToken.IsCancellationRequested) Rebuild();
     }
 
     private void Rebuild()

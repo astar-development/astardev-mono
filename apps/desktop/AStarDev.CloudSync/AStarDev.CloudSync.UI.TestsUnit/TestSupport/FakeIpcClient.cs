@@ -77,6 +77,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public TaskCompletionSource? HoldQuery { get; init; }
 
+    public bool AnswerHeldQueryDespiteCancellation { get; init; }
+
     public Queue<DaemonStatusView> StatusReplies { get; } = [];
 
     public static DaemonStatusView Status { get; } = new(DaemonState.Running, "1.0.0", new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
@@ -109,7 +111,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
     {
         cancellationToken.ThrowIfCancellationRequested();
         calls.Add("query");
-        if (HoldQuery is not null) await HoldQuery.Task.WaitAsync(cancellationToken);
+        if (HoldQuery is not null) await HoldQuery.Task.WaitAsync(AnswerHeldQueryDespiteCancellation ? CancellationToken.None : cancellationToken);
 
         return query switch
         {

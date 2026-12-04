@@ -21,9 +21,12 @@ namespace AStarDev.CloudSync.UI.Settings;
 /// Advanced lists the technical screens, Appearance holds the theme, Notifications the event switches, and General the retention periods.
 /// Values live in the daemon: <see cref="LoadAsync"/> reads and applies them, <see cref="SaveAsync"/> sends what changed and applies it.
 /// The navigation service is requested lazily, as is the notification service, because both are built from the screens, this one included.
+/// Both come from the container, so a load or save asks for the notification service before it first waits: the container may be disposed by the time the daemon answers.
 /// </summary>
-internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, FolderTreeViewModel folders, ScopeSelectionViewModel selection, AccountsViewModel accounts, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen
+internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, FolderTreeViewModel folders, ScopeSelectionViewModel selection, AccountsViewModel accounts, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen, IDisposable
 {
+    private readonly CancellationTokenSource lifetime = new();
+
     private static readonly ScreenId[] advancedScreens = [ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Diagnostics];
 
     private Dictionary<string, string> saved = new()
@@ -241,14 +244,31 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     public string AccountLimitsIgnoredText => localisation.Get(SettingsText.Synchronisation_AccountLimitsIgnored);
 
     /// <summary>Reads every setting from the daemon, shows it and applies the theme and notification preferences. A failure keeps what is shown and lands in <see cref="ErrorMessage"/>.</summary>
-    /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>. <see cref="Dispose"/> also abandons it, but then the load just ends, applying nothing.</param>
     [RelayCommand]
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        await using var client = createClient();
+        if (lifetime.IsCancellationRequested) return;
 
-        ErrorMessage = (await FetchAsync(client, cancellationToken)).Match(Show, fail => Option.Some(fail.Message)).ToNullable();
+        var notifier = notifications();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
+
+        try
+        {
+            await using var client = createClient();
+            var fetched = await FetchAsync(client, linked.Token);
+            linked.Token.ThrowIfCancellationRequested();
+
+            ErrorMessage = fetched.Match(view => Show(view, notifier), fail => Option.Some(fail.Message)).ToNullable();
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            // The UI is shutting down; a command's rethrow of this on a thread pool thread would end the process.
+        }
     }
+
+    /// <summary>Abandons every load in flight and makes later ones do nothing.</summary>
+    public void Dispose() => lifetime.Cancel();
 
     /// <summary>
     /// Sends every setting that differs from the daemon's value, then applies the theme and notification preferences. A value the daemon declines stops the save, lands in <see cref="ErrorMessage"/> and applies nothing;
@@ -258,9 +278,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     [RelayCommand]
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
+        var notifier = notifications();
         await using var client = createClient();
 
-        ErrorMessage = (await SendChangesAsync(client, cancellationToken)).Match(_ => Apply(), fail => Option.Some(fail.Message)).ToNullable();
+        ErrorMessage = (await SendChangesAsync(client, cancellationToken)).Match(_ => Apply(notifier), fail => Option.Some(fail.Message)).ToNullable();
     }
 
     /// <inheritdoc/>
@@ -492,7 +513,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
     private async Task<Result<Unit, ConnectFailure>> SendAsync(IIpcClient client, string name, string value, CancellationToken cancellationToken)
         => (await client.SendAsync(new SetSetting(name, value), cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(SettingsText.SaveRejected))));
 
-    private Option<string> Show(SettingsView view)
+    private Option<string> Show(SettingsView view, INotificationService notifier)
     {
         Theme = Text(view, SettingKeys.Theme, Theme);
         Language = ChoiceFor(Text(view, SettingKeys.Language, Language.Code));
@@ -505,7 +526,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
         saved = Current().ToDictionary(setting => setting.Name, setting => setting.Value);
         ShowStoredExtra(view);
 
-        return Apply();
+        return Apply(notifier);
     }
 
     private void ShowMuted(SettingsView view)
@@ -525,10 +546,10 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     private LanguageChoice ChoiceFor(string code) => Languages.FirstOrDefault(choice => choice.Code == code, LanguageChoice.For(LocalisationService.DefaultLanguage));
 
-    private Option<string> Apply()
+    private Option<string> Apply(INotificationService notifier)
     {
         localisation.Use(Language.Code);
-        notifications().Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
+        notifier.Preferences = new NotificationPreferences(NotifyOnConflict, NotifyOnError, NotifyOnCompletion, folderScannedMuted.ToHashSet());
 
         return themes.Apply(Theme) is Fail<Unit, ThemeError> ? Option.Some(localisation.Format(SettingsText.ThemeFailed, ("theme", Theme))) : Option.None<string>();
     }
