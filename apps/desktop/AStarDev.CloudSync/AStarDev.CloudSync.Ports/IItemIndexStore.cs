@@ -17,7 +17,7 @@ public interface IItemIndexStore
 
     /// <summary>Stores one page of items and the checkpoint that goes with it, all or nothing.</summary>
     /// <param name="scope">The scope the items were listed under.</param>
-    /// <param name="items">The page. An item already stored for the job, found by its <see cref="ProviderItem.RemoteItemId"/>, is updated instead of added twice, so storing a page again is safe. Each item is linked to its reported parent when that parent is stored for the job, and unlinked otherwise.</param>
+    /// <param name="items">The page. An item already stored for the job, found by its <see cref="ProviderItem.RemoteItemId"/>, is updated instead of added twice, so storing a page again is safe. Each item is linked to its reported parent when that parent is stored for the job, and unlinked otherwise; the page that completes the scope, and the last page of a delta, also link items whose parent was stored after them.</param>
     /// <param name="checkpoint">The state to keep once the items are stored.</param>
     /// <param name="observedUtc">When the provider reported the items.</param>
     /// <param name="cancellationToken">Cancelling before the write completes stores neither the items nor the checkpoint.</param>

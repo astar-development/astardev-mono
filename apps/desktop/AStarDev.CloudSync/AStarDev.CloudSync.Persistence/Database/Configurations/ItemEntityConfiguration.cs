@@ -14,5 +14,6 @@ internal sealed class ItemEntityConfiguration : IEntityTypeConfiguration<ItemEnt
         item.HasIndex(entity => new { entity.SyncJobId, entity.RemoteItemId });
         item.HasIndex(entity => new { entity.SyncJobId, entity.LocalPath });
         item.HasIndex(entity => new { entity.SyncJobId, entity.IsOnDisk });
+        item.HasIndex(entity => new { entity.SyncJobId, entity.UnlinkedParentRemoteItemId }).HasFilter("UnlinkedParentRemoteItemId IS NOT NULL");
     }
 }

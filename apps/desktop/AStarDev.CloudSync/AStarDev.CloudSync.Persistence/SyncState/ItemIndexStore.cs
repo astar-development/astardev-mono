@@ -35,9 +35,12 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             if (!await context.SyncScopes.AnyAsync(row => row.SyncJobId == scope.SyncJobId && row.RemoteRootId == scope.RemoteRootId, token).ConfigureAwait(false)) return new Fail<Unit, StoreError>(new SyncScopeNotFound(scope));
 
+            await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             await UpsertItemsAsync(context, scope.SyncJobId, items, observedUtc, token).ConfigureAwait(false);
             await UpsertCheckpointAsync(context, scope, checkpoint, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
+            if (checkpoint.Completed) await LinkLateParentsAsync(context, scope.SyncJobId, token).ConfigureAwait(false);
+            await transaction.CommitAsync(token).ConfigureAwait(false);
 
             return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
@@ -77,6 +80,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             var doomed = await ApplyChangesAsync(context, scope.SyncJobId, changes, observedUtc, token).ConfigureAwait(false);
             if (newToken is { } fresh) await UpsertDeltaStateAsync(context, scope, fresh, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
+            if (newToken is not null) await LinkLateParentsAsync(context, scope.SyncJobId, token).ConfigureAwait(false);
             await DeleteItemsAsync(context, doomed, token).ConfigureAwait(false);
             await transaction.CommitAsync(token).ConfigureAwait(false);
 
@@ -109,12 +113,26 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     private static IEnumerable<RemoteItemId> WithParents(IEnumerable<ProviderItem> items)
         => items.SelectMany(item => item.ParentRemoteItemId.Match(parent => new[] { item.RemoteItemId, parent }, () => [item.RemoteItemId]));
 
-    /// <summary>Points the item's row at the row of the folder the provider reports it in, or at none when that folder is not indexed for the job, so a stale link never makes a later folder delete remove a moved item.</summary>
+    /// <summary>Points the item's row at the row of the folder the provider reports it in, or at none when that folder is not indexed for the job, so a stale link never makes a later folder delete remove a moved item. The id of a folder not indexed yet is kept for <see cref="LinkLateParentsAsync"/>.</summary>
     private static void Link(Dictionary<RemoteItemId, ItemEntity> known, ProviderItem item)
     {
         if (!known.TryGetValue(item.RemoteItemId, out var row)) return;
 
-        row.ParentItemId = item.ParentRemoteItemId is Option<RemoteItemId>.Some parent && known.TryGetValue(parent.Value, out var folder) ? folder.Id : null;
+        var parent = item.ParentRemoteItemId.ToNullable();
+        var folder = parent is { } reported ? known.GetValueOrDefault(reported) : null;
+        row.ParentItemId = folder?.Id;
+        row.UnlinkedParentRemoteItemId = folder is null ? parent : null;
+    }
+
+    /// <summary>Links the rows whose parent folder was listed on a later page than they were, by id only; a row whose parent is still not stored stays unlinked.</summary>
+    private static Task LinkLateParentsAsync(CloudSyncDbContext context, SyncJobId jobId, CancellationToken cancellationToken)
+    {
+        var job = BulkSql.Text(jobId.Value);
+
+        return context.Database.ExecuteSqlAsync($"""
+            UPDATE Items SET ParentItemId = (SELECT parent.Id FROM Items AS parent WHERE parent.SyncJobId = Items.SyncJobId AND parent.RemoteItemId = Items.UnlinkedParentRemoteItemId LIMIT 1), UnlinkedParentRemoteItemId = NULL
+            WHERE SyncJobId = {job} AND UnlinkedParentRemoteItemId IS NOT NULL AND EXISTS (SELECT 1 FROM Items AS parent WHERE parent.SyncJobId = Items.SyncJobId AND parent.RemoteItemId = Items.UnlinkedParentRemoteItemId)
+            """, cancellationToken);
     }
 
     private static Task<Dictionary<ItemId, ItemSnapshotEntity>> RemoteSnapshotsAsync(CloudSyncDbContext context, Dictionary<RemoteItemId, ItemEntity> known, CancellationToken cancellationToken)
@@ -196,7 +214,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             INSERT OR IGNORE INTO RemovedFolders (SyncJobId, Path) SELECT SyncJobId, LocalPath FROM Items WHERE ItemType = {folder} AND Id IN (SELECT value FROM json_each({ids}));
             DELETE FROM ItemSnapshots WHERE SnapshotSource = {remote} AND ItemId IN (SELECT value FROM json_each({ids}));
             DELETE FROM Items WHERE Id IN (SELECT value FROM json_each({ids})) AND NOT (ItemType = {file} AND IsOnDisk);
-            UPDATE Items SET RemoteItemId = '', ParentItemId = NULL WHERE Id IN (SELECT value FROM json_each({ids}));
+            UPDATE Items SET RemoteItemId = '', ParentItemId = NULL, UnlinkedParentRemoteItemId = NULL WHERE Id IN (SELECT value FROM json_each({ids}));
             """, cancellationToken).ConfigureAwait(false);
     }
 

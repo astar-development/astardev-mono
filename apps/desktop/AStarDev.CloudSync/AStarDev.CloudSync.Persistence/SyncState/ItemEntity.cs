@@ -17,6 +17,9 @@ internal sealed class ItemEntity
     /// <summary>The row of the folder the provider last reported the item in; <see langword="null"/> when that folder is not stored for the job, as for a top-level item. Deleting a folder through delta also forgets the remote side of every row linked below it; a file still on disk stays as a local-only row.</summary>
     public ItemId? ParentItemId { get; set; }
 
+    /// <summary>The parent folder's provider id while no row for it is stored, so <see cref="ParentItemId"/> can be set once it is listed; <see langword="null"/> when the item is linked or no parent was reported.</summary>
+    public RemoteItemId? UnlinkedParentRemoteItemId { get; set; }
+
     /// <summary>The provider's stable id for the item.</summary>
     public RemoteItemId RemoteItemId { get; set; }
 
