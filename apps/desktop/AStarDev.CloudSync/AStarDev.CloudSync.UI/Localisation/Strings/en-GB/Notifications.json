@@ -40,6 +40,9 @@
   "Notifications.SyncResumeFailed.Title": "Sync not resumed",
   "Notifications.SyncResumeFailed.Message": "CloudSync could not resume syncing.",
   "Notifications.SyncResumeFailed.NextStep": "Open the Dashboard to check the daemon, then try again.",
+  "Notifications.SyncResumePartial.Title": "Sync only partly resumed",
+  "Notifications.SyncResumePartial.Message": "Syncing resumed, but CloudSync could not start every sync job.",
+  "Notifications.SyncResumePartial.NextStep": "Open the Dashboard to check the daemon. Restart it to start the remaining jobs.",
   "Notifications.OpenAction": "Open",
   "Notifications.Body": "{message} {nextStep}",
   "Notifications.Repeated": "{message} ({count} times)"

@@ -200,6 +200,31 @@ public sealed class TraySyncPauseShould
 
         fixture.Presenter.Presented.Count.ShouldBe(2);
         fixture.Presenter.Presented[0].Message.ShouldBe("The resume could not be saved.");
+        fixture.Presenter.Presented[0].Title.ShouldBe("Sync not resumed");
+    }
+
+    [Fact]
+    public async Task tell_the_user_the_resume_was_only_partial_when_the_daemon_declines_but_is_no_longer_paused()
+    {
+        var client = Client(false);
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "A sync job could not be read."));
+        var fixture = Create(client);
+
+        await fixture.Pause.ResumeAsync(Token);
+
+        var notification = fixture.Presenter.Presented.ShouldHaveSingleItem();
+        notification.Title.ShouldBe("Sync only partly resumed");
+        notification.Message.ShouldBe("A sync job could not be read.");
+    }
+
+    [Theory]
+    [InlineData("Title", "Sincronización reanudada solo en parte")]
+    [InlineData("NextStep", "Abre el Panel para comprobar el servicio. Reinícialo para iniciar los trabajos restantes.")]
+    public void word_a_partial_resume_in_spanish(string part, string expected)
+    {
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "es-ES").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+
+        strings[$"Notifications.SyncResumePartial.{part}"].ShouldBe(expected);
     }
 
     [Fact]

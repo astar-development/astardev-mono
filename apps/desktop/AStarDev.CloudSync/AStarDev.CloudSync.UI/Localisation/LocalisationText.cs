@@ -572,6 +572,12 @@ public static class NotificationsText
     public static readonly LocalisationKey SyncResumeFailed_NextStep = LocalisationKey.From("Notifications.SyncResumeFailed.NextStep");
     /// <summary>Localisation key for <c>Notifications.SyncResumeFailed.Message</c>.</summary>
     public static readonly LocalisationKey SyncResumeFailed_Message = LocalisationKey.From("Notifications.SyncResumeFailed.Message");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.Title</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_Title = LocalisationKey.From("Notifications.SyncResumePartial.Title");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.NextStep</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_NextStep = LocalisationKey.From("Notifications.SyncResumePartial.NextStep");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.Message</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_Message = LocalisationKey.From("Notifications.SyncResumePartial.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.Message</c>.</summary>
     public static readonly LocalisationKey AuthenticationExpired_Message = LocalisationKey.From("Notifications.AuthenticationExpired.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.NextStep</c>.</summary>

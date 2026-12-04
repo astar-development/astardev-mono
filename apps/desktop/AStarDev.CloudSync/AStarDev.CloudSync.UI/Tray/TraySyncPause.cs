@@ -42,7 +42,7 @@ internal sealed class TraySyncPause
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public Task PauseAsync(CancellationToken cancellationToken) => RequestAsync(new PauseSync(), TrayText.PauseSync_Rejected, NotificationEventKind.SyncPauseFailed, cancellationToken);
 
-    /// <summary>Asks the daemon to resume syncing. A refusal or an unreachable daemon is raised as a notification; success shows through the daemon's events.</summary>
+    /// <summary>Asks the daemon to resume syncing. A refusal or an unreachable daemon is raised as a notification, which says the resume was only partial when the daemon declined yet is no longer paused; success shows through the daemon's events.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public Task ResumeAsync(CancellationToken cancellationToken) => RequestAsync(new ResumeSync(), TrayText.ResumeSync_Rejected, NotificationEventKind.SyncResumeFailed, cancellationToken);
 
@@ -53,8 +53,12 @@ internal sealed class TraySyncPause
         var outcome = await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(_ => SendAsync(client, command, rejected, cancellationToken));
 
         // A new subject each time: every failed attempt is told, never folded into the one before.
-        if (outcome is Fail<Unit, ConnectFailure> fail) notifications.Raise(new NotificationEvent(failure, Guid.NewGuid().ToString(), fail.Error.Message));
+        if (outcome is Fail<Unit, ConnectFailure> fail) notifications.Raise(new NotificationEvent(command is ResumeSync && await IsRunningAsync(client, cancellationToken) ? NotificationEventKind.SyncResumePartial : failure, Guid.NewGuid().ToString(), fail.Error.Message));
     }
+
+    // A resume that failed entirely leaves the daemon paused, or unable to answer.
+    private static async Task<bool> IsRunningAsync(IIpcClient client, CancellationToken cancellationToken)
+        => await client.QueryAsync(new GetSyncStatus(), cancellationToken) is Ok<SyncStatusView, IpcError> { Value.IsPaused: false };
 
     private async Task<Result<Unit, ConnectFailure>> SendAsync<TCommand>(IIpcClient client, TCommand command, LocalisationKey rejected, CancellationToken cancellationToken)
         where TCommand : ICommand

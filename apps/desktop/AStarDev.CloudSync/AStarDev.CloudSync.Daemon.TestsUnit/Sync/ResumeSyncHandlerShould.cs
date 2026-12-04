@@ -167,6 +167,25 @@ public sealed class ResumeSyncHandlerShould : IDisposable
     }
 
     [Fact]
+    public async Task reject_with_a_message_but_stay_resumed_when_a_job_cannot_be_started()
+    {
+        var store = new UnreadableJobStore();
+        await using var host = Host(services => services.RemoveAll<ISyncJobStore>().AddSingleton<ISyncJobStore>(store));
+        await host.InitialiseDatabaseAsync(Token);
+        store.Jobs = [new SyncJob(new SyncJobId(Guid.NewGuid()), new AccountId(Guid.NewGuid()), "OneDrive", localRoot, new RemoteItemId("root"), BootstrapMode.Merge, true, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch)];
+        await PauseAsync(host);
+
+        var result = await ResumeAsync(host);
+        var status = await StatusAsync(host);
+
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
+        reply.Outcome.ShouldBe(CommandOutcome.Rejected);
+        reply.Message.ShouldNotBeNullOrWhiteSpace();
+        status.IsPaused.ShouldBeFalse();
+        server.Published.OfType<SyncResumed>().Count().ShouldBe(1);
+    }
+
+    [Fact]
     public async Task answer_the_command_and_publish_the_resume_over_ipc()
     {
         await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
@@ -230,6 +249,17 @@ public sealed class ResumeSyncHandlerShould : IDisposable
         while (!await condition() && DateTime.UtcNow < deadline) await Task.Delay(20, Token);
 
         (await condition()).ShouldBeTrue();
+    }
+
+    private sealed class UnreadableJobStore : ISyncJobStore
+    {
+        public IReadOnlyList<SyncJob> Jobs { get; set; } = [];
+
+        public Task<Result<Unit, StoreError>> AddAsync(SyncJob job, CancellationToken cancellationToken) => Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
+
+        public Task<Result<SyncJob, StoreError>> GetAsync(SyncJobId id, CancellationToken cancellationToken) => Task.FromResult<Result<SyncJob, StoreError>>(new Fail<SyncJob, StoreError>(new StorageFailed("disk full")));
+
+        public Task<Result<IReadOnlyList<SyncJob>, StoreError>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<Result<IReadOnlyList<SyncJob>, StoreError>>(new Ok<IReadOnlyList<SyncJob>, StoreError>(Jobs));
     }
 
     private sealed class UnclearablePauseStore : ISyncPauseStore
