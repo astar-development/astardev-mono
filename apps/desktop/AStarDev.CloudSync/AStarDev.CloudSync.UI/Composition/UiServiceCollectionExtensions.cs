@@ -90,6 +90,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()))
             .AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
+            .AddSingleton<AccountSetupViewModels>()
             .AddSingleton<RefreshCoordinator>();
 
     private static IServiceCollection RegisterApplicationServices(this IServiceCollection services)
@@ -102,7 +103,7 @@ internal static class UiServiceCollectionExtensions
         return services.AddSingleton<INavigationService, NavigationService>()
             .AddSingleton<SettingsStartup>()
             .AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()))
-            .AddSingleton(provider => new OnboardingViewModel(provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>(), provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<Func<INavigationService>>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<AccountsViewModel>(), provider.GetRequiredService<ConnectViewModel>(), provider.GetRequiredService<FolderTreeViewModel>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
+            .AddSingleton(provider => new OnboardingViewModel(provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>(), provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<Func<INavigationService>>(), provider.GetRequiredService<AccountSetupViewModels>()))
             .AddSingleton(provider => new MainViewModel(provider.GetRequiredService<INavigationService>(), provider.GetServices<IScreen>(), provider.GetRequiredService<StatusBarViewModel>(), provider.GetRequiredService<OnboardingViewModel>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<StartupMessagesViewModel>()))
             .AddSingleton<LanguageRefresh>()
             .AddSingleton<TrayLifecycle>()

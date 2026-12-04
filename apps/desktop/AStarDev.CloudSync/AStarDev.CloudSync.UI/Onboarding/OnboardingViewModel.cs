@@ -39,22 +39,22 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
     /// <param name="culture">Formats every number.</param>
     /// <param name="client">Asks the daemon for the provider's storage figures.</param>
     /// <param name="navigation">Requested lazily, because the navigation service is built from the screens. Used to land on the Dashboard.</param>
-    /// <param name="connection">The daemon link; a first connection triggers the first-run check, and its activities feed the synchronisation step.</param>
-    /// <param name="accounts">Tells whether an account already exists, and names the connected provider on the review.</param>
-    /// <param name="connect">Signs in to the provider.</param>
-    /// <param name="folders">The remote folders, used to give the chosen scopes their names.</param>
-    /// <param name="selection">The ticked folders and local folder; also creates the sync job on confirmation.</param>
-    public OnboardingViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> client, Func<INavigationService> navigation, ConnectionViewModel connection, AccountsViewModel accounts, ConnectViewModel connect, FolderTreeViewModel folders, ScopeSelectionViewModel selection)
+    /// <param name="setup">
+    /// The shared account-setup view models: the daemon link, whose first connection triggers the first-run check and whose activities feed the synchronisation step;
+    /// the accounts, which tell whether one already exists and name the connected provider on the review; the sign-in; the remote folders, used to give the chosen
+    /// scopes their names; and the ticked folders and local folder, which also create the sync job on confirmation.
+    /// </param>
+    public OnboardingViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> client, Func<INavigationService> navigation, AccountSetupViewModels setup)
     {
         this.localisation = localisation;
         this.culture = culture;
         this.client = client;
-        this.connection = connection;
         this.navigation = navigation;
-        this.accounts = accounts;
-        this.connect = connect;
-        this.folders = folders;
-        this.selection = selection;
+        connection = setup.Connection;
+        accounts = setup.Accounts;
+        connect = setup.Connect;
+        folders = setup.Folders;
+        selection = setup.Selection;
         connection.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(ConnectionViewModel.State) && connection.State == ConnectionState.Connected) EvaluateFirstRunCommand.Execute(null);

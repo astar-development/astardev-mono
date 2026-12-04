@@ -27,7 +27,7 @@ public sealed class SettingsViewModelShould
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var navigation = new FakeNavigationService();
 
-        return (new SettingsViewModel(localisation, () => navigation, new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, theme, () => notifications), navigation);
+        return (new SettingsViewModel(localisation, () => navigation, TestAccountSetup.For(() => client, selection, new AccountsViewModel(() => client)), () => client, theme, () => notifications), navigation);
     }
 
     private static readonly Guid OtherAccount = new("22222222-2222-2222-2222-222222222222");
@@ -44,7 +44,7 @@ public sealed class SettingsViewModelShould
         var accounts = new AccountsViewModel(() => client);
         await accounts.RefreshAsync(TestContext.Current.CancellationToken);
         var navigation = new FakeNavigationService();
-        var settings = new SettingsViewModel(RealLocalisation(), () => navigation, new FolderTreeViewModel(() => client, selection), selection, accounts, () => client, new FakeThemeService(), () => new FakeNotificationService());
+        var settings = new SettingsViewModel(RealLocalisation(), () => navigation, TestAccountSetup.For(() => client, selection, accounts), () => client, new FakeThemeService(), () => new FakeNotificationService());
         settings.OnNavigatedTo(targetId);
         await (selection.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
 
@@ -389,7 +389,7 @@ public sealed class SettingsViewModelShould
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
         var accounts = new AccountsViewModel(() => client);
         await accounts.RefreshAsync(TestContext.Current.CancellationToken);
-        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), new FolderTreeViewModel(() => client, selection), selection, accounts, () => client, new FakeThemeService(), () => notifications);
+        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), TestAccountSetup.For(() => client, selection, accounts), () => client, new FakeThemeService(), () => notifications);
         await settings.LoadAsync(TestContext.Current.CancellationToken);
 
         settings.FolderScannedAccounts.Single(row => row.Name == "Second").IsEnabled = false;
@@ -629,7 +629,7 @@ public sealed class SettingsViewModelShould
         var client = HeldSettings(answerDespiteCancellation: false);
         var released = false;
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
-        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, new FakeThemeService(), () => released ? throw new ObjectDisposedException(nameof(IServiceProvider)) : new FakeNotificationService());
+        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), TestAccountSetup.For(() => client, selection, new AccountsViewModel(() => client)), () => client, new FakeThemeService(), () => released ? throw new ObjectDisposedException(nameof(IServiceProvider)) : new FakeNotificationService());
         var load = settings.LoadAsync(TestContext.Current.CancellationToken);
 
         released = true;
