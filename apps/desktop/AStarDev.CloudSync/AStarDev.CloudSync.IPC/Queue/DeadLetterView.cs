@@ -8,4 +8,5 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Attempts">How many times the daemon tried before giving up.</param>
 /// <param name="LastError">Why the last attempt failed, worded as the daemon recorded it; <see langword="null"/> when no reason was recorded.</param>
 /// <param name="CreatedUtc">When the operation was queued. The daemon does not record when it gave up.</param>
-public sealed record DeadLetterView(Guid OperationId, Guid ItemId, string Path, string Type, int Attempts, string? LastError, DateTimeOffset CreatedUtc);
+/// <param name="AccountName">The display name of the account whose sync job queued the operation; empty when the daemon cannot resolve it.</param>
+public sealed record DeadLetterView(Guid OperationId, Guid ItemId, string Path, string Type, int Attempts, string? LastError, DateTimeOffset CreatedUtc, string AccountName);
