@@ -24,7 +24,7 @@ public sealed class MainViewModelShould
 
         var destinations = host.Services.GetRequiredService<MainViewModel>().Destinations;
 
-        destinations.Select(destination => destination.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Queue, ScreenId.Conflicts, ScreenId.Activity, ScreenId.History, ScreenId.Audit, ScreenId.Providers, ScreenId.Classifications, ScreenId.Search, ScreenId.Settings]);
+        destinations.Select(destination => destination.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Queue, ScreenId.Conflicts, ScreenId.Activity, ScreenId.History, ScreenId.Audit, ScreenId.Providers, ScreenId.Classifications, ScreenId.Search, ScreenId.Duplicates, ScreenId.Settings]);
         foreach (var destination in destinations)
         {
             destination.Title.ShouldNotStartWith("!");

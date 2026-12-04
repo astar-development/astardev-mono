@@ -45,6 +45,10 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Func<SearchFiles, Result<FileSearchView, IpcError>> SearchReply { get; set; } = _ => new Ok<FileSearchView, IpcError>(new FileSearchView(0, []));
 
+    public Func<GetDuplicateGroups, Result<DuplicateGroupsView, IpcError>> DuplicateGroupsReply { get; set; } = _ => new Ok<DuplicateGroupsView, IpcError>(new DuplicateGroupsView(0, 0, 0, []));
+
+    public Func<GetDuplicateCopies, Result<DuplicateCopiesView, IpcError>> DuplicateCopiesReply { get; set; } = _ => new Ok<DuplicateCopiesView, IpcError>(new DuplicateCopiesView(0, []));
+
     public Result<SearchCategoriesView, IpcError> SearchCategoriesReply { get; set; } = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([]));
 
     public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView, IpcError>(new TracesView([]));
@@ -135,6 +139,8 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             GetTermFiles files => (Result<TResult, IpcError>)(object)TermFilesReply(files),
             SearchFiles search => (Result<TResult, IpcError>)(object)SearchReply(search),
             GetSearchCategories => (Result<TResult, IpcError>)(object)SearchCategoriesReply,
+            GetDuplicateGroups groups => (Result<TResult, IpcError>)(object)DuplicateGroupsReply(groups),
+            GetDuplicateCopies copies => (Result<TResult, IpcError>)(object)DuplicateCopiesReply(copies),
             GetTraces traces => (Result<TResult, IpcError>)(object)TracesReply(traces),
             GetDiagnostics => (Result<TResult, IpcError>)(object)DiagnosticsReply,
             GetDriveInfo => (Result<TResult, IpcError>)(object)DriveInfoReply,

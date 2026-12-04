@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AStarDev.CloudSync.UI.Duplicates"
+             xmlns:search="using:AStarDev.CloudSync.UI.Search"
+             x:Class="AStarDev.CloudSync.UI.Duplicates.Views.DuplicatesView"
+             x:DataType="vm:DuplicatesViewModel">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding UnhashedText}" IsVisible="{Binding UnhashedText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Trust.Degraded.Brush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="{Binding PreviousLabel}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}" />
+            <Button Content="{Binding NextLabel}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}" />
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        </StackPanel>
+        <ScrollViewer Margin="0,8,0,0">
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,24,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DuplicateGroupViewModel">
+                        <StackPanel Margin="0,0,0,16" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Copies}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="search:SearchResultRowViewModel">
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Border DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}">
+                                                <Panel>
+                                                    <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
+                                                    <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center" Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                </Panel>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                                <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                    <TextBlock Text="{Binding CategoriesText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                    <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{Binding $parent[UserControl].((vm:DuplicatesViewModel)DataContext).MoreCopiesLabel}" Command="{Binding ShowMoreCopiesCommand}" IsVisible="{Binding CanShowMoreCopies}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -22,7 +22,7 @@ The Dashboard is the default landing screen.
 
 ## Primary Navigation
 
-Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Classifications, Search and Settings are first-class destinations. This is the authoritative destination list; document 24 does not add a Sync Relationships screen.
+Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Classifications, Search, Duplicates and Settings are first-class destinations. This is the authoritative destination list; document 24 does not add a Sync Relationships screen.
 
 ## Advanced Operational Surfaces
 
@@ -41,6 +41,7 @@ Metrics, Logs, Traces and Diagnostics are available through Settings > Advanced.
 | Providers | Provider management |
 | Classifications | The categories and terms files are grouped by, and the files behind each term |
 | Search | Finding files of every account by category, name or size |
+| Duplicates | Groups of byte-identical synced files per account and the space they waste |
 | Settings | Configuration |
 
 ## Prohibited Responsibilities
@@ -50,6 +51,7 @@ Metrics, Logs, Traces and Diagnostics are available through Settings > Advanced.
 - Providers do not expose reconciliation logic.
 - Classifications does not change sync state: it reads terms and files from the daemon and sends the user's edits back.
 - Search only finds files: it does not open, edit or download them. Thumbnails are drawn from local jpg, jpeg, png, gif, webp and bmp files; every other file shows its first term.
+- Duplicates lists groups from stored hashes only; it reads no file content and does not change sync state. Copies show thumbnails as on Search, and a large group pages its copies.
 - Settings does not mutate sync state directly.
 
 ## Screens versus Panels
@@ -100,6 +102,7 @@ Users locate operational information quickly while retaining confidence that Clo
 ☁ Providers
 🏷 Classifications
 🔍 Search
+⧉ Duplicates
 ⚙ Settings
 
 Settings

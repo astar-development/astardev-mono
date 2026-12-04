@@ -129,6 +129,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<TermFilesQuery>();
         services.AddSingleton<FileSearchQuery>();
         services.AddSingleton<SearchCategoriesQuery>();
+        services.AddSingleton<DuplicateGroupsQuery>();
         services.AddSingleton<SuggestionsQuery>();
         services.AddSingleton<ReclassifyTracker>();
         services.AddSingleton<StartReclassifyHandler>();
@@ -149,6 +150,7 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton<IIpcRouteGroup, AuditRoutes>()
             .AddSingleton<IIpcRouteGroup, ObservabilityRoutes>()
             .AddSingleton<IIpcRouteGroup, SearchRoutes>()
+            .AddSingleton<IIpcRouteGroup, DuplicateRoutes>()
             .AddSingleton<IIpcRouteGroup, ClassificationTermRoutes>()
             .AddSingleton<IIpcRouteGroup, ClassificationTransferRoutes>()
             .AddSingleton<IIpcRouteGroup, ClassificationReclassifyRoutes>();

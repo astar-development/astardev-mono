@@ -506,6 +506,32 @@ public static class DiagnosticsText
     public static readonly LocalisationKey Version_Label = LocalisationKey.From("Diagnostics.Version.Label");
 }
 
+public static class DuplicatesText
+{
+    /// <summary>Localisation key for <c>Duplicates.Empty</c>.</summary>
+    public static readonly LocalisationKey Empty = LocalisationKey.From("Duplicates.Empty");
+    /// <summary>Localisation key for <c>Duplicates.Glyph</c>.</summary>
+    public static readonly LocalisationKey Glyph = LocalisationKey.From("Duplicates.Glyph");
+    /// <summary>Localisation key for <c>Duplicates.Group</c>.</summary>
+    public static readonly LocalisationKey Group = LocalisationKey.From("Duplicates.Group");
+    /// <summary>Localisation key for <c>Duplicates.MoreCopies</c>.</summary>
+    public static readonly LocalisationKey MoreCopies = LocalisationKey.From("Duplicates.MoreCopies");
+    /// <summary>Localisation key for <c>Duplicates.Next</c>.</summary>
+    public static readonly LocalisationKey Next = LocalisationKey.From("Duplicates.Next");
+    /// <summary>Localisation key for <c>Duplicates.Previous</c>.</summary>
+    public static readonly LocalisationKey Previous = LocalisationKey.From("Duplicates.Previous");
+    /// <summary>Localisation key for <c>Duplicates.Summary</c>.</summary>
+    public static readonly LocalisationKey Summary = LocalisationKey.From("Duplicates.Summary");
+    /// <summary>Localisation key for <c>Duplicates.Summary.One</c>.</summary>
+    public static readonly LocalisationKey Summary_One = LocalisationKey.From("Duplicates.Summary.One");
+    /// <summary>Localisation key for <c>Duplicates.Title</c>.</summary>
+    public static readonly LocalisationKey Title = LocalisationKey.From("Duplicates.Title");
+    /// <summary>Localisation key for <c>Duplicates.Unhashed</c>.</summary>
+    public static readonly LocalisationKey Unhashed = LocalisationKey.From("Duplicates.Unhashed");
+    /// <summary>Localisation key for <c>Duplicates.Unhashed.One</c>.</summary>
+    public static readonly LocalisationKey Unhashed_One = LocalisationKey.From("Duplicates.Unhashed.One");
+}
+
 public static class HistoryText
 {
     /// <summary>Localisation key for <c>History.ExportFileName</c>.</summary>

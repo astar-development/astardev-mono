@@ -15,6 +15,7 @@ public static class ScreenIds
         ScreenId.Providers,
         ScreenId.Classifications,
         ScreenId.Search,
+        ScreenId.Duplicates,
         ScreenId.Settings
     ];
 

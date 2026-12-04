@@ -1,0 +1,13 @@
+{
+  "Duplicates.Title": "Duplicates",
+  "Duplicates.Glyph": "⧉",
+  "Duplicates.Summary": "{from}–{to} of {total} groups, {wasted} wasted",
+  "Duplicates.Summary.One": "{from}–{to} of {total} group, {wasted} wasted",
+  "Duplicates.Group": "{count} copies of {size}, {wasted} wasted",
+  "Duplicates.Unhashed": "{count} files on disk have no hash yet, so they are not checked.",
+  "Duplicates.Unhashed.One": "{count} file on disk has no hash yet, so it is not checked.",
+  "Duplicates.MoreCopies": "Show more copies",
+  "Duplicates.Next": "Next",
+  "Duplicates.Previous": "Previous",
+  "Duplicates.Empty": "No duplicate files found."
+}
