@@ -1,0 +1,26 @@
+@page "/errors"
+@using Microsoft.AspNetCore.Components.Web
+
+<PageTitle>CloudSync errors | AStar Development</PageTitle>
+
+<div class="error-list">
+    <header class="error-list-header">
+        <h1>CloudSync errors</h1>
+        <p class="error-list-summary">Every error code CloudSync defines. Choose a code for help with it.</p>
+    </header>
+
+    @foreach (var category in ErrorCatalog.All.OrderBy(entry => entry.Code, StringComparer.Ordinal).GroupBy(entry => entry.Module))
+    {
+        <section class="error-list-category card" aria-labelledby="errors-@category.Key">
+            <h2 id="errors-@category.Key">@ErrorCatalog.HeadingFor(category.Key)</h2>
+            <ul>
+                @foreach (var entry in category)
+                {
+                    <li>
+                        <a class="error-list-link" href="/errors/@entry.Code"><code>@entry.Code</code> <span>@entry.Title</span></a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
