@@ -28,6 +28,7 @@
   "Dashboard.Progress.ItemsSynced": "{done} / {total} items synced",
   "Dashboard.Progress.Phase": "Phase : {phase}",
   "Dashboard.Progress.Throughput": "Checking speed : {rate} items/sec",
+  "Dashboard.Progress.Calculating": "Calculating...",
   "Dashboard.Progress.Remaining": "Estimated remaining : {time}",
   "Dashboard.Duration.Minute": "{count} minute",
   "Dashboard.Duration.Minutes": "{count} minutes",

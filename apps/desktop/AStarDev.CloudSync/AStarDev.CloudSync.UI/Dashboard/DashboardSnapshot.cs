@@ -24,11 +24,14 @@ internal sealed record DashboardSnapshot(
     IReadOnlyList<DashboardEvent> Events,
     DashboardSetup Setup)
 {
+    /// <summary>Whether anything is still to be done: operations pending or running, items analysed below the total, or no completed sync check yet.</summary>
+    public bool IsWorkOutstanding => Queue.Pending > 0 || Queue.Running > 0 || Sync.ItemsAnalysed < Sync.ItemsTotal || Timestamps.LastReconciliation is not Option<DateTimeOffset>.Some;
+
     /// <summary>What the dashboard shows while the daemon link is down: nothing known, so critical health, no stage, zero counts and empty lists.</summary>
     public static DashboardSnapshot Disconnected { get; } = new(
         SyncHealth.Critical,
         new(Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()),
-        new(0, 0, Option.None<ReconciliationStage>(), 0, TimeSpan.Zero),
+        new(0, 0, Option.None<ReconciliationStage>(), 0, Option.None<TimeSpan>()),
         [],
         new(0, 0, 0, 0),
         new(0, 0, 0),
@@ -37,7 +40,7 @@ internal sealed record DashboardSnapshot(
         DashboardSetup.Ready);
 
     /// <summary>Shows what the daemon reported, as reported.</summary>
-    /// <param name="view">The daemon's dashboard. A throughput or estimate it does not know shows as zero; an event or operation name this version does not know is left out.</param>
+    /// <param name="view">The daemon's dashboard. A throughput it does not know shows as zero, an estimate it does not know stays unknown; an event or operation name this version does not know is left out.</param>
     /// <returns>The snapshot. Health is setup required while no account or no folder is selected, otherwise critical when the provider is unhealthy, attention required when a conflict or an error waits, degraded when the provider needs the user, active while work is queued, running, unfinished or no reconciliation has completed yet, otherwise healthy.</returns>
     public static DashboardSnapshot From(DashboardView view)
         => new(
@@ -51,7 +54,7 @@ internal sealed record DashboardSnapshot(
                 view.ItemsTotal ?? 0,
                 Option.FromNullable(view.Stage).Map(StageOf),
                 view.ItemsPerSecond ?? 0,
-                view.EstimatedRemaining ?? TimeSpan.Zero),
+                Option.FromNullable(view.EstimatedRemaining)),
             [.. view.Providers.Select(provider => (provider.Name, ProviderHealthOf(provider.Health)))],
             new(view.Pending, view.Running, view.Completed, view.Failed),
             new(view.Conflicts, view.Errors, view.Warnings),
