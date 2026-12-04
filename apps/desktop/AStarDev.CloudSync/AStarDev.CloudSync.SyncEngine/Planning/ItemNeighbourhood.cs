@@ -26,10 +26,20 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The rows and baselines, or the <see cref="StoreError"/> of the first store read that failed.</returns>
     public static Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
-        => ReadAsync(items, known, jobId, new ItemRows([], []), [itemId], cancellationToken)
+        => ReadOwnAsync(items, known, jobId, [itemId], cancellationToken);
+
+    /// <summary>Reads the rows and baselines the states of a few items depend on, with the job's rename candidates only when rename detection could change one of those states.</summary>
+    /// <param name="items">The store of file rows.</param>
+    /// <param name="known">The store of baselines.</param>
+    /// <param name="jobId">The job the items belong to.</param>
+    /// <param name="itemIds">The items whose states are wanted. An item the job does not know adds nothing.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The rows and baselines, or the <see cref="StoreError"/> of the first store read that failed.</returns>
+    public static Task<Result<ItemRows, StoreError>> ReadOwnAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+        => ReadAsync(items, known, jobId, new ItemRows([], []), itemIds, cancellationToken)
             .BindAsync(own => NeedsCandidatesAsync(items, jobId, own, cancellationToken)
                 .BindAsync(needed => needed
-                    ? ReadCandidatesAsync(items, known, jobId, cancellationToken).BindAsync(candidates => ReadAsync(items, known, jobId, candidates, [itemId], cancellationToken))
+                    ? ReadCandidatesAsync(items, known, jobId, cancellationToken).BindAsync(candidates => ReadAsync(items, known, jobId, candidates, itemIds, cancellationToken))
                     : Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows, StoreError>(own))));
 
     // Rename detection pairs a file missing locally with a new local file, so rows holding neither keep their state whatever the rest of the job holds.

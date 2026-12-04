@@ -35,6 +35,20 @@ public sealed class CanonicalStateReader
     public async Task<Result<IReadOnlyList<CanonicalItemState>, StoreError>> ReadAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
         => Build(await items.ListAsync(jobId, itemIds, cancellationToken), await known.ListAsync(jobId, itemIds, cancellationToken));
 
+    /// <summary>Reads the states of only the given items, each exactly as the whole-job read gives it, without reading the whole job.</summary>
+    /// <remarks>It follows the rows and baselines that share a path with the items, and reads the job's rename candidates when rename detection could change one of the states.</remarks>
+    /// <param name="jobId">The job the items belong to.</param>
+    /// <param name="itemIds">The items to read. An id the job does not know is skipped.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The states of the given items that the whole job holds, empty when none, or the <see cref="StoreError"/> of the store that could not be read.</returns>
+    public async Task<Result<IReadOnlyList<CanonicalItemState>, StoreError>> ReadJoinedAsync(SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+    {
+        var wanted = itemIds.ToHashSet();
+
+        return (await ItemNeighbourhood.ReadOwnAsync(items, known, jobId, wanted, cancellationToken))
+            .Map(rows => (IReadOnlyList<CanonicalItemState>)[.. CanonicalStateBuilder.Build(rows.Items, rows.Known).Where(state => wanted.Contains(state.ItemId))]);
+    }
+
     private static Result<IReadOnlyList<CanonicalItemState>, StoreError> Build(Result<IReadOnlyList<StoredItem>, StoreError> rows, Result<IReadOnlyList<KnownEntry>, StoreError> baselines)
         => rows.Bind(found => baselines.Map(entries => CanonicalStateBuilder.Build(found, entries)));
 }
