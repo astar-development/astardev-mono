@@ -61,7 +61,8 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
                 .ToDictionary(group => group.Key, group => group.First());
             var latest = await ItemSnapshotRows.LoadAsync(context, [.. known.Values.Select(row => row.Id)], SnapshotSource.Local, token).ConfigureAwait(false);
 
-            foreach (var snapshot in present) AddPresent(context, jobId, known, latest, snapshot, observedUtc);
+            var batch = new IndexBatch<RelativePath>(context, jobId, known, latest, observedUtc);
+            foreach (var snapshot in present) AddPresent(batch, snapshot);
             foreach (var path in deleted) AddDeleted(context, known, latest, path, observedUtc);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
 
@@ -81,8 +82,9 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         return context.Items.FromSql($"SELECT * FROM Items WHERE Id IN (SELECT item.Id FROM json_each({wanted}) AS wanted CROSS JOIN Items AS item ON item.SyncJobId = {jobId.Value} AND item.LocalPath >= wanted.value AND item.LocalPath < wanted.value || '0' WHERE item.LocalPath = wanted.value OR item.LocalPath >= wanted.value || '/')");
     }
 
-    private static void AddPresent(CloudSyncDbContext context, SyncJobId jobId, Dictionary<RelativePath, ItemEntity> known, Dictionary<ItemId, ItemSnapshotEntity> latest, LocalSnapshot snapshot, DateTimeOffset observedUtc)
+    private static void AddPresent(IndexBatch<RelativePath> batch, LocalSnapshot snapshot)
     {
+        var (context, jobId, known, latest, observedUtc) = batch;
         if (!known.TryGetValue(snapshot.Path, out var item))
         {
             item = new ItemEntity { Id = new ItemId(Guid.NewGuid()), SyncJobId = jobId, ItemType = ItemType.File, RemoteItemId = new RemoteItemId(string.Empty), LocalPath = snapshot.Path, CreatedUtc = observedUtc, UpdatedUtc = observedUtc };

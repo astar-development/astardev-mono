@@ -120,7 +120,7 @@ internal sealed class UnixSocketIpcClient(string socketPath, Action<IpcError>? o
         using var activity = IpcTelemetry.StartClientRequest(kind, type);
         var started = Stopwatch.GetTimestamp();
         var result = (await ExchangeAsync(id => IpcTelemetry.Inject(create(id, message), activity), cancellationToken)).Bind(IpcJson.FromElement<TResponse>);
-        IpcTelemetry.CompleteRequest(activity, ApplicationConstants.ClientSide, kind, type, started, result);
+        IpcTelemetry.CompleteRequest(activity, new RequestTags(ApplicationConstants.ClientSide, kind, type), started, result);
         if (result is Fail<TResponse, IpcError> failed) IpcLog.RequestFailed(log, ApplicationConstants.ClientSide, kind, type, failed.Error.Describe(), failed.Error.Info().Code);
 
         return result;

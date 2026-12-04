@@ -251,7 +251,7 @@ internal sealed class UnixSocketIpcServer(string socketPath, Action<IpcError>? o
             command => InvokeAsync(commands, command.Type, command.Payload, stopping),
             query => InvokeAsync(queries, query.Type, query.Payload, stopping),
             _ => Task.FromResult(Subscribe(connection)));
-        IpcTelemetry.CompleteRequest(activity, ApplicationConstants.ServerSide, kind, type, started, outcome);
+        IpcTelemetry.CompleteRequest(activity, new RequestTags(ApplicationConstants.ServerSide, kind, type), started, outcome);
 
         return outcome.TapError(error => IpcLog.RequestFailed(log, ApplicationConstants.ServerSide, kind, type, error.Describe(), error.Info().Code));
     }

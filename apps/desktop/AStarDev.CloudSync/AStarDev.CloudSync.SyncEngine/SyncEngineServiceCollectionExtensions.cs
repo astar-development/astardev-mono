@@ -23,23 +23,14 @@ public static class SyncEngineServiceCollectionExtensions
     /// </example>
     public static IServiceCollection AddSyncEngine(this IServiceCollection services)
     {
-        services.AddSingleton(provider => new InitialCrawler(
+        services.AddSingleton(provider => new CrawlContext(
             provider.GetRequiredService<ICloudProvider>(),
             provider.GetRequiredService<IJobAccounts>(),
             provider.GetRequiredService<IItemIndexStore>(),
             provider.GetRequiredService<ISyncScopeStore>(),
-            provider.GetRequiredService<ICrawlProgressSink>(),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<InitialCrawler>>()));
-        services.AddSingleton(provider => new DeltaProcessingService(
-            provider.GetRequiredService<ICloudProvider>(),
-            provider.GetRequiredService<IJobAccounts>(),
-            provider.GetRequiredService<IItemIndexStore>(),
-            provider.GetRequiredService<ISyncScopeStore>(),
-            provider.GetRequiredService<InitialCrawler>(),
-            provider.GetRequiredService<ICrawlProgressSink>(),
-            provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<DeltaProcessingService>>()));
+            provider.GetRequiredService<ICrawlProgressSink>()));
+        services.AddSingleton(provider => new InitialCrawler(provider.GetRequiredService<CrawlContext>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<InitialCrawler>>()));
+        services.AddSingleton(provider => new DeltaProcessingService(provider.GetRequiredService<CrawlContext>(), provider.GetRequiredService<InitialCrawler>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<DeltaProcessingService>>()));
         services.AddOptions<DeltaPollingOptions>().BindConfiguration(DeltaPollingOptions.ConfigurationSection);
         services.AddSingleton(provider => new SyncRunner(provider.GetRequiredService<ISyncJobStore>(), provider.GetRequiredService<InitialCrawler>(), provider.GetRequiredService<DeltaProcessingService>(), provider.GetRequiredService<SyncPlanner>(), provider.GetRequiredService<RemovedFolderCleanup>(), provider.GetRequiredService<IPlanInputVersion>(), provider.GetRequiredService<IOptions<DeltaPollingOptions>>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<SyncRunner>>()));
         services.AddOptions<LocalObservationOptions>().BindConfiguration(LocalObservationOptions.ConfigurationSection);
@@ -67,29 +58,27 @@ public static class SyncEngineServiceCollectionExtensions
             provider.GetRequiredService<ILogger<OperationScheduler>>()));
         services.TryAddSingleton<IConflictEventSink, NullConflictEventSink>();
         services.AddSingleton(provider => new SyncPlanner(
-            provider.GetRequiredService<ISyncJobStore>(),
-            provider.GetRequiredService<ISyncScopeStore>(),
-            provider.GetRequiredService<IItemStateStore>(),
-            provider.GetRequiredService<IKnownSnapshotStore>(),
-            provider.GetRequiredService<IOperationStore>(),
-            provider.GetRequiredService<IConflictStore>(),
-            provider.GetRequiredService<IPlanStore>(),
-            provider.GetRequiredService<IConflictEventSink>(),
+            new PlanInputStores(
+                provider.GetRequiredService<ISyncJobStore>(),
+                provider.GetRequiredService<ISyncScopeStore>(),
+                provider.GetRequiredService<IItemStateStore>(),
+                provider.GetRequiredService<IKnownSnapshotStore>(),
+                provider.GetRequiredService<IOperationStore>()),
+            new PlanOutputs(provider.GetRequiredService<IPlanStore>(), provider.GetRequiredService<IConflictStore>(), provider.GetRequiredService<IConflictEventSink>()),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<SyncPlanner>>()));
+            provider.GetRequiredService<ILogger<SyncPlanner>>(),
+            SyncPlannerOptions.Default));
         services.AddSingleton(provider => new CanonicalStateReader(provider.GetRequiredService<IItemStateStore>(), provider.GetRequiredService<IKnownSnapshotStore>()));
         services.AddSingleton(provider => new ConflictResolver(
-            provider.GetRequiredService<IConflictStore>(),
-            provider.GetRequiredService<ISyncJobStore>(),
-            provider.GetRequiredService<IItemStateStore>(),
-            provider.GetRequiredService<IKnownSnapshotStore>(),
-            provider.GetRequiredService<IOperationStore>(),
-            provider.GetRequiredService<ILocalObservationStore>(),
-            provider.GetRequiredService<ILocalFileStore>(),
-            provider.GetRequiredService<IEventJournal>(),
-            provider.GetRequiredService<IConflictEventSink>(),
+            new ConflictStores(
+                provider.GetRequiredService<IConflictStore>(),
+                provider.GetRequiredService<ISyncJobStore>(),
+                provider.GetRequiredService<IItemStateStore>(),
+                provider.GetRequiredService<IKnownSnapshotStore>(),
+                provider.GetRequiredService<IOperationStore>()),
+            new KeepBothCopyWriter(provider.GetRequiredService<ILocalFileStore>(), provider.GetRequiredService<ILocalObservationStore>(), provider.GetRequiredService<TimeProvider>()),
+            new ResolutionRecorder(provider.GetRequiredService<IEventJournal>(), provider.GetRequiredService<IConflictEventSink>(), provider.GetRequiredService<TimeProvider>()),
             provider.GetRequiredService<SyncPlanner>(),
-            provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<ConflictResolver>>()));
 
         return services;

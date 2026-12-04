@@ -59,6 +59,8 @@ public static class ClassificationServiceCollectionExtensions
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(ReclassifyOptions.Default);
+        services.AddSingleton<ReclassificationPass>();
+        services.AddSingleton<ReclassifyRunHistory>();
         services.AddSingleton<IClassificationReclassifier, ClassificationReclassifier>();
         services.AddSingleton<IClassificationStartup, ClassificationStartup>();
     }

@@ -60,7 +60,10 @@ public sealed class PagedPlanningShould
     }
 
     private static SyncPlanner Planner(DatabaseTestHost host, IPlanStore planStore, int pageSize)
-        => new(host.Services.GetRequiredService<ISyncJobStore>(), host.Services.GetRequiredService<ISyncScopeStore>(), host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), host.Services.GetRequiredService<IOperationStore>(), host.Services.GetRequiredService<IConflictStore>(), planStore, new RecordingConflictEventSink(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<SyncPlanner>.Instance, pageSize);
+        => new(
+            new PlanInputStores(host.Services.GetRequiredService<ISyncJobStore>(), host.Services.GetRequiredService<ISyncScopeStore>(), host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), host.Services.GetRequiredService<IOperationStore>()),
+            new PlanOutputs(planStore, host.Services.GetRequiredService<IConflictStore>(), new RecordingConflictEventSink()),
+            host.Services.GetRequiredService<TimeProvider>(), NullLogger<SyncPlanner>.Instance, new SyncPlannerOptions(pageSize));
 
     private static DatabaseTestHost CreateHost()
         => DatabaseTestHost.Create(services =>

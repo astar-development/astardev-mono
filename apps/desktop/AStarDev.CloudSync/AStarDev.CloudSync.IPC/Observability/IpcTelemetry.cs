@@ -47,14 +47,12 @@ internal static class IpcTelemetry
 
     /// <summary>Counts one request, records how long it took and marks the span failed when it did not succeed.</summary>
     /// <param name="activity">The request's span, as returned by a start method.</param>
-    /// <param name="side">Whether the client or the server recorded it.</param>
-    /// <param name="kind">The envelope kind.</param>
-    /// <param name="type">The message type name.</param>
+    /// <param name="request">The side, envelope kind and message type recorded as tags.</param>
     /// <param name="started">The <see cref="Stopwatch.GetTimestamp"/> value taken when the request began.</param>
     /// <param name="result">The outcome. A <see cref="Fail{TResult, TError}"/> sets the span status and the <c>error.type</c> tag to the <see cref="IpcError"/> case name.</param>
-    public static void CompleteRequest<T>(Activity? activity, string side, string kind, string type, long started, Result<T, IpcError> result)
+    public static void CompleteRequest<T>(Activity? activity, RequestTags request, long started, Result<T, IpcError> result)
     {
-        var tags = new TagList { { "rpc.system", RpcSystem }, { "rpc.method", type }, { "cloudsync.ipc.message.kind", kind }, { "cloudsync.ipc.side", side } };
+        var tags = new TagList { { "rpc.system", RpcSystem }, { "rpc.method", request.Type }, { "cloudsync.ipc.message.kind", request.Kind }, { "cloudsync.ipc.side", request.Side } };
         if (result is Fail<T, IpcError> fail)
         {
             var errorType = fail.Error.Value?.GetType().Name ?? nameof(IpcError);
