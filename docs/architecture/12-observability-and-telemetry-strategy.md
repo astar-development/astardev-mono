@@ -155,6 +155,8 @@ RemoteItemId
 
 where available.
 
+`AccountId` is a personal value: it is written only as the first 16 hex characters of its SHA-256.
+
 ---
 
 ### Log Levels
