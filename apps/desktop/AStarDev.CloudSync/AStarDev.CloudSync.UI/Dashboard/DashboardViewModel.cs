@@ -194,11 +194,11 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public ICommand OpenActivityCommand => new RelayCommand(() => navigation().Navigate(ScreenId.Activity));
 
     /// <inheritdoc/>
-    public void Dispose() => lifetime.Dispose();
+    public void Dispose() => lifetime.Cancel(); // Not disposed: a late link change still reads lifetime.Token.
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        if (await source.GetSnapshotAsync(cancellationToken) is Ok<DashboardSnapshot, IPC.IpcError> read && shown is not Option<DashboardSnapshot>.Some) Show(read.Value);
+        if (await source.GetSnapshotAsync(cancellationToken) is Ok<DashboardSnapshot, IPC.IpcError> read && !cancellationToken.IsCancellationRequested && shown is not Option<DashboardSnapshot>.Some) Show(read.Value);
     }
 
     private void OnLinkChanged()

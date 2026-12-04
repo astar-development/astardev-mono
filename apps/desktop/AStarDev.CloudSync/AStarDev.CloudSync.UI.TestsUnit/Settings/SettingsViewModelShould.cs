@@ -583,4 +583,71 @@ public sealed class SettingsViewModelShould
 
         navigation.Visited.ShouldBe([ScreenId.Logs]);
     }
+
+    private static FakeIpcClient HeldSettings(bool answerDespiteCancellation) => new([], available: true)
+    {
+        HoldQuery = new TaskCompletionSource(),
+        AnswerHeldQueryDespiteCancellation = answerDespiteCancellation,
+        SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { [SettingKeys.Theme] = "Light" }))
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task apply_nothing_from_a_load_still_in_flight_when_the_ui_is_disposed(bool answerDespiteCancellation)
+    {
+        var client = HeldSettings(answerDespiteCancellation);
+        var host = OperationScreensHost.Create(client);
+        var settings = host.Screen<SettingsViewModel>();
+        var load = settings.LoadCommand.ExecuteAsync(null);
+
+        host.Dispose();
+        client.HoldQuery!.SetResult();
+        await load;
+
+        settings.Theme.ShouldBe("Dark");
+        settings.ErrorMessage.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task load_nothing_once_the_ui_is_disposed()
+    {
+        var calls = new List<string>();
+        var client = new FakeIpcClient(calls, available: true);
+        var host = OperationScreensHost.Create(client);
+        var settings = host.Screen<SettingsViewModel>();
+        host.Dispose();
+
+        await settings.LoadCommand.ExecuteAsync(null);
+
+        calls.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ask_for_the_notification_service_before_waiting_on_the_daemon()
+    {
+        var client = HeldSettings(answerDespiteCancellation: false);
+        var released = false;
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
+        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), new FolderTreeViewModel(() => client, selection), selection, new AccountsViewModel(() => client), () => client, new FakeThemeService(), () => released ? throw new ObjectDisposedException(nameof(IServiceProvider)) : new FakeNotificationService());
+        var load = settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        released = true;
+        client.HoldQuery!.SetResult();
+
+        await Should.NotThrowAsync(() => load);
+    }
+
+    [Fact]
+    public async Task surface_a_cancellation_the_caller_asked_for()
+    {
+        var client = HeldSettings(answerDespiteCancellation: false);
+        var (settings, _) = Create(client, new FakeThemeService(), new FakeNotificationService());
+        using var cancellation = new CancellationTokenSource();
+        var load = settings.LoadAsync(cancellation.Token);
+
+        await cancellation.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => load);
+    }
 }

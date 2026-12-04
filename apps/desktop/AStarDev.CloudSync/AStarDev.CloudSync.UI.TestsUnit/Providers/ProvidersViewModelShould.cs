@@ -29,6 +29,15 @@ public sealed class ProvidersViewModelShould
     }
 
     [Fact]
+    public async Task accept_an_account_list_that_arrives_after_the_ui_is_disposed()
+    {
+        var screen = ResolveFromComposition(ProviderTestHost.ClientWith(ProviderTestHost.Account("ada@example.com")), out var host);
+        host.Dispose();
+
+        await Should.NotThrowAsync(() => screen.Accounts.RefreshAsync(Token));
+    }
+
+    [Fact]
     public void list_the_catalogue_from_the_daemon()
     {
         var client = new FakeIpcClient([], available: true)

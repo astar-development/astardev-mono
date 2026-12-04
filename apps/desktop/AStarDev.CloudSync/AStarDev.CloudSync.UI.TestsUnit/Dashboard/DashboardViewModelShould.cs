@@ -48,6 +48,19 @@ public sealed class DashboardViewModelShould
         return (new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(snapshot ?? Snapshot(SyncHealth.Active)), Connected()), navigation);
     }
 
+    [Fact]
+    public void accept_a_link_change_after_it_is_disposed()
+    {
+        var connection = Connected();
+        var culture = new CultureService("en-GB");
+        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        dashboard.Dispose();
+        connection.State = ConnectionState.Disconnected;
+
+        Should.NotThrow(() => connection.State = ConnectionState.Connected);
+        dashboard.IsDisconnected.ShouldBeTrue();
+    }
+
     private static IEnumerable<string> AllTexts(DashboardViewModel dashboard) =>
     [
         dashboard.Title, dashboard.Glyph, dashboard.DisconnectedNotice, dashboard.Health.Headline, dashboard.Health.Summary, dashboard.Health.Indicator.Text,
