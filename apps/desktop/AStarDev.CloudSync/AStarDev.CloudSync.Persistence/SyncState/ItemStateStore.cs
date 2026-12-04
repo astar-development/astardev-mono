@@ -39,6 +39,19 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
     public Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListRenameCandidatesAsync(SyncJobId jobId, CancellationToken cancellationToken)
         => ListWhereAsync(jobId, context => RenameCandidates(context, jobId), cancellationToken);
 
+    /// <inheritdoc/>
+    public async Task<Result<bool, StoreError>> HasLocallyMissingAsync(SyncJobId jobId, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<bool>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return await LocallyMissing(context, jobId).AnyAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(exception => (StoreError)new StorageFailed(exception.Message));
+    }
+
     /// <summary>The files with any of the given ids, of every job, filtered in SQL. It leaves the job out of the filter so SQLite looks each id up by primary key instead of reading every row of the job; the caller keeps only the rows of its job.</summary>
     internal static IQueryable<ItemEntity> WithIds(CloudSyncDbContext context, IReadOnlyCollection<ItemId> itemIds)
         => context.Items.Where(row => row.ItemType == ItemType.File && EF.Parameter(itemIds).Contains(row.Id));
@@ -56,11 +69,17 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
     internal static IQueryable<ItemEntity> RenameCandidates(CloudSyncDbContext context, SyncJobId jobId)
     {
         var known = context.KnownSnapshots;
-        var offDisk = false;
-        var goneLocally = context.Items.Where(row => row.SyncJobId == jobId && row.IsOnDisk == offDisk && row.ItemType == ItemType.File && known.Any(baseline => baseline.ItemId == row.Id));
         var createdLocally = context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == unlinked && row.IsOnDisk && row.ItemType == ItemType.File && !known.Any(baseline => baseline.ItemId == row.Id));
 
-        return goneLocally.Concat(createdLocally);
+        return LocallyMissing(context, jobId).Concat(createdLocally);
+    }
+
+    /// <summary>The job's baselined files no longer on disk, read through the <c>(SyncJobId, IsOnDisk)</c> index.</summary>
+    internal static IQueryable<ItemEntity> LocallyMissing(CloudSyncDbContext context, SyncJobId jobId)
+    {
+        var offDisk = false;
+
+        return context.Items.Where(row => row.SyncJobId == jobId && row.IsOnDisk == offDisk && row.ItemType == ItemType.File && context.KnownSnapshots.Any(baseline => baseline.ItemId == row.Id));
     }
 
     private async Task<Result<IReadOnlyList<StoredItem>, StoreError>> ListWhereAsync(SyncJobId jobId, Func<CloudSyncDbContext, IQueryable<ItemEntity>> files, CancellationToken cancellationToken)

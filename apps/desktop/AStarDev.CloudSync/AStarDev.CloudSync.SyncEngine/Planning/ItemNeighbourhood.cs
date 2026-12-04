@@ -13,6 +13,8 @@ namespace AStarDev.CloudSync.SyncEngine;
 /// Rows affect each other only through paths: a local-only row joins a row at its path or at that row's baseline path, an orphaned baseline joins the row at its path,
 /// and the last identity of a missing item is read at its baseline path. Local rename detection pairs across the whole job, so every rename candidate is read too.
 /// From the item and the candidates, the rows and baselines at every path and id found are added until nothing new appears.
+/// A single item reads the candidates only when rename detection could change its state: its own rows hold a file missing locally, or a new local file while the job has a file missing locally.
+/// Nothing is cached, so every answer comes from reads made for that call.
 /// </remarks>
 internal static class ItemNeighbourhood
 {
@@ -20,16 +22,25 @@ internal static class ItemNeighbourhood
     /// <param name="items">The store of file rows.</param>
     /// <param name="known">The store of baselines.</param>
     /// <param name="jobId">The job the item belongs to.</param>
-    /// <param name="itemId">The item whose state is wanted. An item the job does not know yields only the rename candidates.</param>
+    /// <param name="itemId">The item whose state is wanted. An item the job does not know yields nothing.</param>
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The rows and baselines, or the <see cref="StoreError"/> of the first store read that failed.</returns>
-    public static async Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
-        => await ReadCandidatesAsync(items, known, jobId, cancellationToken).ConfigureAwait(false) switch
-        {
-            Ok<ItemRows, StoreError> candidates => await ReadAsync(items, known, jobId, candidates.Value, [itemId], cancellationToken).ConfigureAwait(false),
-            Fail<ItemRows, StoreError> fail => fail,
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+    public static Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
+        => ReadAsync(items, known, jobId, new ItemRows([], []), [itemId], cancellationToken)
+            .BindAsync(own => NeedsCandidatesAsync(items, jobId, own, cancellationToken)
+                .BindAsync(needed => needed
+                    ? ReadCandidatesAsync(items, known, jobId, cancellationToken).BindAsync(candidates => ReadAsync(items, known, jobId, candidates, [itemId], cancellationToken))
+                    : Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows, StoreError>(own))));
+
+    // Rename detection pairs a file missing locally with a new local file, so rows holding neither keep their state whatever the rest of the job holds.
+    private static Task<Result<bool, StoreError>> NeedsCandidatesAsync(IItemStateStore items, SyncJobId jobId, ItemRows own, CancellationToken cancellationToken)
+    {
+        var baselined = own.Known.Select(entry => entry.ItemId).ToHashSet();
+        if (own.Items.Any(row => row.Local is null && baselined.Contains(row.ItemId))) return Task.FromResult<Result<bool, StoreError>>(new Ok<bool, StoreError>(true));
+        if (!own.Items.Any(row => row.Local is not null && row.RemoteItemId.Value.Length == 0 && !baselined.Contains(row.ItemId))) return Task.FromResult<Result<bool, StoreError>>(new Ok<bool, StoreError>(false));
+
+        return items.HasLocallyMissingAsync(jobId, cancellationToken);
+    }
 
     /// <summary>Reads the job's rename candidates with every row and baseline they depend on, so several reads can start from them without reading them again.</summary>
     /// <param name="items">The store of file rows.</param>

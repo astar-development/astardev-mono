@@ -58,6 +58,94 @@ public sealed class ItemNeighbourhoodShould
     }
 
     [Fact]
+    public async Task build_the_same_state_for_every_item_while_nothing_is_gone_locally()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r-plain", "plain.txt", 5);
+        await AddRemoteAsync(host, job, "r-remote-renamed", "new/moved.txt", 6);
+        await AddRemoteAsync(host, job, "r-remote-only", "remote-only.txt", 7);
+        var rows = await ItemsAsync(host, job);
+        await CommitKnownAsync(host, job, IdOf(rows, "plain.txt"), "plain.txt", 5);
+        await CommitKnownAsync(host, job, IdOf(rows, "new/moved.txt"), "old/moved.txt", 6);
+        await CommitKnownAsync(host, job, new ItemId(Guid.NewGuid()), "orphan.txt", 8);
+        await RecordLocalAsync(host, job, "plain.txt", 5);
+        await RecordLocalAsync(host, job, "old/moved.txt", 6);
+        await RecordLocalAsync(host, job, "orphan.txt", 8);
+        await RecordLocalAsync(host, job, "new-local.txt", 9);
+        await RecordLocalAsync(host, job, "another-new-local.txt", 5);
+        var items = await ItemsAsync(host, job);
+        var full = CanonicalStateBuilder.Build(items, await KnownAsync(host, job));
+        var itemIds = items.Select(item => item.ItemId).Concat(full.Select(state => state.ItemId)).Distinct().ToList();
+
+        var targeted = new List<CanonicalItemState?>();
+        foreach (var itemId in itemIds)
+            targeted.Add(await TargetedStateAsync(host, job, itemId));
+
+        targeted.ShouldBe([.. itemIds.Select(itemId => full.FirstOrDefault(state => state.ItemId == itemId))]);
+    }
+
+    [Theory]
+    [InlineData("remote-only.txt")]
+    [InlineData("changed.txt")]
+    public async Task read_no_rename_candidates_for_an_item_rename_detection_cannot_touch(string path)
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r-remote-only", "remote-only.txt", 7);
+        await AddRemoteAsync(host, job, "r-changed", "changed.txt", 5);
+        await AddRemoteAsync(host, job, "r-deleted", "deleted.txt", 30);
+        var rows = await ItemsAsync(host, job);
+        await CommitKnownAsync(host, job, IdOf(rows, "changed.txt"), "changed.txt", 5);
+        await CommitKnownAsync(host, job, IdOf(rows, "deleted.txt"), "deleted.txt", 30);
+        await RecordLocalAsync(host, job, "changed.txt", 6);
+        await RecordDeletedAsync(host, job, "deleted.txt");
+        await RecordLocalAsync(host, job, "new-local.txt", 9);
+        var counted = new CountingItemStateStore(host.Services.GetRequiredService<IItemStateStore>());
+
+        await ReadAsync(host, counted, job, IdOf(rows, path));
+
+        counted.CandidateReads.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task read_only_its_own_row_for_a_new_local_file_while_nothing_is_gone_locally()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        foreach (var index in Enumerable.Range(0, 20))
+            await RecordLocalAsync(host, job, $"new-{index}.txt", index + 1);
+        var items = await ItemsAsync(host, job);
+        var counted = new CountingItemStateStore(host.Services.GetRequiredService<IItemStateStore>());
+
+        var state = await ReadAsync(host, counted, job, items[0].ItemId);
+
+        state.ShouldNotBeNull().Local.ShouldNotBeNull();
+        counted.CandidateReads.ShouldBe(0);
+        counted.ItemsRead.ShouldBe([items[0].ItemId]);
+    }
+
+    [Fact]
+    public async Task see_a_new_local_file_become_a_rename_as_soon_as_the_old_file_is_gone()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r-old", "old.txt", 5);
+        var known = IdOf(await ItemsAsync(host, job), "old.txt");
+        await CommitKnownAsync(host, job, known, "old.txt", 5);
+        await RecordLocalAsync(host, job, "old.txt", 5);
+        await RecordLocalAsync(host, job, "new.txt", 5);
+        var created = (await ItemsAsync(host, job)).Single(item => item.Path == new RelativePath("new.txt")).ItemId;
+        var items = host.Services.GetRequiredService<IItemStateStore>();
+        (await ReadAsync(host, items, job, created)).ShouldNotBeNull();
+
+        await RecordDeletedAsync(host, job, "old.txt");
+
+        (await ReadAsync(host, items, job, created)).ShouldBeNull();
+        (await ReadAsync(host, items, job, known)).ShouldNotBeNull().Local.ShouldNotBeNull().Path.ShouldBe(new RelativePath("new.txt"));
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         await using var host = DatabaseTestHost.Create();
@@ -90,6 +178,14 @@ public sealed class ItemNeighbourhoodShould
     private static async Task<CanonicalItemState?> TargetedStateAsync(DatabaseTestHost host, SyncJobId job, ItemId itemId)
     {
         var read = await ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), job, itemId, Token);
+        var rows = read.ShouldBeOfType<Ok<ItemRows, StoreError>>().Value;
+
+        return CanonicalStateBuilder.Build(rows.Items, rows.Known).FirstOrDefault(state => state.ItemId == itemId);
+    }
+
+    private static async Task<CanonicalItemState?> ReadAsync(DatabaseTestHost host, IItemStateStore items, SyncJobId job, ItemId itemId)
+    {
+        var read = await ItemNeighbourhood.ReadAsync(items, host.Services.GetRequiredService<IKnownSnapshotStore>(), job, itemId, Token);
         var rows = read.ShouldBeOfType<Ok<ItemRows, StoreError>>().Value;
 
         return CanonicalStateBuilder.Build(rows.Items, rows.Known).FirstOrDefault(state => state.ItemId == itemId);
