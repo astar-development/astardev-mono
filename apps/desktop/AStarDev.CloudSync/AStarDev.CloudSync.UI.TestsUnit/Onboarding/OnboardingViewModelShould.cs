@@ -38,7 +38,7 @@ public sealed class OnboardingViewModelShould
         var accounts = new AccountsViewModel(() => client);
         var folders = new FolderTreeViewModel(() => client, selection);
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
-        var onboarding = new OnboardingViewModel(RealLocalisation(), new CultureService("en-GB"), () => client, () => navigation, connection, accounts, connect, folders, selection);
+        var onboarding = new OnboardingViewModel(RealLocalisation(), new CultureService("en-GB"), () => client, () => navigation, new AccountSetupViewModels(accounts, connect, folders, selection, connection));
 
         return new Rig(onboarding, client, navigation, connect, selection, accounts, connection);
     }

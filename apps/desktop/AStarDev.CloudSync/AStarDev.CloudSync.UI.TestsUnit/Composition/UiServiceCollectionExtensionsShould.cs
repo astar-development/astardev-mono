@@ -14,6 +14,9 @@ using OpenTelemetry.Trace;
 using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.SyncScopes;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Composition;
 
@@ -145,6 +148,21 @@ public sealed class UiServiceCollectionExtensionsShould
                                                                                       using var host = CreateHost("not a uri");
                                                                                       await host.StartAsync(Token);
                                                                                   });
+
+    [Fact]
+    public void register_the_account_setup_view_models_as_the_shared_singletons()
+    {
+        using var host = CreateHost();
+
+        var setup = host.Services.GetRequiredService<AccountSetupViewModels>();
+
+        setup.ShouldBeSameAs(host.Services.GetRequiredService<AccountSetupViewModels>());
+        setup.Accounts.ShouldBeSameAs(host.Services.GetRequiredService<AccountsViewModel>());
+        setup.Connect.ShouldBeSameAs(host.Services.GetRequiredService<ConnectViewModel>());
+        setup.Folders.ShouldBeSameAs(host.Services.GetRequiredService<FolderTreeViewModel>());
+        setup.Selection.ShouldBeSameAs(host.Services.GetRequiredService<ScopeSelectionViewModel>());
+        setup.Connection.ShouldBeSameAs(host.Services.GetRequiredService<ConnectionViewModel>());
+    }
 
     [Fact]
     public void register_the_dashboard_source()

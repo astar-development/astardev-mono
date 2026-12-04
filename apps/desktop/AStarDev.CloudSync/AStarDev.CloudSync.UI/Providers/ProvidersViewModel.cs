@@ -7,7 +7,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Providers;
@@ -26,26 +25,23 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
 
     /// <summary>Builds the screen with the given provider metadata and figures. Used by the application composition, which registers screens by assembly scan.</summary>
     /// <param name="localisation">Supplies every text.</param>
-    /// <param name="connect">Performs the sign-in of the add journey.</param>
-    /// <param name="accounts">The connected accounts the cards mirror.</param>
+    /// <param name="setup">The shared account-setup view models. The cards mirror its accounts, and each card's running count follows the queue its daemon link holds.</param>
     /// <param name="navigation">Reaches the navigation service.</param>
     /// <param name="catalogue">The provider metadata registry.</param>
     /// <param name="insights">The per-account figures.</param>
     /// <param name="launcher">Opens the help link of an error in the browser.</param>
-    /// <param name="folders">The remote folder tree of the sync root step.</param>
-    /// <param name="selection">The ticked folders and local folder of the sync root step.</param>
-    /// <param name="connection">Holds the queue the daemon pushed; each card's running count follows it.</param>
-    public ProvidersViewModel(ILocalisationService localisation, ConnectViewModel connect, AccountsViewModel accounts, Func<INavigationService> navigation, IProviderCatalogue catalogue, IProviderInsightsSource insights, IUriLauncher launcher, FolderTreeViewModel folders, ScopeSelectionViewModel selection, ConnectionViewModel connection)
+    public ProvidersViewModel(ILocalisationService localisation, AccountSetupViewModels setup, Func<INavigationService> navigation, IProviderCatalogue catalogue, IProviderInsightsSource insights, IUriLauncher launcher)
     {
         this.localisation = localisation;
-        this.connection = connection;
-        this.accounts = accounts;
+        var connect = setup.Connect;
+        connection = setup.Connection;
+        accounts = setup.Accounts;
         this.navigation = navigation;
         this.catalogue = catalogue;
         this.insights = insights;
         this.launcher = launcher;
         Connect = connect;
-        Add = new AddProviderViewModel(connect, catalogue, localisation, folders, selection);
+        Add = new AddProviderViewModel(connect, catalogue, localisation, setup.Folders, setup.Selection);
         HealthSummary = BuildSummary();
         accounts.Accounts.CollectionChanged += (_, _) =>
         {
@@ -134,7 +130,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
         var message = Connect.ErrorMessage ?? accounts.ErrorMessage;
         var traceId = Option.FromNullable(Connect.ErrorMessage is null ? accounts.ErrorTraceId : Connect.ErrorTraceId);
         var code = Connect.ErrorMessage is null ? accounts.ErrorCode : Connect.ErrorCode;
-        Error = message is null ? null : new ProviderErrorViewModel(message, traceId, code, launcher, localisation, () => _ = navigation().Navigate(ScreenId.Diagnostics));
+        Error = message is null ? null : new ProviderErrorViewModel(new ProviderFailure(message, traceId, code), launcher, localisation, () => _ = navigation().Navigate(ScreenId.Diagnostics));
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -156,7 +152,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     {
         var figures = insights.Describe(account);
 
-        return new ProviderCardViewModel(account, catalogue.Find(account.ProviderType), figures, HealthOf(account), this, localisation) { RunningText = RunningTextOf(account) };
+        return new ProviderCardViewModel(new ProviderCardModel(account, catalogue.Find(account.ProviderType), figures, HealthOf(account)), this, localisation) { RunningText = RunningTextOf(account) };
     }
 
     private void ShowRunning()

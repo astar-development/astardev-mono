@@ -23,9 +23,12 @@ namespace AStarDev.CloudSync.UI.Settings;
 /// The navigation service is requested lazily, as is the notification service, because both are built from the screens, this one included.
 /// Both come from the container, so a load or save asks for the notification service before it first waits: the container may be disposed by the time the daemon answers.
 /// </summary>
-internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, FolderTreeViewModel folders, ScopeSelectionViewModel selection, AccountsViewModel accounts, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen, IDisposable
+internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, AccountSetupViewModels setup, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen, IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
+    private readonly FolderTreeViewModel folders = setup.Folders;
+    private readonly ScopeSelectionViewModel selection = setup.Selection;
+    private readonly AccountsViewModel accounts = setup.Accounts;
 
     private static readonly ScreenId[] advancedScreens = [ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Diagnostics];
 

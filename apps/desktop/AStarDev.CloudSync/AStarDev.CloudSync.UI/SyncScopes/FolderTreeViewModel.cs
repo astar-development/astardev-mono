@@ -56,19 +56,19 @@ public sealed partial class FolderTreeViewModel : ViewModelBase
 
         await using var client = createClient();
 
-        return await (await client.ConnectAsync(cancellationToken)).MatchAsync(_ => QueryAsync(client, accountId, parentId, skip, level, parent, cancellationToken), error => Task.FromResult(Failed(error)));
+        return await (await client.ConnectAsync(cancellationToken)).MatchAsync(_ => QueryAsync(client, accountId, new FolderPageRequest(parentId, skip, level, parent), cancellationToken), error => Task.FromResult(Failed(error)));
     }
 
-    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent, CancellationToken cancellationToken)
-        => (await client.QueryAsync(new GetRemoteFolders(accountId, parentId.ToNullable(), skip), cancellationToken)).Match(page => Rows(page, parentId, skip, level, parent), Failed);
+    private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, FolderPageRequest request, CancellationToken cancellationToken)
+        => (await client.QueryAsync(new GetRemoteFolders(accountId, request.ParentId.ToNullable(), request.Skip), cancellationToken)).Match(page => Rows(page, request), Failed);
 
     private static IReadOnlyList<FolderNodeViewModel> Failed(IpcError error) => [FolderNodeViewModel.Failure(ConnectFailure.From(error).Message)];
 
-    private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent)
+    private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, FolderPageRequest request)
     {
-        var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this, parent)).ToList();
+        var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this, request.Parent)).ToList();
 
-        return skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(parentId.GetValueOrDefault(string.Empty), this, level, parent)] : rows;
+        return request.Skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(request.ParentId.GetValueOrDefault(string.Empty), this, request.Level, request.Parent)] : rows;
     }
 
     internal void RefreshSelectionStates()
@@ -77,4 +77,6 @@ public sealed partial class FolderTreeViewModel : ViewModelBase
     }
 
     private void OnSelectionStateChanged(object? sender, EventArgs e) => RefreshSelectionStates();
+
+    private sealed record FolderPageRequest(Option<string> ParentId, int Skip, ObservableCollection<FolderNodeViewModel> Level, FolderNodeViewModel? Parent);
 }
