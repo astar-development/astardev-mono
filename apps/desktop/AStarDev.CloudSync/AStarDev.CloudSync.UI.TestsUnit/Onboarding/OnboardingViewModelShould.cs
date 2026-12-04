@@ -34,7 +34,7 @@ public sealed class OnboardingViewModelShould
         client ??= new FakeIpcClient([], available: true) { AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([Account])), JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([Job])) };
         var navigation = new FakeNavigationService();
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = Account.Id };
-        var connect = new ConnectViewModel(() => connectClient ?? client);
+        var connect = new ConnectViewModel(() => connectClient ?? client, RealLocalisation());
         var accounts = new AccountsViewModel(() => client);
         var folders = new FolderTreeViewModel(() => client, selection);
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
@@ -169,7 +169,7 @@ public sealed class OnboardingViewModelShould
 
         await ReachReviewAsync(rig);
 
-        rig.Onboarding.AvailableStorageText.ShouldBe("1.0 GB free of 100.0 GB");
+        rig.Onboarding.AvailableStorageText.ShouldBe("1.0 GiB free of 100.0 GiB");
         rig.Onboarding.EstimatedItemsText.ShouldBe("1,234");
     }
 
@@ -178,7 +178,7 @@ public sealed class OnboardingViewModelShould
     {
         var rig = CreateRig();
         rig.Client.DriveInfoReply = new Ok<DriveInfoView, IpcError>(new DriveInfoView(1, 2, 3, null));
-        var unknown = RealLocalisation().Get(OnboardingText.Unknown);
+        var unknown = RealLocalisation().Get(CommonText.Unknown);
 
         rig.Onboarding.EstimatedItemsText.ShouldBe(unknown);
         rig.Onboarding.AvailableStorageText.ShouldBe(unknown);
@@ -199,7 +199,7 @@ public sealed class OnboardingViewModelShould
 
         await ReachReviewAsync(rig);
 
-        rig.Onboarding.AvailableStorageText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
+        rig.Onboarding.AvailableStorageText.ShouldBe(RealLocalisation().Get(CommonText.Unknown));
     }
 
     [Fact]
@@ -213,11 +213,11 @@ public sealed class OnboardingViewModelShould
         var first = (rig.Onboarding.PhaseText, rig.Onboarding.ItemCountsText, rig.Onboarding.ThroughputText, rig.Onboarding.RemainingText);
         rig.Connection.Activities[0] = Report(60, 100, 180, 4.0, ActivityState.Working);
 
-        first.ShouldBe(("Initial indexing", "10 of 100", "2.5 items per second", "Less than a minute"));
-        rig.Onboarding.PhaseText.ShouldBe("Synchronising");
-        rig.Onboarding.ItemCountsText.ShouldBe("60 of 100");
-        rig.Onboarding.ThroughputText.ShouldBe("4.0 items per second");
-        rig.Onboarding.RemainingText.ShouldBe("About 3 minutes");
+        first.ShouldBe(("Initial check", "10 / 100", "2.5 items/sec", "less than a minute"));
+        rig.Onboarding.PhaseText.ShouldBe("Syncing");
+        rig.Onboarding.ItemCountsText.ShouldBe("60 / 100");
+        rig.Onboarding.ThroughputText.ShouldBe("4.0 items/sec");
+        rig.Onboarding.RemainingText.ShouldBe("3 minutes");
         changed.ShouldContain(nameof(OnboardingViewModel.RemainingText));
     }
 
@@ -229,8 +229,8 @@ public sealed class OnboardingViewModelShould
         rig.Connection.Activities.Add(Report(1500, null, null, null));
 
         rig.Onboarding.ItemCountsText.ShouldBe("1,500");
-        rig.Onboarding.ThroughputText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
-        rig.Onboarding.RemainingText.ShouldBe(RealLocalisation().Get(OnboardingText.Unknown));
+        rig.Onboarding.ThroughputText.ShouldBe(RealLocalisation().Get(CommonText.Unknown));
+        rig.Onboarding.RemainingText.ShouldBe(RealLocalisation().Get(CommonText.Unknown));
     }
 
     [Fact]

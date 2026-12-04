@@ -1,6 +1,6 @@
 namespace AStarDev.CloudSync.UI.Dashboard;
 
-/// <summary>How much the user can rely on something, from best to worst. Each level has its own colour, icon and text, so meaning never rests on colour alone.</summary>
+/// <summary>How much the user can rely on something, from best to worst, with not known last. Each level has its own colour, icon and text, so meaning never rests on colour alone.</summary>
 public enum TrustLevel
 {
     /// <summary>Everything is as it should be.</summary>
@@ -16,5 +16,8 @@ public enum TrustLevel
     Attention,
 
     /// <summary>Data may be at risk or sync has stopped; the user must act.</summary>
-    Critical
+    Critical,
+
+    /// <summary>Nothing is known, for example while the daemon link is down. Shown in a neutral colour.</summary>
+    Unknown
 }

@@ -6,6 +6,8 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.UI.Home;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 
@@ -18,6 +20,7 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     private readonly ILocalisationService localisation;
     private readonly Func<IIpcClient> createClient;
     private readonly TimeProvider time;
+    private readonly ICultureService culture;
     private string version = string.Empty;
     private string state = string.Empty;
     private string uptime = string.Empty;
@@ -27,8 +30,10 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
     /// <param name="localisation">Supplies every text.</param>
     /// <param name="createClient">Creates a fresh client per refresh; one client is one connection.</param>
     /// <param name="time">The clock the uptime is measured against.</param>
-    public DiagnosticsViewModel(ILocalisationService localisation, Func<IIpcClient> createClient, TimeProvider time)
+    /// <param name="culture">Formats the uptime.</param>
+    public DiagnosticsViewModel(ILocalisationService localisation, Func<IIpcClient> createClient, TimeProvider time, ICultureService culture)
     {
+        this.culture = culture;
         this.localisation = localisation;
         this.createClient = createClient;
         this.time = time;
@@ -58,7 +63,7 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
         private set => SetProperty(ref state, value);
     }
 
-    /// <summary>How long the daemon has been running as of the last refresh, in days, hours and minutes; empty until a refresh has worked.</summary>
+    /// <summary>How long the daemon has been running as of the last refresh, to the nearest minute; empty until a refresh has worked.</summary>
     public string Uptime
     {
         get => uptime;
@@ -118,9 +123,9 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
             case Ok<DiagnosticsView, ConnectFailure> ok:
                 Version = ok.Value.Version;
                 State = localisation.Get(LocalisationKey.From($"Diagnostics.State.{ok.Value.State}"));
-                Uptime = UptimeText(time.GetUtcNow() - ok.Value.StartedUtc);
+                Uptime = culture.FormatDuration(time.GetUtcNow() - ok.Value.StartedUtc, localisation);
                 Checks.Clear();
-                foreach (var check in ok.Value.Checks) Checks.Add(new HealthCheckRowViewModel(check.Name, localisation.Get(LocalisationKey.From($"Diagnostics.Status.{check.Status}"))));
+                foreach (var check in ok.Value.Checks) Checks.Add(new HealthCheckRowViewModel(check.Name, StatusOf(check.Status)));
                 ErrorMessage = null;
                 break;
             case Fail<DiagnosticsView, ConnectFailure> fail:
@@ -129,6 +134,5 @@ internal sealed class DiagnosticsViewModel : ViewModelBase, IScreen
         }
     }
 
-    private string UptimeText(TimeSpan elapsed)
-        => localisation.Format(DiagnosticsText.Uptime, ("days", elapsed.Days), ("hours", elapsed.Hours), ("minutes", elapsed.Minutes));
+    private StatusIndicatorViewModel StatusOf(ProviderHealthState health) => StatusIndicatorViewModel.For(HealthPresentation.LevelOf(health), localisation);
 }

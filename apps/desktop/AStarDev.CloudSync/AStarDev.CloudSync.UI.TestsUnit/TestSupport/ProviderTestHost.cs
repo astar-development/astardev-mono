@@ -23,7 +23,7 @@ internal sealed class ProviderTestHost : IDisposable
         Client = client;
         Launcher = launcher;
         var localisation = host.Services.GetRequiredService<ILocalisationService>();
-        Connect = new ConnectViewModel(() => client);
+        Connect = new ConnectViewModel(() => client, localisation);
         Accounts = new AccountsViewModel(() => client);
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
         Folders = new FolderTreeViewModel(() => client, selection);

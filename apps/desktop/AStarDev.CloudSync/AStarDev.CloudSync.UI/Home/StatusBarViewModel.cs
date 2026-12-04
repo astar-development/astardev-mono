@@ -22,9 +22,9 @@ public sealed partial class StatusBarViewModel : ViewModelBase
         this.culture = culture;
         ConnectionText = source.StatusText;
         ProviderHealth = Unknown();
-        QueueActivityText = localisation.Get(StatusBarText.QueueActivity_Unknown);
-        ErrorStateText = localisation.Get(StatusBarText.ErrorState_Unknown);
-        LastActivityText = localisation.Get(StatusBarText.LastActivity_Unknown);
+        QueueActivityText = Unknown(StatusBarText.QueueActivity_Unknown, "state");
+        ErrorStateText = Unknown(StatusBarText.ErrorState_Unknown, "state");
+        LastActivityText = Unknown(StatusBarText.LastActivity, "time");
         source.PropertyChanged += (_, _) => Refresh();
         Refresh();
     }
@@ -33,7 +33,7 @@ public sealed partial class StatusBarViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ConnectionText { get; private set; }
 
-    /// <summary>The daemon's provider health, shown as colour, icon and text. Critical with unknown text when the link is down.</summary>
+    /// <summary>The daemon's provider health, shown as colour, icon and text. Neutral with unknown text when the link is down.</summary>
     [ObservableProperty]
     public partial StatusIndicatorViewModel ProviderHealth { get; private set; }
 
@@ -70,29 +70,24 @@ public sealed partial class StatusBarViewModel : ViewModelBase
 
     private void Show(SyncStatusView status)
     {
-        var level = LevelOf(status.ProviderHealth);
-        ProviderHealth = new StatusIndicatorViewModel(level, localisation.Format(StatusBarText.ProviderHealth, ("state", localisation.Get(LocalisationKey.From($"Common.Trust.{level}")))));
+        var level = HealthPresentation.LevelOf(status.ProviderHealth);
+        ProviderHealth = new StatusIndicatorViewModel(level, localisation.Format(StatusBarText.ProviderHealth, ("state", localisation.Get(HealthPresentation.LabelOf(level)))));
         QueueActivityText = localisation.Format(StatusBarText.QueueActivity, ("count", status.QueueDepth));
         SyncPausedText = status.IsPaused ? localisation.Get(StatusBarText.SyncPaused) : string.Empty;
-        ErrorStateText = status.ErrorCount == 0 ? localisation.Get(StatusBarText.ErrorState_None) : localisation.Format(StatusBarText.ErrorState, ("count", status.ErrorCount));
-        LastActivityText = status.LastActivityAt is { } at ? localisation.Format(StatusBarText.LastActivity, ("time", culture.FormatTime(at.ToLocalTime()))) : localisation.Get(StatusBarText.LastActivity_None);
+        ErrorStateText = status.ErrorCount == 0 ? localisation.Get(StatusBarText.ErrorState_None) : localisation.FormatCount(StatusBarText.ErrorState, status.ErrorCount, ("count", status.ErrorCount));
+        LastActivityText = localisation.Format(StatusBarText.LastActivity, ("time", status.LastActivityAt is { } at ? culture.FormatMoment(at) : localisation.Get(CommonText.NoneYet)));
     }
 
     private void ShowUnknown()
     {
         ProviderHealth = Unknown();
-        QueueActivityText = localisation.Get(StatusBarText.QueueActivity_Unknown);
+        QueueActivityText = Unknown(StatusBarText.QueueActivity_Unknown, "state");
         SyncPausedText = string.Empty;
-        ErrorStateText = localisation.Get(StatusBarText.ErrorState_Unknown);
-        LastActivityText = localisation.Get(StatusBarText.LastActivity_Unknown);
+        ErrorStateText = Unknown(StatusBarText.ErrorState_Unknown, "state");
+        LastActivityText = Unknown(StatusBarText.LastActivity, "time");
     }
 
-    private StatusIndicatorViewModel Unknown() => new(TrustLevel.Critical, localisation.Get(StatusBarText.ProviderHealth_Unknown));
+    private StatusIndicatorViewModel Unknown() => new(TrustLevel.Unknown, localisation.Format(StatusBarText.ProviderHealth, ("state", localisation.Get(HealthPresentation.LabelOf(TrustLevel.Unknown)))));
 
-    private static TrustLevel LevelOf(ProviderHealthState health) => health switch
-    {
-        ProviderHealthState.Healthy => TrustLevel.Healthy,
-        ProviderHealthState.Degraded => TrustLevel.Degraded,
-        _ => TrustLevel.Critical
-    };
+    private string Unknown(LocalisationKey key, string placeholder) => localisation.Format(key, (placeholder, localisation.Get(CommonText.Unknown)));
 }

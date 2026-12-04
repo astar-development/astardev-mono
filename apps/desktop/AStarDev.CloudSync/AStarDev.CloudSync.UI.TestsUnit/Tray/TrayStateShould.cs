@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
@@ -55,4 +56,10 @@ public sealed class TrayStateShould
         pixels[3].ShouldBe((byte)0);
         pixels.Where((_, index) => index % 4 == 3).ShouldContain((byte)255);
     }
+
+    [Theory]
+    [InlineData(1, "1 conflict needs review.")]
+    [InlineData(2, "2 conflicts need review.")]
+    public void word_the_conflicts_in_the_tooltip_for_their_count(int count, string expected)
+        => TrayState.ToolTipFor(TrustLevel.Attention, count, EnglishTexts.Create()).ShouldEndWith(expected);
 }

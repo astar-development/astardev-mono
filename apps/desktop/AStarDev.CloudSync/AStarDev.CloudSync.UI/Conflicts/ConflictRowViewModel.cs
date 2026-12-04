@@ -9,7 +9,6 @@ namespace AStarDev.CloudSync.UI.Conflicts;
 /// <summary>A conflict prepared for display: list row and detail comparison share it. Every text is localised.</summary>
 internal sealed class ConflictRowViewModel : ViewModelBase
 {
-    private const long BytesPerKib = 1024;
     private const string DeferredStatus = "Deferred";
     private static readonly HashSet<string> knownTypes = ["CreateCreate", "ModifyModify", "RenameRename", "KeepDelete"];
 
@@ -32,8 +31,7 @@ internal sealed class ConflictRowViewModel : ViewModelBase
         var type = knownTypes.Contains(view.Type) ? view.Type : "Unknown";
         var status = IsDeferred ? DeferredStatus : "Unresolved";
         Status = new StatusIndicatorViewModel(IsDeferred ? TrustLevel.Degraded : TrustLevel.Attention, localisation.Get(LocalisationKey.From($"Conflicts.Status.{status}")));
-        var age = now - view.DetectedUtc;
-        AgeText = age.TotalDays >= 1 ? localisation.Format(ConflictsText.Age_Days, ("count", (int)age.TotalDays)) : localisation.Format(ConflictsText.Age_Hours, ("count", Math.Max(0, (int)age.TotalHours)));
+        AgeText = localisation.Format(ConflictsText.Age, ("duration", culture.FormatDuration(now - view.DetectedUtc, localisation)));
         DetectedText = localisation.Format(ConflictsText.Detected, ("date", culture.FormatDate(view.DetectedUtc)), ("time", culture.FormatTime(view.DetectedUtc)));
         TypeText = localisation.Get(LocalisationKey.From($"Conflicts.Type.{type}"));
         ReasonText = localisation.Get(ReasonKey(type, view));
@@ -57,7 +55,7 @@ internal sealed class ConflictRowViewModel : ViewModelBase
     /// <summary>Status as colour, icon and text.</summary>
     public StatusIndicatorViewModel Status { get; }
 
-    /// <summary>How long the conflict has been open, in whole days or, under a day, whole hours.</summary>
+    /// <summary>How long the conflict has been open.</summary>
     public string AgeText { get; }
 
     /// <summary>When the daemon detected the conflict.</summary>
@@ -81,10 +79,10 @@ internal sealed class ConflictRowViewModel : ViewModelBase
     /// <summary>When the remote version last changed, or the word for not present.</summary>
     public string RemoteModifiedText => Side(View.Remote, Modified);
 
-    /// <summary>The local size in KiB, or the word for not present.</summary>
+    /// <summary>The local size, or the word for not present.</summary>
     public string LocalSizeText => Side(View.Local, Size);
 
-    /// <summary>The remote size in KiB, or the word for not present.</summary>
+    /// <summary>The remote size, or the word for not present.</summary>
     public string RemoteSizeText => Side(View.Remote, Size);
 
     /// <summary>Whether the row is ticked for a bulk action.</summary>
@@ -102,5 +100,5 @@ internal sealed class ConflictRowViewModel : ViewModelBase
 
     private string Modified(ConflictSideView side) => localisation.Format(ConflictsText.Modified, ("date", culture.FormatDate(side.ModifiedUtc)), ("time", culture.FormatTime(side.ModifiedUtc)));
 
-    private string Size(ConflictSideView side) => localisation.Format(ConflictsText.Size_Kib, ("kib", (side.SizeBytes + BytesPerKib - 1) / BytesPerKib));
+    private string Size(ConflictSideView side) => culture.FormatBytes(side.SizeBytes);
 }

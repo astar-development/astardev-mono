@@ -14,7 +14,7 @@ public sealed class ConnectViewModelShould
     public async Task show_the_item_count_after_connecting()
     {
         var client = new FakeIpcClient([], available: true) { SummaryReply = new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(42)) };
-        var viewModel = new ConnectViewModel(() => client);
+        var viewModel = new ConnectViewModel(() => client, EnglishTexts.Create());
 
         await viewModel.ConnectAsync(Token);
 
@@ -25,11 +25,24 @@ public sealed class ConnectViewModelShould
         client.Sent.ShouldHaveSingleItem().ShouldBeOfType<ConnectAccount>();
     }
 
+    [Theory]
+    [InlineData(1, "1 item in the drive root")]
+    [InlineData(702144, "702,144 items in the drive root")]
+    public async Task word_and_group_the_item_count(int count, string expected)
+    {
+        var client = new FakeIpcClient([], available: true) { SummaryReply = new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(count)) };
+        var viewModel = new ConnectViewModel(() => client, EnglishTexts.Create());
+
+        await viewModel.ConnectAsync(Token);
+
+        viewModel.ItemCountText.ShouldBe(expected);
+    }
+
     [Fact]
     public async Task explain_when_the_keyring_is_unavailable()
     {
         var client = new FakeIpcClient([], available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, KeyringMessage)) };
-        var viewModel = new ConnectViewModel(() => client);
+        var viewModel = new ConnectViewModel(() => client, EnglishTexts.Create());
 
         await viewModel.ConnectAsync(Token);
 
@@ -43,7 +56,7 @@ public sealed class ConnectViewModelShould
     {
         var calls = new List<string>();
         var client = new FakeIpcClient(calls, available: true) { CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "denied")) };
-        var viewModel = new ConnectViewModel(() => client);
+        var viewModel = new ConnectViewModel(() => client, EnglishTexts.Create());
 
         await viewModel.ConnectAsync(Token);
 
@@ -54,7 +67,7 @@ public sealed class ConnectViewModelShould
     public async Task be_busy_while_the_daemon_signs_in()
     {
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: true) { HoldCommand = hold });
+        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: true) { HoldCommand = hold }, EnglishTexts.Create());
 
         var connecting = viewModel.ConnectAsync(Token);
         var busyWhileWaiting = viewModel.IsBusy;
@@ -68,10 +81,10 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task clear_the_previous_error_when_connecting_again()
     {
-        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: false));
+        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: false), EnglishTexts.Create());
         await viewModel.ConnectAsync(Token);
         viewModel.ErrorMessage.ShouldNotBeNull();
-        var succeeding = new ConnectViewModel(() => new FakeIpcClient([], available: true));
+        var succeeding = new ConnectViewModel(() => new FakeIpcClient([], available: true), EnglishTexts.Create());
 
         await succeeding.ConnectAsync(Token);
 
@@ -81,7 +94,7 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task say_the_daemon_cannot_be_reached_when_it_is_not_running()
     {
-        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: false));
+        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: false), EnglishTexts.Create());
 
         await viewModel.ConnectAsync(Token);
 
@@ -93,7 +106,7 @@ public sealed class ConnectViewModelShould
     public async Task show_the_daemon_message_when_the_count_cannot_be_read()
     {
         var client = new FakeIpcClient([], available: true) { SummaryReply = new Fail<RemoteRootSummaryView, IpcError>(new HandlerFailed("Sign in first.")) };
-        var viewModel = new ConnectViewModel(() => client);
+        var viewModel = new ConnectViewModel(() => client, EnglishTexts.Create());
 
         await viewModel.ConnectAsync(Token);
 
@@ -104,7 +117,7 @@ public sealed class ConnectViewModelShould
     [Fact]
     public async Task honour_cancellation()
     {
-        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: true));
+        var viewModel = new ConnectViewModel(() => new FakeIpcClient([], available: true), EnglishTexts.Create());
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 

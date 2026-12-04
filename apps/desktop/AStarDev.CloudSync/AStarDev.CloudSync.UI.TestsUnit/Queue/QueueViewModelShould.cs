@@ -59,7 +59,7 @@ public sealed class QueueViewModelShould
         connection.Queue = new QueueView(0, 1, 2, 0, [], [new AccountRunningView(work, "work@example.com", 0, 2), new AccountRunningView(home, "home@example.com", 1, 4)]);
 
         queue.StatusCounts.Select(count => count.Text).ShouldBe(["Running: 1", "Completed: 2"]);
-        queue.AccountsRunning.ShouldBe(["work@example.com: 0 of 2 running", "home@example.com: 1 of 4 running"]);
+        queue.AccountsRunning.ShouldBe(["work@example.com: 0 / 2 running", "home@example.com: 1 / 4 running"]);
     }
 
     [Fact]

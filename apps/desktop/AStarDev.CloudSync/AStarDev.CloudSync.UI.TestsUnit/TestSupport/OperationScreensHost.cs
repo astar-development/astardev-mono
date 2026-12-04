@@ -14,7 +14,7 @@ internal static class OperationScreensHost
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddCloudSyncUi();
         if (client is not null) builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-        if (time is not null) builder.Services.AddSingleton(time);
+        builder.Services.AddSingleton(time ?? new UtcZoneTime());
         if (filePicker is not null) builder.Services.AddSingleton(filePicker);
 
         if (launcher is not null) builder.Services.AddSingleton(launcher);

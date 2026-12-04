@@ -16,7 +16,7 @@ internal static class TrayIconPixels
     private const double BadgeRing = 1.5;
     private static readonly (byte Blue, byte Green, byte Red) badgeColour = (0x36, 0x43, 0xF4);
 
-    /// <summary>Healthy is a solid disc, Active a ring, Degraded a diamond, Attention a triangle and Critical a cross. A badge is a solid dot with a white ring in the top right corner.</summary>
+    /// <summary>Healthy is a solid disc, Active a ring, Degraded a diamond, Attention a triangle, Critical a cross and Unknown a bar. A badge is a solid dot with a white ring in the top right corner.</summary>
     /// <param name="level">The level to draw.</param>
     /// <param name="badge">Whether to draw the conflict badge on top of the shape.</param>
     /// <returns>Premultiplied BGRA pixels, row by row, <see cref="Size"/> by <see cref="Size"/>. Pixels outside the shape are fully transparent.</returns>
@@ -64,6 +64,7 @@ internal static class TrayIconPixels
         TrustLevel.Active => Math.Sqrt((dx * dx) + (dy * dy)) is var distance && distance <= Radius && distance >= Radius - 5,
         TrustLevel.Degraded => Math.Abs(dx) + Math.Abs(dy) <= Radius,
         TrustLevel.Attention => dy >= -Radius && dy <= Radius && Math.Abs(dx) <= (dy + Radius) / 2,
+        TrustLevel.Unknown => Math.Abs(dy) <= 4 && Math.Abs(dx) <= Radius,
         _ => Math.Abs(Math.Abs(dx) - Math.Abs(dy)) <= 2.5 && Math.Abs(dx) <= Radius && Math.Abs(dy) <= Radius
     };
 
@@ -73,6 +74,7 @@ internal static class TrayIconPixels
         TrustLevel.Active => (0xF3, 0x96, 0x21),
         TrustLevel.Degraded => (0x3B, 0xC1, 0xFF),
         TrustLevel.Attention => (0x00, 0x98, 0xFF),
+        TrustLevel.Unknown => (0x9E, 0x9E, 0x9E),
         _ => (0x36, 0x43, 0xF4)
     };
 }

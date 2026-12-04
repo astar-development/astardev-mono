@@ -26,5 +26,5 @@
   "Operations.Details.Close": "Close details",
   "Operations.Details.Id": "Operation id",
   "Operations.Details.When": "When",
-  "Operations.Details.Size": "Size (bytes)"
+  "Operations.Details.Size": "Size"
 }

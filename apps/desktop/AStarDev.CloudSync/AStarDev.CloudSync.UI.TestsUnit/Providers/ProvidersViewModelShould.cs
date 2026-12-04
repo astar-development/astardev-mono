@@ -72,9 +72,9 @@ public sealed class ProvidersViewModelShould
         var cards = screen.Cards;
         cards.Select(card => card.AccountName).ShouldBe(["ada@example.com", "grace@example.com"]);
         cards[0].LastSyncText.ShouldStartWith("Last sync: ");
-        cards[0].LastSyncText.ShouldNotContain("never");
-        cards[1].LastSyncText.ShouldBe("Last sync: never");
-        cards[0].StorageText.ShouldBe("Storage: 40 GB of 100 GB used");
+        cards[0].LastSyncText.ShouldNotContain("none yet");
+        cards[1].LastSyncText.ShouldBe("Last sync: none yet");
+        cards[0].StorageText.ShouldBe("Storage: 37.3 GiB of 93.1 GiB used");
         cards[1].StorageText.ShouldBe("Storage: unavailable");
         cards[0].RecentActivityText.ShouldBe("Recent activity: 2 waiting, 0 failed, 7 synced");
         cards[1].RecentActivityText.ShouldBe("Recent activity: 0 waiting, 3 failed, 0 synced");
@@ -108,11 +108,11 @@ public sealed class ProvidersViewModelShould
         using var _ = host;
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         await screen.Accounts.RefreshAsync(Token);
-        screen.Cards.Select(card => card.RunningText).ShouldBe(["0 of 4 running", "0 of 4 running"]);
+        screen.Cards.Select(card => card.RunningText).ShouldBe(["0 / 4 running", "0 / 4 running"]);
 
         connection.Queue = new QueueView(0, 3, 0, 0, [], [new AccountRunningView(ada.Id, "ada@example.com", 2, 2), new AccountRunningView(grace.Id, "grace@example.com", 1, 4)]);
 
-        screen.Cards.Select(card => card.RunningText).ShouldBe(["2 of 2 running", "1 of 4 running"]);
+        screen.Cards.Select(card => card.RunningText).ShouldBe(["2 / 2 running", "1 / 4 running"]);
     }
 
     [Fact]
@@ -163,8 +163,6 @@ public sealed class ProvidersViewModelShould
 
         states.Select(state => state.Health).ShouldBe(Enum.GetValues<ProviderHealth>());
         states.Select(state => state.Text).Distinct().Count().ShouldBe(6);
-        states.Select(state => state.IconKey).Distinct().Count().ShouldBe(6);
-        states.Select(state => state.ColourKey).Distinct().Count().ShouldBe(6);
         foreach (var state in states) state.Text.ShouldNotStartWith("!");
     }
 
@@ -223,7 +221,7 @@ public sealed class ProvidersViewModelShould
         error.Message.ShouldContain("daemon");
         error.RetryGuidance.ShouldNotStartWith("!");
         error.CorrelationText.ShouldNotStartWith("!");
-        error.CorrelationText.ShouldContain("none");
+        error.CorrelationText.ShouldContain("unavailable");
         error.OpenDiagnosticsCommand.Execute(null);
         host.Navigation.Current.Id.ShouldBe(ScreenId.Diagnostics);
     }

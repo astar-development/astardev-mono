@@ -16,5 +16,6 @@
   "Search.Previous": "Anterior",
   "Search.Empty": "Ningún archivo coincide.",
   "Search.Summary": "{from}–{to} de {total} archivos",
+  "Search.Summary.One": "{from}–{to} de {total} archivo",
   "Search.Tile.Generic": "Archivo"
 }

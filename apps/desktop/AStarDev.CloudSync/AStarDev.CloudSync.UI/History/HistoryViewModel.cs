@@ -12,6 +12,7 @@ namespace AStarDev.CloudSync.UI.History;
 /// <summary>The History screen: what happened. Lists the completed and failed operations the daemon reports, newest first.</summary>
 internal sealed class HistoryViewModel : OperationListViewModel, IScreen
 {
+    private readonly ICultureService culture;
     private readonly ILocalisationService localisation;
     private readonly Func<IIpcClient> createClient;
     private readonly ExportCommand exporter;
@@ -26,6 +27,7 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
     public HistoryViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, ExportCommand exporter)
         : base(localisation, culture, [OperationStatus.Completed, OperationStatus.Failed], true)
     {
+        this.culture = culture;
         this.localisation = localisation;
         this.createClient = createClient;
         this.exporter = exporter;
@@ -82,7 +84,15 @@ internal sealed class HistoryViewModel : OperationListViewModel, IScreen
         => ErrorMessage = await exporter.RunAsync(new ExportHistory(CurrentFilter()), localisation.Get(HistoryText.ExportFileName), cancellationToken).MatchAsync(_ => (string?)null, fail => fail.Message);
 
     private GetHistory CurrentFilter()
-        => new(SelectedProvider.Value, SelectedType.Value, SelectedStatus.Value, DateFrom is { } from ? new DateTimeOffset(from.Date, TimeSpan.Zero) : null, DateTo is { } to ? new DateTimeOffset(to.Date.AddDays(1), TimeSpan.Zero).AddTicks(-1) : null, PathText);
+        => new(SelectedProvider.Value, SelectedType.Value, SelectedStatus.Value, DateFrom is { } from ? StartOfDay(from) : null, DateTo is { } to ? StartOfDay(to.AddDays(1)).AddTicks(-1) : null, PathText);
+
+    // The dates are picked as the local days the list shows; the daemon compares in UTC.
+    private DateTimeOffset StartOfDay(DateTime day)
+    {
+        var midnight = DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified);
+
+        return new DateTimeOffset(midnight, culture.TimeZone.GetUtcOffset(midnight)).ToUniversalTime();
+    }
 
     private async Task RefreshAndOpenAsync(string? targetId, CancellationToken cancellationToken)
     {

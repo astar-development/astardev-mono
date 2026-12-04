@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Dashboard;
 
@@ -17,7 +18,7 @@ internal sealed record DashboardSnapshot(
     SyncHealth Health,
     DashboardTimestamps Timestamps,
     SyncStatistics Sync,
-    IReadOnlyList<(string Name, SyncHealth Health)> Providers,
+    IReadOnlyList<(string Name, ProviderHealth Health)> Providers,
     QueueStatistics Queue,
     AttentionStatistics Attention,
     IReadOnlyList<(DashboardOperation Operation, string Path)> Activities,
@@ -25,13 +26,13 @@ internal sealed record DashboardSnapshot(
     DashboardSetup Setup)
 {
     /// <summary>Whether anything is still to be done: operations pending or running, items analysed below the total, or no completed sync check yet.</summary>
-    public bool IsWorkOutstanding => Queue.Pending > 0 || Queue.Running > 0 || Sync.ItemsAnalysed < Sync.ItemsTotal || Timestamps.LastReconciliation is not Option<DateTimeOffset>.Some;
+    public bool IsWorkOutstanding => Queue.Pending > 0 || Queue.Running > 0 || (Sync.ItemsTotal is Option<long>.Some total && Sync.ItemsAnalysed < total.Value) || Timestamps.LastReconciliation is not Option<DateTimeOffset>.Some;
 
     /// <summary>What the dashboard shows while the daemon link is down: nothing known, so critical health, no stage, zero counts and empty lists.</summary>
     public static DashboardSnapshot Disconnected { get; } = new(
         SyncHealth.Critical,
         new(Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()),
-        new(0, 0, Option.None<ReconciliationStage>(), 0, Option.None<TimeSpan>()),
+        new(0, Option.None<long>(), Option.None<ReconciliationStage>(), Option.None<double>(), Option.None<TimeSpan>()),
         [],
         new(0, 0, 0, 0),
         new(0, 0, 0),
@@ -40,7 +41,7 @@ internal sealed record DashboardSnapshot(
         DashboardSetup.Ready);
 
     /// <summary>Shows what the daemon reported, as reported.</summary>
-    /// <param name="view">The daemon's dashboard. A throughput it does not know shows as zero, an estimate it does not know stays unknown; an event or operation name this version does not know is left out.</param>
+    /// <param name="view">The daemon's dashboard. A total, throughput or estimate it does not know stays unknown; an event or operation name this version does not know is left out.</param>
     /// <returns>The snapshot. Health is setup required while no account or no folder is selected, otherwise critical when the provider is unhealthy, attention required when a conflict or an error waits, degraded when the provider needs the user, active while work is queued, running, unfinished or no reconciliation has completed yet, otherwise healthy.</returns>
     public static DashboardSnapshot From(DashboardView view)
         => new(
@@ -51,9 +52,9 @@ internal sealed record DashboardSnapshot(
                 Option.FromNullable(view.LastQueueActivity)),
             new(
                 view.ItemsAnalysed,
-                view.ItemsTotal ?? 0,
+                Option.FromNullable(view.ItemsTotal),
                 Option.FromNullable(view.Stage).Map(StageOf),
-                view.ItemsPerSecond ?? 0,
+                Option.FromNullable(view.ItemsPerSecond),
                 Option.FromNullable(view.EstimatedRemaining)),
             [.. view.Providers.Select(provider => (provider.Name, ProviderHealthOf(provider.Health)))],
             new(view.Pending, view.Running, view.Completed, view.Failed),
@@ -72,11 +73,12 @@ internal sealed record DashboardSnapshot(
         return view.Pending > 0 || view.Running > 0 || view.ItemsAnalysed < view.ItemsTotal || view.LastReconciliation is null ? SyncHealth.Active : SyncHealth.Healthy;
     }
 
-    private static SyncHealth ProviderHealthOf(ProviderHealthState health) => health switch
+    // The daemon reports a provider row as degraded for one reason only: the account must sign in again.
+    private static ProviderHealth ProviderHealthOf(ProviderHealthState health) => health switch
     {
-        ProviderHealthState.Healthy => SyncHealth.Healthy,
-        ProviderHealthState.Degraded => SyncHealth.Degraded,
-        _ => SyncHealth.Critical
+        ProviderHealthState.Healthy => ProviderHealth.Healthy,
+        ProviderHealthState.Degraded => ProviderHealth.AuthenticationRequired,
+        _ => ProviderHealth.Error
     };
 
     private static ReconciliationStage StageOf(DashboardStage stage) => stage switch

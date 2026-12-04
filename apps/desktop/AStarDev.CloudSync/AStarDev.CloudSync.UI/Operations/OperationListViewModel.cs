@@ -248,12 +248,13 @@ internal abstract class OperationListViewModel : ViewModelBase
     private bool Passes(OperationRowViewModel row)
     {
         var entry = row.Entry;
+        var day = TimeZoneInfo.ConvertTime(entry.Timestamp, culture.TimeZone).Date;
 
         return Matches(selectedProvider, entry.Provider)
             && Matches(selectedType, entry.Type.ToString())
             && Matches(selectedStatus, entry.Status.ToString())
-            && (dateFrom is null || entry.Timestamp.Date >= dateFrom.Value.Date)
-            && (dateTo is null || entry.Timestamp.Date <= dateTo.Value.Date)
+            && (dateFrom is null || day >= dateFrom.Value.Date)
+            && (dateTo is null || day <= dateTo.Value.Date)
             && entry.Path.Contains(pathText, StringComparison.OrdinalIgnoreCase);
     }
 

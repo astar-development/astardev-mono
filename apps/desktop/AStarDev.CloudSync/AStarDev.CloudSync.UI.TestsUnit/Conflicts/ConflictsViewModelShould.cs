@@ -16,11 +16,6 @@ public sealed class ConflictsViewModelShould
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private static ConflictView View(string type = "ModifyModify", string status = "Open", string path = "Reports/Q1.xlsx", TimeSpan? age = null, ConflictSideView? local = null, ConflictSideView? remote = null, bool bothSides = true)
         => new(Guid.NewGuid(), Job, Guid.NewGuid(), type, Now - (age ?? TimeSpan.FromHours(5)), status, path, bothSides ? local ?? new ConflictSideView(path, Now.AddHours(-30), 48_128) : local, bothSides ? remote ?? new ConflictSideView(path, Now.AddHours(-20), 51_200) : remote);
 
@@ -28,7 +23,7 @@ public sealed class ConflictsViewModelShould
     {
         var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])) };
         client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(conflicts.Length, conflicts));
-        var host = OperationScreensHost.Create(client, new FixedTimeProvider(Now));
+        var host = OperationScreensHost.Create(client, new FixedZoneTime(Now, TimeSpan.Zero));
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         connection.ReplaceConflicts(ConflictPages.Of(conflicts));
 
@@ -74,10 +69,10 @@ public sealed class ConflictsViewModelShould
         row.RemotePath.ShouldBe("Archive/Q1.xlsx");
         row.LocalModifiedText.ShouldBe("22/11/2026 08:14");
         row.RemoteModifiedText.ShouldBe("22/11/2026 08:17");
-        row.LocalSizeText.ShouldBe("2 KiB");
-        row.RemoteSizeText.ShouldBe("3 KiB");
+        row.LocalSizeText.ShouldBe("2.0 KiB");
+        row.RemoteSizeText.ShouldBe("2.9 KiB");
         row.DetectedText.ShouldBe("Detected 20/11/2026 12:00");
-        row.AgeText.ShouldBe("Open for 2 d");
+        row.AgeText.ShouldBe("Open for 2 days");
     }
 
     [Theory]
@@ -170,7 +165,7 @@ public sealed class ConflictsViewModelShould
 
         screen.IsConfirming.ShouldBeTrue();
         screen.PendingChoice.ShouldBe(ConflictChoice.KeepBoth);
-        screen.ConfirmationText.ShouldBe("Apply \"Keep both (recommended)\" to 1 conflict(s)? The other version stays recoverable.");
+        screen.ConfirmationText.ShouldBe("Apply \"Keep both (recommended)\" to 1 conflict? The other version stays recoverable.");
         client.Sent.ShouldBeEmpty();
 
         screen.CancelResolution();
@@ -306,7 +301,7 @@ public sealed class ConflictsViewModelShould
     {
         var view = View();
         var unreachable = new FakeIpcClient([], available: false);
-        using var host = OperationScreensHost.Create(unreachable, new FixedTimeProvider(Now));
+        using var host = OperationScreensHost.Create(unreachable, new FixedZoneTime(Now, TimeSpan.Zero));
         var screen = host.Screen<ConflictsViewModel>();
         host.Services.GetRequiredService<ConnectionViewModel>().ReplaceConflicts(ConflictPages.Of(view));
         screen.SelectedConflict = screen.Rows[0];
@@ -354,9 +349,9 @@ public sealed class ConflictsViewModelShould
             JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])),
             ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [existing]))
         };
-        using var host = OperationScreensHost.Create(client, new FixedTimeProvider(Now));
+        using var host = OperationScreensHost.Create(client, new FixedZoneTime(Now, TimeSpan.Zero));
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
-        var screen = new ConflictsViewModel(host.Services.GetRequiredService<ILocalisationService>(), host.Services.GetRequiredService<ICultureService>(), () => client, connection, new FixedTimeProvider(Now));
+        var screen = new ConflictsViewModel(host.Services.GetRequiredService<ILocalisationService>(), host.Services.GetRequiredService<ICultureService>(), () => client, connection, new FixedZoneTime(Now, TimeSpan.Zero));
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
         var run = connection.RunAsync(source.Token);

@@ -106,7 +106,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
 
     /// <summary>The question shown while <see cref="IsConfirming"/>, naming the action and how many conflicts it covers; empty otherwise.</summary>
     public string ConfirmationText => pendingChoice is { } choice
-        ? localisation.Format(ConflictsText.Confirm, ("action", localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"))), ("count", Targets().Count))
+        ? localisation.FormatCount(ConflictsText.Confirm, Targets().Count, ("action", localisation.Get(LocalisationKey.From($"Conflicts.Action.{choice}"))), ("count", Targets().Count))
         : string.Empty;
 
     /// <summary>Applies the pending resolution; the Confirm button runs it.</summary>

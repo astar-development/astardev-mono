@@ -78,7 +78,7 @@ Running   : 8
 Completed : 181,223
 Failed    : 0
 
-ATTENTION REQUIRED
+NEEDS ATTENTION
 Conflicts : 1
 Errors    : 0
 Warnings  : 2

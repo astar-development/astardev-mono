@@ -185,7 +185,7 @@ internal sealed partial class ProvidersViewModel : ViewModelBase, IScreen, IDisp
     {
         var running = RunningOf(account);
 
-        return localisation.Format(ProvidersText.Card_Running, ("running", running.Running), ("limit", running.MaxConcurrentOperations));
+        return localisation.Format(CommonText.Running, ("running", running.Running), ("limit", running.MaxConcurrentOperations));
     }
 
     private AccountRunningView RunningOf(AccountView account)

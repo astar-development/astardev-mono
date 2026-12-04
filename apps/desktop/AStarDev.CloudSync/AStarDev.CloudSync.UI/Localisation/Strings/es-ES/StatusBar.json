@@ -1,13 +1,11 @@
 {
   "StatusBar.ProviderHealth": "Provider health: {state}",
   "StatusBar.SyncPaused": "Sincronización: en pausa",
-  "StatusBar.ProviderHealth.Unknown": "Provider health: unknown",
   "StatusBar.QueueActivity": "Queue: {count} waiting",
-  "StatusBar.QueueActivity.Unknown": "Queue: unknown",
-  "StatusBar.ErrorState": "Errors: {count} need a decision",
+  "StatusBar.QueueActivity.Unknown": "Cola: {state}",
+  "StatusBar.ErrorState": "Errores: {count} requieren una decisión",
+  "StatusBar.ErrorState.One": "Errores: {count} requiere una decisión",
   "StatusBar.ErrorState.None": "Errors: none",
-  "StatusBar.ErrorState.Unknown": "Errors: unknown",
-  "StatusBar.LastActivity": "Last activity: {time}",
-  "StatusBar.LastActivity.None": "Last activity: none yet",
-  "StatusBar.LastActivity.Unknown": "Last activity: unknown"
+  "StatusBar.ErrorState.Unknown": "Errores: {state}",
+  "StatusBar.LastActivity": "Última actividad: {time}"
 }

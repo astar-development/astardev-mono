@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Providers;
 
@@ -24,13 +25,28 @@ public sealed class ProvidersUiShould
     public void define_a_theme_colour_and_a_shared_icon_for_every_health_state()
     {
         var themes = Path.Combine(AppContext.BaseDirectory, "Themes");
-        var dark = File.ReadAllText(Path.Combine(themes, "Dark", "Providers.axaml"));
-        var icons = File.ReadAllText(Path.Combine(themes, "Shared", "ProvidersIcons.axaml"));
+        var dark = File.ReadAllText(Path.Combine(themes, "Dark", "Common.axaml"));
+        var icons = File.ReadAllText(Path.Combine(themes, "Shared", "Icons.axaml"));
 
         foreach (var health in Enum.GetValues<ProviderHealth>())
         {
-            dark.ShouldContain($"Providers.Health.{health}.Brush");
-            icons.ShouldContain($"Icon.Providers.Health.{health}");
+            var shown = ProviderHealthViewModel.For(health, EnglishTexts.Create());
+            dark.ShouldContain($"\"{shown.ColourKey}\"");
+            icons.ShouldContain($"\"{shown.IconKey}\"");
         }
+    }
+
+    [Theory]
+    [InlineData(nameof(ProviderHealth.Healthy), "Healthy", "Trust.Healthy.Brush")]
+    [InlineData(nameof(ProviderHealth.Syncing), "Syncing", "Trust.Active.Brush")]
+    [InlineData(nameof(ProviderHealth.Warning), "Needs attention", "Trust.Attention.Brush")]
+    [InlineData(nameof(ProviderHealth.Error), "Critical", "Trust.Critical.Brush")]
+    [InlineData(nameof(ProviderHealth.AuthenticationRequired), "Sign-in required", "Trust.Attention.Brush")]
+    [InlineData(nameof(ProviderHealth.Offline), "Offline", "Trust.Critical.Brush")]
+    public void word_and_colour_each_health_state_from_the_shared_map(string health, string text, string colour)
+    {
+        var shown = ProviderHealthViewModel.For(Enum.Parse<ProviderHealth>(health), EnglishTexts.Create());
+
+        (shown.Text, shown.ColourKey).ShouldBe((text, colour));
     }
 }

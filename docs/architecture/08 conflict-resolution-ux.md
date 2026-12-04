@@ -82,7 +82,7 @@ AStarDev.CloudSync
 Sync Jobs: 3
 Conflicts: 2
 
-[ Review Conflicts ]
+[ Review conflicts ]
 ```
 
 ---

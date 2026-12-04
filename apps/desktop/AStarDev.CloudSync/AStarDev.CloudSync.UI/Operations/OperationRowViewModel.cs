@@ -24,6 +24,6 @@ internal sealed class OperationRowViewModel(OperationEntry entry, ILocalisationS
     /// <summary>The recorded time of day in the short pattern of the active culture.</summary>
     public string Time { get; } = culture.FormatTime(entry.Timestamp);
 
-    /// <summary>The item size in bytes with the digit grouping of the active culture.</summary>
-    public string SizeText { get; } = culture.FormatNumber(entry.SizeBytes);
+    /// <summary>The item size in B, KiB, MiB, GiB or TiB.</summary>
+    public string SizeText { get; } = culture.FormatBytes(entry.SizeBytes);
 }

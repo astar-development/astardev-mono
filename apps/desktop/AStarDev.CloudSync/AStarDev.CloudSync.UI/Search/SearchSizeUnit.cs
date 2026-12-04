@@ -4,11 +4,11 @@ namespace AStarDev.CloudSync.UI.Search;
 internal enum SearchSizeUnit
 {
     /// <summary>1,024 bytes.</summary>
-    KB = 1,
+    KiB = 1,
 
-    /// <summary>1,024 KB.</summary>
-    MB = 2,
+    /// <summary>1,024 KiB.</summary>
+    MiB = 2,
 
-    /// <summary>1,024 MB.</summary>
-    GB = 3
+    /// <summary>1,024 MiB.</summary>
+    GiB = 3
 }

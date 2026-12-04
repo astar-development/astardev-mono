@@ -14,7 +14,7 @@
                 <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
             </DockPanel>
 
-            <Border IsVisible="{Binding HasRenewalWarning}" Background="{DynamicResource Providers.Banner.Brush}" BorderBrush="{DynamicResource Providers.Health.AuthenticationRequired.Brush}" BorderThickness="1" Padding="12">
+            <Border IsVisible="{Binding HasRenewalWarning}" Background="{DynamicResource Providers.Banner.Brush}" BorderBrush="{DynamicResource Trust.Attention.Brush}" BorderThickness="1" Padding="12">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{loc:Loc {x:Static loc:ProvidersText.Renewal_Action}}" Command="{Binding RenewSignInCommand}" />
                     <TextBlock Text="{Binding RenewalWarningText}" TextWrapping="Wrap" VerticalAlignment="Center" />

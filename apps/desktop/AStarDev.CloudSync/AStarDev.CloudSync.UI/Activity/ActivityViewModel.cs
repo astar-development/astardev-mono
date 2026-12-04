@@ -22,7 +22,7 @@ internal sealed class ActivityViewModel : OperationListViewModel, IScreen
         void Rebuild()
         {
             DaemonActivities.Clear();
-            foreach (var activity in connection.Activities) DaemonActivities.Add(new DaemonActivityRowViewModel(activity, localisation));
+            foreach (var activity in connection.Activities) DaemonActivities.Add(new DaemonActivityRowViewModel(activity, localisation, culture));
             OnPropertyChanged(nameof(HasDaemonActivities));
         }
 

@@ -4,6 +4,7 @@ using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
@@ -22,8 +23,8 @@ public sealed class DashboardViewModelShould
     private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232, TimeSpan? remaining = null) => new(
         health,
         new(Option.Some(Moment), Option.Some(Moment), Option.Some(Moment)),
-        new(183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, Option.Some(remaining ?? TimeSpan.FromMinutes(17))),
-        [("OneDrive", SyncHealth.Healthy)],
+        new(183442, Option.Some(702144L), stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), Option.Some(rate), Option.Some(remaining ?? TimeSpan.FromMinutes(17))),
+        [("OneDrive", ProviderHealth.Healthy)],
         new(pending, running, 181223, 0),
         new(conflicts, errors, warnings),
         [(DashboardOperation.Download, "Documents/Design.md")],
@@ -117,7 +118,7 @@ public sealed class DashboardViewModelShould
         => Create(Snapshot(Enum.Parse<SyncHealth>(health))).Dashboard.IsCritical.ShouldBe(expected);
 
     [Theory]
-    [InlineData(0, "0 minutes")]
+    [InlineData(0, "less than a minute")]
     [InlineData(1, "1 minute")]
     [InlineData(59, "59 minutes")]
     [InlineData(60, "1 hour")]
@@ -128,7 +129,7 @@ public sealed class DashboardViewModelShould
     [InlineData(4329, "3 days")]
     [InlineData(4569, "3 days 4 hours")]
     public void show_the_time_left_in_minutes_then_hours_then_days(int minutes, string expected)
-        => Create(Snapshot(SyncHealth.Active, remaining: TimeSpan.FromMinutes(minutes))).Dashboard.EstimatedRemainingText.ShouldBe($"Estimated remaining : {expected}");
+        => Create(Snapshot(SyncHealth.Active, remaining: TimeSpan.FromMinutes(minutes))).Dashboard.EstimatedRemainingText.ShouldBe($"Estimated time remaining: {expected}");
 
     private static DashboardView View(TimeSpan? remaining = null, DateTimeOffset? reconciled = null, int pending = 0, int running = 0, long analysed = 10, long? total = 10, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready)
         => new(ProviderHealthState.Healthy, DashboardStage.ExecuteQueue, reconciled, null, null, analysed, total, null, remaining, [], pending, running, 0, 0, 0, 0, 0, [], [], setup);
@@ -137,32 +138,65 @@ public sealed class DashboardViewModelShould
 
     [Fact]
     public void say_the_time_left_is_being_calculated_on_first_run()
-        => RemainingFor(View(analysed: 0, total: null)).ShouldBe("Estimated remaining : Calculating...");
+        => RemainingFor(View(analysed: 0, total: null)).ShouldBe("Estimated time remaining: Calculating...");
 
     [Theory]
     [InlineData(1, 0, 10)]
     [InlineData(0, 1, 10)]
     [InlineData(0, 0, 9)]
     public void say_the_time_left_is_being_calculated_while_work_is_outstanding(int pending, int running, long analysed)
-        => RemainingFor(View(reconciled: Moment, pending: pending, running: running, analysed: analysed)).ShouldBe("Estimated remaining : Calculating...");
+        => RemainingFor(View(reconciled: Moment, pending: pending, running: running, analysed: analysed)).ShouldBe("Estimated time remaining: Calculating...");
 
     [Fact]
     public void show_the_time_left_once_the_daemon_sends_an_estimate()
-        => RemainingFor(View(remaining: TimeSpan.FromMinutes(17), analysed: 0, total: null)).ShouldBe("Estimated remaining : 17 minutes");
+        => RemainingFor(View(remaining: TimeSpan.FromMinutes(17), analysed: 0, total: null)).ShouldBe("Estimated time remaining: 17 minutes");
 
     [Fact]
     public void show_no_time_left_when_idle_and_fully_synced()
-        => RemainingFor(View(reconciled: Moment)).ShouldBe("Estimated remaining : 0 minutes");
+        => RemainingFor(View(reconciled: Moment)).ShouldBe("Estimated time remaining: 0 minutes");
 
     [Theory]
     [InlineData(IPC.DashboardSetup.NoAccount)]
     [InlineData(IPC.DashboardSetup.NoFolders)]
     public void show_no_time_left_until_setup_is_complete(IPC.DashboardSetup setup)
-        => RemainingFor(View(analysed: 0, total: null, setup: setup)).ShouldBe("Estimated remaining : 0 minutes");
+        => RemainingFor(View(analysed: 0, total: null, setup: setup)).ShouldBe("Estimated time remaining: 0 minutes");
 
     [Fact]
     public void show_a_throughput_below_one_item_a_second_instead_of_zero()
         => Create(Snapshot(SyncHealth.Active, rate: 0.33)).Dashboard.ThroughputText.ShouldContain("0.3");
+
+    [Fact]
+    public void show_an_unknown_rate_and_drop_an_unknown_total()
+    {
+        var (dashboard, _) = Create(DashboardSnapshot.From(View(analysed: 1, total: null)));
+
+        dashboard.ThroughputText.ShouldBe("Checking speed: unknown");
+        dashboard.ItemsAnalysedText.ShouldBe("1 item synced");
+        dashboard.HasProgress.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0, "Last successful sync check: 14:32")]
+    [InlineData(1, "Last successful sync check: 21/11/2026 14:32")]
+    public void date_a_time_that_is_not_today(int daysLater, string expected)
+    {
+        var culture = new CultureService("en-GB", new FixedZoneTime(Moment.AddDays(daysLater), TimeSpan.Zero));
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(Snapshot(SyncHealth.Active)), Connected());
+
+        dashboard.LastReconciliationText.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(ProviderHealthState.Healthy, "OneDrive - Healthy", TrustLevel.Healthy)]
+    [InlineData(ProviderHealthState.Degraded, "OneDrive - Sign-in required", TrustLevel.Attention)]
+    [InlineData(ProviderHealthState.Unhealthy, "OneDrive - Critical", TrustLevel.Critical)]
+    public void word_each_provider_as_the_providers_screen_does(ProviderHealthState health, string text, TrustLevel level)
+    {
+        var (dashboard, _) = Create(DashboardSnapshot.From(View() with { Providers = [new DashboardProviderView("OneDrive", health)] }));
+
+        var row = dashboard.Providers.ShouldHaveSingleItem();
+        (row.Text, row.Level).ShouldBe((text, level));
+    }
 
     [Fact]
     public void never_show_a_bare_synchronising_state()
@@ -273,18 +307,18 @@ public sealed class DashboardViewModelShould
         var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(Snapshot(SyncHealth.Active, conflicts: 7)), connection);
         var changed = new List<string?>();
         dashboard.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
-        dashboard.ConflictsText.ShouldBe("Conflicts : 0");
+        dashboard.ConflictsText.ShouldBe("Conflicts: 0");
 
         var conflict = new IPC.ConflictView(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ModifyModify", Moment, "Open", "a.txt", null, null);
         var deferred = conflict with { ConflictId = Guid.NewGuid(), Status = "Deferred" };
         connection.ReplaceConflicts(ConflictPages.Of(conflict, deferred));
 
-        dashboard.ConflictsText.ShouldBe("Conflicts : 2");
+        dashboard.ConflictsText.ShouldBe("Conflicts: 2");
         changed.ShouldContain(nameof(DashboardViewModel.ConflictsText));
 
         connection.ReplaceConflicts(ConflictPages.Of(deferred));
 
-        dashboard.ConflictsText.ShouldBe("Conflicts : 1");
+        dashboard.ConflictsText.ShouldBe("Conflicts: 1");
     }
 
     [Fact]
@@ -292,7 +326,7 @@ public sealed class DashboardViewModelShould
     {
         var (dashboard, _) = Create();
 
-        dashboard.OpenConflictsText.ShouldBe("Review Conflicts");
+        dashboard.OpenConflictsText.ShouldBe("Review conflicts");
     }
 
     [Fact]
@@ -336,7 +370,7 @@ public sealed class DashboardViewModelShould
 
         client.Raise(new DashboardChanged(new DashboardView(ProviderHealthState.Healthy, DashboardStage.ExecuteQueue, null, null, null, 5, 10, null, null, [], 3, 0, 0, 0, 0, 0, 0, [new DashboardOperationView("DownloadFile", "a.txt")], ["QueueDrained"], IPC.DashboardSetup.Ready)));
 
-        dashboard.PendingText.ShouldBe("Pending : 3");
+        dashboard.PendingText.ShouldBe("Pending: 3");
         dashboard.ItemsAnalysedText.ShouldContain("5 / 10");
         dashboard.Activities.ShouldBe(["Download: a.txt"]);
         dashboard.Events.ShouldBe(["Queued sync jobs completed"]);
@@ -356,7 +390,9 @@ public sealed class DashboardViewModelShould
 
         dashboard.IsDisconnected.ShouldBeTrue();
         dashboard.Health.Headline.ShouldBe("SYNC HAS STOPPED");
-        dashboard.ItemsAnalysedText.ShouldContain("0 / 0");
+        dashboard.ItemsAnalysedText.ShouldBe("0 items synced");
+        dashboard.HasProgress.ShouldBeFalse();
+        dashboard.ThroughputText.ShouldBe("Checking speed: unknown");
         dashboard.DisconnectedNotice.ShouldNotBeNullOrWhiteSpace();
     }
 
@@ -375,8 +411,8 @@ public sealed class DashboardViewModelShould
         connection.Queue = new QueueView(0, 2, 0, 0, [], [new AccountRunningView(work, "work@example.com", 1, 2), new AccountRunningView(home, "home@example.com", 1, 4)]);
 
         changed.ShouldContain(nameof(DashboardViewModel.AccountsRunning));
-        dashboard.AccountsRunning.ShouldBe(["work@example.com: 1 of 2 running", "home@example.com: 1 of 4 running"]);
-        dashboard.RunningText.ShouldBe("Running : 8");
+        dashboard.AccountsRunning.ShouldBe(["work@example.com: 1 / 2 running", "home@example.com: 1 / 4 running"]);
+        dashboard.RunningText.ShouldBe("Running: 8");
     }
 
     [Fact]

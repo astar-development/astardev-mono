@@ -23,7 +23,7 @@ internal sealed partial class ProviderErrorViewModel(string message, Option<stri
     public string RetryGuidance => localisation.Get(ProvidersText.Error_Retry);
 
     /// <summary>The daemon trace id to quote when reporting the failure, or text saying the daemon sent none.</summary>
-    public string CorrelationText => traceId.Match(id => localisation.Format(ProvidersText.Error_Correlation, ("id", id)), () => localisation.Get(ProvidersText.Error_CorrelationNone));
+    public string CorrelationText => traceId.Match(id => localisation.Format(ProvidersText.Error_Correlation, ("id", id)), () => localisation.Format(ProvidersText.Error_CorrelationNone, ("state", localisation.Get(CommonText.Unavailable))));
 
     /// <summary>True when the failure has a code, and so a help link to show and open.</summary>
     public bool HasLink => !string.IsNullOrEmpty(code.Value);

@@ -6,13 +6,25 @@ using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.Application;
+using AStarDev.CloudSync.UI.Localisation;
 
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>Connects an account through the daemon and shows how many items the drive root holds.</summary>
-/// <param name="createClient">Creates a fresh client per attempt; one client is one connection.</param>
-public sealed partial class ConnectViewModel(Func<IIpcClient> createClient) : ViewModelBase
+public sealed partial class ConnectViewModel : ViewModelBase
 {
+    private readonly Func<IIpcClient> createClient;
+    private readonly ILocalisationService localisation;
+
+    /// <summary>Creates the view model with nothing connected.</summary>
+    /// <param name="createClient">Creates a fresh client per attempt; one client is one connection.</param>
+    /// <param name="localisation">Supplies the item count text.</param>
+    internal ConnectViewModel(Func<IIpcClient> createClient, ILocalisationService localisation)
+    {
+        this.createClient = createClient;
+        this.localisation = localisation;
+    }
+
     /// <summary>True from the moment connecting starts until it has finished or failed. The daemon is waiting for the user's browser sign-in during this time.</summary>
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -39,12 +51,7 @@ public sealed partial class ConnectViewModel(Func<IIpcClient> createClient) : Vi
     public partial ErrorCode ErrorCode { get; set; }
 
     /// <summary>Ready-made label for <see cref="ItemCount"/>, empty while there is no count.</summary>
-    public string ItemCountText => ItemCount switch
-    {
-        null => string.Empty,
-        1 => ApplicationConstants.OneItemText,
-        var count => string.Format(ApplicationConstants.ItemCountFormat, count)
-    };
+    public string ItemCountText => ItemCount is { } count ? localisation.FormatCount(ProvidersText.DriveRoot_Items, count, ("count", count)) : string.Empty;
 
     /// <summary>
     /// Connects and then reads the count. Failures land in <see cref="ErrorMessage"/>; cancellation surfaces as <see cref="OperationCanceledException"/>.

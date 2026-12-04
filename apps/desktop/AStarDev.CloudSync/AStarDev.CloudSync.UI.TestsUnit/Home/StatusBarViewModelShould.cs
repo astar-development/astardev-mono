@@ -13,8 +13,8 @@ public sealed class StatusBarViewModelShould
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(100);
     private static readonly SyncStatusView Busy = new(ProviderHealthState.Degraded, 7, 2, new DateTimeOffset(2026, 11, 22, 9, 30, 0, TimeSpan.Zero));
-    private static readonly CultureService Culture = new("en-GB");
-    private static readonly string LastActivityTime = Culture.FormatTime(Busy.LastActivityAt!.Value.ToLocalTime());
+    private static readonly CultureService Culture = new("en-GB", new UtcZoneTime());
+    private static readonly string LastActivityTime = Culture.FormatMoment(Busy.LastActivityAt!.Value);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static LocalisationService RealLocalisation()
@@ -88,6 +88,26 @@ public sealed class StatusBarViewModelShould
         bar.QueueActivityText.ShouldNotContain('7');
         bar.ErrorStateText.ShouldNotContain('2');
         bar.LastActivityText.ShouldNotContain(LastActivityTime);
-        bar.ProviderHealth.Level.ShouldBe(TrustLevel.Critical);
+        bar.ProviderHealth.Level.ShouldBe(TrustLevel.Unknown);
+        (bar.ProviderHealth.Text, bar.QueueActivityText, bar.ErrorStateText, bar.LastActivityText).ShouldBe(("Provider health: Unknown", "Queue: unknown", "Errors: unknown", "Last activity: unknown"));
+    }
+
+    [Theory]
+    [InlineData(1, "Errors: 1 needs a decision")]
+    [InlineData(2, "Errors: 2 need a decision")]
+    public async Task word_the_errors_for_their_count_and_say_when_nothing_has_happened_yet(int errors, string expected)
+    {
+        var client = new FakeIpcClient([], available: true) { SyncStatusReply = new Ok<SyncStatusView, IpcError>(new SyncStatusView(ProviderHealthState.Healthy, 7, errors, null)) };
+        var connection = new ConnectionViewModel(() => client, Delay, Delay);
+        var bar = new StatusBarViewModel(connection, RealLocalisation(), Culture);
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var run = connection.RunAsync(source.Token);
+        await WaitForAsync(() => bar.QueueActivityText.Contains('7'));
+        var shown = (bar.ErrorStateText, bar.LastActivityText);
+        await source.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => run);
+
+        shown.ShouldBe((expected, "Last activity: none yet"));
     }
 }

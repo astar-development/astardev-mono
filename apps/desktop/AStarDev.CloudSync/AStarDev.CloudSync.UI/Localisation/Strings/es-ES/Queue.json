@@ -1,7 +1,6 @@
 {
   "Queue.Title": "Cola",
   "Queue.Glyph": "⏳",
-  "Queue.Account.Running": "{name}: {running} de {limit} en curso",
   "Queue.ConflictsNote": "Los conflictos se resuelven en la pantalla Conflictos, nunca desde la cola.",
   "Queue.DeadLetters.Heading": "Requieren su decisión",
   "Queue.DeadLetters.More": "Mostrar más",
@@ -21,7 +20,9 @@
   "Queue.DeadLetters.ResolveAll.Label": "Resolver todo con",
   "Queue.DeadLetters.ResolveAll.Button": "Resolver todo",
   "Queue.DeadLetters.ResolveAll.Confirm.Retry": "¿Reintentar todas las operaciones fallidas ({count}), incluidas las que no se muestran?",
+  "Queue.DeadLetters.ResolveAll.Confirm.Retry.One": "¿Reintentar la operación fallida ({count}), aunque no se muestre?",
   "Queue.DeadLetters.ResolveAll.Confirm.Ignore": "¿Ignorar todas las operaciones fallidas ({count}), incluidas las que no se muestran? Se eliminan de la cola de forma permanente.",
+  "Queue.DeadLetters.ResolveAll.Confirm.Ignore.One": "¿Ignorar la operación fallida ({count}), aunque no se muestre? Se elimina de la cola de forma permanente.",
   "Queue.DeadLetters.ResolveAll.Yes": "Confirmar",
   "Queue.DeadLetters.ResolveAll.No": "Cancelar",
   "Queue.DeadLetters.ResolveAll.Changed": "El número de operaciones fallidas ha cambiado, así que no se ha hecho nada."

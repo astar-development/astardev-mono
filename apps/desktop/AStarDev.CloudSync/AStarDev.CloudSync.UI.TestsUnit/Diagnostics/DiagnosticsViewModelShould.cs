@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.FunctionalParadigm;
 using AStarDev.CloudSync.UI.Diagnostics;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
@@ -37,8 +38,8 @@ public sealed class DiagnosticsViewModelShould
 
         screen.Version.ShouldBe("1.2.3");
         screen.State.ShouldBe("Running");
-        screen.Uptime.ShouldBe("2 d 3 h 4 min");
-        screen.Checks.ShouldBe([new HealthCheckRowViewModel("provider", "Degraded"), new HealthCheckRowViewModel("queue", "Healthy")]);
+        screen.Uptime.ShouldBe("2 days 3 hours");
+        screen.Checks.Select(check => (check.Name, check.Status.Level, check.Status.Text)).ShouldBe([("provider", TrustLevel.Degraded, "Degraded"), ("queue", TrustLevel.Healthy, "Healthy")]);
         screen.ErrorMessage.ShouldBeNull();
     }
 

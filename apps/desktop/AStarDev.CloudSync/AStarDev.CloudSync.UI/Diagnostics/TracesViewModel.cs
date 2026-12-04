@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Navigation;
@@ -134,5 +133,5 @@ internal sealed class TracesViewModel : ViewModelBase, IScreen
         => new(Header(span), localisation.Format(TracesText.Row_Ids, ("trace", span.TraceId), ("span", span.SpanId), ("parent", span.ParentSpanId.Length == 0 ? localisation.Get(TracesText.Root) : span.ParentSpanId)), span.Detail);
 
     private string Header(SpanView span)
-        => localisation.Format(span.Failed ? TracesText.Row_Failed : TracesText.Row, ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", span.DurationMilliseconds.ToString("0.##", CultureInfo.CurrentCulture)));
+        => localisation.Format(span.Failed ? TracesText.Row_Failed : TracesText.Row, ("date", culture.FormatDate(span.StartUtc)), ("time", culture.FormatTime(span.StartUtc)), ("name", span.Name), ("duration", culture.FormatDecimal(span.DurationMilliseconds)));
 }

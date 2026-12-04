@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Localisation;
 
@@ -20,7 +21,7 @@ public sealed class LocalisationServiceShould
             ["it-IT"] = new Dictionary<string, string> { ["Common.Hello"] = "Ciao" }
         };
 
-        return new LocalisationService(new CultureService(culture), catalogues, language);
+        return new LocalisationService(new CultureService(culture, new UtcZoneTime()), catalogues, language);
     }
 
     [Fact]

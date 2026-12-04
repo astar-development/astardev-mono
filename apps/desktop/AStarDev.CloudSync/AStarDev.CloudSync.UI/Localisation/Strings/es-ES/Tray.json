@@ -1,6 +1,6 @@
 {
   "Tray.ToolTip": "CloudSync",
-  "Tray.OpenDashboard": "Open Dashboard",
+  "Tray.OpenDashboard": "Abrir panel",
   "Tray.PauseSync": "Pausar sincronización",
   "Tray.ResumeSync.Rejected": "CloudSync no pudo reanudar la sincronización.",
   "Tray.PauseSync.Rejected": "CloudSync no pudo pausar la sincronización.",
@@ -9,11 +9,13 @@
   "Tray.Settings": "Settings",
   "Tray.Conflicts": "Conflicts",
   "Tray.Conflicts.Count": "Conflicts ({count})",
-  "Tray.ToolTip.Conflicts": "{state} {count} conflicts need review.",
+  "Tray.ToolTip.Conflicts": "{state} {count} conflictos requieren revisión.",
+  "Tray.ToolTip.Conflicts.One": "{state} {count} conflicto requiere revisión.",
   "Tray.Exit": "Exit CloudSync",
   "Tray.State.Healthy": "CloudSync: healthy. Your files are safe and up to date.",
   "Tray.State.Active": "CloudSync: syncing. Changes are being copied now.",
   "Tray.State.Degraded": "CloudSync: degraded. Syncing, but slower or less complete than normal.",
-  "Tray.State.Attention": "CloudSync: attention required. Open CloudSync to see what needs doing.",
+  "Tray.State.Attention": "CloudSync: requiere atención. Abra CloudSync para ver qué hay que hacer.",
+  "Tray.State.Unknown": "CloudSync: desconocido. No se conoce el estado de la sincronización.",
   "Tray.State.Critical": "CloudSync: critical. Sync has stopped or data may be at risk."
 }
