@@ -48,7 +48,7 @@ public sealed class BackgroundServicesStageShould : IDisposable
         while (present.Count == 0 && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(20, Token);
-            present = [.. (await store.ListPresentAsync(job.Id, default, Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value];
+            present = [.. (await store.ListPresentAsync(job.Id, [default], Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value];
         }
 
         present.Select(snapshot => snapshot.Path.Value).ShouldBe(["a.txt"]);

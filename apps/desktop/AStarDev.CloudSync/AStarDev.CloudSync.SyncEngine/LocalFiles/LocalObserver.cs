@@ -38,28 +38,43 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
     /// <param name="cancellationToken">Cancelling stops before the next batch is stored and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>Success, also when nothing changed, so scanning twice is safe; or the reason the disk or the store failed, including the scopes of the job that cannot be read. A file that cannot be read for its digest is logged and left for the next scan.</returns>
     public async Task<Result<Unit, LocalObservationError>> ScanAsync(SyncJob job, RelativePath subtree, CancellationToken cancellationToken)
+        => await WithScopesAsync(job, selected => ScanTogetherAsync(job, [subtree], selected, cancellationToken), cancellationToken);
+
+    private async Task<Result<Unit, LocalObservationError>> WithScopesAsync(SyncJob job, Func<IReadOnlyList<SyncScope>, Task<Result<Unit, LocalObservationError>>> scan, CancellationToken cancellationToken)
         => await scopes.ListAsync(job.Id, cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncScope>, StoreError> selected => await ListAsync(job, subtree, selected.Value, cancellationToken),
+            Ok<IReadOnlyList<SyncScope>, StoreError> selected => await scan(selected.Value),
             Fail<IReadOnlyList<SyncScope>, StoreError> fail => new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(fail.Error)),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private async Task<Result<Unit, LocalObservationError>> ListAsync(SyncJob job, RelativePath subtree, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
-        => await fileSystem.ListFilesAsync(job.LocalRootPath, subtree, cancellationToken) switch
+    // The stored files are read before the disk is listed, so a file recorded while the disk is being listed is never mistaken for a deleted one.
+    private async Task<Result<Unit, LocalObservationError>> ScanTogetherAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
+        => await store.ListPresentAsync(job.Id, subtrees, cancellationToken) switch
         {
-            Ok<IReadOnlyList<LocalFile>, LocalObservationError> ok => await CompareAsync(job, subtree, [.. ok.Value.Where(file => ScopeCoverage.Covers(selected, file.Path))], selected, cancellationToken),
-            Fail<IReadOnlyList<LocalFile>, LocalObservationError> fail => new Fail<Unit, LocalObservationError>(fail.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
-
-    private async Task<Result<Unit, LocalObservationError>> CompareAsync(SyncJob job, RelativePath subtree, IReadOnlyList<LocalFile> disk, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
-        => await store.ListPresentAsync(job.Id, subtree, cancellationToken) switch
-        {
-            Ok<IReadOnlyList<LocalSnapshot>, StoreError> ok => await ApplyDifferenceAsync(job, disk, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), cancellationToken),
+            Ok<IReadOnlyList<LocalSnapshot>, StoreError> ok => await CompareAsync(job, subtrees, selected, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), cancellationToken),
             Fail<IReadOnlyList<LocalSnapshot>, StoreError> fail => new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(fail.Error)),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
+
+    private async Task<Result<Unit, LocalObservationError>> CompareAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
+    {
+        var disk = new List<LocalFile>();
+
+        foreach (var subtree in subtrees)
+        {
+            switch (await fileSystem.ListFilesAsync(job.LocalRootPath, subtree, cancellationToken))
+            {
+                case Ok<IReadOnlyList<LocalFile>, LocalObservationError> ok:
+                    disk.AddRange(ok.Value.Where(file => ScopeCoverage.Covers(selected, file.Path)));
+                    break;
+                case Fail<IReadOnlyList<LocalFile>, LocalObservationError> fail:
+                    return new Fail<Unit, LocalObservationError>(fail.Error);
+            }
+        }
+
+        return await ApplyDifferenceAsync(job, [.. disk.DistinctBy(file => file.Path)], stored, cancellationToken);
+    }
 
     private async Task<Result<Unit, LocalObservationError>> ApplyDifferenceAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
     {
@@ -106,9 +121,28 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
     {
         if (overflowed) return await ScanAsync(job, default, cancellationToken);
 
-        foreach (var path in paths)
+        return await WithScopesAsync(job, selected => ScanBatchesAsync(job, paths, selected, cancellationToken), cancellationToken);
+    }
+
+    private async Task<Result<Unit, LocalObservationError>> ScanBatchesAsync(SyncJob job, IReadOnlyList<RelativePath> paths, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
+    {
+        foreach (var batch in paths.Chunk(BatchSize))
         {
-            if (await ScanAsync(job, path, cancellationToken) is Fail<Unit, LocalObservationError> failure) return failure;
+            if (await ScanBatchAsync(job, batch, selected, cancellationToken) is Fail<Unit, LocalObservationError> failure) return failure;
+        }
+
+        return new Ok<Unit, LocalObservationError>(Unit.Instance);
+    }
+
+    private async Task<Result<Unit, LocalObservationError>> ScanBatchAsync(SyncJob job, IReadOnlyList<RelativePath> batch, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
+    {
+        var together = await ScanTogetherAsync(job, batch, selected, cancellationToken);
+        if (together is Ok<Unit, LocalObservationError> || batch.Count == 1) return together;
+
+        // One bad path fails the whole batch, so go path by path to record everything before it.
+        foreach (var path in batch)
+        {
+            if (await ScanTogetherAsync(job, [path], selected, cancellationToken) is Fail<Unit, LocalObservationError> failure) return failure;
         }
 
         return new Ok<Unit, LocalObservationError>(Unit.Instance);

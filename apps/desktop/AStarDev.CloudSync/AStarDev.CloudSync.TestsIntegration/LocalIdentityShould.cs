@@ -117,7 +117,7 @@ public sealed class LocalIdentityShould : IDisposable
         var remote = new ProviderItem(new RemoteItemId("r1"), new RelativePath(path), ItemType.File, content.Length, Stamp);
         (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(new SyncScope(job.Id, Root), [remote], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
         await ScanAsync(host, job);
-        var present = (await host.Services.GetRequiredService<ILocalObservationStore>().ListPresentAsync(job.Id, default, Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.ShouldHaveSingleItem();
+        var present = (await host.Services.GetRequiredService<ILocalObservationStore>().ListPresentAsync(job.Id, [default], Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.ShouldHaveSingleItem();
         var item = (await Items(host, job.Id)).Single(row => row.RemoteItemId.Value.Length > 0).ItemId;
         var known = new KnownSnapshot(new RelativePath(path), content.Length, Stamp, null, present.Fingerprint);
         var store = host.Services.GetRequiredService<IKnownSnapshotStore>();

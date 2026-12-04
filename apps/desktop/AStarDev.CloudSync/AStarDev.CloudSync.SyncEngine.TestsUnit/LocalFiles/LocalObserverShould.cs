@@ -180,6 +180,61 @@ public sealed class LocalObserverShould
     }
 
     [Fact]
+    public async Task record_the_same_moves_deletes_and_new_folders_for_a_batch_of_changed_paths()
+    {
+        fileSystem.Put("docs/moved.txt", 1, Stamp);
+        fileSystem.Put("docs/old/a.txt", 2, Stamp);
+        fileSystem.Put("docs/same.txt", 3, Stamp);
+        fileSystem.Put("stray/b.txt", 1, Stamp);
+        await using var running = await StartAsync(Observer(new SyncScope(Job.Id, new RemoteItemId("docs-id"), new RelativePath("docs"))));
+        fileSystem.Remove("docs/moved.txt");
+        fileSystem.Remove("docs/old/a.txt");
+        fileSystem.Put("docs/new/moved.txt", 1, Stamp);
+        fileSystem.Put("docs/new/deep/c.txt", 4, Stamp);
+        fileSystem.Put("stray/d.txt", 1, Stamp);
+        Raise("docs/moved.txt", "docs/new", "docs/new/moved.txt", "docs/new/deep", "docs/new/deep/c.txt", "docs/old", "docs/old/a.txt", "docs/same.txt", "docs/never.txt", "stray/d.txt");
+        await WaitForTimerAsync();
+
+        await AdvanceUntilAsync(() => fileSystem.Listed.Count == 11);
+
+        store.Present.Select(snapshot => snapshot.Path.Value).ShouldBe(["docs/new/deep/c.txt", "docs/new/moved.txt", "docs/same.txt"], ignoreOrder: true);
+        store.Recorded.Skip(1).SelectMany(recorded => recorded.Present).Select(snapshot => snapshot.Path.Value).ShouldBe(["docs/new/deep/c.txt", "docs/new/moved.txt"], ignoreOrder: true);
+        store.Recorded.SelectMany(recorded => recorded.Deleted).Select(path => path.Value).ShouldBe(["docs/moved.txt", "docs/old/a.txt"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task read_the_scopes_and_the_stored_files_once_for_a_batch_of_changed_paths()
+    {
+        var scopes = new FakeScopeStore(new SyncScope(Job.Id, new RemoteItemId("root")));
+        await using var running = await StartAsync(new LocalObserver(fileSystem, store, scopes, Options.Create(new LocalObservationOptions { Debounce = Debounce }), time, NullLogger<LocalObserver>.Instance));
+        var names = Enumerable.Range(0, 20).Select(index => $"f{index}.txt").ToArray();
+        foreach (var name in names) fileSystem.Put(name, 1, Stamp);
+        Raise(names);
+        await WaitForTimerAsync();
+
+        await AdvanceUntilAsync(() => store.Present.Count == 20);
+
+        scopes.Reads.ShouldBe(2);
+        store.Reads.ShouldBe(2);
+        store.Recorded.ShouldHaveSingleItem().Present.Count.ShouldBe(20);
+    }
+
+    [Fact]
+    public async Task record_the_paths_before_one_that_cannot_be_listed()
+    {
+        await using var running = await StartAsync();
+        fileSystem.Put("a.txt", 1, Stamp);
+        fileSystem.Put("c.txt", 1, Stamp);
+        fileSystem.Unlistable.Add("b.txt");
+        Raise("a.txt", "b.txt", "c.txt");
+        await WaitForTimerAsync();
+
+        await AdvanceUntilAsync(() => store.Present.Count > 0);
+
+        store.Present.Select(snapshot => snapshot.Path.Value).ShouldBe(["a.txt"]);
+    }
+
+    [Fact]
     public async Task fail_when_the_root_cannot_be_watched()
     {
         fileSystem.WatchFailure = new FileSystemFailed("no such folder");
@@ -259,10 +314,29 @@ public sealed class LocalObserverShould
         store.Recorded.ShouldBeEmpty();
     }
 
-    private async Task<Running> StartAsync()
+    private Task<Running> StartAsync() => StartAsync(Observer());
+
+    private void Raise(params string[] paths)
+    {
+        foreach (var path in paths) fileSystem.Raise(new Touched(new RelativePath(path)));
+    }
+
+    private async Task AdvanceUntilAsync(Func<bool> done)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (!done() && DateTimeOffset.UtcNow < deadline)
+        {
+            if (time.PendingTimers > 0) time.Advance(Debounce);
+            await Task.Delay(5, Token);
+        }
+
+        await Task.Delay(50, Token);
+    }
+
+    private async Task<Running> StartAsync(LocalObserver observer)
     {
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var task = Observer().RunAsync(Job, cancellation.Token);
+        var task = observer.RunAsync(Job, cancellation.Token);
         await WaitForScansAsync(1);
 
         return new Running(cancellation, task);

@@ -39,7 +39,7 @@ public sealed class LocalObservationStoreShould
         var snapshot = new LocalSnapshot(new RelativePath("a.txt"), 3, Stamp, new LocalIdentity("2049:1234"), new ContentFingerprint("fp"));
 
         await store.RecordAsync(job.Id, [snapshot], [], Stamp, Token);
-        var listed = await store.ListPresentAsync(job.Id, default, Token);
+        var listed = await store.ListPresentAsync(job.Id, [default], Token);
 
         listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.ShouldBe([snapshot]);
     }
@@ -56,7 +56,7 @@ public sealed class LocalObservationStoreShould
         await store.RecordAsync(job.Id, [changed], [new RelativePath("b.txt"), new RelativePath("c.txt")], Stamp.AddSeconds(1), Token);
         await store.RecordAsync(job.Id, [recreated], [], Stamp.AddSeconds(2), Token);
 
-        var listed = await store.ListPresentAsync(job.Id, default, Token);
+        var listed = await store.ListPresentAsync(job.Id, [default], Token);
 
         listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.OrderBy(snapshot => snapshot.Path.Value).ShouldBe([changed, recreated]);
     }
@@ -91,9 +91,22 @@ public sealed class LocalObservationStoreShould
         var store = host.Services.GetRequiredService<ILocalObservationStore>();
         await store.RecordAsync(job.Id, [.. Paths.Select(path => new LocalSnapshot(new RelativePath(path), 1, Stamp, null, null))], [], Stamp, Token);
 
-        var listed = await store.ListPresentAsync(job.Id, new RelativePath(subtree), Token);
+        var listed = await store.ListPresentAsync(job.Id, [new RelativePath(subtree)], Token);
 
         listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.Select(snapshot => snapshot.Path.Value).Order(StringComparer.Ordinal).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task list_several_subtrees_in_one_read_with_each_file_once()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var store = host.Services.GetRequiredService<ILocalObservationStore>();
+        await store.RecordAsync(job.Id, [.. Paths.Select(path => new LocalSnapshot(new RelativePath(path), 1, Stamp, null, null))], [], Stamp, Token);
+
+        var listed = await store.ListPresentAsync(job.Id, [new RelativePath("docs/sub"), new RelativePath("docs"), new RelativePath("docs\u00e9"), new RelativePath("docs.txt"), new RelativePath("missing")], Token);
+
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.Select(snapshot => snapshot.Path.Value).Order(StringComparer.Ordinal).ShouldBe(["docs", "docs.txt", "docs/a.txt", "docs/sub", "docs/sub/b.txt", "docs/sub2/c.txt", "docs\u00e9/z"]);
     }
 
     [Fact]
@@ -102,14 +115,14 @@ public sealed class LocalObservationStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
-        await using var command = LocalObservationStore.ItemsUnder(context, job.Id, new RelativePath("docs")).CreateDbCommand();
+        await using var command = LocalObservationStore.ItemsUnder(context, job.Id, [new RelativePath("docs"), new RelativePath("other")]).CreateDbCommand();
         command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
         await context.Database.OpenConnectionAsync(Token);
 
         var plan = await QueryPlanAsync(command);
 
-        plan.ShouldContain(detail => detail.Contains("USING INDEX IX_Items_SyncJobId_LocalPath (SyncJobId=? AND LocalPath>? AND LocalPath<?)"));
-        plan.ShouldNotContain(detail => detail.StartsWith("SCAN"));
+        plan.ShouldContain(detail => detail.Contains("INDEX IX_Items_SyncJobId_LocalPath (SyncJobId=? AND LocalPath>? AND LocalPath<?)"));
+        plan.ShouldNotContain(detail => detail.StartsWith("SCAN") && !detail.Contains("VIRTUAL TABLE"));
     }
 
     [Fact]
@@ -140,7 +153,7 @@ public sealed class LocalObservationStoreShould
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<ILocalObservationStore>().ListPresentAsync(job.Id, default, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<ILocalObservationStore>().ListPresentAsync(job.Id, [default], cancelled.Token));
     }
 
     private static async Task<RelativePath[]> CandidatePathsAsync(PersistenceTestHost host, SyncJobId jobId)
