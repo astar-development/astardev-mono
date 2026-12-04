@@ -45,6 +45,21 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         return outcome.Map(resolved => (IReadOnlyDictionary<string, string>)resolved.Paths);
     }
 
+    /// <summary>Finds where one folder sits, from Graph and never from the remembered folders, which it leaves as they were.</summary>
+    /// <param name="folder">The folder's Graph id.</param>
+    /// <param name="cancellationToken">Cancelling abandons the fetches and propagates as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The path from the drive root; none when Graph has no such item, it is a file or the root itself, or one of its parents is gone. Otherwise the <see cref="ProviderError"/> of the first fetch that failed.</returns>
+    public async Task<Result<Option<RelativePath>, ProviderError>> FindFolderAsync(RemoteItemId folder, CancellationToken cancellationToken)
+    {
+        var located = await FetchAsync(folder.Value, cancellationToken)
+            .BindAsync(fetched => fetched is Option<GraphDriveItem>.Some { Value: { Folder: not null, ParentReference: { } parent } found } && (parent.Id is not null || parent.Path is not null)
+                ? ItemPathAsync(found, [], Lookup.Empty, cancellationToken)
+                : Task.FromResult<Result<Located, ProviderError>>(new Ok<Located, ProviderError>(new Located(Option.None<string>(), Lookup.Empty))))
+            .ConfigureAwait(false);
+
+        return located.Map(settled => settled.Path.Map(path => new RelativePath(path)));
+    }
+
     private static bool Moved(Dictionary<string, string> before, Lookup settled) => before.Any(pair => settled.Memo[pair.Key].Match(path => path != pair.Value, () => true));
 
     private Task<Result<Located, ProviderError>> RootPathAsync(RemoteItemId root, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)

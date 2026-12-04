@@ -189,6 +189,41 @@ public sealed class SyncScopeHandlersShould : IDisposable
     }
 
     [Fact]
+    public async Task find_a_deep_folder_without_listing_the_drive_folder_by_folder()
+    {
+        var provider = new StubCloudProvider
+        {
+            ChildrenByParent = parent => parent.Value switch
+            {
+                "root" => ProviderFolders(("docs", "docs")),
+                "docs" => ProviderFolders(("reports", "docs/reports")),
+                _ => ProviderFolders()
+            }
+        };
+        await using var host = DaemonTestHost.CreateWith(provider);
+        var job = await NewJobAsync(host);
+
+        await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "reports"), Token);
+
+        (await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([new SyncScope(job.Id, new RemoteItemId("reports"), new RelativePath("docs/reports"))]);
+        provider.Parents.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, "The folder was not found in the drive.")]
+    [InlineData(true, "The folder could not be listed.")]
+    public async Task reject_a_folder_it_cannot_place_in_the_drive(bool unreachable, string reason)
+    {
+        var provider = new StubCloudProvider { ChildrenResult = unreachable ? new Fail<IReadOnlyList<ProviderItem>, ProviderError>(new Transient("offline")) : ProviderFolders() };
+        await using var host = DaemonTestHost.CreateWith(provider);
+        var job = await NewJobAsync(host);
+
+        var result = await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
+
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Message!.ShouldContain(reason);
+    }
+
+    [Fact]
     public async Task exclude_and_reinclude_a_folder_under_an_included_parent()
     {
         var provider = new StubCloudProvider
