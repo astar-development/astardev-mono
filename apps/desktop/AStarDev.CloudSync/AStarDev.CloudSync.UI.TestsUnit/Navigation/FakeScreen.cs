@@ -12,5 +12,9 @@ internal sealed class FakeScreen(ScreenId id) : IScreen
 
     public string Glyph => string.Empty;
 
+    public List<bool> Shown { get; } = [];
+
     public void OnNavigatedTo(string? targetId) => LastTargetId = targetId;
+
+    public void OnShownChanged(bool shown) => Shown.Add(shown);
 }

@@ -27,6 +27,9 @@ internal abstract class OperationListViewModel : ViewModelBase
     private DateTime? dateFrom;
     private DateTime? dateTo;
     private string pathText = string.Empty;
+    private readonly ReplaceableRows rows = new();
+    private bool shown = true;
+    private Action? deferredLoad;
 
     /// <summary>Creates an empty list for the operations whose status is in <paramref name="statuses"/>.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -47,7 +50,7 @@ internal abstract class OperationListViewModel : ViewModelBase
     }
 
     /// <summary>The operations passing every filter, newest first. Updated in place when a filter changes.</summary>
-    public ObservableCollection<OperationRowViewModel> Rows { get; } = [];
+    public ObservableCollection<OperationRowViewModel> Rows => rows;
 
     /// <summary>The panel showing one operation beside the list.</summary>
     public OperationDetailsViewModel Details { get; } = new();
@@ -138,6 +141,18 @@ internal abstract class OperationListViewModel : ViewModelBase
         if (match is not null) Details.Open(match);
     }
 
+    /// <summary>While the screen is hidden a changed queue is only noted; showing it again builds the rows once, from the latest queue.</summary>
+    /// <param name="isShown">True when the screen is now the one on show.</param>
+    public void OnShownChanged(bool isShown)
+    {
+        shown = isShown;
+        if (!shown) return;
+
+        var load = deferredLoad;
+        deferredLoad = null;
+        load?.Invoke();
+    }
+
     /// <inheritdoc/>
     /// <remarks>Also rebuilds the rows and every filter choice, keeping each filter's selection.</remarks>
     public override void RefreshTexts()
@@ -170,14 +185,22 @@ internal abstract class OperationListViewModel : ViewModelBase
         Refilter();
     }
 
-    /// <summary>Shows the pending and running operations the daemon reported, now and after every change of <see cref="ConnectionViewModel.Queue"/>.</summary>
+    /// <summary>Shows the pending and running operations the daemon reported, now and after every change of <see cref="ConnectionViewModel.Queue"/>. A hidden screen builds no rows until <see cref="OnShownChanged"/> shows it.</summary>
     /// <param name="connection">Holds the queue the daemon reported.</param>
     /// <param name="changed">Called with the queue each time it is shown, so a screen can show more than the operations.</param>
     protected void FollowQueue(ConnectionViewModel connection, Action<QueueView> changed)
     {
+        void LoadQueue() => Load([.. connection.Queue.Operations.Select(QueueEntries.ToEntry)]);
+
         void Show()
         {
-            Load([.. connection.Queue.Operations.Select(QueueEntries.ToEntry)]);
+            if (shown) LoadQueue();
+            else
+            {
+                ForgetChoicesGoneFrom(connection.Queue);
+                deferredLoad = LoadQueue;
+            }
+
             changed(connection.Queue);
         }
 
@@ -186,6 +209,15 @@ internal abstract class OperationListViewModel : ViewModelBase
             if (args.PropertyName == nameof(ConnectionViewModel.Queue)) Show();
         };
         Show();
+    }
+
+    private void ForgetChoicesGoneFrom(QueueView queue)
+    {
+        if (selectedProvider.Value is null && selectedType.Value is null) return;
+
+        var entries = queue.Operations.Select(QueueEntries.ToEntry).ToList();
+        if (!entries.Any(entry => Matches(selectedProvider, entry.Provider))) selectedProvider = all;
+        if (!entries.Any(entry => Matches(selectedType, entry.Type.ToString()))) selectedType = all;
     }
 
     private FilterChoice Keep(IReadOnlyList<FilterChoice> choices, FilterChoice selected) => choices.FirstOrDefault(choice => choice.Value == selected.Value) ?? all;
@@ -199,9 +231,7 @@ internal abstract class OperationListViewModel : ViewModelBase
 
     private void Refilter()
     {
-        var rows = allRows.Where(Passes).ToList();
-        Rows.Clear();
-        foreach (var row in rows) Rows.Add(row);
+        rows.ReplaceWith(allRows.Where(Passes).ToList());
         OnPropertyChanged(nameof(HasNoRows));
     }
 

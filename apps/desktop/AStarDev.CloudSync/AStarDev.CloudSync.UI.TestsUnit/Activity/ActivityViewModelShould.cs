@@ -1,4 +1,6 @@
+using System.Collections.Specialized;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.UI.Navigation;
 using Microsoft.Extensions.DependencyInjection;
 using AStarDev.CloudSync.UI.Activity;
 using AStarDev.CloudSync.UI.Connection;
@@ -126,6 +128,84 @@ public sealed class ActivityViewModelShould
         activity.OnNavigatedTo(target.OperationId.ToString());
 
         activity.Details.Row!.Entry.Path.ShouldBe("x.txt");
+    }
+
+    [Fact]
+    public void replace_its_rows_without_an_event_per_row()
+    {
+        using var host = OperationScreensHost.Create();
+        var activity = host.Screen<ActivityViewModel>();
+        var events = Events(activity);
+
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = Pending(Operation("Pending", "UploadFile", "a.txt", Queued), Operation("Pending", "UploadFile", "b.txt", Queued), Operation("Pending", "UploadFile", "c.txt", Queued));
+
+        events.ShouldBe([NotifyCollectionChangedAction.Reset, NotifyCollectionChangedAction.Reset]);
+        activity.Rows.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void leave_its_rows_alone_while_hidden_and_show_the_latest_queue_when_opened()
+    {
+        using var host = OperationScreensHost.Create();
+        var activity = host.Screen<ActivityViewModel>();
+        var navigation = host.Services.GetRequiredService<INavigationService>();
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        var events = Events(activity);
+
+        connection.Queue = Pending(Operation("Pending", "UploadFile", "old.txt", Queued));
+        connection.Queue = Pending(Operation("Pending", "UploadFile", "new.txt", Queued));
+
+        events.ShouldBeEmpty();
+        _ = navigation.Navigate(ScreenId.Activity);
+        activity.Rows.Select(row => row.Entry.Path).ShouldBe(["new.txt"]);
+        events.Count.ShouldBe(2);
+        _ = navigation.Navigate(ScreenId.Dashboard);
+        _ = navigation.Navigate(ScreenId.Activity);
+        events.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void forget_a_filter_whose_choice_left_the_queue_while_hidden()
+    {
+        using var host = OperationScreensHost.Create();
+        var activity = host.Screen<ActivityViewModel>();
+        var navigation = host.Services.GetRequiredService<INavigationService>();
+        var connection = host.Services.GetRequiredService<ConnectionViewModel>();
+        _ = navigation.Navigate(ScreenId.Activity);
+        connection.Queue = Pending(Operation("Pending", "DeleteLocal", "a.txt", Queued), Operation("Pending", "UploadFile", "b.txt", Queued));
+        activity.SelectedType = activity.TypeChoices.Single(choice => choice.Value == nameof(OperationType.Upload));
+        _ = navigation.Navigate(ScreenId.Dashboard);
+
+        connection.Queue = Pending(Operation("Pending", "DeleteLocal", "a.txt", Queued));
+        connection.Queue = Pending(Operation("Pending", "DeleteLocal", "a.txt", Queued), Operation("Pending", "UploadFile", "b.txt", Queued));
+        _ = navigation.Navigate(ScreenId.Activity);
+
+        activity.SelectedType.Value.ShouldBeNull();
+        activity.Rows.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void open_an_operation_that_was_queued_while_it_was_hidden()
+    {
+        using var host = OperationScreensHost.Create();
+        var activity = host.Screen<ActivityViewModel>();
+        var navigation = host.Services.GetRequiredService<INavigationService>();
+        var target = Operation("Running", "RenameLocal", "x.txt", Queued);
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = Pending(target);
+
+        _ = navigation.Navigate(ScreenId.Activity, target.OperationId.ToString());
+
+        activity.Details.Row.ShouldBeSameAs(activity.Rows.ShouldHaveSingleItem());
+    }
+
+    private static QueueView Pending(params QueuedOperationView[] operations) => new(operations.Length, 0, 0, 0, operations, []);
+
+    private static List<NotifyCollectionChangedAction> Events(ActivityViewModel activity)
+    {
+        var events = new List<NotifyCollectionChangedAction>();
+        activity.Rows.CollectionChanged += (_, args) => events.Add(args.Action);
+
+        return events;
     }
 
     [Fact]
