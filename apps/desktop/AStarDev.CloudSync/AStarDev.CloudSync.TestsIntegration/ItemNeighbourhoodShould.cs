@@ -212,7 +212,7 @@ public sealed class ItemNeighbourhoodShould
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), new SyncJobId(Guid.NewGuid()), new ItemRows([], []), [new ItemId(Guid.NewGuid())], cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadAsync(new JobItemStores(Items(host), Baselines(host), new SyncJobId(Guid.NewGuid())), new ItemRows([], []), [new ItemId(Guid.NewGuid())], cancelled.Token));
     }
 
     private static IItemStateStore Items(DatabaseTestHost host) => host.Services.GetRequiredService<IItemStateStore>();

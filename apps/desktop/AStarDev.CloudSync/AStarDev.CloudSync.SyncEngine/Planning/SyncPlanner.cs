@@ -14,7 +14,6 @@ namespace AStarDev.CloudSync.SyncEngine;
 public sealed class SyncPlanner
 {
     private const string ConflictDetectedEvent = "ConflictDetected";
-    private const int BatchSize = 500;
 
     private static readonly OperationStatus[] busyStatuses = [OperationStatus.Pending, OperationStatus.Running, OperationStatus.DeadLetter];
 
@@ -26,37 +25,20 @@ public sealed class SyncPlanner
         [ConflictReason.KeepDelete] = ConflictType.KeepDelete
     };
 
-    private readonly ISyncJobStore jobStore;
-    private readonly IItemStateStore itemStore;
-    private readonly ISyncScopeStore scopeStore;
-    private readonly IKnownSnapshotStore knownStore;
-    private readonly IOperationStore operationStore;
-    private readonly IConflictStore conflictStore;
-    private readonly IPlanStore planStore;
-    private readonly IConflictEventSink conflictEvents;
+    private readonly PlanInputStores inputs;
+    private readonly PlanOutputs outputs;
     private readonly IReconciler reconciler = new Reconciler();
     private readonly TimeProvider timeProvider;
     private readonly ILogger<SyncPlanner> logger;
-    private readonly int pageSize;
+    private readonly SyncPlannerOptions options;
 
-    internal SyncPlanner(ISyncJobStore jobStore, ISyncScopeStore scopeStore, IItemStateStore itemStore, IKnownSnapshotStore knownStore, IOperationStore operationStore, IConflictStore conflictStore, IPlanStore planStore, IConflictEventSink conflictEvents, TimeProvider timeProvider, ILogger<SyncPlanner> logger)
-        : this(jobStore, scopeStore, itemStore, knownStore, operationStore, conflictStore, planStore, conflictEvents, timeProvider, logger, BatchSize)
+    internal SyncPlanner(PlanInputStores inputs, PlanOutputs outputs, TimeProvider timeProvider, ILogger<SyncPlanner> logger, SyncPlannerOptions options)
     {
-    }
-
-    internal SyncPlanner(ISyncJobStore jobStore, ISyncScopeStore scopeStore, IItemStateStore itemStore, IKnownSnapshotStore knownStore, IOperationStore operationStore, IConflictStore conflictStore, IPlanStore planStore, IConflictEventSink conflictEvents, TimeProvider timeProvider, ILogger<SyncPlanner> logger, int pageSize)
-    {
-        this.pageSize = pageSize;
-        this.planStore = planStore;
-        this.conflictEvents = conflictEvents;
-        this.jobStore = jobStore;
-        this.scopeStore = scopeStore;
-        this.itemStore = itemStore;
-        this.knownStore = knownStore;
-        this.operationStore = operationStore;
-        this.conflictStore = conflictStore;
+        this.inputs = inputs;
+        this.outputs = outputs;
         this.timeProvider = timeProvider;
         this.logger = logger;
+        this.options = options;
     }
 
     /// <summary>
@@ -73,13 +55,13 @@ public sealed class SyncPlanner
         var reconcileStarted = timeProvider.GetTimestamp();
         using var span = WorkflowTelemetry.StartPlan(jobId);
         using var scope = CorrelationScope.Begin(logger, syncJobId: jobId.Value.ToString());
-        var outcome = await jobStore.GetAsync(jobId, cancellationToken).BindAsync(job =>
-            scopeStore.ListAsync(jobId, cancellationToken).BindAsync(scopes =>
-                itemStore.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
-                    knownStore.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
-                        operationStore.HasAnyAsync(jobId, cancellationToken).BindAsync(hasOperations =>
-                            operationStore.ListItemIdsAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
-                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, hasOperations), [.. rowIds.Union(knownIds)], ItemNeighbourhood.Index(candidates), scopes, [.. busy], cancellationToken))))))));
+        var outcome = await inputs.Jobs.GetAsync(jobId, cancellationToken).BindAsync(job =>
+            inputs.Scopes.ListAsync(jobId, cancellationToken).BindAsync(scopes =>
+                inputs.Items.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
+                    inputs.Known.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
+                        inputs.Operations.HasAnyAsync(jobId, cancellationToken).BindAsync(hasOperations =>
+                            inputs.Operations.ListItemIdsAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
+                                ItemNeighbourhood.ReadCandidatesAsync(inputs.Items, inputs.Known, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(new PlanContext(jobId, BootstrapModeFor(job, knownIds, hasOperations), ItemNeighbourhood.Index(candidates), scopes, [.. busy]), [.. rowIds.Union(knownIds)], cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
 
         return outcome
@@ -100,19 +82,19 @@ public sealed class SyncPlanner
 
     private static ConflictType ToConflictType(ConflictReason reason) => conflictTypes[reason];
 
-    private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemNeighbourhood.IndexedCandidates candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
+    private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(PlanContext plan, IReadOnlyList<ItemId> itemIds, CancellationToken cancellationToken)
     {
-        var outcome = await itemIds.Chunk(pageSize).FoldAsync(new PlanSummary(0, 0), async (total, page) => (await PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken)).Map(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
+        var outcome = await itemIds.Chunk(options.PageSize).FoldAsync(new PlanSummary(0, 0), async (total, page) => (await PlanPageAsync(plan, page, cancellationToken)).Map(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
 
-        if (outcome.Match(total => total.Conflicts > 0, _ => true)) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
+        if (outcome.Match(total => total.Conflicts > 0, _ => true)) await SyncMetrics.Shared.RefreshOpenConflictsAsync(outputs.Conflicts, cancellationToken);
 
         return outcome;
     }
 
-    private async Task<Result<PlanSummary, StoreError>> PlanPageAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyCollection<ItemId> page, ItemNeighbourhood.IndexedCandidates candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
-        => await candidates.StatesAsync(itemStore, knownStore, jobId, page, cancellationToken) switch
+    private async Task<Result<PlanSummary, StoreError>> PlanPageAsync(PlanContext plan, IReadOnlyCollection<ItemId> page, CancellationToken cancellationToken)
+        => await plan.Candidates.StatesAsync(inputs.Items, inputs.Known, plan.JobId, page, cancellationToken) switch
         {
-            Ok<IReadOnlyList<CanonicalItemState>, StoreError> states => await SaveAsync(BatchOf(jobId, mode, InScope(states.Value, scopes), busy, cancellationToken), cancellationToken),
+            Ok<IReadOnlyList<CanonicalItemState>, StoreError> states => await SaveAsync(BatchOf(plan.JobId, plan.Mode, InScope(states.Value, plan.Scopes), plan.Busy, cancellationToken), cancellationToken),
             Fail<IReadOnlyList<CanonicalItemState>, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
@@ -186,7 +168,7 @@ public sealed class SyncPlanner
     }
 
     private async Task<Result<PlanSummary, StoreError>> SaveAsync(PlanBatch batch, CancellationToken cancellationToken)
-        => batch.IsEmpty ? new Ok<PlanSummary, StoreError>(new PlanSummary(0, 0)) : await planStore.SaveAsync(batch, cancellationToken) switch
+        => batch.IsEmpty ? new Ok<PlanSummary, StoreError>(new PlanSummary(0, 0)) : await outputs.Plans.SaveAsync(batch, cancellationToken) switch
         {
             Ok<IReadOnlyList<ConflictId>, StoreError> stored => await AnnounceAsync(batch, [.. stored.Value], cancellationToken),
             Fail<IReadOnlyList<ConflictId>, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
@@ -202,9 +184,11 @@ public sealed class SyncPlanner
         foreach (var conflict in detected)
         {
             SyncLog.ConflictDetected(logger, conflict.Id.Value, conflict.ItemId.Value, conflict.SyncJobId.Value, conflict.Type.ToString());
-            await conflictEvents.DetectedAsync(conflict, cancellationToken);
+            await outputs.ConflictEvents.DetectedAsync(conflict, cancellationToken);
         }
 
         return new Ok<PlanSummary, StoreError>(new PlanSummary(operations.Count, detected.Count));
     }
+
+    private sealed record PlanContext(SyncJobId JobId, BootstrapMode Mode, ItemNeighbourhood.IndexedCandidates Candidates, IReadOnlyList<SyncScope> Scopes, HashSet<ItemId> Busy);
 }

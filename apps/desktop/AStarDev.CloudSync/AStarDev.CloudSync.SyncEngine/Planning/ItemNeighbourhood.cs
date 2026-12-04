@@ -36,10 +36,10 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The rows and baselines, or the <see cref="StoreError"/> of the first store read that failed.</returns>
     public static Task<Result<ItemRows, StoreError>> ReadOwnAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
-        => ReadAsync(items, known, jobId, new ItemRows([], []), itemIds, cancellationToken)
+        => ReadAsync(new JobItemStores(items, known, jobId), new ItemRows([], []), itemIds, cancellationToken)
             .BindAsync(own => NeedsCandidatesAsync(items, jobId, own, cancellationToken)
                 .BindAsync(needed => needed
-                    ? ReadCandidatesAsync(items, known, jobId, cancellationToken).BindAsync(candidates => ReadAsync(items, known, jobId, candidates, itemIds, cancellationToken))
+                    ? ReadCandidatesAsync(items, known, jobId, cancellationToken).BindAsync(candidates => ReadAsync(new JobItemStores(items, known, jobId), candidates, itemIds, cancellationToken))
                     : Task.FromResult<Result<ItemRows, StoreError>>(new Ok<ItemRows, StoreError>(own))));
 
     // Rename detection pairs a file missing locally with a new local file, so rows holding neither keep their state whatever the rest of the job holds.
@@ -59,26 +59,25 @@ internal static class ItemNeighbourhood
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The candidates and their neighbours, empty when the job has none, or the <see cref="StoreError"/> of the first store read that failed. After a mass local delete this holds every deleted file.</returns>
     public static Task<Result<ItemRows, StoreError>> ReadCandidatesAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, CancellationToken cancellationToken)
-        => items.ListRenameCandidatesAsync(jobId, cancellationToken).BindAsync(candidates => ExpandAsync(items, known, jobId, Reach.Open(candidates), [], cancellationToken));
+        => items.ListRenameCandidatesAsync(jobId, cancellationToken).BindAsync(candidates => ExpandAsync(new JobItemStores(items, known, jobId), Reach.Open(candidates), [], cancellationToken));
 
     /// <summary>Reads the rows and baselines the states of several items depend on, starting from rename candidates already read by <see cref="ReadCandidatesAsync"/>.</summary>
-    /// <param name="items">The store of file rows.</param>
-    /// <param name="known">The store of baselines.</param>
-    /// <param name="jobId">The job the items belong to.</param>
+    /// <param name="source">The rows and baselines of the job the items belong to.</param>
     /// <param name="candidates">The result of <see cref="ReadCandidatesAsync"/> for the same job; it is part of the result and is not read again.</param>
     /// <param name="itemIds">The items whose states are wanted. An item the job does not know adds nothing.</param>
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The candidates with the rows and baselines of the items, or the <see cref="StoreError"/> of the first store read that failed. Building from them gives each item the state the whole job gives it.</returns>
-    public static Task<Result<ItemRows, StoreError>> ReadAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, ItemRows candidates, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
-        => ExpandAsync(items, known, jobId, Reach.Closed(candidates), itemIds, cancellationToken);
+    public static Task<Result<ItemRows, StoreError>> ReadAsync(JobItemStores source, ItemRows candidates, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+        => ExpandAsync(source, Reach.Closed(candidates), itemIds, cancellationToken);
 
     /// <summary>Indexes rename candidates and builds their states once, so a plan of many pages does that work once.</summary>
     /// <param name="candidates">The result of <see cref="ReadCandidatesAsync"/>.</param>
     /// <returns>The candidates, ready to answer pages.</returns>
     public static IndexedCandidates Index(ItemRows candidates) => new(candidates);
 
-    private static Task<Result<ItemRows, StoreError>> ExpandAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, Reach reach, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+    private static Task<Result<ItemRows, StoreError>> ExpandAsync(JobItemStores source, Reach reach, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
     {
+        var (items, known, jobId) = source;
         var rowIds = reach.BaselineIds.Concat(itemIds).Where(id => !reach.RowIds.Contains(id) && !reach.ReadRows.Contains(id)).Distinct().ToList();
         var baselineIds = reach.RowIds.Concat(itemIds).Where(id => !reach.BaselineIds.Contains(id) && !reach.ReadBaselines.Contains(id)).Distinct().ToList();
         var paths = reach.Rows.Select(row => row.Path).Concat(reach.Baselines.Select(entry => entry.Snapshot.Path)).Where(path => !reach.ReadPaths.Contains(path)).Distinct().ToList();
@@ -89,7 +88,7 @@ internal static class ItemNeighbourhood
         return ReadEachAsync([() => ReadIfAnyAsync(rowIds, ids => items.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => items.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
             .BindAsync(async Task<Result<Reach, StoreError>> (found) => (await ReadEachAsync([() => ReadIfAnyAsync(baselineIds, ids => known.ListAsync(jobId, ids, cancellationToken)), () => ReadIfAnyAsync(paths, atPaths => known.ListAtPathsAsync(jobId, atPaths, cancellationToken))])
                 .ConfigureAwait(false)).Map(foundBaselines => asked.With(found, foundBaselines)))
-            .BindAsync(grown => ExpandAsync(items, known, jobId, grown, itemIds, cancellationToken));
+            .BindAsync(grown => ExpandAsync(source, grown, itemIds, cancellationToken));
     }
 
     private static Task<Result<IReadOnlyList<T>, StoreError>> ReadIfAnyAsync<TKey, T>(IReadOnlyCollection<TKey> keys, Func<IReadOnlyCollection<TKey>, Task<Result<IReadOnlyList<T>, StoreError>>> read)
@@ -127,7 +126,7 @@ internal static class ItemNeighbourhood
         /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
         /// <returns>The states the candidates and the page's rows give those items, or the <see cref="StoreError"/> of the first store read that failed.</returns>
         public async Task<Result<IReadOnlyList<CanonicalItemState>, StoreError>> StatesAsync(IItemStateStore items, IKnownSnapshotStore known, SyncJobId jobId, IReadOnlyCollection<ItemId> page, CancellationToken cancellationToken)
-            => (await ExpandAsync(items, known, jobId, unread, page, cancellationToken).ConfigureAwait(false)).Map(found => StatesOf(found, page));
+            => (await ExpandAsync(new JobItemStores(items, known, jobId), unread, page, cancellationToken).ConfigureAwait(false)).Map(found => StatesOf(found, page));
 
         private IReadOnlyList<CanonicalItemState> StatesOf(ItemRows found, IReadOnlyCollection<ItemId> page)
         {

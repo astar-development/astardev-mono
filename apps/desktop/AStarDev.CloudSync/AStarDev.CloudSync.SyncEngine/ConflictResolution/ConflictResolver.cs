@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.Ports;
@@ -13,35 +12,18 @@ namespace AStarDev.CloudSync.SyncEngine;
 /// </summary>
 public sealed class ConflictResolver
 {
-    private const string ResolvedEvent = "ConflictResolved";
-    private const string DeferredEvent = "ConflictDeferred";
-
-    private readonly IConflictStore conflictStore;
-    private readonly ISyncJobStore jobStore;
-    private readonly IItemStateStore itemStore;
-    private readonly IKnownSnapshotStore knownStore;
-    private readonly IOperationStore operationStore;
-    private readonly ILocalObservationStore observations;
-    private readonly ILocalFileStore files;
-    private readonly IEventJournal journal;
-    private readonly IConflictEventSink conflictEvents;
+    private readonly ConflictStores stores;
+    private readonly KeepBothCopyWriter copies;
+    private readonly ResolutionRecorder recorder;
     private readonly SyncPlanner planner;
-    private readonly TimeProvider timeProvider;
     private readonly ILogger<ConflictResolver> logger;
 
-    internal ConflictResolver(IConflictStore conflictStore, ISyncJobStore jobStore, IItemStateStore itemStore, IKnownSnapshotStore knownStore, IOperationStore operationStore, ILocalObservationStore observations, ILocalFileStore files, IEventJournal journal, IConflictEventSink conflictEvents, SyncPlanner planner, TimeProvider timeProvider, ILogger<ConflictResolver> logger)
+    internal ConflictResolver(ConflictStores stores, KeepBothCopyWriter copies, ResolutionRecorder recorder, SyncPlanner planner, ILogger<ConflictResolver> logger)
     {
-        this.conflictStore = conflictStore;
-        this.jobStore = jobStore;
-        this.itemStore = itemStore;
-        this.knownStore = knownStore;
-        this.operationStore = operationStore;
-        this.observations = observations;
-        this.files = files;
-        this.journal = journal;
-        this.conflictEvents = conflictEvents;
+        this.stores = stores;
+        this.copies = copies;
+        this.recorder = recorder;
         this.planner = planner;
-        this.timeProvider = timeProvider;
         this.logger = logger;
     }
 
@@ -59,7 +41,7 @@ public sealed class ConflictResolver
         var outcomes = new List<Result<Unit, ResolutionError>>(conflictIds.Count);
 
         foreach (var id in conflictIds) outcomes.Add(await ResolveOneAsync(id, choice, cancellationToken));
-        if (choice != ConflictResolution.Defer && conflictIds.Count > 0) await SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
+        if (choice != ConflictResolution.Defer && conflictIds.Count > 0) await SyncMetrics.Shared.RefreshOpenConflictsAsync(stores.Conflicts, cancellationToken);
 
         return outcomes;
     }
@@ -67,7 +49,7 @@ public sealed class ConflictResolver
     /// <summary>Reads the stored count of open and deferred conflicts into the <c>cloudsync.sync.conflicts.open</c> gauge, so it is correct after a restart. Resolving and detecting conflicts keeps it current afterwards.</summary>
     /// <param name="cancellationToken">Cancelling abandons the read and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>Success, or the <see cref="StoreError"/> that stopped the read, in which case the gauge keeps its last value.</returns>
-    public Task<Result<Unit, StoreError>> RefreshOpenConflictCountAsync(CancellationToken cancellationToken) => SyncMetrics.Shared.RefreshOpenConflictsAsync(conflictStore, cancellationToken);
+    public Task<Result<Unit, StoreError>> RefreshOpenConflictCountAsync(CancellationToken cancellationToken) => SyncMetrics.Shared.RefreshOpenConflictsAsync(stores.Conflicts, cancellationToken);
 
     private static Fail<T, ResolutionError> Stored<T>(StoreError error) => new(new ResolutionStoreFailed(error));
 
@@ -79,13 +61,11 @@ public sealed class ConflictResolver
 
     private static Fail<T, ResolutionError> Refusal<T>(ConflictItemBusy reason) => new(reason);
 
-    private static Fail<T, ResolutionError> Refusal<T>(KeepBothCopyFailed reason) => new(reason);
-
     private async Task<Result<Unit, ResolutionError>> ResolveOneAsync(ConflictId id, ConflictResolution choice, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return await conflictStore.GetAsync(id, cancellationToken) switch
+        return await stores.Conflicts.GetAsync(id, cancellationToken) switch
         {
             Ok<Conflict, StoreError> { Value.Status: ConflictStatus.Open or ConflictStatus.Deferred } open => await ApplyAsync(open.Value, choice, cancellationToken),
             Ok<Conflict, StoreError> => new Fail<Unit, ResolutionError>(new ConflictNotOpen(id)),
@@ -110,33 +90,33 @@ public sealed class ConflictResolver
     private Task<Result<Unit, ResolutionError>> ResolveLoadedAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)
         => CopyIfNeededAsync(conflict, choice, context, cancellationToken)
             .BindAsync(copy => Read(planner.QueueAsync(conflict.SyncJobId, context.State, ResolutionPlanner.Plan(conflict.Type, context.State, choice), [], Option.Some(OperationPriority.UserInitiated), cancellationToken))
-                .BindAsync(_ => Read(conflictStore.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken)))
+                .BindAsync(_ => Read(stores.Conflicts.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken)))
                 .BindAsync(_ => FinishAsync(conflict, choice, copy, cancellationToken)));
 
     private async Task<Result<Option<RelativePath>, ResolutionError>> CopyIfNeededAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)
         => choice == ConflictResolution.KeepBoth && ResolutionPlanner.NeedsCopy(context.State)
-            ? (await CopyLocalAsync(conflict, context, cancellationToken)).Map(copied => Option.Some(copied))
+            ? (await copies.CopyAsync(conflict, context.Job, context.State.Local!, context.Items, cancellationToken)).Map(copied => Option.Some(copied))
             : new Ok<Option<RelativePath>, ResolutionError>(Option.None<RelativePath>());
 
     private async Task<Result<Unit, ResolutionError>> FinishAsync(Conflict conflict, ConflictResolution choice, Option<RelativePath> copy, CancellationToken cancellationToken)
     {
         SyncMetrics.Shared.ConflictResolved(choice.ToString());
         SyncLog.ConflictResolved(logger, conflict.Id.Value, conflict.ItemId.Value, conflict.SyncJobId.Value, choice.ToString());
-        var recorded = await RecordAsync(conflict with { Status = ConflictStatus.Resolved }, choice, copy, cancellationToken);
+        var recorded = await recorder.RecordAsync(conflict with { Status = ConflictStatus.Resolved }, choice, copy, cancellationToken);
         if (copy is Option<RelativePath>.Some) await ReplanAsync(conflict.SyncJobId, cancellationToken);
 
         return recorded;
     }
 
     private Task<Result<Unit, ResolutionError>> DeferAsync(Conflict conflict, CancellationToken cancellationToken)
-        => Read(conflictStore.UpdateStatusAsync(conflict.Id, ConflictStatus.Deferred, cancellationToken))
-            .BindAsync(_ => RecordAsync(conflict with { Status = ConflictStatus.Deferred }, ConflictResolution.Defer, Option.None<RelativePath>(), cancellationToken));
+        => Read(stores.Conflicts.UpdateStatusAsync(conflict.Id, ConflictStatus.Deferred, cancellationToken))
+            .BindAsync(_ => recorder.RecordAsync(conflict with { Status = ConflictStatus.Deferred }, ConflictResolution.Defer, Option.None<RelativePath>(), cancellationToken));
 
     private Task<Result<Loaded, ResolutionError>> LoadAsync(Conflict conflict, CancellationToken cancellationToken)
-        => Read(jobStore.GetAsync(conflict.SyncJobId, cancellationToken))
-            .BindAsync(job => Read(itemStore.ListAsync(conflict.SyncJobId, cancellationToken))
-                .BindAsync(items => Read(knownStore.ListAsync(conflict.SyncJobId, cancellationToken))
-                    .BindAsync(known => Read(operationStore.ListAsync(cancellationToken))
+        => Read(stores.Jobs.GetAsync(conflict.SyncJobId, cancellationToken))
+            .BindAsync(job => Read(stores.Items.ListAsync(conflict.SyncJobId, cancellationToken))
+                .BindAsync(items => Read(stores.Known.ListAsync(conflict.SyncJobId, cancellationToken))
+                    .BindAsync(known => Read(stores.Operations.ListAsync(cancellationToken))
                         .BindAsync(operations => Task.FromResult(LoadedOf(conflict, job, items, known, operations))))));
 
     private static Result<Loaded, ResolutionError> LoadedOf(Conflict conflict, SyncJob job, IReadOnlyList<StoredItem> items, IReadOnlyList<KnownEntry> known, IReadOnlyList<Operation> operations)
@@ -145,47 +125,6 @@ public sealed class ConflictResolver
             () => Refusal<Loaded>(new ConflictItemGone(conflict.Id)));
 
     private static bool IsBusy(Conflict conflict, IReadOnlyList<Operation> operations) => SyncPlanner.BusyItems(operations).Contains(conflict.ItemId);
-
-    private async Task<Result<RelativePath, ResolutionError>> CopyLocalAsync(Conflict conflict, Loaded context, CancellationToken cancellationToken)
-    {
-        var local = context.State.Local!;
-        var root = context.Job.LocalRootPath;
-        var taken = context.Items.Select(item => item.Path).ToHashSet();
-        var target = KeepBoth.NameCopy(local.Path, timeProvider.GetUtcNow(), path => taken.Contains(path) || files.Exists(root, path));
-
-        return files.OpenRead(root, local.Path) switch
-        {
-            Ok<Stream, ProviderError> content => await WriteCopyAsync(conflict, context, local, target, content.Value, cancellationToken),
-            Fail<Stream, ProviderError> fail => Refusal<RelativePath>(new KeepBothCopyFailed(conflict.Id, Describe(fail.Error))),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
-    }
-
-    private async Task<Result<RelativePath, ResolutionError>> WriteCopyAsync(Conflict conflict, Loaded context, LocalSnapshot local, RelativePath target, Stream content, CancellationToken cancellationToken)
-    {
-        Result<LocalSnapshot, ProviderError> written;
-        await using (content.ConfigureAwait(false)) written = await files.WriteAsync(context.Job.LocalRootPath, target, content, local.ModifiedUtc, cancellationToken);
-        if (written is Fail<LocalSnapshot, ProviderError> writeFailure) return Refusal<RelativePath>(new KeepBothCopyFailed(conflict.Id, Describe(writeFailure.Error)));
-
-        var snapshot = new LocalSnapshot(target, local.Size, local.ModifiedUtc, null, local.Fingerprint);
-        var recorded = await observations.RecordAsync(conflict.SyncJobId, [snapshot], [], timeProvider.GetUtcNow(), cancellationToken);
-
-        return recorded is Fail<Unit, StoreError> recordFailure ? Stored<RelativePath>(recordFailure.Error) : new Ok<RelativePath, ResolutionError>(target);
-    }
-
-    private static string Describe(ProviderError error) => error.Value?.ToString() ?? "unknown";
-
-    private async Task<Result<Unit, ResolutionError>> RecordAsync(Conflict conflict, ConflictResolution choice, Option<RelativePath> copy, CancellationToken cancellationToken)
-    {
-        var now = timeProvider.GetUtcNow();
-        var payload = JsonSerializer.Serialize(new { conflictId = conflict.Id.Value, syncJobId = conflict.SyncJobId.Value, itemId = conflict.ItemId.Value, type = conflict.Type.ToString(), resolution = choice.ToString(), copyPath = copy is Option<RelativePath>.Some path ? path.Value.Value : null });
-        var entry = new JournalEntry(Guid.NewGuid(), now, choice == ConflictResolution.Defer ? DeferredEvent : ResolvedEvent, conflict.Id.Value, payload);
-        if (await journal.AppendAsync(entry, cancellationToken) is Fail<Unit, StoreError> failure) return Stored<Unit>(failure.Error);
-
-        if (choice != ConflictResolution.Defer) await conflictEvents.ResolvedAsync(conflict, choice.ToString(), now, cancellationToken);
-
-        return new Ok<Unit, ResolutionError>(Unit.Instance);
-    }
 
     private async Task ReplanAsync(SyncJobId jobId, CancellationToken cancellationToken)
     {
