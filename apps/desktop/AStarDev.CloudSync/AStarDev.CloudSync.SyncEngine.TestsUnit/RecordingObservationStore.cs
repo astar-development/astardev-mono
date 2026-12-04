@@ -10,6 +10,8 @@ internal sealed class RecordingObservationStore : ILocalObservationStore
 
     public List<(IReadOnlyList<LocalSnapshot> Present, IReadOnlyList<RelativePath> Deleted)> Recorded { get; } = [];
 
+    public Action? Recording { get; set; }
+
     public int Reads { get; private set; }
 
     public Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees, CancellationToken cancellationToken)
@@ -27,6 +29,9 @@ internal sealed class RecordingObservationStore : ILocalObservationStore
         Recorded.Add((present, deleted));
         Present.RemoveAll(snapshot => present.Any(seen => seen.Path == snapshot.Path) || deleted.Contains(snapshot.Path));
         Present.AddRange(present);
+        var recording = Recording;
+        Recording = null;
+        recording?.Invoke();
 
         return Task.FromResult<Result<Unit, StoreError>>(new Ok<Unit, StoreError>(Unit.Instance));
     }

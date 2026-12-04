@@ -56,7 +56,8 @@ public static class SyncEngineServiceCollectionExtensions
             provider.GetRequiredService<IItemStateStore>(),
             provider.GetRequiredService<IKnownSnapshotStore>(),
             provider.GetRequiredService<ICloudProvider>(),
-            provider.GetRequiredService<ILocalFileStore>()));
+            provider.GetRequiredService<ILocalFileStore>(),
+            provider.GetRequiredService<LocalObserver>()));
         services.AddSingleton(provider => new OperationScheduler(
             provider.GetRequiredService<IOperationStore>(),
             provider.GetRequiredService<ISettingsStore>(),

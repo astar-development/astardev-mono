@@ -110,6 +110,26 @@ public sealed class LocalObservationStoreShould
     }
 
     [Fact]
+    public async Task record_the_same_new_file_from_concurrent_writers_once()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var store = host.Services.GetRequiredService<ILocalObservationStore>();
+
+        foreach (var round in Enumerable.Range(0, 20))
+        {
+            var snapshot = new LocalSnapshot(new RelativePath($"new-{round}.txt"), 1, Stamp, null, null);
+            var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => store.RecordAsync(job.Id, [snapshot], [], Stamp, Token), Token)));
+            foreach (var result in results) result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        }
+
+        var listed = await store.ListPresentAsync(job.Id, [default], Token);
+        listed.ShouldBeOfType<Ok<IReadOnlyList<LocalSnapshot>, StoreError>>().Value.Count.ShouldBe(20);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        (await context.Items.CountAsync(Token)).ShouldBe(20);
+    }
+
+    [Fact]
     public async Task find_the_subtree_through_the_local_path_index()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

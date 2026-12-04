@@ -22,9 +22,9 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
     {
         var content = Enumerable.Range(0, size).Select(index => (byte)(index % 251)).ToArray();
 
-        var written = await new PhysicalLocalFileStore().WriteAsync(root, new RelativePath("docs/file.bin"), new TricklingStream(content), DateTimeOffset.UtcNow, Token);
+        var written = await new PhysicalLocalFileStore(new UnixLocalIdentityReader()).WriteAsync(root, new RelativePath("docs/file.bin"), new TricklingStream(content), DateTimeOffset.UtcNow, Token);
 
-        written.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        written.ShouldBeOfType<Ok<LocalSnapshot, ProviderError>>().Value.Fingerprint.ShouldBe(await PhysicalLocalFileSystem.HashAsync(Path.Combine(root, "docs/file.bin"), Token));
         (await File.ReadAllBytesAsync(Path.Combine(root, "docs/file.bin"), Token)).ShouldBe(content);
         Directory.GetFiles(Path.Combine(root, "docs")).ShouldBe([Path.Combine(root, "docs/file.bin")]);
     }
@@ -35,7 +35,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(async () => await new PhysicalLocalFileStore().WriteAsync(root, new RelativePath("file.bin"), new MemoryStream(new byte[16]), DateTimeOffset.UtcNow, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(async () => await new PhysicalLocalFileStore(new UnixLocalIdentityReader()).WriteAsync(root, new RelativePath("file.bin"), new MemoryStream(new byte[16]), DateTimeOffset.UtcNow, cancelled.Token));
     }
 
     [Theory]
@@ -48,7 +48,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
     {
         var inner = Directory.CreateDirectory(Path.Combine(root, "outer", "inner")).FullName;
 
-        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        new PhysicalLocalFileStore(new UnixLocalIdentityReader()).RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
 
         Directory.Exists(inner).ShouldBeTrue();
     }
@@ -59,7 +59,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         var inner = Directory.CreateDirectory(Path.Combine(root, "inner")).FullName;
         var other = Directory.CreateDirectory(Path.Combine(root, "other")).FullName;
 
-        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(other)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        new PhysicalLocalFileStore(new UnixLocalIdentityReader()).RemoveEmptyFolder(inner, new RelativePath(other)).ShouldBeOfType<Ok<Unit, ProviderError>>();
 
         Directory.Exists(other).ShouldBeTrue();
     }
@@ -75,7 +75,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         if (path == "link/empty") Directory.CreateDirectory(Path.Combine(outside, "empty"));
         Directory.CreateSymbolicLink(Path.Combine(inner, "link"), outside);
 
-        new PhysicalLocalFileStore().RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
+        new PhysicalLocalFileStore(new UnixLocalIdentityReader()).RemoveEmptyFolder(inner, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();
 
         new DirectoryInfo(Path.Combine(inner, "link")).LinkTarget.ShouldBe(outside);
         Directory.Exists(Path.Combine(root, path == "link/empty" ? "outside/empty" : "outside")).ShouldBeTrue();
@@ -87,7 +87,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "empty"));
         Directory.CreateDirectory(Path.Combine(root, "full"));
         await File.WriteAllTextAsync(Path.Combine(root, "full", ".directory"), string.Empty, Token);
-        var store = new PhysicalLocalFileStore();
+        var store = new PhysicalLocalFileStore(new UnixLocalIdentityReader());
 
         foreach (var path in (string[])["empty", "full", "full/.directory", "missing"])
             store.RemoveEmptyFolder(root, new RelativePath(path)).ShouldBeOfType<Ok<Unit, ProviderError>>();

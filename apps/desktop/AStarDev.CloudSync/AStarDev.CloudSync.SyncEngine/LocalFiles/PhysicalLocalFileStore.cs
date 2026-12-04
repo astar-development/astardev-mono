@@ -7,7 +7,7 @@ using AStarDev.FunctionalParadigm;
 namespace AStarDev.CloudSync.SyncEngine;
 
 /// <summary><see cref="ILocalFileStore"/> over the real disk. Every exception the disk raises, such as access denied or a file locked by another process, becomes a <see cref="Permanent"/> failure, so the operation dead-letters and the queue goes on. A failure reading the incoming stream, such as a dropped connection, is <see cref="Transient"/> so the operation retries.</summary>
-internal sealed class PhysicalLocalFileStore : ILocalFileStore
+internal sealed class PhysicalLocalFileStore(ILocalIdentityReader identityReader) : ILocalFileStore
 {
     private const int BufferSize = 81920;
     private const int WriteBufferSize = 1024 * 1024;
@@ -23,8 +23,8 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         => Inside(root, path).Bind(full => Try.Run<Stream>(() => new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, useAsync: true)).ToResult(ToFailure));
 
     /// <inheritdoc/>
-    public Task<Result<Unit, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
-        => Inside(root, path).BindAsync(target => WriteInsideAsync(target, content, modifiedUtc, cancellationToken));
+    public Task<Result<LocalSnapshot, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+        => Inside(root, path).BindAsync(target => WriteInsideAsync(target, path, content, modifiedUtc, cancellationToken));
 
     /// <inheritdoc/>
     public Result<Unit, ProviderError> Move(string root, RelativePath from, RelativePath to)
@@ -56,40 +56,43 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
             Result<string, ProviderError> (folder) => new Ok<string, ProviderError>(folder),
             () => new Fail<string, ProviderError>(new Permanent($"'{full}' has no folder.")));
 
-    private static Task<Result<Unit, ProviderError>> WriteInsideAsync(string target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
-        => FolderOf(target).BindAsync(folder => Try.RunAsync(token => ReplaceAsync(target, folder, content, modifiedUtc, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(written => Task.FromResult(written)));
+    private Task<Result<LocalSnapshot, ProviderError>> WriteInsideAsync(string target, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+        => FolderOf(target).BindAsync(folder => Try.RunAsync(token => ReplaceAsync(target, folder, path, content, modifiedUtc, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(written => Task.FromResult(written)));
 
-    private static async Task<Result<Unit, ProviderError>> ReplaceAsync(string target, string folder, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+    private async Task<Result<LocalSnapshot, ProviderError>> ReplaceAsync(string target, string folder, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(folder);
         var temporary = Path.Combine(folder, $".{Guid.NewGuid():N}{TemporarySuffix}");
 
         try
         {
+            var hash = new QuickXorHash();
             Result<Unit, ProviderError> copied;
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, useAsync: true))
-                copied = await CopyAsync(content, output, cancellationToken).ConfigureAwait(false);
+                copied = await CopyAsync(content, output, hash, cancellationToken).ConfigureAwait(false);
 
-            if (copied is not Ok<Unit, ProviderError>) return copied;
+            if (copied is Fail<Unit, ProviderError> failed) return new Fail<LocalSnapshot, ProviderError>(failed.Error);
 
             File.SetLastWriteTimeUtc(temporary, modifiedUtc.UtcDateTime);
+            var file = new FileInfo(temporary);
+            var written = new LocalSnapshot(path, file.Length, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), identityReader.Read(temporary).ToNullable(), hash.Finish());
             File.Move(temporary, target, overwrite: true);
+
+            return new Ok<LocalSnapshot, ProviderError>(written);
         }
         finally
         {
             if (File.Exists(temporary)) File.Delete(temporary);
         }
-
-        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
 
-    private static async Task<Result<Unit, ProviderError>> CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
+    private static async Task<Result<Unit, ProviderError>> CopyAsync(Stream source, Stream destination, QuickXorHash hash, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(WriteBufferSize);
 
         try
         {
-            return await FillAndWriteAsync(source, destination, buffer, cancellationToken).ConfigureAwait(false);
+            return await FillAndWriteAsync(source, destination, hash, buffer, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -97,7 +100,7 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         }
     }
 
-    private static async Task<Result<Unit, ProviderError>> FillAndWriteAsync(Stream source, Stream destination, byte[] buffer, CancellationToken cancellationToken)
+    private static async Task<Result<Unit, ProviderError>> FillAndWriteAsync(Stream source, Stream destination, QuickXorHash hash, byte[] buffer, CancellationToken cancellationToken)
     {
         var filled = 0;
 
@@ -110,11 +113,13 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
                 case Fail<int, ProviderError> fail:
                     return new Fail<Unit, ProviderError>(fail.Error);
                 case Ok<int, ProviderError> { Value: 0 }:
+                    hash.Append(buffer.AsSpan(0, filled));
                     await destination.WriteAsync(buffer.AsMemory(0, filled), cancellationToken).ConfigureAwait(false);
                     return new Ok<Unit, ProviderError>(Unit.Instance);
                 case Ok<int, ProviderError> ok:
                     filled += ok.Value;
                     if (filled < buffer.Length) break;
+                    hash.Append(buffer);
                     await destination.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
                     filled = 0;
                     break;

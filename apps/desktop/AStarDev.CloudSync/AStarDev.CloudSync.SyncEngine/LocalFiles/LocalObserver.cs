@@ -32,6 +32,25 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
         };
     }
 
+    /// <summary>Records a file a download has just written, so no later scan has to read it. Only what the disk shows is recorded: the known hash is used while the file is still as written, a file changed since is read, and one changed while being recorded is scanned again.</summary>
+    /// <param name="job">The job the file was downloaded for.</param>
+    /// <param name="written">The file as the download wrote it.</param>
+    /// <param name="cancellationToken">Cancelling abandons the recording and surfaces as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>A task that completes once the file is recorded. A failure is only logged: the watcher still reports the file, so a later scan records it.</returns>
+    public async Task RecordDownloadAsync(SyncJob job, LocalSnapshot written, CancellationToken cancellationToken)
+    {
+        var recorded = await WithScopesAsync(job, selected => ScanTogetherAsync(job, [written.Path], selected, cancellationToken, written), cancellationToken);
+        // A scan that saw a change during the write above may have been overwritten by it, so look once more.
+        if (recorded is Ok<Unit, LocalObservationError> && !await HoldsAsync(job.LocalRootPath, written, cancellationToken)) recorded = await ScanAsync(job, written.Path, cancellationToken);
+        if (recorded is Fail<Unit, LocalObservationError> failed) EngineLog.DownloadNotRecorded(logger, written.Path.Value, job.Id.Value, failed.Error.Value, ErrorInfo.CodeOf(failed.Error.Value));
+    }
+
+    private async Task<bool> HoldsAsync(string root, LocalSnapshot written, CancellationToken cancellationToken)
+        => await fileSystem.ListFilesAsync(root, written.Path, cancellationToken) is Ok<IReadOnlyList<LocalFile>, LocalObservationError> { Value: [var file] } && IsAsWritten(file, written);
+
+    private static bool IsAsWritten(LocalFile file, LocalSnapshot written)
+        => file.Path == written.Path && file.Size == written.Size && file.ModifiedUtc == written.ModifiedUtc && file.Identity.ToNullable() == written.Identity;
+
     /// <summary>Compares the disk with what is stored for a subtree and records the difference.</summary>
     /// <param name="job">The job whose root to scan.</param>
     /// <param name="subtree">A file or folder relative to the root; empty scans the whole root.</param>
@@ -49,15 +68,15 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
         };
 
     // The stored files are read before the disk is listed, so a file recorded while the disk is being listed is never mistaken for a deleted one.
-    private async Task<Result<Unit, LocalObservationError>> ScanTogetherAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
+    private async Task<Result<Unit, LocalObservationError>> ScanTogetherAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken, LocalSnapshot? downloaded = null)
         => await store.ListPresentAsync(job.Id, subtrees, cancellationToken) switch
         {
-            Ok<IReadOnlyList<LocalSnapshot>, StoreError> ok => await CompareAsync(job, subtrees, selected, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), cancellationToken),
+            Ok<IReadOnlyList<LocalSnapshot>, StoreError> ok => await CompareAsync(job, subtrees, selected, ok.Value.Where(snapshot => ScopeCoverage.Covers(selected, snapshot.Path)).ToDictionary(snapshot => snapshot.Path), downloaded, cancellationToken),
             Fail<IReadOnlyList<LocalSnapshot>, StoreError> fail => new Fail<Unit, LocalObservationError>(new ObservationStoreFailed(fail.Error)),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private async Task<Result<Unit, LocalObservationError>> CompareAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
+    private async Task<Result<Unit, LocalObservationError>> CompareAsync(SyncJob job, IReadOnlyList<RelativePath> subtrees, IReadOnlyList<SyncScope> selected, Dictionary<RelativePath, LocalSnapshot> stored, LocalSnapshot? downloaded, CancellationToken cancellationToken)
     {
         var disk = new List<LocalFile>();
 
@@ -73,12 +92,12 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
             }
         }
 
-        return await ApplyDifferenceAsync(job, [.. disk.DistinctBy(file => file.Path)], stored, cancellationToken);
+        return await ApplyDifferenceAsync(job, [.. disk.DistinctBy(file => file.Path)], stored, downloaded, cancellationToken);
     }
 
-    private async Task<Result<Unit, LocalObservationError>> ApplyDifferenceAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
+    private async Task<Result<Unit, LocalObservationError>> ApplyDifferenceAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, LocalSnapshot? downloaded, CancellationToken cancellationToken)
     {
-        var present = await FingerprintChangedAsync(job, disk, stored, cancellationToken);
+        var present = await FingerprintChangedAsync(job, disk, stored, downloaded, cancellationToken);
         var onDisk = disk.Select(file => file.Path).ToHashSet();
         var deleted = stored.Keys.Where(path => !onDisk.Contains(path)).ToList();
 
@@ -148,12 +167,14 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
         return new Ok<Unit, LocalObservationError>(Unit.Instance);
     }
 
-    private async Task<List<LocalSnapshot>> FingerprintChangedAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, CancellationToken cancellationToken)
+    private async Task<List<LocalSnapshot>> FingerprintChangedAsync(SyncJob job, IReadOnlyList<LocalFile> disk, Dictionary<RelativePath, LocalSnapshot> stored, LocalSnapshot? downloaded, CancellationToken cancellationToken)
     {
         var changed = disk.Where(file => !stored.TryGetValue(file.Path, out var last) || last.Size != file.Size || !ModifiedTimes.Same(last.ModifiedUtc, file.ModifiedUtc) || last.Identity != file.Identity.ToNullable()).ToList();
         var fingerprints = new Result<ContentFingerprint, LocalObservationError>[changed.Count];
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = Parallelism(options.Value), CancellationToken = cancellationToken };
-        await Parallel.ForAsync(0, changed.Count, parallel, async (index, token) => fingerprints[index] = await fileSystem.FingerprintAsync(job.LocalRootPath, changed[index].Path, token));
+        await Parallel.ForAsync(0, changed.Count, parallel, async (index, token) => fingerprints[index] = downloaded is { Fingerprint: { } hashed } && IsAsWritten(changed[index], downloaded)
+            ? new Ok<ContentFingerprint, LocalObservationError>(hashed)
+            : await fileSystem.FingerprintAsync(job.LocalRootPath, changed[index].Path, token));
         var present = new List<LocalSnapshot>();
 
         for (var index = 0; index < changed.Count; index++)

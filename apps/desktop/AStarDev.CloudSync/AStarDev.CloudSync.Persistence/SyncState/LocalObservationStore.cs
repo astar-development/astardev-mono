@@ -9,6 +9,9 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>SQLite implementation of <see cref="ILocalObservationStore"/>. A local-only item gets an empty remote id, so a later remote crawl never matches it by id.</summary>
 internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : ILocalObservationStore
 {
+    // Recording reads before it writes, so a watcher and a download recording one new file together would both insert it.
+    private readonly SemaphoreSlim recordGate = new(1, 1);
+
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees, CancellationToken cancellationToken)
     {
@@ -32,6 +35,19 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
 
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> RecordAsync(SyncJobId jobId, IReadOnlyList<LocalSnapshot> present, IReadOnlyList<RelativePath> deleted, DateTimeOffset observedUtc, CancellationToken cancellationToken)
+    {
+        await recordGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RecordInTurnAsync(jobId, present, deleted, observedUtc, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            recordGate.Release();
+        }
+    }
+
+    private async Task<Result<Unit, StoreError>> RecordInTurnAsync(SyncJobId jobId, IReadOnlyList<LocalSnapshot> present, IReadOnlyList<RelativePath> deleted, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {

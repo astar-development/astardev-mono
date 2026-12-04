@@ -235,6 +235,77 @@ public sealed class LocalObserverShould
     }
 
     [Fact]
+    public async Task record_a_download_with_its_known_hash_without_reading_the_file()
+    {
+        fileSystem.Put("a.txt", 4, Stamp);
+
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        fileSystem.Fingerprinted.ShouldBe(0);
+        store.Present.ShouldBe([Written(4)]);
+    }
+
+    [Fact]
+    public async Task read_a_downloaded_file_that_changed_before_it_was_recorded()
+    {
+        fileSystem.Put("a.txt", 9, Stamp.AddMinutes(1));
+
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        store.Present.ShouldHaveSingleItem().ShouldBe(new LocalSnapshot(new RelativePath("a.txt"), 9, Stamp.AddMinutes(1), null, new ContentFingerprint("fp-a.txt")));
+    }
+
+    [Fact]
+    public async Task record_nothing_for_a_download_deleted_before_it_was_recorded()
+    {
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        store.Recorded.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task record_a_change_made_while_a_download_was_being_recorded()
+    {
+        fileSystem.Put("a.txt", 4, Stamp);
+        store.Recording = () => fileSystem.Put("a.txt", 9, Stamp.AddMinutes(1));
+
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        store.Present.ShouldHaveSingleItem().Size.ShouldBe(9);
+    }
+
+    [Fact]
+    public async Task record_a_delete_made_while_a_download_was_being_recorded()
+    {
+        fileSystem.Put("a.txt", 4, Stamp);
+        store.Recording = () => fileSystem.Remove("a.txt");
+
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        store.Present.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task carry_on_when_a_download_cannot_be_recorded()
+    {
+        fileSystem.Unlistable.Add("a.txt");
+
+        await Observer().RecordDownloadAsync(Job, Written(4), Token);
+
+        store.Recorded.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task not_take_a_download_recorded_while_the_disk_was_listed_for_a_deleted_file()
+    {
+        fileSystem.Listing = () => store.Present.Add(Written(4));
+
+        await Observer().ScanAsync(Job, default, Token);
+
+        store.Recorded.SelectMany(recorded => recorded.Deleted).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task fail_when_the_root_cannot_be_watched()
     {
         fileSystem.WatchFailure = new FileSystemFailed("no such folder");
@@ -313,6 +384,8 @@ public sealed class LocalObserverShould
         fileSystem.Fingerprinted.ShouldBe(4);
         store.Recorded.ShouldBeEmpty();
     }
+
+    private static LocalSnapshot Written(long size) => new(new RelativePath("a.txt"), size, Stamp, null, new ContentFingerprint("downloaded"));
 
     private Task<Running> StartAsync() => StartAsync(Observer());
 

@@ -46,6 +46,49 @@ public sealed class ExecutorsShould : IDisposable
     }
 
     [Fact]
+    public async Task record_a_downloaded_file_so_the_next_scan_neither_reads_nor_writes_it()
+    {
+        var provider = new FakeCloudProvider(10);
+        provider.Contents[new RemoteItemId("r1")] = "hello"u8.ToArray();
+        var disk = new CountingLocalFileSystem();
+        await using var host = CreateHost(provider, disk);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "docs/a.txt", 5);
+        await PlanAsync(host, job);
+
+        await RunAllAsync(host);
+
+        var local = (await Items(host, job)).ShouldHaveSingleItem().Local.ShouldNotBeNull();
+        local.Fingerprint.ShouldBe(await PhysicalLocalFileSystem.HashAsync(Path.Combine(localRoot, "docs", "a.txt"), Token));
+        (await host.Services.GetRequiredService<IItemStateStore>().ListRenameCandidatesAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.ShouldBeEmpty();
+        var version = host.Services.GetRequiredService<IPlanInputVersion>().Version;
+
+        await ScanAsync(host, job);
+
+        disk.Fingerprinted.ShouldBe(0);
+        host.Services.GetRequiredService<IPlanInputVersion>().Version.ShouldBe(version);
+    }
+
+    [Fact]
+    public async Task still_upload_a_change_made_to_a_downloaded_file()
+    {
+        var provider = new FakeCloudProvider(10);
+        provider.Contents[new RemoteItemId("r1")] = "hello"u8.ToArray();
+        await using var host = CreateHost(provider);
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await File.WriteAllTextAsync(Path.Combine(localRoot, "a.txt"), "edited", Token);
+        await ScanAsync(host, job);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        System.Text.Encoding.UTF8.GetString(provider.Uploads.ShouldHaveSingleItem().Content).ShouldBe("edited");
+    }
+
+    [Fact]
     public async Task set_the_modified_time_of_a_downloaded_file_to_the_remote_modified_time()
     {
         var provider = new FakeCloudProvider(10);
@@ -416,6 +459,21 @@ public sealed class ExecutorsShould : IDisposable
             services.AddSingleton<ICloudProvider>(provider);
             services.AddSyncEngine();
         });
+
+    private DatabaseTestHost CreateHost(FakeCloudProvider provider, CountingLocalFileSystem disk)
+        => DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton<TimeProvider>(new InstantTimeProvider());
+            services.AddSingleton<ICloudProvider>(provider);
+            services.AddSingleton<ILocalFileSystem>(disk);
+            services.AddSyncEngine();
+        });
+
+    private async Task ScanAsync(DatabaseTestHost host, SyncJobId job)
+    {
+        var stored = (await host.Services.GetRequiredService<ISyncJobStore>().GetAsync(job, Token)).ShouldBeOfType<Ok<SyncJob, StoreError>>().Value;
+        (await host.Services.GetRequiredService<LocalObserver>().ScanAsync(stored, default, Token)).ShouldBeOfType<Ok<Unit, LocalObservationError>>();
+    }
 
     private static DatabaseTestHost CreateOneDriveHost(QueuedGraphHandler graph, TimeProvider time)
         => DatabaseTestHost.Create(services =>
