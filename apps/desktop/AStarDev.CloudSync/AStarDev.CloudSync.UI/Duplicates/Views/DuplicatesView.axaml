@@ -6,6 +6,34 @@
              x:DataType="vm:DuplicatesViewModel">
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+            <TextBox Text="{Binding NameFilter}" PlaceholderText="{Binding NameHint}" AutomationProperties.Name="{Binding NameHint}" MinWidth="240" Margin="0,0,16,8">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding FilterCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+                <TextBlock Text="{Binding MinimumSizeLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                <TextBox Text="{Binding MinimumSize}" AutomationProperties.Name="{Binding MinimumSizeLabel}" MinWidth="80" />
+                <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding MinimumSizeUnit}" AutomationProperties.Name="{Binding MinimumSizeLabel}" Width="80" />
+            </StackPanel>
+            <Button Content="{Binding FilterLabel}" Command="{Binding FilterCommand}" Margin="0,0,0,8" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="4">
+            <TextBlock Text="{Binding CategoriesLabel}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+            <ItemsControl ItemsSource="{Binding Categories}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="search:SearchCategoryChoiceViewModel">
+                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,0,16,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
         <TextBlock DockPanel.Dock="Top" Text="{Binding UnhashedText}" IsVisible="{Binding UnhashedText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
         <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Trust.Degraded.Brush}" />
         <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />

@@ -1,6 +1,11 @@
 {
   "Duplicates.Title": "Duplicates",
   "Duplicates.Glyph": "⧉",
+  "Duplicates.Name.Hint": "File name contains",
+  "Duplicates.Size.Minimum": "Minimum size",
+  "Duplicates.Size.Invalid": "Enter the size as a number of zero or more.",
+  "Duplicates.Categories": "Categories",
+  "Duplicates.Filter": "Filter",
   "Duplicates.Summary": "{from}–{to} of {total} groups, {wasted} wasted",
   "Duplicates.Summary.One": "{from}–{to} of {total} group, {wasted} wasted",
   "Duplicates.Group": "{count} copies of {size}, {wasted} wasted",

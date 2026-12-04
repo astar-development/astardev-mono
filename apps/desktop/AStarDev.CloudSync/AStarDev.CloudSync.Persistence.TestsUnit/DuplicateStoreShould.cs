@@ -3,6 +3,7 @@ using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static AStarDev.CloudSync.Persistence.TestsUnit.ClassificationTestData;
 
 namespace AStarDev.CloudSync.Persistence.TestsUnit;
 
@@ -143,8 +144,77 @@ public sealed class DuplicateStoreShould
         plan.ShouldNotContain(detail => detail.StartsWith("SCAN") && detail.Contains("ItemSnapshots") && !detail.Contains("INDEX"));
     }
 
-    private static async Task<DuplicateGroupsPage> GroupsAsync(PersistenceTestHost host, int skip = 0, int take = 50, int copyTake = 50)
-        => (await host.Services.GetRequiredService<IDuplicateStore>().ListGroupsAsync(new DuplicateCriteria(skip, take, copyTake), Token))
+    [Fact]
+    public async Task FilterGroupsByName()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        await AddAsync(host, job, "holiday/Beach.jpg", 100, "beach");
+        await AddAsync(host, job, "copy/beach.jpg", 100, "beach");
+        await AddAsync(host, job, "beach/report-1.pdf", 50, "report");
+        await AddAsync(host, job, "beach/report-2.pdf", 50, "report");
+
+        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Name: "BEACH"));
+
+        page.Groups.ShouldHaveSingleItem().Key.Hash.ShouldBe("beach");
+        (page.Total, page.WastedBytes).ShouldBe((1, 100L));
+    }
+
+    [Fact]
+    public async Task FilterGroupsByMinimumSize()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        foreach (var (hash, size) in new[] { ("small", 99L), ("edge", 100L), ("large", 200L) })
+            for (var copy = 0; copy < 2; copy++) await AddAsync(host, job, $"{hash}-{copy}", size, hash);
+
+        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, MinimumSize: 100));
+
+        page.Groups.Select(group => group.Key.Hash).ShouldBe(["large", "edge"]);
+        page.Total.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task FilterGroupsByCategory()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var colour = await AddCategoryAsync(host, "Colour", Token);
+        var place = await AddCategoryAsync(host, "Place", Token);
+        var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var paris = await AddTermAsync(host, place.Id, "paris", Token);
+        var classification = host.Services.GetRequiredService<IFileClassificationStore>();
+        await classification.AssignUserLinkAsync(await AddAsync(host, job, "red-1", 100, "red"), red.Id, Token);
+        await AddAsync(host, job, "red-2", 100, "red");
+        await classification.AssignUserLinkAsync(await AddAsync(host, job, "paris-1", 50, "paris"), paris.Id, Token);
+        await AddAsync(host, job, "paris-2", 50, "paris");
+        await AddAsync(host, job, "plain-1", 10, "plain");
+        await AddAsync(host, job, "plain-2", 10, "plain");
+
+        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, CategoryIds: [colour.Id]));
+
+        page.Groups.ShouldHaveSingleItem().Key.Hash.ShouldBe("red");
+    }
+
+    [Fact]
+    public async Task KeepWholeGroupWhenOneCopyMatches()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        await AddAsync(host, job, "a/holiday.jpg", 100, "same");
+        await AddAsync(host, job, "b/IMG_001.jpg", 100, "same");
+        await AddAsync(host, job, "c/IMG_002.jpg", 100, "same");
+
+        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Name: "holiday"));
+
+        var group = page.Groups.ShouldHaveSingleItem();
+        group.Copies.Total.ShouldBe(3);
+        group.Copies.Items.Select(copy => copy.Path.Value).ShouldBe(["a/holiday.jpg", "b/IMG_001.jpg", "c/IMG_002.jpg"]);
+        page.WastedBytes.ShouldBe(200);
+    }
+
+    private static async Task<DuplicateGroupsPage> GroupsAsync(PersistenceTestHost host, int skip = 0, int take = 50, int copyTake = 50, DuplicateCriteria? criteria = null)
+        => (await host.Services.GetRequiredService<IDuplicateStore>().ListGroupsAsync(criteria ?? new DuplicateCriteria(skip, take, copyTake), Token))
             .ShouldBeOfType<Ok<DuplicateGroupsPage, StoreError>>().Value;
 
     private static async Task<SyncJob> AddJobAsync(PersistenceTestHost host, SyncJob job)
@@ -156,7 +226,7 @@ public sealed class DuplicateStoreShould
         return job;
     }
 
-    private static async Task AddAsync(PersistenceTestHost host, SyncJob job, string path, long size, string? hash, bool onDisk = true)
+    private static async Task<ItemId> AddAsync(PersistenceTestHost host, SyncJob job, string path, long size, string? hash, bool onDisk = true)
     {
         var id = new ItemId(Guid.NewGuid());
         var now = DateTimeOffset.UtcNow;
@@ -165,5 +235,7 @@ public sealed class DuplicateStoreShould
         context.ItemSnapshots.Add(new ItemSnapshotEntity { Id = new SnapshotId(Guid.NewGuid()), ItemId = id, Size = size, Hash = hash, SnapshotSource = SnapshotSource.Local, ModifiedUtc = now, ObservedUtc = now });
         context.ItemSnapshots.Add(new ItemSnapshotEntity { Id = new SnapshotId(Guid.NewGuid()), ItemId = id, Size = size, Hash = "remote-" + hash, SnapshotSource = SnapshotSource.Remote, ModifiedUtc = now, ObservedUtc = now });
         await context.SaveChangesAsync(Token);
+
+        return id;
     }
 }
