@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -63,6 +64,33 @@ public sealed class TelemetryStoreShould
 
         pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(2000);
         new FileInfo(path).Length.ShouldBeLessThan(before / 10);
+    }
+
+    [Theory]
+    [InlineData(200, false)]
+    [InlineData(700, true)]
+    public async Task rewrite_the_file_only_once_more_than_a_quarter_of_it_is_free(int expired, bool rewritten)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<ITelemetryStore>();
+        var path = host.Services.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.Path;
+        var padding = new string('x', 4096);
+        await store.AppendAsync([.. Enumerable.Range(0, 2000).Select(index => new TelemetryEntry(TelemetryKind.Span, index < expired ? Noon.AddDays(-8) : Noon, 0, "cloudsync.reconcile", padding))], Token);
+        await store.PruneAsync(Noon.AddDays(-9), Token);
+        var before = new FileInfo(path).Length;
+
+        var pruned = await store.PruneAsync(Noon.AddDays(-7), Token);
+
+        pruned.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(expired);
+        await using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA freelist_count";
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        await reader.NextResultAsync(Token);
+        (await reader.ReadAsync(Token)).ShouldBeTrue();
+        (reader.GetInt64(0) == 0).ShouldBe(rewritten);
+        if (rewritten) new FileInfo(path).Length.ShouldBeLessThan(before);
     }
 
     [Fact]

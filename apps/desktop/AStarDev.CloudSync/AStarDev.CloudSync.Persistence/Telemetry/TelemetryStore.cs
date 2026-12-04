@@ -67,12 +67,21 @@ internal sealed class TelemetryStore(IDbContextFactory<TelemetryDbContext> conte
             var cutoff = olderThan.UtcTicks;
 
             var deleted = await context.Entries.Where(entity => entity.TimestampTicks < cutoff).ExecuteDeleteAsync(token).ConfigureAwait(false);
-            if (deleted > 0) await context.Database.ExecuteSqlRawAsync("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);", token).ConfigureAwait(false);
+            if (deleted > 0) await ReclaimAsync(context, token).ConfigureAwait(false);
 
             return deleted;
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
+    }
+
+    // VACUUM rewrites the whole file, so it waits until more than a quarter of the pages are free; until then new entries reuse them.
+    private static async Task ReclaimAsync(TelemetryDbContext context, CancellationToken cancellationToken)
+    {
+        var mostlyFree = await context.Database.SqlQueryRaw<bool>("SELECT free.freelist_count * 4 > total.page_count AS Value FROM pragma_freelist_count AS free, pragma_page_count AS total").ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (mostlyFree[0]) await context.Database.ExecuteSqlRawAsync("VACUUM", cancellationToken).ConfigureAwait(false);
+
+        await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE)", cancellationToken).ConfigureAwait(false);
     }
 
     private static TelemetryEntryEntity ToEntity(TelemetryEntry entry)
