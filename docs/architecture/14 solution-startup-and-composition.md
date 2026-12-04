@@ -156,7 +156,7 @@ Report Running
 Answer UI Requests
 ```
 
-The server already listens (stage 1). `IpcHostedService` maps every other handler, then reports `Running`, so a client sees the full contract only after recovery. Daemon is now ready.
+The server already listens (stage 1). `IpcHostedService` maps every other handler through the registered route groups, then reports `Running`, so a client sees the full contract only after recovery. Daemon is now ready.
 
 ---
 
