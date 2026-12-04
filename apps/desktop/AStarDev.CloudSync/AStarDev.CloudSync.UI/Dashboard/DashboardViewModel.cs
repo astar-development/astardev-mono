@@ -112,8 +112,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
     public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", snapshot.Sync.ItemsPerSecond.ToString("N1", culture.Culture)));
 
-    /// <summary>Estimated time left: whole minutes under an hour, then hours and minutes, then from a day days and hours. A part that is zero is left out.</summary>
-    public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", Duration((long)snapshot.Sync.EstimatedRemaining.TotalMinutes)));
+    /// <summary>Estimated time left: whole minutes under an hour, then hours and minutes, then from a day days and hours. A part that is zero is left out. While unknown it says it is being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
+    public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", snapshot.Sync.EstimatedRemaining switch
+    {
+        Option<TimeSpan>.Some known => Duration((long)known.Value.TotalMinutes),
+        _ when snapshot.Setup == IPC.DashboardSetup.Ready && snapshot.IsWorkOutstanding => localisation.Get(DashboardText.Progress_Calculating),
+        _ => Duration(0)
+    }));
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
     public IReadOnlyList<PipelineStageRow> Stages => [.. Enum.GetValues<ReconciliationStage>().Select(StageRow)];

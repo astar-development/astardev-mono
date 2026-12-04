@@ -378,6 +378,8 @@ public static class DashboardText
     public static readonly LocalisationKey Operation_Rename = LocalisationKey.From("Dashboard.Operation.Rename");
     /// <summary>Localisation key for <c>Dashboard.Operation.Upload</c>.</summary>
     public static readonly LocalisationKey Operation_Upload = LocalisationKey.From("Dashboard.Operation.Upload");
+    /// <summary>Localisation key for <c>Dashboard.Progress.Calculating</c>.</summary>
+    public static readonly LocalisationKey Progress_Calculating = LocalisationKey.From("Dashboard.Progress.Calculating");
     /// <summary>Localisation key for <c>Dashboard.Progress.Heading</c>.</summary>
     public static readonly LocalisationKey Progress_Heading = LocalisationKey.From("Dashboard.Progress.Heading");
     /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysed</c>.</summary>

@@ -22,7 +22,7 @@ public sealed class DashboardViewModelShould
     private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232, TimeSpan? remaining = null) => new(
         health,
         new(Option.Some(Moment), Option.Some(Moment), Option.Some(Moment)),
-        new(183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, remaining ?? TimeSpan.FromMinutes(17)),
+        new(183442, 702144, stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), rate, Option.Some(remaining ?? TimeSpan.FromMinutes(17))),
         [("OneDrive", SyncHealth.Healthy)],
         new(pending, running, 181223, 0),
         new(conflicts, errors, warnings),
@@ -129,6 +129,36 @@ public sealed class DashboardViewModelShould
     [InlineData(4569, "3 days 4 hours")]
     public void show_the_time_left_in_minutes_then_hours_then_days(int minutes, string expected)
         => Create(Snapshot(SyncHealth.Active, remaining: TimeSpan.FromMinutes(minutes))).Dashboard.EstimatedRemainingText.ShouldBe($"Estimated remaining : {expected}");
+
+    private static DashboardView View(TimeSpan? remaining = null, DateTimeOffset? reconciled = null, int pending = 0, int running = 0, long analysed = 10, long? total = 10, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready)
+        => new(ProviderHealthState.Healthy, DashboardStage.ExecuteQueue, reconciled, null, null, analysed, total, null, remaining, [], pending, running, 0, 0, 0, 0, 0, [], [], setup);
+
+    private static string RemainingFor(DashboardView view) => Create(DashboardSnapshot.From(view)).Dashboard.EstimatedRemainingText;
+
+    [Fact]
+    public void say_the_time_left_is_being_calculated_on_first_run()
+        => RemainingFor(View(analysed: 0, total: null)).ShouldBe("Estimated remaining : Calculating...");
+
+    [Theory]
+    [InlineData(1, 0, 10)]
+    [InlineData(0, 1, 10)]
+    [InlineData(0, 0, 9)]
+    public void say_the_time_left_is_being_calculated_while_work_is_outstanding(int pending, int running, long analysed)
+        => RemainingFor(View(reconciled: Moment, pending: pending, running: running, analysed: analysed)).ShouldBe("Estimated remaining : Calculating...");
+
+    [Fact]
+    public void show_the_time_left_once_the_daemon_sends_an_estimate()
+        => RemainingFor(View(remaining: TimeSpan.FromMinutes(17), analysed: 0, total: null)).ShouldBe("Estimated remaining : 17 minutes");
+
+    [Fact]
+    public void show_no_time_left_when_idle_and_fully_synced()
+        => RemainingFor(View(reconciled: Moment)).ShouldBe("Estimated remaining : 0 minutes");
+
+    [Theory]
+    [InlineData(IPC.DashboardSetup.NoAccount)]
+    [InlineData(IPC.DashboardSetup.NoFolders)]
+    public void show_no_time_left_until_setup_is_complete(IPC.DashboardSetup setup)
+        => RemainingFor(View(analysed: 0, total: null, setup: setup)).ShouldBe("Estimated remaining : 0 minutes");
 
     [Fact]
     public void show_a_throughput_below_one_item_a_second_instead_of_zero()
