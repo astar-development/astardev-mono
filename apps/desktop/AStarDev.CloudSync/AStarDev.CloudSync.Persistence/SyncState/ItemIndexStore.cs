@@ -100,7 +100,9 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var known = await LoadKnownAsync(context, jobId, WithParents(items), cancellationToken).ConfigureAwait(false);
         var snapshots = await RemoteSnapshotsAsync(context, known, cancellationToken).ConfigureAwait(false);
 
-        foreach (var item in items) Upsert(context, jobId, known, snapshots, item, observedUtc);
+        var batch = new IndexBatch<RemoteItemId>(context, jobId, known, snapshots, observedUtc);
+
+        foreach (var item in items) Upsert(batch, item);
         foreach (var item in items) Link(known, item);
     }
 
@@ -118,8 +120,9 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     private static Task<Dictionary<ItemId, ItemSnapshotEntity>> RemoteSnapshotsAsync(CloudSyncDbContext context, Dictionary<RemoteItemId, ItemEntity> known, CancellationToken cancellationToken)
         => ItemSnapshotRows.LoadAsync(context, [.. known.Values.Select(item => item.Id)], SnapshotSource.Remote, cancellationToken);
 
-    private static void Upsert(CloudSyncDbContext context, SyncJobId jobId, Dictionary<RemoteItemId, ItemEntity> known, Dictionary<ItemId, ItemSnapshotEntity> snapshots, ProviderItem item, DateTimeOffset observedUtc)
+    private static void Upsert(IndexBatch<RemoteItemId> batch, ProviderItem item)
     {
+        var (context, jobId, known, snapshots, observedUtc) = batch;
         if (known.TryGetValue(item.RemoteItemId, out var existing))
         {
             existing.LocalPath = item.Path;
@@ -141,6 +144,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         var known = await LoadKnownAsync(context, jobId, changes.Select(change => change.RemoteItemId).Concat(WithParents(reported)), cancellationToken).ConfigureAwait(false);
         var snapshots = await RemoteSnapshotsAsync(context, known, cancellationToken).ConfigureAwait(false);
         var doomed = new HashSet<ItemId>();
+        var batch = new IndexBatch<RemoteItemId>(context, jobId, known, snapshots, observedUtc);
 
         foreach (var change in changes)
         {
@@ -148,7 +152,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             {
                 case ChangeKind.Created:
                 case ChangeKind.Modified:
-                    if (change.Item is { } changed) Upsert(context, jobId, known, snapshots, changed, observedUtc);
+                    if (change.Item is { } changed) Upsert(batch, changed);
                     break;
                 case ChangeKind.Renamed:
                     if (change.Item is not { } renamed) break;
@@ -157,7 +161,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
                         existing.LocalPath = renamed.Path;
                         existing.UpdatedUtc = observedUtc;
                     }
-                    else Upsert(context, jobId, known, snapshots, renamed, observedUtc);
+                    else Upsert(batch, renamed);
                     break;
                 case ChangeKind.Deleted:
                     if (known.Remove(change.RemoteItemId, out var gone)) Forget(context, snapshots, doomed, gone);
