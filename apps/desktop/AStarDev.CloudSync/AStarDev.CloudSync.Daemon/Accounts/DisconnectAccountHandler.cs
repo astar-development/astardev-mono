@@ -2,14 +2,13 @@ using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
-using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Answers <see cref="DisconnectAccount"/> by forgetting the stored sign-in, stopping the account's sync and forgetting the account, then announcing <see cref="AccountDisconnected"/>.</summary>
-internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccountStore store, ISyncJobStore jobs, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, AuditJournal audit, IIpcServer server, ILogger<DisconnectAccountHandler> logger)
+internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccountStore store, ISyncJobStore jobs, SyncJobRunners runners, AuditJournal audit, IIpcServer server, ILogger<DisconnectAccountHandler> logger)
 {
     /// <summary>
     /// Removes the sign-in first and the account second, so a failure leaves an account that can be disconnected again. Between the two, the crawl, delta processing, local observation and operations of the account's job
@@ -53,15 +52,15 @@ internal sealed class DisconnectAccountHandler(ICloudProvider provider, IAccount
         }
         finally
         {
-            foreach (var job in accountJobs) scheduler.Release(job);
+            foreach (var job in accountJobs) runners.Scheduler.Release(job);
         }
     }
 
     private async Task StopAsync(SyncJobId job, CancellationToken cancellationToken)
     {
-        await runner.StopAsync(job, cancellationToken);
-        await observation.StopAsync(job, cancellationToken);
-        await scheduler.HoldAsync(job, cancellationToken);
+        await runners.Crawl.StopAsync(job, cancellationToken);
+        await runners.Observation.StopAsync(job, cancellationToken);
+        await runners.Scheduler.HoldAsync(job, cancellationToken);
     }
 
     private async Task<Result<CommandResult, IpcError>> RemoveAsync(Account account, CancellationToken cancellationToken)

@@ -40,7 +40,7 @@ internal sealed class AuditQuery(IEventJournal journal, ISettingsStore settings,
         };
 
     private async Task<Result<AuditView, IpcError>> ReadPageAsync(GetAudit query, CancellationToken cancellationToken)
-        => await journal.PageAsync(query.FromUtc, query.ToUtc, query.EventTypes, Paging.Skip(query.Skip), Paging.Take(query.Take), cancellationToken) switch
+        => await journal.PageAsync(new JournalPageQuery(query.FromUtc, query.ToUtc, query.EventTypes, Paging.Skip(query.Skip), Paging.Take(query.Take)), cancellationToken) switch
         {
             Ok<Page<JournalEntry>, StoreError> page => new Ok<AuditView, IpcError>(new AuditView(page.Value.Total, [.. page.Value.Items.Select(View)])),
             Fail<Page<JournalEntry>, StoreError> fail => Failed<AuditView>(fail.Error),
