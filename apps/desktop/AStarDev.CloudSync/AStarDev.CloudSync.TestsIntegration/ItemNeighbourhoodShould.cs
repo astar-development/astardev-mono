@@ -146,6 +146,46 @@ public sealed class ItemNeighbourhoodShould
     }
 
     [Fact]
+    public async Task go_through_the_rename_candidates_once_however_many_pages_follow()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        foreach (var index in Enumerable.Range(0, 20))
+            await RecordLocalAsync(host, job, $"new-{index}.txt", index + 1);
+        await AddRemoteAsync(host, job, "r-plain", "plain.txt", 50);
+        var rows = await ItemsAsync(host, job);
+        var read = (await ItemNeighbourhood.ReadCandidatesAsync(Items(host), Baselines(host), job, Token)).ShouldBeOfType<Ok<ItemRows, StoreError>>().Value;
+        var counted = new CountingRows(read.Items);
+        var candidates = ItemNeighbourhood.Index(read with { Items = counted });
+        await StatesAsync(host, candidates, job, [rows[0].ItemId]);
+        var afterOnePage = counted.Reads;
+
+        foreach (var row in rows)
+            (await StatesAsync(host, candidates, job, [row.ItemId])).ShouldHaveSingleItem().ItemId.ShouldBe(row.ItemId);
+
+        counted.Reads.ShouldBe(afterOnePage);
+    }
+
+    [Fact]
+    public async Task pair_a_file_that_appeared_after_the_rename_candidates_were_read()
+    {
+        await using var host = DatabaseTestHost.Create();
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r-old", "old.txt", 5);
+        var known = IdOf(await ItemsAsync(host, job), "old.txt");
+        await CommitKnownAsync(host, job, known, "old.txt", 5);
+        await RecordLocalAsync(host, job, "old.txt", 5);
+        await RecordDeletedAsync(host, job, "old.txt");
+        var candidates = ItemNeighbourhood.Index((await ItemNeighbourhood.ReadCandidatesAsync(Items(host), Baselines(host), job, Token)).ShouldBeOfType<Ok<ItemRows, StoreError>>().Value);
+        await RecordLocalAsync(host, job, "new.txt", 5);
+        var created = (await ItemsAsync(host, job)).Single(item => item.Path == new RelativePath("new.txt")).ItemId;
+
+        var states = await StatesAsync(host, candidates, job, [known, created]);
+
+        states.ShouldHaveSingleItem().Local.ShouldNotBeNull().Path.ShouldBe(new RelativePath("new.txt"));
+    }
+
+    [Fact]
     public async Task honour_cancellation()
     {
         await using var host = DatabaseTestHost.Create();
@@ -173,6 +213,37 @@ public sealed class ItemNeighbourhoodShould
         await cancelled.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => ItemNeighbourhood.ReadAsync(host.Services.GetRequiredService<IItemStateStore>(), host.Services.GetRequiredService<IKnownSnapshotStore>(), new SyncJobId(Guid.NewGuid()), new ItemRows([], []), [new ItemId(Guid.NewGuid())], cancelled.Token));
+    }
+
+    private static IItemStateStore Items(DatabaseTestHost host) => host.Services.GetRequiredService<IItemStateStore>();
+
+    private static IKnownSnapshotStore Baselines(DatabaseTestHost host) => host.Services.GetRequiredService<IKnownSnapshotStore>();
+
+    private static async Task<IReadOnlyList<CanonicalItemState>> StatesAsync(DatabaseTestHost host, ItemNeighbourhood.IndexedCandidates candidates, SyncJobId job, IReadOnlyCollection<ItemId> page)
+        => (await candidates.StatesAsync(Items(host), Baselines(host), job, page, Token)).ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>, StoreError>>().Value;
+
+    private sealed class CountingRows(IReadOnlyList<StoredItem> inner) : IReadOnlyList<StoredItem>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => inner.Count;
+
+        public StoredItem this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return inner[index];
+            }
+        }
+
+        public IEnumerator<StoredItem> GetEnumerator()
+        {
+            for (var index = 0; index < Count; index++) yield return this[index];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static async Task<CanonicalItemState?> TargetedStateAsync(DatabaseTestHost host, SyncJobId job, ItemId itemId)

@@ -20,6 +20,10 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
 
     public Func<RelativePath, CancellationToken, Task> Hashing { get; set; } = (_, _) => Task.CompletedTask;
 
+    public Action? Listing { get; set; }
+
+    public HashSet<string> Unlistable { get; } = [];
+
     public LocalObservationError? WatchFailure { get; set; }
 
     public bool Watching => handler is not null;
@@ -34,7 +38,10 @@ internal sealed class FakeLocalFileSystem : ILocalFileSystem
     {
         cancellationToken.ThrowIfCancellationRequested();
         Listed.Add(subtree.Value ?? string.Empty);
+        if (Unlistable.Contains(subtree.Value ?? string.Empty)) return Task.FromResult<Result<IReadOnlyList<LocalFile>, LocalObservationError>>(new Fail<IReadOnlyList<LocalFile>, LocalObservationError>(new FileSystemFailed("unlistable")));
         IReadOnlyList<LocalFile> found = [.. files.Values.Where(file => string.IsNullOrEmpty(subtree.Value) || file.Path.Value == subtree.Value || file.Path.Value.StartsWith(subtree.Value + "/", StringComparison.Ordinal))];
+
+        Listing?.Invoke();
 
         return Task.FromResult<Result<IReadOnlyList<LocalFile>, LocalObservationError>>(new Ok<IReadOnlyList<LocalFile>, LocalObservationError>(found));
     }

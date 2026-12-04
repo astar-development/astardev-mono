@@ -388,6 +388,8 @@ DeleteLocalOperation
 
 Executors only perform work against their environment.
 
+`DownloadFileOperation` also records the file it wrote as a local observation, with the hash taken while writing, so the watcher's scan does not read it again. The record shows only what the disk holds: a file changed since the write is read, and one changed while being recorded is scanned again. A failure to record does not fail the operation. A baseline is still committed only by the sync engine.
+
 `DeleteLocalOperation` removes a file only while it still holds the content the delete was decided on: its fingerprint when one is known, otherwise its size and modified time. A planned delete compares with the baseline; a delete the user chose in a conflict compares with the local observation they resolved. A file that differs, or that is a symbolic link or reached through one, is kept and the operation dead-letters.
 
 ---

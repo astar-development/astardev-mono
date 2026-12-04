@@ -4,6 +4,7 @@ using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AStarDev.CloudSync.Daemon.TestsIntegration.Sync;
 
@@ -88,6 +89,59 @@ public sealed class ConflictQueryShould : IDisposable
         view.Path.ShouldBe("Reports/a.txt");
         view.Local.ShouldBe(new ConflictSideView("Reports/a.txt", Stamp.AddHours(1), 20));
         view.Remote.ShouldBe(new ConflictSideView("Reports/a.txt", Stamp, 10));
+    }
+
+    [Fact]
+    public async Task describe_both_sides_of_items_merged_from_separate_rows()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var job = await NewJobAsync(host);
+        var scope = new SyncScope(job.Id, new RemoteItemId("root"));
+        await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token);
+        ProviderItem[] remote = [new(new RemoteItemId("r1"), new RelativePath("both.txt"), ItemType.File, 10, Stamp), new(new RemoteItemId("r2"), new RelativePath("old.txt"), ItemType.File, 30, Stamp)];
+        await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, remote, CrawlCheckpoint.None, Stamp, Token);
+        var rows = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
+        var both = rows.Single(row => row.Path.Value == "both.txt").ItemId;
+        var moved = rows.Single(row => row.Path.Value == "old.txt").ItemId;
+        var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
+        var operation = new OperationId(Guid.NewGuid());
+        await known.StageAsync(job.Id, operation, moved, new KnownSnapshot(new RelativePath("old.txt"), 30, Stamp, null, new ContentFingerprint("fp30")), Token);
+        await known.CommitAsync(operation, Token);
+        var observations = host.Services.GetRequiredService<ILocalObservationStore>();
+        await observations.RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("old.txt"), 30, Stamp, null, new ContentFingerprint("fp30"))], [], Stamp, Token);
+        await observations.RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("both.txt"), 20, Stamp, null, new ContentFingerprint("fp20")), new LocalSnapshot(new RelativePath("new.txt"), 30, Stamp, null, new ContentFingerprint("fp30"))], [new RelativePath("old.txt")], Stamp.AddHours(1), Token);
+        var conflicts = host.Services.GetRequiredService<IConflictStore>();
+        await conflicts.AddAsync(new Conflict(new ConflictId(Guid.NewGuid()), job.Id, both, ConflictType.CreateCreate, ConflictStatus.Open, Stamp), Token);
+        await conflicts.AddAsync(new Conflict(new ConflictId(Guid.NewGuid()), job.Id, moved, ConflictType.RenameRename, ConflictStatus.Open, Stamp.AddMinutes(1)), Token);
+
+        var result = await host.Services.GetRequiredService<ConflictsQuery>().HandleAsync(new GetConflicts(job.Id.Value), Token);
+
+        var views = result.ShouldBeOfType<Ok<ConflictsView, IpcError>>().Value.Conflicts;
+        views.Select(view => (view.Path, view.Local, view.Remote)).ShouldBe(
+        [
+            ("both.txt", new ConflictSideView("both.txt", Stamp, 20), new ConflictSideView("both.txt", Stamp, 10)),
+            ("old.txt", new ConflictSideView("new.txt", Stamp, 30), new ConflictSideView("old.txt", Stamp, 30))
+        ]);
+    }
+
+    [Fact]
+    public async Task describe_a_page_of_conflicts_without_reading_the_whole_job()
+    {
+        WholeJobCountingItemStateStore? items = null;
+        await using var host = DaemonTestHost.Create(configureServices: services =>
+        {
+            services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider());
+            var stored = services.Single(service => service.ServiceType == typeof(IItemStateStore));
+            services.Remove(stored);
+            services.AddSingleton<IItemStateStore>(provider => items = new WholeJobCountingItemStateStore((IItemStateStore)ActivatorUtilities.CreateInstance(provider, stored.ImplementationType!)));
+        });
+        var job = await NewJobAsync(host);
+        var conflict = await SeedConflictingItemAsync(host, job);
+        var before = items!.WholeJobReads;
+
+        await host.Services.GetRequiredService<ConflictViewFactory>().CreateAsync(job.Id, [conflict], Token);
+
+        items.WholeJobReads.ShouldBe(before);
     }
 
     [Fact]

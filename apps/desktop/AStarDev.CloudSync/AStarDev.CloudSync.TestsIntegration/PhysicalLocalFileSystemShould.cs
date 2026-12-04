@@ -21,7 +21,7 @@ public sealed class PhysicalLocalFileSystemShould : IDisposable
     {
         using var watching = Watch();
 
-        await new PhysicalLocalFileStore().WriteAsync(root, new RelativePath("docs/report.bin"), new MemoryStream(new byte[1024 * 1024]), DateTimeOffset.UtcNow, Token);
+        await new PhysicalLocalFileStore(new UnixLocalIdentityReader()).WriteAsync(root, new RelativePath("docs/report.bin"), new MemoryStream(new byte[1024 * 1024]), DateTimeOffset.UtcNow, Token);
         await SettleAsync();
 
         Touches().ShouldContain("docs/report.bin");

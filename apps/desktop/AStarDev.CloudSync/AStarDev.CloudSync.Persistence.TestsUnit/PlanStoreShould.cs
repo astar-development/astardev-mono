@@ -66,6 +66,30 @@ public sealed class PlanStoreShould
     }
 
     [Fact]
+    public async Task forget_several_items_with_the_local_rows_left_at_their_baseline_paths_and_nothing_else()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await AddJobAsync(host);
+        var observations = host.Services.GetRequiredService<ILocalObservationStore>();
+        var snapshots = new[] { "a.txt", "b.txt", "kept.txt" }.Select(path => new LocalSnapshot(new RelativePath(path), 10, Stamp, null, null)).ToList();
+        (await observations.RecordAsync(job, snapshots, [], Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var known = host.Services.GetRequiredService<IKnownSnapshotStore>();
+        var items = new[] { new ItemId(Guid.NewGuid()), new ItemId(Guid.NewGuid()) };
+        foreach (var (item, path) in items.Zip(["a.txt", "b.txt"]))
+        {
+            var operation = new OperationId(Guid.NewGuid());
+            await known.StageAsync(job, operation, item, new KnownSnapshot(new RelativePath(path), 10, Stamp, null, null), Token);
+            await known.CommitAsync(operation, Token);
+        }
+
+        var saved = await Store(host).SaveAsync(new PlanBatch(job, items, [], []), Token);
+
+        saved.ShouldBeOfType<Ok<IReadOnlyList<ConflictId>, StoreError>>();
+        (await Known(host, job)).ShouldBeEmpty();
+        (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value.Select(row => row.Path.Value).ShouldBe(["kept.txt"]);
+    }
+
+    [Fact]
     public async Task write_nothing_of_a_batch_for_a_job_that_is_not_stored()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

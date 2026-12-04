@@ -6,9 +6,9 @@ namespace AStarDev.CloudSync.SyncEngine;
 
 /// <summary>
 /// Carries out one claimed operation against the provider or the local disk. It only does the work the reconciler already decided on: it reads the item through the stores,
-/// never replaces or deletes content the operation does not name, and writes no sync state except the staged baseline of a transfer. Baselines are committed by <see cref="KnownSnapshotCommitter"/> after success.
+/// never replaces or deletes content the operation does not name, and writes no sync state except the staged baseline of a transfer and, through <see cref="LocalObserver"/>, what a download left on disk. Baselines are committed by <see cref="KnownSnapshotCommitter"/> after success.
 /// </summary>
-internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts jobAccounts, IItemStateStore itemStore, IKnownSnapshotStore knownStore, ICloudProvider provider, ILocalFileStore files) : IOperationExecutor
+internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts jobAccounts, IItemStateStore itemStore, IKnownSnapshotStore knownStore, ICloudProvider provider, ILocalFileStore files, LocalObserver observer) : IOperationExecutor
 {
     /// <inheritdoc/>
     /// <remarks>
@@ -16,6 +16,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     /// A local file that is locked, access-denied or outside the root is <see cref="Permanent"/>, so the operation dead-letters at once.
     /// A download, upload or rename whose item has vanished is <see cref="Permanent"/>; a delete whose item has vanished is success, so every operation is safe to repeat.
     /// A finished upload or download stages the snapshot it actually transferred as the baseline, replacing the one planned, because the file may have changed since planning; a staging failure is <see cref="Transient"/>.
+    /// A finished download also records the downloaded file as seen on disk, with the hash taken while it was written, so no scan reads it again; a file changed since is read, and failing to record does not fail the operation.
     /// A local delete is refused as <see cref="Permanent"/>, keeping the file, when its content on disk no longer matches the baseline, or, for a delete the user chose in a conflict, the last local observation.
     /// A remote delete is refused as <see cref="Permanent"/>, so it dead-letters for the user to decide, when the file is on disk at its remote, baseline or local path: nothing is deleted from the provider while a local copy exists.
     /// </remarks>
@@ -25,16 +26,16 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await jobStore.GetAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<SyncJob, StoreError> job => await FindAccountAsync(operation, job.Value.LocalRootPath, cancellationToken).ConfigureAwait(false),
+            Ok<SyncJob, StoreError> job => await FindAccountAsync(operation, job.Value, cancellationToken).ConfigureAwait(false),
             Fail<SyncJob, StoreError> fail => Unreadable(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private async Task<Result<Unit, ProviderError>> FindAccountAsync(Operation operation, string root, CancellationToken cancellationToken)
+    private async Task<Result<Unit, ProviderError>> FindAccountAsync(Operation operation, SyncJob job, CancellationToken cancellationToken)
         => await jobAccounts.AccountIdentifierAsync(operation.SyncJobId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<string, StoreError> account => await ReadItemsAsync(operation, new JobTarget(root, account.Value), cancellationToken).ConfigureAwait(false),
+            Ok<string, StoreError> account => await ReadItemsAsync(operation, new JobTarget(job, account.Value), cancellationToken).ConfigureAwait(false),
             Fail<string, StoreError> fail => Unreadable(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
@@ -82,7 +83,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await provider.DownloadAsync(target.AccountIdentifier, remote.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Stream, ProviderError> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(_ => RestageAsync(operation, Downloaded(path, remote), cancellationToken)).ConfigureAwait(false),
+            Ok<Stream, ProviderError> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(written => RestageAsync(operation, Downloaded(path, remote), cancellationToken).BindAsync(_ => ObservedAsync(target.Job, written, cancellationToken))).ConfigureAwait(false),
             Fail<Stream, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
@@ -100,7 +101,14 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    private async Task<Result<Unit, ProviderError>> SaveAsync(string root, RelativePath target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
+    private async Task<Result<Unit, ProviderError>> ObservedAsync(SyncJob job, LocalSnapshot written, CancellationToken cancellationToken)
+    {
+        await observer.RecordDownloadAsync(job, written, cancellationToken).ConfigureAwait(false);
+
+        return Done();
+    }
+
+    private async Task<Result<LocalSnapshot, ProviderError>> SaveAsync(string root, RelativePath target, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken)
     {
         await using (content.ConfigureAwait(false)) return await files.WriteAsync(root, target, content, modifiedUtc, cancellationToken).ConfigureAwait(false);
     }

@@ -128,17 +128,21 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
     }
 
     /// <summary>Marks the baseline of an item and the item rows its identity left behind, including a local-only row at the baseline path, for deletion on the next save of the context.</summary>
-    internal static async Task RemoveBaselineAndRowsAsync(CloudSyncDbContext context, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
-    {
-        var current = await context.KnownSnapshots.SingleOrDefaultAsync(row => row.ItemId == itemId, cancellationToken).ConfigureAwait(false);
-        var localOnly = new RemoteItemId(string.Empty);
-        var path = current?.Path ?? new RelativePath(string.Empty);
-        var rows = await context.Items
-            .Where(row => row.Id == itemId || (current != null && row.SyncJobId == jobId && row.RemoteItemId == localOnly && row.LocalPath == path))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    internal static Task RemoveBaselineAndRowsAsync(CloudSyncDbContext context, SyncJobId jobId, ItemId itemId, CancellationToken cancellationToken)
+        => RemoveBaselinesAndRowsAsync(context, jobId, [itemId], cancellationToken);
 
-        if (current is not null) context.KnownSnapshots.Remove(current);
-        context.Items.RemoveRange(rows);
+    /// <summary>Does what <see cref="RemoveBaselineAndRowsAsync"/> does for several items, with the same number of queries however many there are.</summary>
+    internal static async Task RemoveBaselinesAndRowsAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyCollection<ItemId> itemIds, CancellationToken cancellationToken)
+    {
+        var baselines = await context.KnownSnapshots.Where(row => EF.Parameter(itemIds).Contains(row.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var paths = baselines.Select(row => row.Path).ToList();
+        var localOnly = new RemoteItemId(string.Empty);
+        // Two queries, not one OR, so each keeps its own index.
+        var named = await context.Items.Where(row => EF.Parameter(itemIds).Contains(row.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var left = await context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == localOnly && EF.Parameter(paths).Contains(row.LocalPath)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        context.KnownSnapshots.RemoveRange(baselines);
+        context.Items.RemoveRange(named.Union(left));
     }
 
     /// <summary>The staged row for an operation; a <see langword="null"/> target becomes a row that removes the baseline.</summary>

@@ -40,4 +40,7 @@ internal static partial class EngineLog
 
     [LoggerMessage(EventId = 1211, Level = LogLevel.Warning, Message = "Removing remotely deleted folders of job {Job} failed and will be retried next round: {Error} ({ErrorCode})")]
     internal static partial void FolderCleanupFailed(ILogger logger, Guid job, object? error, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 1212, Level = LogLevel.Warning, Message = "The downloaded file {RelativePath} of job {Job} could not be recorded and will be read by a later scan: {Failure} ({ErrorCode})")]
+    internal static partial void DownloadNotRecorded(ILogger logger, string relativePath, Guid job, object? failure, ErrorCode errorCode);
 }

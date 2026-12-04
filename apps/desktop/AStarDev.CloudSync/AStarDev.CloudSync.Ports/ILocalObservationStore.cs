@@ -14,10 +14,10 @@ public interface ILocalObservationStore
 
     /// <summary>Lists the files whose latest local observation says they exist.</summary>
     /// <param name="jobId">The job whose items to read.</param>
-    /// <param name="subtree">A file, or a folder with everything below it. An empty path means the whole job. A folder's name matches that folder's files only, never a sibling that merely starts with the same letters.</param>
+    /// <param name="subtrees">Files, or folders with everything below them, in one read however many there are. An empty path means the whole job; an empty list lists nothing. A folder's name matches that folder's files only, never a sibling that merely starts with the same letters.</param>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
-    /// <returns>One snapshot per file, each with the <see cref="LocalSnapshot.Identity"/> that was recorded, null when none was; empty when nothing was observed; or <see cref="StorageFailed"/>.</returns>
-    Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, RelativePath subtree, CancellationToken cancellationToken);
+    /// <returns>One snapshot per file, also when several of <paramref name="subtrees"/> hold it, each with the <see cref="LocalSnapshot.Identity"/> that was recorded, null when none was; empty when nothing was observed; or <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees, CancellationToken cancellationToken);
 
     /// <summary>Records what the local disk showed, all or nothing.</summary>
     /// <param name="jobId">The job the files belong to.</param>

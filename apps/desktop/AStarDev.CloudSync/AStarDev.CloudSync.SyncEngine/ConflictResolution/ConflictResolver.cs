@@ -163,9 +163,9 @@ public sealed class ConflictResolver
 
     private async Task<Result<RelativePath, ResolutionError>> WriteCopyAsync(Conflict conflict, Loaded context, LocalSnapshot local, RelativePath target, Stream content, CancellationToken cancellationToken)
     {
-        Result<Unit, ProviderError> written;
+        Result<LocalSnapshot, ProviderError> written;
         await using (content.ConfigureAwait(false)) written = await files.WriteAsync(context.Job.LocalRootPath, target, content, local.ModifiedUtc, cancellationToken);
-        if (written is Fail<Unit, ProviderError> writeFailure) return Refusal<RelativePath>(new KeepBothCopyFailed(conflict.Id, Describe(writeFailure.Error)));
+        if (written is Fail<LocalSnapshot, ProviderError> writeFailure) return Refusal<RelativePath>(new KeepBothCopyFailed(conflict.Id, Describe(writeFailure.Error)));
 
         var snapshot = new LocalSnapshot(target, local.Size, local.ModifiedUtc, null, local.Fingerprint);
         var recorded = await observations.RecordAsync(conflict.SyncJobId, [snapshot], [], timeProvider.GetUtcNow(), cancellationToken);

@@ -62,7 +62,7 @@ public sealed class SyncPlanner
     /// <summary>
     /// Plans the work for every item of the job. An item gone from both sides loses its baseline and leftover rows, unless it still has such an operation, so the baselines do not pile up and a later item at the same path is new. An item that already has a pending, running or dead-lettered operation is left alone, so planning again never queues the same work twice;
     /// an item in conflict gets one open conflict per reason however often it is planned, and none while it has such work, which is how a resolved conflict is not raised again before its operations finish. A newly stored conflict is journaled as <c>ConflictDetected</c> and then announced to the <see cref="IConflictEventSink"/>.
-    /// Items are planned a page of up to 500 at a time: each page reads only its items, the rows and baselines that share their paths and the job's rename candidates, so a plan never holds the whole job.
+    /// Items are planned a page of up to 500 at a time: each page reads only its items, the rows and baselines that share their paths and the job's rename candidates, which are read, indexed and built once per plan, so a plan never holds the whole job.
     /// Each page is written through <see cref="IPlanStore"/> in one transaction, so a store error leaves the failing page unwritten and earlier pages queued; the open conflict gauge is refreshed once per plan.
     /// </summary>
     /// <param name="jobId">The job to plan. Only items inside one of its scopes are planned: an item outside every scope is never uploaded and never deleted locally, so nothing happens without an explicit scope, and removing a scope leaves its local files alone. Its stored bootstrap mode governs only the first plan, while the job has no baseline and no operation: Download copies remote content over local, Upload copies local over remote, and neither deletes the other side's extra items. Merge, and every later plan, use the normal rules, so differing content on both sides is a conflict.</param>
@@ -77,9 +77,9 @@ public sealed class SyncPlanner
             scopeStore.ListAsync(jobId, cancellationToken).BindAsync(scopes =>
                 itemStore.ListIdsAsync(jobId, cancellationToken).BindAsync(rowIds =>
                     knownStore.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
-                        operationStore.CountByJobAndStatusAsync(cancellationToken).BindAsync(counts =>
-                            operationStore.ListAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
-                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, counts), [.. rowIds.Union(knownIds)], candidates, scopes, BusyItems(busy), cancellationToken))))))));
+                        operationStore.HasAnyAsync(jobId, cancellationToken).BindAsync(hasOperations =>
+                            operationStore.ListItemIdsAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
+                                ItemNeighbourhood.ReadCandidatesAsync(itemStore, knownStore, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(jobId, BootstrapModeFor(job, knownIds, hasOperations), [.. rowIds.Union(knownIds)], ItemNeighbourhood.Index(candidates), scopes, [.. busy], cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
 
         return outcome
@@ -95,12 +95,12 @@ public sealed class SyncPlanner
     internal static HashSet<ItemId> BusyItems(IReadOnlyList<Operation> existing)
         => [.. existing.Where(operation => operation.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.DeadLetter).Select(operation => operation.ItemId)];
 
-    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>> counts)
-        => known.Count == 0 && !counts.ContainsKey(job.Id) ? job.BootstrapMode : BootstrapMode.Merge;
+    private static BootstrapMode BootstrapModeFor(SyncJob job, IReadOnlyList<ItemId> known, bool hasOperations)
+        => known.Count == 0 && !hasOperations ? job.BootstrapMode : BootstrapMode.Merge;
 
     private static ConflictType ToConflictType(ConflictReason reason) => conflictTypes[reason];
 
-    private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
+    private async Task<Result<PlanSummary, StoreError>> PlanAllAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<ItemId> itemIds, ItemNeighbourhood.IndexedCandidates candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {
         var outcome = await itemIds.Chunk(pageSize).FoldAsync(new PlanSummary(0, 0), async (total, page) => (await PlanPageAsync(jobId, mode, page, candidates, scopes, busy, cancellationToken)).Map(summary => new PlanSummary(total.Queued + summary.Queued, total.Conflicts + summary.Conflicts)));
 
@@ -109,20 +109,13 @@ public sealed class SyncPlanner
         return outcome;
     }
 
-    private async Task<Result<PlanSummary, StoreError>> PlanPageAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyCollection<ItemId> page, ItemRows candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
-        => await ItemNeighbourhood.ReadAsync(itemStore, knownStore, jobId, candidates, page, cancellationToken) switch
+    private async Task<Result<PlanSummary, StoreError>> PlanPageAsync(SyncJobId jobId, BootstrapMode mode, IReadOnlyCollection<ItemId> page, ItemNeighbourhood.IndexedCandidates candidates, IReadOnlyList<SyncScope> scopes, HashSet<ItemId> busy, CancellationToken cancellationToken)
+        => await candidates.StatesAsync(itemStore, knownStore, jobId, page, cancellationToken) switch
         {
-            Ok<ItemRows, StoreError> rows => await SaveAsync(BatchOf(jobId, mode, InScope(StatesOf(rows.Value, page), scopes), busy, cancellationToken), cancellationToken),
-            Fail<ItemRows, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
+            Ok<IReadOnlyList<CanonicalItemState>, StoreError> states => await SaveAsync(BatchOf(jobId, mode, InScope(states.Value, scopes), busy, cancellationToken), cancellationToken),
+            Fail<IReadOnlyList<CanonicalItemState>, StoreError> fail => new Fail<PlanSummary, StoreError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
-
-    private static List<CanonicalItemState> StatesOf(ItemRows rows, IReadOnlyCollection<ItemId> page)
-    {
-        var wanted = page.ToHashSet();
-
-        return [.. CanonicalStateBuilder.Build(rows.Items, rows.Known).Where(state => wanted.Contains(state.ItemId))];
-    }
 
     private PlanBatch BatchOf(SyncJobId jobId, BootstrapMode mode, IReadOnlyList<CanonicalItemState> states, HashSet<ItemId> busy, CancellationToken cancellationToken)
     {

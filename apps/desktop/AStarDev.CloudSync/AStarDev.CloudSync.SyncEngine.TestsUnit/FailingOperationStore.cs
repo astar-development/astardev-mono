@@ -13,6 +13,10 @@ internal sealed class FailingOperationStore : IOperationStore
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ClaimNextAsync(DateTimeOffset nowUtc, int limit, CancellationToken cancellationToken)
         => Task.FromResult<Result<IReadOnlyList<Operation>, StoreError>>(new Fail<IReadOnlyList<Operation>, StoreError>(Down));
 
+    public Task<Result<IReadOnlyList<ItemId>, StoreError>> ListItemIdsAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<Result<bool, StoreError>> HasAnyAsync(SyncJobId jobId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<Result<Unit, StoreError>> CompleteAsync(OperationId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<Unit, StoreError>> FailAsync(OperationId id, string error, DateTimeOffset? retryAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();

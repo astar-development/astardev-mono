@@ -8,7 +8,7 @@ namespace AStarDev.CloudSync.SyncEngine.TestsUnit;
 public sealed class PhysicalLocalFileStoreShould : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), $"cloudsync-store-{Guid.NewGuid():N}");
-    private readonly PhysicalLocalFileStore store = new();
+    private readonly PhysicalLocalFileStore store = new(new UnixLocalIdentityReader());
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -25,7 +25,11 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a/b.txt"), content, modified, Token);
 
-        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        var written = result.ShouldBeOfType<Ok<LocalSnapshot, ProviderError>>().Value;
+        var fileSystem = new PhysicalLocalFileSystem(new UnixLocalIdentityReader());
+        var listed = (await fileSystem.ListFilesAsync(root, written.Path, Token)).ShouldBeOfType<Ok<IReadOnlyList<LocalFile>, LocalObservationError>>().Value.ShouldHaveSingleItem();
+        var hashed = (await fileSystem.FingerprintAsync(root, written.Path, Token)).ShouldBeOfType<Ok<ContentFingerprint, LocalObservationError>>().Value;
+        written.ShouldBe(new LocalSnapshot(listed.Path, listed.Size, listed.ModifiedUtc, listed.Identity.ToNullable(), hashed));
         (await File.ReadAllTextAsync(Path.Combine(root, "a", "b.txt"), Token)).ShouldBe("data");
         File.GetLastWriteTimeUtc(Path.Combine(root, "a", "b.txt")).ShouldBe(modified.UtcDateTime);
         Directory.GetFiles(Path.Combine(root, "a")).Length.ShouldBe(1);
@@ -39,7 +43,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<LocalSnapshot, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
         Directory.GetFileSystemEntries(root).Select(Path.GetFileName).ShouldBe(["a.txt"]);
     }
 
@@ -50,7 +54,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("a.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>().Message.ShouldBe("Connection reset by peer");
+        result.ShouldBeOfType<Fail<LocalSnapshot, ProviderError>>().Error.Value.ShouldBeOfType<Transient>().Message.ShouldBe("Connection reset by peer");
         Directory.GetFileSystemEntries(root).ShouldBeEmpty();
     }
 
@@ -88,7 +92,7 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
 
         var result = await store.WriteAsync(root, new RelativePath("../escape.txt"), content, DateTimeOffset.UnixEpoch, Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+        result.ShouldBeOfType<Fail<LocalSnapshot, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
         store.Exists(root, new RelativePath("../escape.txt")).ShouldBeFalse();
     }
 

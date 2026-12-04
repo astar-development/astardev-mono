@@ -17,7 +17,7 @@ internal sealed class ConflictViewFactory(CanonicalStateReader states)
     public async Task<Result<IReadOnlyList<ConflictView>, StoreError>> CreateAsync(SyncJobId jobId, IReadOnlyList<Conflict> conflicts, CancellationToken cancellationToken) =>
         conflicts.Count == 0
             ? new Ok<IReadOnlyList<ConflictView>, StoreError>([])
-            : await states.ReadAsync(jobId, cancellationToken) switch
+            : await states.ReadJoinedAsync(jobId, [.. conflicts.Select(conflict => conflict.ItemId)], cancellationToken) switch
             {
                 Ok<IReadOnlyList<CanonicalItemState>, StoreError> ok => new Ok<IReadOnlyList<ConflictView>, StoreError>(Describe(conflicts, ok.Value)),
                 Fail<IReadOnlyList<CanonicalItemState>, StoreError> fail => new Fail<IReadOnlyList<ConflictView>, StoreError>(fail.Error),

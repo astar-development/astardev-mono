@@ -25,8 +25,8 @@ internal interface ILocalFileStore
     /// <param name="content">The bytes to write; read to the end, not disposed.</param>
     /// <param name="modifiedUtc">The last-modified time the file gets.</param>
     /// <param name="cancellationToken">Cancelling abandons the write, removes the temporary file and leaves the target as it was.</param>
-    /// <returns>Success, or <see cref="Permanent"/> when the disk refuses; the target is then untouched and no temporary file is left.</returns>
-    Task<Result<Unit, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken);
+    /// <returns>The file as written, described and hashed before it was moved over the target, so a change made to the target afterwards is never mistaken for it; or <see cref="Permanent"/> when the disk refuses, and the target is then untouched and no temporary file is left.</returns>
+    Task<Result<LocalSnapshot, ProviderError>> WriteAsync(string root, RelativePath path, Stream content, DateTimeOffset modifiedUtc, CancellationToken cancellationToken);
 
     /// <summary>Moves a file to a new path without replacing anything.</summary>
     /// <param name="root">Absolute path of the job's local root.</param>

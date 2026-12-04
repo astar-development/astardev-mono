@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
@@ -8,13 +9,16 @@ namespace AStarDev.CloudSync.Persistence;
 /// <summary>SQLite implementation of <see cref="ILocalObservationStore"/>. A local-only item gets an empty remote id, so a later remote crawl never matches it by id.</summary>
 internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : ILocalObservationStore
 {
+    // Recording reads before it writes, so a watcher and a download recording one new file together would both insert it.
+    private readonly SemaphoreSlim recordGate = new(1, 1);
+
     /// <inheritdoc/>
-    public async Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, RelativePath subtree, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<LocalSnapshot>, StoreError>> ListPresentAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<IReadOnlyList<LocalSnapshot>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            var items = ItemsUnder(context, jobId, subtree);
+            var items = ItemsUnder(context, jobId, subtrees);
             var rows = await (from snapshot in context.ItemSnapshots.AsNoTracking()
                               join item in items.AsNoTracking() on snapshot.ItemId equals item.Id
                               where snapshot.SnapshotSource == SnapshotSource.Local
@@ -31,6 +35,19 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
 
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> RecordAsync(SyncJobId jobId, IReadOnlyList<LocalSnapshot> present, IReadOnlyList<RelativePath> deleted, DateTimeOffset observedUtc, CancellationToken cancellationToken)
+    {
+        await recordGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RecordInTurnAsync(jobId, present, deleted, observedUtc, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            recordGate.Release();
+        }
+    }
+
+    private async Task<Result<Unit, StoreError>> RecordInTurnAsync(SyncJobId jobId, IReadOnlyList<LocalSnapshot> present, IReadOnlyList<RelativePath> deleted, DateTimeOffset observedUtc, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Result<Unit, StoreError>>(async token =>
         {
@@ -54,16 +71,14 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
-    /// <summary>The items of <paramref name="jobId"/> at <paramref name="subtree"/> or below it; an empty subtree means every item of the job. A sibling that only shares the name prefix (<c>docs2</c> for <c>docs</c>) is not under it. Under SQLite BINARY collation <c>0</c> follows <c>/</c>, so <c>[subtree/, subtree0)</c> holds exactly the paths starting <c>subtree/</c>; bounding the whole match by <c>[subtree, subtree0)</c> lets it seek the <c>(SyncJobId, LocalPath)</c> index as one range.</summary>
-    internal static IQueryable<ItemEntity> ItemsUnder(CloudSyncDbContext context, SyncJobId jobId, RelativePath subtree)
+    /// <summary>The items of <paramref name="jobId"/> at any of <paramref name="subtrees"/> or below one; an empty subtree means every item of the job. A sibling that only shares the name prefix (<c>docs2</c> for <c>docs</c>) is not under it. Under SQLite BINARY collation <c>0</c> follows <c>/</c>, so <c>[subtree/, subtree0)</c> holds exactly the paths starting <c>subtree/</c>; bounding the whole match by <c>[subtree, subtree0)</c> lets each subtree seek the <c>(SyncJobId, LocalPath)</c> index as one range. The subtrees are one JSON parameter, so any number fits.</summary>
+    internal static IQueryable<ItemEntity> ItemsUnder(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees)
     {
-        if (string.IsNullOrEmpty(subtree.Value)) return context.Items.Where(row => row.SyncJobId == jobId);
+        if (subtrees.Any(subtree => string.IsNullOrEmpty(subtree.Value))) return context.Items.Where(row => row.SyncJobId == jobId);
 
-        var path = subtree.Value;
-        var prefix = path + "/";
-        var pastPrefix = path + "0";
+        var wanted = JsonSerializer.Serialize(subtrees.Select(subtree => subtree.Value));
 
-        return context.Items.FromSql($"SELECT * FROM Items WHERE SyncJobId = {jobId.Value} AND LocalPath >= {path} AND LocalPath < {pastPrefix} AND (LocalPath = {path} OR LocalPath >= {prefix})");
+        return context.Items.FromSql($"SELECT * FROM Items WHERE Id IN (SELECT item.Id FROM json_each({wanted}) AS wanted CROSS JOIN Items AS item ON item.SyncJobId = {jobId.Value} AND item.LocalPath >= wanted.value AND item.LocalPath < wanted.value || '0' WHERE item.LocalPath = wanted.value OR item.LocalPath >= wanted.value || '/')");
     }
 
     private static void AddPresent(CloudSyncDbContext context, SyncJobId jobId, Dictionary<RelativePath, ItemEntity> known, Dictionary<ItemId, ItemSnapshotEntity> latest, LocalSnapshot snapshot, DateTimeOffset observedUtc)
