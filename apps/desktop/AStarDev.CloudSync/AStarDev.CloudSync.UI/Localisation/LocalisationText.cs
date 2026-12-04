@@ -566,6 +566,18 @@ public static class NotificationsText
     public static readonly LocalisationKey SyncPauseFailed_NextStep = LocalisationKey.From("Notifications.SyncPauseFailed.NextStep");
     /// <summary>Localisation key for <c>Notifications.SyncPauseFailed.Message</c>.</summary>
     public static readonly LocalisationKey SyncPauseFailed_Message = LocalisationKey.From("Notifications.SyncPauseFailed.Message");
+    /// <summary>Localisation key for <c>Notifications.SyncResumeFailed.Title</c>.</summary>
+    public static readonly LocalisationKey SyncResumeFailed_Title = LocalisationKey.From("Notifications.SyncResumeFailed.Title");
+    /// <summary>Localisation key for <c>Notifications.SyncResumeFailed.NextStep</c>.</summary>
+    public static readonly LocalisationKey SyncResumeFailed_NextStep = LocalisationKey.From("Notifications.SyncResumeFailed.NextStep");
+    /// <summary>Localisation key for <c>Notifications.SyncResumeFailed.Message</c>.</summary>
+    public static readonly LocalisationKey SyncResumeFailed_Message = LocalisationKey.From("Notifications.SyncResumeFailed.Message");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.Title</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_Title = LocalisationKey.From("Notifications.SyncResumePartial.Title");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.NextStep</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_NextStep = LocalisationKey.From("Notifications.SyncResumePartial.NextStep");
+    /// <summary>Localisation key for <c>Notifications.SyncResumePartial.Message</c>.</summary>
+    public static readonly LocalisationKey SyncResumePartial_Message = LocalisationKey.From("Notifications.SyncResumePartial.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.Message</c>.</summary>
     public static readonly LocalisationKey AuthenticationExpired_Message = LocalisationKey.From("Notifications.AuthenticationExpired.Message");
     /// <summary>Localisation key for <c>Notifications.AuthenticationExpired.NextStep</c>.</summary>
@@ -1192,6 +1204,8 @@ public static class TrayText
     public static readonly LocalisationKey State_Paused = LocalisationKey.From("Tray.State.Paused");
     /// <summary>Localisation key for <c>Tray.PauseSync.Rejected</c>.</summary>
     public static readonly LocalisationKey PauseSync_Rejected = LocalisationKey.From("Tray.PauseSync.Rejected");
+    /// <summary>Localisation key for <c>Tray.ResumeSync.Rejected</c>.</summary>
+    public static readonly LocalisationKey ResumeSync_Rejected = LocalisationKey.From("Tray.ResumeSync.Rejected");
     /// <summary>Localisation key for <c>Tray.Conflicts</c>.</summary>
     public static readonly LocalisationKey Conflicts = LocalisationKey.From("Tray.Conflicts");
     /// <summary>Localisation key for <c>Tray.Conflicts.Count</c>.</summary>

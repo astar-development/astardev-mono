@@ -51,10 +51,26 @@ public sealed class SyncRunner : IAsyncDisposable
         await Task.WhenAll(crawls.Select(crawl => Task.WhenAny(crawl.Task))).WaitAsync(cancellationToken);
     }
 
+    /// <summary>Undoes <see cref="PauseAsync"/> once every crawl it cancelled has ended, so <see cref="StartAsync"/> crawls again. Starts nothing itself. Safe to call when not paused.</summary>
+    /// <param name="cancellationToken">Cancelling stops the waiting and leaves the runner paused.</param>
+    public async Task ResumeAsync(CancellationToken cancellationToken)
+    {
+        Task[] stopping;
+        lock (running)
+        {
+            if (!paused) return;
+
+            stopping = [.. running.Values.Select(crawl => Task.WhenAny(crawl.Task))];
+        }
+
+        await Task.WhenAll(stopping).WaitAsync(cancellationToken);
+        lock (running) paused = false;
+    }
+
     /// <summary>Starts crawling the job's selected scopes, continuing from the stored checkpoints. Returns before the crawl finishes; progress arrives through <see cref="ICrawlProgressSink"/>.</summary>
     /// <param name="syncJobId">The job to crawl.</param>
     /// <param name="cancellationToken">Cancelling abandons the start, not a crawl already running.</param>
-    /// <returns>Success once the crawl runs, also when it was already running, in which case the next crawl round begins at once instead of after the polling interval, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>. While paused (see <see cref="PauseAsync"/>) an existing job succeeds without being crawled.</returns>
+    /// <returns>Success once the crawl runs, also when it was already running, in which case the next crawl round begins at once instead of after the polling interval, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>. While paused (from <see cref="PauseAsync"/> until <see cref="ResumeAsync"/>) an existing job succeeds without being crawled.</returns>
     public async Task<Result<Unit, StoreError>> StartAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await jobs.GetAsync(syncJobId, cancellationToken) switch
         {

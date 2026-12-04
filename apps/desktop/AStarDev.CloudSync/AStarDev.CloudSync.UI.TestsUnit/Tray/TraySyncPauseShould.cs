@@ -152,6 +152,92 @@ public sealed class TraySyncPauseShould
     }
 
     [Fact]
+    public void label_the_resume_item_in_spanish()
+    {
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "es-ES").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+
+        strings["Tray.ResumeSync"].ShouldBe("Reanudar sincronización");
+    }
+
+    [Fact]
+    public async Task leave_the_paused_state_on_the_resumed_event_of_the_daemon()
+    {
+        var client = Client(true);
+        var fixture = Create(client);
+
+        await WhileConnectedAsync(fixture, async () =>
+        {
+            await WaitForAsync(() => fixture.Tray.CanResumeSync);
+            client.Raise(new SyncResumed());
+            fixture.Tray.CanPauseSync.ShouldBeTrue();
+            fixture.Tray.CanResumeSync.ShouldBeFalse();
+            fixture.Bar.SyncPausedText.ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    public async Task send_resume_sync_from_the_tray_item()
+    {
+        var client = Client(true);
+        var fixture = Create(client);
+
+        fixture.Tray.ResumeSync();
+        await WaitForAsync(() => client.Sent.Count > 0);
+
+        client.Sent.ShouldBe([new ResumeSync()]);
+        fixture.Presenter.Presented.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task tell_the_user_each_time_the_daemon_declines_to_resume()
+    {
+        var client = Client(true);
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "The resume could not be saved."));
+        var fixture = Create(client);
+
+        await fixture.Pause.ResumeAsync(Token);
+        await fixture.Pause.ResumeAsync(Token);
+
+        fixture.Presenter.Presented.Count.ShouldBe(2);
+        fixture.Presenter.Presented[0].Message.ShouldBe("The resume could not be saved.");
+        fixture.Presenter.Presented[0].Title.ShouldBe("Sync not resumed");
+    }
+
+    [Fact]
+    public async Task tell_the_user_the_resume_was_only_partial_when_the_daemon_declines_but_is_no_longer_paused()
+    {
+        var client = Client(false);
+        client.CommandReply = new Ok<CommandResult, IpcError>(new CommandResult(CommandOutcome.Rejected, "A sync job could not be read."));
+        var fixture = Create(client);
+
+        await fixture.Pause.ResumeAsync(Token);
+
+        var notification = fixture.Presenter.Presented.ShouldHaveSingleItem();
+        notification.Title.ShouldBe("Sync only partly resumed");
+        notification.Message.ShouldBe("A sync job could not be read.");
+    }
+
+    [Theory]
+    [InlineData("Title", "Sincronización reanudada solo en parte")]
+    [InlineData("NextStep", "Abre el Panel para comprobar el servicio. Reinícialo para iniciar los trabajos restantes.")]
+    public void word_a_partial_resume_in_spanish(string part, string expected)
+    {
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "es-ES").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+
+        strings[$"Notifications.SyncResumePartial.{part}"].ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task tell_the_user_when_the_daemon_cannot_be_reached_to_resume()
+    {
+        var fixture = Create(new FakeIpcClient([], available: false));
+
+        await fixture.Pause.ResumeAsync(Token);
+
+        fixture.Presenter.Presented.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task send_pause_sync_from_the_tray_item()
     {
         var client = Client(false);

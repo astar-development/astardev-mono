@@ -37,5 +37,11 @@ internal enum NotificationEventKind
     UserActionRequired,
 
     /// <summary>The daemon could not be asked, or declined, to pause syncing.</summary>
-    SyncPauseFailed
+    SyncPauseFailed,
+
+    /// <summary>The daemon could not be asked, or declined, to resume syncing.</summary>
+    SyncResumeFailed,
+
+    /// <summary>Syncing resumed, but the daemon could not start every sync job again.</summary>
+    SyncResumePartial
 }
