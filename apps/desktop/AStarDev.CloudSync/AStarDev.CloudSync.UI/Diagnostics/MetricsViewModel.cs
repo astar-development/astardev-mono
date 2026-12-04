@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Navigation;
@@ -23,13 +22,16 @@ internal sealed partial class MetricsViewModel : ViewModelBase, IScreen
     private readonly ILocalisationService localisation;
     private readonly Func<IIpcClient> createClient;
     private readonly TimeProvider time;
+    private readonly ICultureService culture;
 
     /// <summary>Creates the screen with no instruments until the first refresh.</summary>
     /// <param name="localisation">Supplies every text.</param>
     /// <param name="createClient">Creates a fresh client per refresh; one client is one connection.</param>
     /// <param name="time">The clock the history period is measured from.</param>
-    public MetricsViewModel(ILocalisationService localisation, Func<IIpcClient> createClient, TimeProvider time)
+    /// <param name="culture">Formats every value.</param>
+    public MetricsViewModel(ILocalisationService localisation, Func<IIpcClient> createClient, TimeProvider time, ICultureService culture)
     {
+        this.culture = culture;
         this.localisation = localisation;
         this.createClient = createClient;
         this.time = time;
@@ -79,8 +81,6 @@ internal sealed partial class MetricsViewModel : ViewModelBase, IScreen
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
-    private static string Number(double value) => value.ToString("0.##", CultureInfo.CurrentCulture);
-
     private async Task<Result<MetricsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetMetrics(time.GetUtcNow() - historyPeriod), cancellationToken).MapErrorAsync(ConnectFailure.From);
 
@@ -104,6 +104,6 @@ internal sealed partial class MetricsViewModel : ViewModelBase, IScreen
     {
         var newestFirst = samples.OrderByDescending(sample => sample.TimestampUtc).ToList();
 
-        return new MetricRowViewModel(samples.Key, localisation.Format(MetricsText.Row_Current, ("value", Number(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => Number(sample.Value))));
+        return new MetricRowViewModel(samples.Key, localisation.Format(MetricsText.Row_Current, ("value", culture.FormatDecimal(newestFirst[0].Value)), ("unit", newestFirst[0].Unit)), string.Join(' ', newestFirst.Take(HistoryLength).Reverse().Select(sample => culture.FormatDecimal(sample.Value))));
     }
 }

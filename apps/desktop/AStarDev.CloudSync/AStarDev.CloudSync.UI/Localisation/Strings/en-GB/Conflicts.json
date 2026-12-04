@@ -9,8 +9,6 @@
   "Conflicts.SelectedCount": "{count} selected",
   "Conflicts.Status.Unresolved": "Unresolved",
   "Conflicts.Status.Deferred": "Deferred",
-  "Conflicts.Age.Hours": "Open for {count} h",
-  "Conflicts.Age.Days": "Open for {count} d",
   "Conflicts.Detected": "Detected {date} {time}",
   "Conflicts.DetailHeading": "What happened and why",
   "Conflicts.NoDetail": "Select a conflict to compare its versions.",
@@ -34,13 +32,14 @@
   "Conflicts.Compare.Size": "Size",
   "Conflicts.Modified": "{date} {time}",
   "Conflicts.Side.Missing": "Not present",
-  "Conflicts.Size.Kib": "{kib} KiB",
   "Conflicts.Action.KeepLocal": "Keep local",
   "Conflicts.Action.KeepRemote": "Keep remote",
   "Conflicts.Action.KeepBoth": "Keep both (recommended)",
   "Conflicts.Action.Defer": "Defer",
   "Conflicts.Recovery": "Recovery available: resolving never deletes the other version straight away, so you can undo a wrong choice. Keep both is the safest option.",
-  "Conflicts.Confirm": "Apply \"{action}\" to {count} conflict(s)? The other version stays recoverable.",
+  "Conflicts.Confirm": "Apply \"{action}\" to {count} conflicts? The other version stays recoverable.",
+  "Conflicts.Confirm.One": "Apply \"{action}\" to {count} conflict? The other version stays recoverable.",
   "Conflicts.ConfirmYes": "Confirm",
-  "Conflicts.ConfirmNo": "Cancel"
+  "Conflicts.ConfirmNo": "Cancel",
+  "Conflicts.Age": "Open for {duration}"
 }

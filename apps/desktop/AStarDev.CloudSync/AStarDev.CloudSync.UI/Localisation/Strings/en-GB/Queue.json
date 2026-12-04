@@ -1,7 +1,6 @@
 {
   "Queue.Title": "Queue",
   "Queue.Glyph": "⏳",
-  "Queue.Account.Running": "{name}: {running} of {limit} running",
   "Queue.ConflictsNote": "Conflicts are resolved on the Conflicts screen, never from the queue.",
   "Queue.DeadLetters.Heading": "Needs your decision",
   "Queue.DeadLetters.More": "Show more",
@@ -20,8 +19,10 @@
   "Queue.DeadLetters.Type.DeleteLocal": "Delete local item",
   "Queue.DeadLetters.ResolveAll.Label": "Resolve all with",
   "Queue.DeadLetters.ResolveAll.Button": "Resolve all",
-  "Queue.DeadLetters.ResolveAll.Confirm.Retry": "Retry all {count} failed operation(s), including any not shown?",
-  "Queue.DeadLetters.ResolveAll.Confirm.Ignore": "Ignore all {count} failed operation(s), including any not shown? They are permanently dropped from the queue.",
+  "Queue.DeadLetters.ResolveAll.Confirm.Retry": "Retry all {count} failed operations, including any not shown?",
+  "Queue.DeadLetters.ResolveAll.Confirm.Retry.One": "Retry the {count} failed operation, including if it is not shown?",
+  "Queue.DeadLetters.ResolveAll.Confirm.Ignore": "Ignore all {count} failed operations, including any not shown? They are permanently dropped from the queue.",
+  "Queue.DeadLetters.ResolveAll.Confirm.Ignore.One": "Ignore the {count} failed operation, including if it is not shown? It is permanently dropped from the queue.",
   "Queue.DeadLetters.ResolveAll.Yes": "Confirm",
   "Queue.DeadLetters.ResolveAll.No": "Cancel",
   "Queue.DeadLetters.ResolveAll.Changed": "The number of failed operations changed, so nothing was done."

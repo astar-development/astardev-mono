@@ -7,13 +7,14 @@ namespace AStarDev.CloudSync.UI.Activity;
 /// <remarks>Words the activity for display.</remarks>
 /// <param name="activity">What the daemon reported.</param>
 /// <param name="localisation">Supplies every text.</param>
-internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation)
+/// <param name="culture">Formats the percentage and the time left.</param>
+internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalisationService localisation, ICultureService culture)
 {
-    /// <summary>The state and the job name, for example "Initial indexing: OneDrive".</summary>
+    /// <summary>The state and the job name, for example "Initial check: OneDrive".</summary>
     public string Title { get; } = FormatTitle(activity, localisation);
 
     /// <summary>The count, with the total and percentage when the daemon gave them.</summary>
-    public string ProgressText { get; } = FormatProgress(activity, localisation);
+    public string ProgressText { get; } = FormatProgress(activity, localisation, culture);
 
     /// <summary>The daemon's percentage, 0 when it gave none; see <see cref="HasPercent"/>.</summary>
     public double Percent { get; } = activity.Percent ?? 0;
@@ -22,10 +23,10 @@ internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalis
     public bool HasPercent { get; } = activity.Percent is not null;
 
     /// <summary>The daemon's time estimate in words; <see langword="null"/> when it gave none.</summary>
-    public string? EtaText { get; } = activity.EtaSeconds is { } seconds ? Eta(seconds, localisation) : null;
+    public string? EtaText { get; } = activity.EtaSeconds is { } seconds ? localisation.Format(CommonText.TimeRemaining, ("time", culture.FormatDuration(TimeSpan.FromSeconds(seconds), localisation))) : null;
 
     /// <summary>The wait before the next try; <see langword="null"/> unless the daemon is waiting.</summary>
-    public string? RetryText { get; } = activity.RetryInSeconds is { } retry ? localisation.Format(ActivityText.Daemon_Retry, ("seconds", retry)) : null;
+    public string? RetryText { get; } = activity.RetryInSeconds is { } retry ? localisation.FormatCount(ActivityText.Daemon_Retry, retry, ("seconds", retry)) : null;
 
     /// <summary>Why the user must act; <see langword="null"/> when nothing is needed.</summary>
     public string? ActionRequiredText { get; } = FormatActionRequired(activity, localisation);
@@ -33,13 +34,10 @@ internal sealed class DaemonActivityRowViewModel(ActivityView activity, ILocalis
     private static string FormatTitle(ActivityView activity, ILocalisationService localisation)
         => localisation.Format(ActivityText.Daemon_Row, ("state", localisation.Get(LocalisationKey.From($"Activity.Daemon.State.{activity.State}"))), ("name", activity.Name));
 
-    private static string FormatProgress(ActivityView activity, ILocalisationService localisation)
+    private static string FormatProgress(ActivityView activity, ILocalisationService localisation, ICultureService culture)
         => activity.ItemsTotal is { } total && activity.Percent is { } percent
-            ? localisation.Format(ActivityText.Daemon_Progress, ("done", activity.ItemsDone), ("total", total), ("percent", percent))
-            : localisation.Format(ActivityText.Daemon_ProgressNoTotal, ("done", activity.ItemsDone));
-
-    private static string Eta(int seconds, ILocalisationService localisation)
-        => seconds < 60 ? localisation.Get(ActivityText.Daemon_EtaSoon) : localisation.Format(ActivityText.Daemon_Eta, ("minutes", (long)Math.Round(seconds / 60d)));
+            ? localisation.FormatCount(ActivityText.Daemon_Progress, total, ("done", activity.ItemsDone), ("total", total), ("percent", culture.FormatPercent(percent)))
+            : localisation.FormatCount(ActivityText.Daemon_ProgressNoTotal, activity.ItemsDone, ("done", activity.ItemsDone));
 
     private static string? FormatActionRequired(ActivityView activity, ILocalisationService localisation)
         => activity.ActionRequired

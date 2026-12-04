@@ -74,7 +74,7 @@ CloudSync exits only through an explicit Exit CloudSync command from the tray me
 
 ## Tray Menu
 
-Open Dashboard, Pause Sync, Resume Sync, Settings and Exit CloudSync.
+Open dashboard, Pause sync, Resume sync, Settings and Exit CloudSync.
 
 ## Future Extensibility
 

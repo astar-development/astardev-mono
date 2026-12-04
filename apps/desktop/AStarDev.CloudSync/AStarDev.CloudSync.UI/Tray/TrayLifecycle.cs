@@ -33,10 +33,10 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Whether the daemon reports syncing as paused; none while that is unknown. None until <see cref="SetSyncPaused"/> says otherwise.</summary>
     public Option<bool> SyncPaused { get; private set; } = Option.None<bool>();
 
-    /// <summary>Whether the Pause Sync item is enabled: only while the daemon reports that it syncs.</summary>
+    /// <summary>Whether the Pause sync item is enabled: only while the daemon reports that it syncs.</summary>
     public bool CanPauseSync => SyncPaused is Option<bool>.Some { Value: false };
 
-    /// <summary>Whether the Resume Sync item is enabled: only while the daemon reports a pause.</summary>
+    /// <summary>Whether the Resume sync item is enabled: only while the daemon reports a pause.</summary>
     public bool CanResumeSync => SyncPaused is Option<bool>.Some { Value: true };
 
     /// <summary>Changes <see cref="SyncPaused"/> and raises <see cref="IconStateChanged"/>.</summary>
@@ -69,7 +69,7 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
         return navigation.Navigate(screen, targetId);
     }
 
-    /// <summary>Tray menu: Open Dashboard.</summary>
+    /// <summary>Tray menu: Open dashboard.</summary>
     public void OpenDashboard() => Open(ScreenId.Dashboard);
 
     /// <summary>Tray menu: Settings.</summary>
@@ -78,10 +78,10 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Tray menu: Conflicts. Opens the Conflict Centre.</summary>
     public void OpenConflicts() => Open(ScreenId.Conflicts);
 
-    /// <summary>Tray menu: Pause Sync. Raises <see cref="PauseRequested"/>.</summary>
+    /// <summary>Tray menu: Pause sync. Raises <see cref="PauseRequested"/>.</summary>
     public void PauseSync() => PauseRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Tray menu: Resume Sync. Raises <see cref="ResumeRequested"/>.</summary>
+    /// <summary>Tray menu: Resume sync. Raises <see cref="ResumeRequested"/>.</summary>
     public void ResumeSync() => ResumeRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Tray menu: Exit CloudSync. The only way the UI ends; later window closes are no longer cancelled.</summary>

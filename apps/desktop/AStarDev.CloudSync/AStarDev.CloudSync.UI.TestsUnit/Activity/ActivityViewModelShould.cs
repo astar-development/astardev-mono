@@ -22,10 +22,10 @@ public sealed class ActivityViewModelShould
 
         var row = activity.DaemonActivities.ShouldHaveSingleItem();
         activity.HasDaemonActivities.ShouldBeTrue();
-        row.Title.ShouldBe("Initial indexing: OneDrive");
-        row.ProgressText.ShouldBe("183,442 / 702,144 items indexed (42.5%)");
+        row.Title.ShouldBe("Initial check: OneDrive");
+        row.ProgressText.ShouldBe("183,442 / 702,144 items checked (42.5%)");
         row.Percent.ShouldBe(42.5);
-        row.EtaText.ShouldBe("Estimated time left: 17 minutes");
+        row.EtaText.ShouldBe("Estimated time remaining: 17 minutes");
         row.RetryText.ShouldBeNull();
     }
 
@@ -40,11 +40,26 @@ public sealed class ActivityViewModelShould
 
         var row = activity.DaemonActivities.ShouldHaveSingleItem();
         row.Title.ShouldBe("Waiting for the provider: OneDrive");
-        row.ProgressText.ShouldBe("1,000 items indexed");
+        row.ProgressText.ShouldBe("1,000 items checked");
         row.HasPercent.ShouldBeFalse();
         row.EtaText.ShouldBeNull();
         row.RetryText.ShouldBe("Retrying in 27 seconds");
         row.ActionRequiredText.ShouldNotBeNull().ShouldNotStartWith("!");
+    }
+
+    [Fact]
+    public void word_single_counts_a_short_estimate_and_a_one_decimal_percentage()
+    {
+        using var host = OperationScreensHost.Create();
+        var activity = host.Screen<ActivityViewModel>();
+        var started = new DateTimeOffset(2026, 11, 22, 9, 0, 0, TimeSpan.Zero);
+
+        host.Services.GetRequiredService<ConnectionViewModel>().Activities.Add(new ActivityView(Guid.NewGuid(), "OneDrive", ActivityState.Waiting, 1, 1, 50, 59, started, started, 1, false));
+
+        var row = activity.DaemonActivities.ShouldHaveSingleItem();
+        row.ProgressText.ShouldBe("1 / 1 item checked (50.0%)");
+        row.EtaText.ShouldBe("Estimated time remaining: less than a minute");
+        row.RetryText.ShouldBe("Retrying in 1 second");
     }
 
     [Fact]

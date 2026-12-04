@@ -83,6 +83,33 @@ public sealed class HistoryViewModelShould
     }
 
     [Fact]
+    public async Task filter_by_the_local_days_the_list_shows()
+    {
+        var lateEvening = Entry("UploadFile", "Completed", 0) with { Timestamp = new DateTimeOffset(2026, 11, 19, 20, 0, 0, TimeSpan.Zero) };
+        var client = ClientWith(lateEvening);
+        ExportHistory? asked = null;
+        client.ExportReply = query =>
+        {
+            asked = (ExportHistory)query;
+
+            return new Fail<ExportView, IpcError>(new HandlerFailed("no"));
+        };
+        using var host = OperationScreensHost.Create(client, new FixedZoneTime(Reference, TimeSpan.FromHours(10)), new FakeFilePicker("unused.csv"));
+        var history = host.Screen<HistoryViewModel>();
+        await history.RefreshAsync(Token);
+
+        history.DateFrom = new DateTime(2026, 11, 20);
+        history.DateTo = new DateTime(2026, 11, 20);
+        await history.ExportAsync(Token);
+
+        history.Rows.ShouldHaveSingleItem().Date.ShouldBe("20/11/2026");
+        var filter = asked.ShouldNotBeNull().Filter;
+        filter.From.ShouldBe(new DateTimeOffset(2026, 11, 19, 14, 0, 0, TimeSpan.Zero));
+        filter.From!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        filter.To.ShouldBe(new DateTimeOffset(2026, 11, 20, 14, 0, 0, TimeSpan.Zero).AddTicks(-1));
+    }
+
+    [Fact]
     public async Task keep_the_chosen_provider_when_it_reloads()
     {
         var client = ClientWith(Entry("UploadFile", "Completed", 1, provider: "Dropbox"), Entry("UploadFile", "Completed", 2));

@@ -152,7 +152,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
 
     /// <summary>The storage left and allowed by the provider, or the localised word for unknown until the provider has answered.</summary>
     public string AvailableStorageText => driveInfo.Match(
-        info => localisation.Format(OnboardingText.Review_AvailableStorageValue, ("remaining", Gigabytes(info.RemainingBytes)), ("total", Gigabytes(info.TotalBytes))),
+        info => localisation.Format(OnboardingText.Review_AvailableStorageValue, ("remaining", culture.FormatBytes(info.RemainingBytes)), ("total", culture.FormatBytes(info.TotalBytes))),
         Unknown);
 
     /// <summary>The state of the initial synchronisation as the daemon reports it, or unknown before the first report.</summary>
@@ -166,14 +166,10 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
         Unknown);
 
     /// <summary>Items per second over the daemon's recent window, or unknown when the daemon has no rate.</summary>
-    public string ThroughputText => Activity.Bind(report => Option.FromNullable(report.ItemsPerSecond)).Match(
-        rate => localisation.Format(OnboardingText.Sync_ThroughputValue, ("rate", rate.ToString("N1", culture.Culture))),
-        Unknown);
+    public string ThroughputText => culture.FormatRate(Activity.Match(report => report.ItemsPerSecond, () => null), localisation);
 
-    /// <summary>The daemon's estimate of the time left for the whole job in minutes, or unknown when the daemon has none.</summary>
-    public string RemainingText => Activity.Bind(report => Option.FromNullable(report.EtaSeconds)).Match(
-        seconds => seconds < 60 ? localisation.Get(OnboardingText.Sync_RemainingSoon) : localisation.Format(OnboardingText.Sync_RemainingMinutes, ("minutes", (long)Math.Round(seconds / 60d))),
-        Unknown);
+    /// <summary>The daemon's estimate of the time left for the whole job, or unknown when the daemon has none.</summary>
+    public string RemainingText => culture.FormatDuration(Activity.Match(report => report.EtaSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null, () => null), localisation);
 
     /// <summary>
     /// Asks the daemon for the provider's storage figures and item estimate, shown on the Review step. Runs by itself on arriving at Review. A failed question leaves the values unknown.
@@ -252,9 +248,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
 
     private Option<ActivityView> Activity => connection.Activities.Count > 0 ? Option.Some(connection.Activities[0]) : Option.None<ActivityView>();
 
-    private string Unknown() => localisation.Get(OnboardingText.Unknown);
-
-    private string Gigabytes(long bytes) => (bytes / 1_073_741_824d).ToString("N1", culture.Culture);
+    private string Unknown() => localisation.Get(CommonText.Unknown);
 
     private void RaiseProgressChanged()
     {

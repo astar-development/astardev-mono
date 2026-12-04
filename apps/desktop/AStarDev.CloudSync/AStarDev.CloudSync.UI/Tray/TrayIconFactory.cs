@@ -11,8 +11,8 @@ namespace AStarDev.CloudSync.UI.Tray;
 internal static class TrayIconFactory
 {
     /// <summary>
-    /// Creates the icon with the menu Open Dashboard, Conflicts (with the count), Pause Sync, Resume Sync, Settings, Exit CloudSync. Clicking the icon opens the Dashboard.
-    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes. Pause Sync and Resume Sync are enabled as <see cref="TrayLifecycle.CanPauseSync"/> and <see cref="TrayLifecycle.CanResumeSync"/> say, and the tooltip says when syncing is paused.
+    /// Creates the icon with the menu Open dashboard, Conflicts (with the count), Pause sync, Resume sync, Settings, Exit CloudSync. Clicking the icon opens the Dashboard.
+    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes. Pause sync and Resume sync are enabled as <see cref="TrayLifecycle.CanPauseSync"/> and <see cref="TrayLifecycle.CanResumeSync"/> say, and the tooltip says when syncing is paused.
     /// Every text is read again when the language changes.
     /// </summary>
     public static TrayIcon Create(TrayLifecycle lifecycle, ILocalisationService localisation)

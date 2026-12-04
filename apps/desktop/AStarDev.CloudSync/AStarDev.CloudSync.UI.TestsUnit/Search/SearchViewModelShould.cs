@@ -35,9 +35,9 @@ public sealed class SearchViewModelShould
         await fixture.Screen.OpenAsync(Token);
         fixture.Screen.NameFilter = " holiday ";
         fixture.Screen.LargerThan = "1.5";
-        fixture.Screen.LargerThanUnit = SearchSizeUnit.KB;
+        fixture.Screen.LargerThanUnit = SearchSizeUnit.KiB;
         fixture.Screen.SmallerThan = "2";
-        fixture.Screen.SmallerThanUnit = SearchSizeUnit.GB;
+        fixture.Screen.SmallerThanUnit = SearchSizeUnit.GiB;
         fixture.Screen.Categories.Single(category => category.Id == Photo).IsSelected = true;
 
         await fixture.Screen.SearchCommand.ExecuteAsync(null);
@@ -113,7 +113,7 @@ public sealed class SearchViewModelShould
         await fixture.Screen.SearchCommand.ExecuteAsync(null);
 
         var row = fixture.Screen.Results.ShouldHaveSingleItem();
-        (row.Name, row.Path, row.SizeText, row.CategoriesText, row.AccountName).ShouldBe(("report.pdf", "Docs/report.pdf", "1.5 KB", "Document, Pdf", "me@example.com"));
+        (row.Name, row.Path, row.SizeText, row.CategoriesText, row.AccountName).ShouldBe(("report.pdf", "Docs/report.pdf", "1.5 KiB", "Document, Pdf", "me@example.com"));
         fixture.Screen.IsEmpty.ShouldBeFalse();
     }
 

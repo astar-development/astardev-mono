@@ -24,6 +24,6 @@ internal sealed record TrayState(TrustLevel Level, string IconKey, string ToolTi
     {
         var state = paused ? localisation.Get(TrayText.State_Paused) : For(level, localisation).ToolTip;
 
-        return conflictCount > 0 ? localisation.Format(TrayText.ToolTip_Conflicts, ("state", state), ("count", conflictCount)) : state;
+        return conflictCount > 0 ? localisation.FormatCount(TrayText.ToolTip_Conflicts, conflictCount, ("state", state), ("count", conflictCount)) : state;
     }
 }

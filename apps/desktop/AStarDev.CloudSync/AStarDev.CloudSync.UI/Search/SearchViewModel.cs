@@ -68,13 +68,13 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     public string LargerThan { get; set; } = string.Empty;
 
     /// <summary>The unit of <see cref="LargerThan"/>.</summary>
-    public SearchSizeUnit LargerThanUnit { get; set; } = SearchSizeUnit.MB;
+    public SearchSizeUnit LargerThanUnit { get; set; } = SearchSizeUnit.MiB;
 
     /// <summary>The size the files must be under, as typed; empty for no upper bound.</summary>
     public string SmallerThan { get; set; } = string.Empty;
 
     /// <summary>The unit of <see cref="SmallerThan"/>.</summary>
-    public SearchSizeUnit SmallerThanUnit { get; set; } = SearchSizeUnit.MB;
+    public SearchSizeUnit SmallerThanUnit { get; set; } = SearchSizeUnit.MiB;
 
     /// <summary>The units a size can be typed in.</summary>
     public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
@@ -109,7 +109,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     public bool IsEmpty => total == 0;
 
     /// <summary>Which of the matching files are shown.</summary>
-    public string Summary => localisation.Format(SearchText.Summary, ("from", culture.FormatNumber(Results.Count == 0 ? 0 : applied.Skip + 1)), ("to", culture.FormatNumber(applied.Skip + Results.Count)), ("total", culture.FormatNumber(total)));
+    public string Summary => localisation.FormatCount(SearchText.Summary, total, ("from", culture.FormatNumber(Results.Count == 0 ? 0 : applied.Skip + 1)), ("to", culture.FormatNumber(applied.Skip + Results.Count)), ("total", culture.FormatNumber(total)));
 
     /// <summary>True when files follow the shown page.</summary>
     public bool CanGoNext => applied.Skip + PageSize < total;
@@ -281,24 +281,12 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         {
             Name = name,
             Path = file.Path,
-            SizeText = SizeText(file.Size),
+            SizeText = culture.FormatBytes(file.Size),
             CategoriesText = string.Join(", ", file.Categories),
             AccountName = file.AccountName,
             TileText = file.Term ?? localisation.Get(SearchText.Tile_Generic),
             ImagePath = imageExtensions.Contains(System.IO.Path.GetExtension(name)) ? file.LocalPath : null
         };
-    }
-
-    private string SizeText(long bytes)
-    {
-        var (unit, factor) = bytes switch
-        {
-            >= 1L << 30 => (SearchSizeUnit.GB, 1L << 30),
-            >= 1L << 20 => (SearchSizeUnit.MB, 1L << 20),
-            _ => (SearchSizeUnit.KB, 1L << 10)
-        };
-
-        return $"{((decimal)bytes / factor).ToString("#,0.#", culture.Culture)} {unit}";
     }
 
     private bool ApplyThumbnails(bool value)

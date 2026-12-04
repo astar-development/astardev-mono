@@ -118,7 +118,7 @@ public sealed class DaemonNotificationBridgeShould
         rig.Presenter.Presented.ShouldBeEmpty();
         client.Raise(new CrawlProgressChanged(job, "root-1", 900, true));
 
-        rig.Presenter.Presented.Single().Title.ShouldBe("Folder scanned");
+        rig.Presenter.Presented.Single().Title.ShouldBe("Folder checked");
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class DaemonNotificationBridgeShould
 
         client.Raise(new CrawlProgressChanged(Guid.NewGuid(), "root-1", 900, true, AccountId: account, FolderPath: "Pictures/Photos"));
 
-        rig.Presenter.Presented.Single().Message.ShouldBe("Pictures/Photos in ada@example.com has been fully listed.");
+        rig.Presenter.Presented.Single().Message.ShouldBe("Pictures/Photos in ada@example.com has been fully checked.");
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class DaemonNotificationBridgeShould
 
         client.Raise(new CrawlProgressChanged(Guid.NewGuid(), "root", 900, true, AccountId: account, FolderPath: ""));
 
-        rig.Presenter.Presented.Single().Message.ShouldBe("The whole drive in ada@example.com has been fully listed.");
+        rig.Presenter.Presented.Single().Message.ShouldBe("The whole drive in ada@example.com has been fully checked.");
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class DaemonNotificationBridgeShould
         rig.Presenter.Presented.ShouldBeEmpty();
         client.Raise(new ActivityChanged(Activity(job, ActivityState.Healthy)));
 
-        rig.Presenter.Presented.Single().Title.ShouldBe("First scan complete");
+        rig.Presenter.Presented.Single().Title.ShouldBe("First check complete");
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class DaemonNotificationBridgeShould
         client.Raise(new ActivityChanged(Activity(job, ActivityState.Working, actionRequired: true)));
         client.Raise(new ActivityChanged(Activity(job, ActivityState.Working, actionRequired: true) with { ItemsDone = 70 }));
 
-        rig.Presenter.Presented.Single().Title.ShouldBe("Action needed");
+        rig.Presenter.Presented.Single().Title.ShouldBe("Needs attention");
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Localisation;
 
@@ -14,9 +15,10 @@ internal sealed class LanguageRefresh
     /// <param name="main">The window's view model, whose rail entries are rebuilt.</param>
     /// <param name="onboarding">The first-run flow, which may be drawn over the window.</param>
     /// <param name="navigation">The current screen is shown again, so rows built from daemon data are rebuilt in the new language.</param>
-    public LanguageRefresh(ILocalisationService localisation, IEnumerable<IScreen> screens, MainViewModel main, OnboardingViewModel onboarding, INavigationService navigation)
+    /// <param name="connect">The sign-in view model the flow and the Providers screen share, whose item count text is read again.</param>
+    public LanguageRefresh(ILocalisationService localisation, IEnumerable<IScreen> screens, MainViewModel main, OnboardingViewModel onboarding, INavigationService navigation, ConnectViewModel connect)
     {
-        ViewModelBase[] refreshed = [.. screens.OfType<ViewModelBase>(), main, main.StatusBar, onboarding];
+        ViewModelBase[] refreshed = [.. screens.OfType<ViewModelBase>(), main, main.StatusBar, onboarding, connect];
         localisation.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName != nameof(ILocalisationService.Language)) return;

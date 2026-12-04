@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Presentation;
 using AStarDev.CloudSync.UI.Home;
+using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Dashboard;
 
@@ -100,24 +101,29 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Heading of the Sync Progress card.</summary>
     public string ProgressHeading => localisation.Get(DashboardText.Progress_Heading);
 
-    /// <summary>Items done out of the total: "183,442 / 702,144 items analysed" while indexing, "70 / 607 items synced" afterwards.</summary>
-    public string ItemsAnalysedText => localisation.Format(snapshot.Sync.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState } ? DashboardText.Progress_ItemsAnalysed : DashboardText.Progress_ItemsSynced, ("done", snapshot.Sync.ItemsAnalysed), ("total", snapshot.Sync.ItemsTotal));
+    /// <summary>Items done out of the total: "183,442 / 702,144 items checked" while indexing, "70 / 607 items synced" afterwards. Without the total while it is unknown.</summary>
+    public string ItemsAnalysedText => snapshot.Sync.ItemsTotal is Option<long>.Some total
+        ? localisation.FormatCount(IsChecking ? DashboardText.Progress_ItemsAnalysed : DashboardText.Progress_ItemsSynced, total.Value, ("done", snapshot.Sync.ItemsAnalysed), ("total", total.Value))
+        : localisation.FormatCount(IsChecking ? DashboardText.Progress_ItemsAnalysedNoTotal : DashboardText.Progress_ItemsSyncedNoTotal, snapshot.Sync.ItemsAnalysed, ("done", snapshot.Sync.ItemsAnalysed));
 
-    /// <summary>Share of items analysed, 0 to 100; 0 while the total is unknown (zero).</summary>
-    public double ProgressPercent => snapshot.Sync.ItemsTotal == 0 ? 0 : Math.Min(100, 100d * snapshot.Sync.ItemsAnalysed / snapshot.Sync.ItemsTotal);
+    /// <summary>Whether the total is known and above zero, so a progress bar means something.</summary>
+    public bool HasProgress => snapshot.Sync.ItemsTotal is Option<long>.Some { Value: > 0 };
+
+    /// <summary>Share of items analysed, 0 to 100; meaningful only while <see cref="HasProgress"/>.</summary>
+    public double ProgressPercent => snapshot.Sync.ItemsTotal is Option<long>.Some { Value: > 0 } total ? Math.Min(100, 100d * snapshot.Sync.ItemsAnalysed / total.Value) : 0;
 
     /// <summary>The pipeline stage running now, in words.</summary>
     public string PhaseText => localisation.Format(DashboardText.Progress_Phase, ("phase", snapshot.Sync.Stage is Option<ReconciliationStage>.Some stage ? localisation.Get(LocalisationKey.From($"Dashboard.Stage.{stage.Value}")) : localisation.Get(DashboardText.Stage_None)));
 
-    /// <summary>Items per second to one decimal place, so a rate below one item a second still shows.</summary>
-    public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", snapshot.Sync.ItemsPerSecond.ToString("N1", culture.Culture)));
+    /// <summary>Items per second to one decimal place, so a rate below one item a second still shows; unknown while the daemon has no rate.</summary>
+    public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", culture.FormatRate(snapshot.Sync.ItemsPerSecond is Option<double>.Some rate ? rate.Value : null, localisation)));
 
-    /// <summary>Estimated time left: whole minutes under an hour, then hours and minutes, then from a day days and hours. A part that is zero is left out. While unknown it says it is being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
-    public string EstimatedRemainingText => localisation.Format(DashboardText.Progress_Remaining, ("time", snapshot.Sync.EstimatedRemaining switch
+    /// <summary>Estimated time left, as <see cref="ICultureService.FormatDuration"/> words it. While unknown it says it is being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
+    public string EstimatedRemainingText => localisation.Format(CommonText.TimeRemaining, ("time", snapshot.Sync.EstimatedRemaining switch
     {
-        Option<TimeSpan>.Some known => Duration((long)known.Value.TotalMinutes),
+        Option<TimeSpan>.Some known => culture.FormatDuration(known.Value, localisation),
         _ when snapshot.Setup == IPC.DashboardSetup.Ready && snapshot.IsWorkOutstanding => localisation.Get(DashboardText.Progress_Calculating),
-        _ => Duration(0)
+        _ => localisation.Format(CommonText.Duration_Minutes, ("count", 0))
     }));
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
@@ -225,19 +231,17 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         OnPropertyChanged(string.Empty);
     }
 
-    private string Time(LocalisationKey key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value is Option<DateTimeOffset>.Some at ? culture.FormatTime(at.Value.ToLocalTime()) : localisation.Get(DashboardText.Time_None)));
+    private bool IsChecking => snapshot.Sync.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState };
+
+    private string Time(LocalisationKey key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value is Option<DateTimeOffset>.Some at ? culture.FormatMoment(at.Value) : localisation.Get(CommonText.NoneYet)));
 
     private string Count(LocalisationKey key, long value) => localisation.Format(key, ("count", value));
 
     private string AccountRunningText(IPC.AccountRunningView account)
-        => localisation.Format(DashboardText.Queue_AccountRunning, ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
+        => localisation.Format(CommonText.Named, ("name", account.DisplayName), ("value", localisation.Format(CommonText.Running, ("running", account.Running), ("limit", account.MaxConcurrentOperations))));
 
-    private StatusIndicatorViewModel ProviderRow((string Name, SyncHealth Health) provider)
-    {
-        var level = SyncHealthPresentation.LevelOf(provider.Health);
-
-        return new StatusIndicatorViewModel(level, localisation.Format(DashboardText.Providers_Row, ("name", provider.Name), ("health", localisation.Get(LocalisationKey.From($"Common.Trust.{level}")))));
-    }
+    private StatusIndicatorViewModel ProviderRow((string Name, ProviderHealth Health) provider)
+        => new(HealthPresentation.LevelOf(provider.Health), localisation.Format(DashboardText.Providers_Row, ("name", provider.Name), ("health", localisation.Get(HealthPresentation.LabelOf(provider.Health)))));
 
     private bool IsDrained(ReconciliationStage stage) => stage == ReconciliationStage.ExecuteQueue && snapshot.Queue.Pending == 0 && snapshot.Queue.Running == 0;
 
@@ -253,15 +257,4 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
         return new PipelineStageRow(localisation.Get(LocalisationKey.From($"Dashboard.Stage.{stage}")), localisation.Get(LocalisationKey.From($"Dashboard.StageState.{state}")), stage == current);
     }
-
-    private string Duration(long minutes) => minutes switch
-    {
-        < 60 => DurationCount(minutes, DashboardText.Duration_Minute, DashboardText.Duration_Minutes),
-        < 1440 => WithRemainder(DurationCount(minutes / 60, DashboardText.Duration_Hour, DashboardText.Duration_Hours), minutes % 60, DashboardText.Duration_Minute, DashboardText.Duration_Minutes),
-        _ => WithRemainder(DurationCount(minutes / 1440, DashboardText.Duration_Day, DashboardText.Duration_Days), minutes % 1440 / 60, DashboardText.Duration_Hour, DashboardText.Duration_Hours)
-    };
-
-    private string WithRemainder(string whole, long remainder, LocalisationKey singular, LocalisationKey plural) => remainder == 0 ? whole : $"{whole} {DurationCount(remainder, singular, plural)}";
-
-    private string DurationCount(long count, LocalisationKey singular, LocalisationKey plural) => localisation.Format(count == 1 ? singular : plural, ("count", count.ToString("N0", culture.Culture)));
 }

@@ -10,13 +10,11 @@ namespace AStarDev.CloudSync.UI.Providers;
 /// <param name="culture">Formats times and numbers.</param>
 internal sealed class IpcProviderInsightsSource(IpcProvidersSource source, ILocalisationService localisation, ICultureService culture) : IProviderInsightsSource
 {
-    private const double BytesPerGigabyte = 1_000_000_000d;
-
     /// <inheritdoc/>
     public Task<Result<Unit, IpcError>> RefreshAsync(CancellationToken cancellationToken) => source.RefreshAsync(cancellationToken);
 
     /// <inheritdoc/>
-    /// <remarks>An account the daemon has not reported yet shows as never synced, storage unavailable and no activity.</remarks>
+    /// <remarks>An account the daemon has not reported yet shows as last synced none yet, storage unavailable and no activity.</remarks>
     public ProviderInsights Describe(AccountView account)
     {
         var figures = source.Current.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new ProviderInsightsView(account.Id, null, null, null, 0, 0)]).First();
@@ -27,16 +25,12 @@ internal sealed class IpcProviderInsightsSource(IpcProvidersSource source, ILoca
     private static ProviderHealth HealthOf(ProviderInsightsView figures) => figures.Failed > 0 ? ProviderHealth.Warning : ProviderHealth.Healthy;
 
     private string LastSync(ProviderInsightsView figures)
-        => figures.LastSyncUtc is { } synced
-            ? localisation.Format(ProvidersText.Card_LastSync, ("date", culture.FormatDate(synced.ToLocalTime())), ("time", culture.FormatTime(synced.ToLocalTime())))
-            : localisation.Get(ProvidersText.Card_LastSync_Never);
+        => localisation.Format(ProvidersText.Card_LastSync, ("time", figures.LastSyncUtc is { } synced ? culture.FormatMoment(synced) : localisation.Get(CommonText.NoneYet)));
 
     private string Storage(ProviderInsightsView figures)
         => figures is { StorageUsedBytes: { } used, StorageTotalBytes: { } total }
-            ? localisation.Format(ProvidersText.Card_Storage, ("used", Gigabytes(used)), ("total", Gigabytes(total)))
-            : localisation.Get(ProvidersText.Card_Storage_Unavailable);
-
-    private string Gigabytes(long bytes) => culture.FormatValue(Math.Round(bytes / BytesPerGigabyte, 1));
+            ? localisation.Format(ProvidersText.Card_Storage, ("used", culture.FormatBytes(used)), ("total", culture.FormatBytes(total)))
+            : localisation.Format(ProvidersText.Card_Storage_Unavailable, ("state", localisation.Get(CommonText.Unavailable)));
 
     private string Activity(ProviderInsightsView figures)
         => localisation.Format(ProvidersText.Card_Activity, ("pending", figures.Pending), ("failed", figures.Failed), ("completed", figures.Completed));

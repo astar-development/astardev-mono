@@ -61,7 +61,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleInstance()
             .AddSingleton(_ => SingleInstanceOptionsFactory.Create(DaemonSocketPath.InstanceFolder(Environment.GetEnvironmentVariable(ApplicationConstants.XdgRuntimeDirEnvironmentVariable)), ApplicationConstants.InstanceName, null))
             .AddSingleton<InstanceHold>()
-            .AddSingleton<ICultureService>(new CultureService(LocalisationService.DefaultLanguage))
+            .AddSingleton<ICultureService>(provider => new CultureService(LocalisationService.DefaultLanguage, provider.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILocalisationService>(provider => CreateLocalisation(provider.GetRequiredService<ICultureService>()))
             .AddSingleton<IThemeService, ThemeService>()
             .AddSingleton<Func<IIpcClient>>(_ =>
@@ -78,7 +78,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()))
             .AddSingleton<IProviderCatalogue, IpcProviderCatalogue>()
             .AddSingleton<IProviderInsightsSource, IpcProviderInsightsSource>()
-            .AddSingleton(provider => new ConnectViewModel(provider.GetRequiredService<Func<IIpcClient>>()))
+            .AddSingleton(provider => new ConnectViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ILocalisationService>()))
             .AddSingleton(provider => new AccountsViewModel(provider.GetRequiredService<Func<IIpcClient>>()))
             .AddSingleton<AvaloniaShell>()
             .AddSingleton<IMainWindowHost>(provider => provider.GetRequiredService<AvaloniaShell>())

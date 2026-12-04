@@ -9,7 +9,7 @@ internal sealed class ThemeService : IThemeService
 {
     private const string Root = "avares://AStarDev.CloudSync.UI/Themes/";
 
-    private static readonly string[] shared = ["Icons", "ProvidersIcons"];
+    private static readonly string[] shared = ["Icons"];
 
     private static readonly string[] features = ["Common", "Conflicts", "Navigation", "Onboarding", "Providers", "Settings"];
 

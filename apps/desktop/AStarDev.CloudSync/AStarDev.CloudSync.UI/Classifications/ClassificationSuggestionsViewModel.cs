@@ -59,7 +59,7 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     public bool IsCut => total > Rows.Count;
 
     /// <summary>How many words are shown out of how many were found.</summary>
-    public string SummaryText => localisation.Format(ClassificationsText.Suggestions_Summary, ("shown", Rows.Count), ("total", total));
+    public string SummaryText => localisation.FormatCount(ClassificationsText.Suggestions_Summary, total, ("shown", Rows.Count), ("total", total));
 
     /// <summary>Why the last scan or change failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
@@ -184,5 +184,5 @@ internal sealed class ClassificationSuggestionsViewModel : ViewModelBase
     }
 
     private SuggestionRowViewModel Row(ClassificationSuggestionView suggestion)
-        => new(suggestion.Word, localisation.Format(suggestion.IsFirstName ? ClassificationsText.Suggestion_DetailFirstName : ClassificationsText.Suggestion_Detail, ("count", suggestion.FileCount)));
+        => new(suggestion.Word, localisation.FormatCount(suggestion.IsFirstName ? ClassificationsText.Suggestion_DetailFirstName : ClassificationsText.Suggestion_Detail, suggestion.FileCount, ("count", suggestion.FileCount)));
 }

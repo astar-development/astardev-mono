@@ -122,7 +122,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     /// <summary>The question shown while <see cref="IsConfirmingResolveAll"/>, naming the resolution and how many operations it covers; empty otherwise.</summary>
     public string ResolveAllConfirmationText => pendingResolveAll is { } pending
-        ? localisation.Format(LocalisationKey.From($"Queue.DeadLetters.ResolveAll.Confirm.{pending.Resolution}"), ("count", culture.FormatNumber(pending.ExpectedTotal)))
+        ? localisation.FormatCount(LocalisationKey.From($"Queue.DeadLetters.ResolveAll.Confirm.{pending.Resolution}"), pending.ExpectedTotal, ("count", culture.FormatNumber(pending.ExpectedTotal)))
         : string.Empty;
 
     /// <summary>Runs <see cref="RequestResolveAllAsync"/>.</summary>
@@ -299,7 +299,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     }
 
     private string AccountRunningText(AccountRunningView account)
-        => localisation.Format(QueueText.Account_Running, ("name", account.DisplayName), ("running", account.Running), ("limit", account.MaxConcurrentOperations));
+        => localisation.Format(CommonText.Named, ("name", account.DisplayName), ("value", localisation.Format(CommonText.Running, ("running", account.Running), ("limit", account.MaxConcurrentOperations))));
 
     private void Rebuild()
     {

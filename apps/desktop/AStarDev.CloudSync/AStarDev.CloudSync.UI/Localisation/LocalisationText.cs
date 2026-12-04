@@ -4,18 +4,20 @@ public static class ActivityText
 {
     /// <summary>Localisation key for <c>Activity.Daemon.ActionRequired</c>.</summary>
     public static readonly LocalisationKey Daemon_ActionRequired = LocalisationKey.From("Activity.Daemon.ActionRequired");
-    /// <summary>Localisation key for <c>Activity.Daemon.Eta</c>.</summary>
-    public static readonly LocalisationKey Daemon_Eta = LocalisationKey.From("Activity.Daemon.Eta");
-    /// <summary>Localisation key for <c>Activity.Daemon.EtaSoon</c>.</summary>
-    public static readonly LocalisationKey Daemon_EtaSoon = LocalisationKey.From("Activity.Daemon.EtaSoon");
     /// <summary>Localisation key for <c>Activity.Daemon.Heading</c>.</summary>
     public static readonly LocalisationKey Daemon_Heading = LocalisationKey.From("Activity.Daemon.Heading");
     /// <summary>Localisation key for <c>Activity.Daemon.Progress</c>.</summary>
     public static readonly LocalisationKey Daemon_Progress = LocalisationKey.From("Activity.Daemon.Progress");
+    /// <summary>Localisation key for <c>Activity.Daemon.Progress.One</c>.</summary>
+    public static readonly LocalisationKey Daemon_Progress_One = LocalisationKey.From("Activity.Daemon.Progress.One");
     /// <summary>Localisation key for <c>Activity.Daemon.ProgressNoTotal</c>.</summary>
     public static readonly LocalisationKey Daemon_ProgressNoTotal = LocalisationKey.From("Activity.Daemon.ProgressNoTotal");
+    /// <summary>Localisation key for <c>Activity.Daemon.ProgressNoTotal.One</c>.</summary>
+    public static readonly LocalisationKey Daemon_ProgressNoTotal_One = LocalisationKey.From("Activity.Daemon.ProgressNoTotal.One");
     /// <summary>Localisation key for <c>Activity.Daemon.Retry</c>.</summary>
     public static readonly LocalisationKey Daemon_Retry = LocalisationKey.From("Activity.Daemon.Retry");
+    /// <summary>Localisation key for <c>Activity.Daemon.Retry.One</c>.</summary>
+    public static readonly LocalisationKey Daemon_Retry_One = LocalisationKey.From("Activity.Daemon.Retry.One");
     /// <summary>Localisation key for <c>Activity.Daemon.Row</c>.</summary>
     public static readonly LocalisationKey Daemon_Row = LocalisationKey.From("Activity.Daemon.Row");
     /// <summary>Localisation key for <c>Activity.Daemon.SignInRequired</c>.</summary>
@@ -98,10 +100,14 @@ public static class ClassificationsText
     public static readonly LocalisationKey Glyph = LocalisationKey.From("Classifications.Glyph");
     /// <summary>Localisation key for <c>Classifications.Reclassify.Done</c>.</summary>
     public static readonly LocalisationKey Reclassify_Done = LocalisationKey.From("Classifications.Reclassify.Done");
+    /// <summary>Localisation key for <c>Classifications.Reclassify.Done.One</c>.</summary>
+    public static readonly LocalisationKey Reclassify_Done_One = LocalisationKey.From("Classifications.Reclassify.Done.One");
     /// <summary>Localisation key for <c>Classifications.Reclassify.Never</c>.</summary>
     public static readonly LocalisationKey Reclassify_Never = LocalisationKey.From("Classifications.Reclassify.Never");
     /// <summary>Localisation key for <c>Classifications.Reclassify.Running</c>.</summary>
     public static readonly LocalisationKey Reclassify_Running = LocalisationKey.From("Classifications.Reclassify.Running");
+    /// <summary>Localisation key for <c>Classifications.Reclassify.Running.One</c>.</summary>
+    public static readonly LocalisationKey Reclassify_Running_One = LocalisationKey.From("Classifications.Reclassify.Running.One");
     /// <summary>Localisation key for <c>Classifications.Reclassify.Start</c>.</summary>
     public static readonly LocalisationKey Reclassify_Start = LocalisationKey.From("Classifications.Reclassify.Start");
     /// <summary>Localisation key for <c>Classifications.Refresh</c>.</summary>
@@ -114,8 +120,12 @@ public static class ClassificationsText
     public static readonly LocalisationKey Sort_Text = LocalisationKey.From("Classifications.Sort.Text");
     /// <summary>Localisation key for <c>Classifications.Suggestion.Detail</c>.</summary>
     public static readonly LocalisationKey Suggestion_Detail = LocalisationKey.From("Classifications.Suggestion.Detail");
+    /// <summary>Localisation key for <c>Classifications.Suggestion.Detail.One</c>.</summary>
+    public static readonly LocalisationKey Suggestion_Detail_One = LocalisationKey.From("Classifications.Suggestion.Detail.One");
     /// <summary>Localisation key for <c>Classifications.Suggestion.DetailFirstName</c>.</summary>
     public static readonly LocalisationKey Suggestion_DetailFirstName = LocalisationKey.From("Classifications.Suggestion.DetailFirstName");
+    /// <summary>Localisation key for <c>Classifications.Suggestion.DetailFirstName.One</c>.</summary>
+    public static readonly LocalisationKey Suggestion_DetailFirstName_One = LocalisationKey.From("Classifications.Suggestion.DetailFirstName.One");
     /// <summary>Localisation key for <c>Classifications.Suggestions.Category</c>.</summary>
     public static readonly LocalisationKey Suggestions_Category = LocalisationKey.From("Classifications.Suggestions.Category");
     /// <summary>Localisation key for <c>Classifications.Suggestions.ChooseCategory</c>.</summary>
@@ -132,12 +142,16 @@ public static class ClassificationsText
     public static readonly LocalisationKey Suggestions_Refresh = LocalisationKey.From("Classifications.Suggestions.Refresh");
     /// <summary>Localisation key for <c>Classifications.Suggestions.Summary</c>.</summary>
     public static readonly LocalisationKey Suggestions_Summary = LocalisationKey.From("Classifications.Suggestions.Summary");
+    /// <summary>Localisation key for <c>Classifications.Suggestions.Summary.One</c>.</summary>
+    public static readonly LocalisationKey Suggestions_Summary_One = LocalisationKey.From("Classifications.Suggestions.Summary.One");
     /// <summary>Localisation key for <c>Classifications.Tab.Suggestions</c>.</summary>
     public static readonly LocalisationKey Tab_Suggestions = LocalisationKey.From("Classifications.Tab.Suggestions");
     /// <summary>Localisation key for <c>Classifications.Tab.Terms</c>.</summary>
     public static readonly LocalisationKey Tab_Terms = LocalisationKey.From("Classifications.Tab.Terms");
     /// <summary>Localisation key for <c>Classifications.Term.Detail</c>.</summary>
     public static readonly LocalisationKey Term_Detail = LocalisationKey.From("Classifications.Term.Detail");
+    /// <summary>Localisation key for <c>Classifications.Term.Detail.One</c>.</summary>
+    public static readonly LocalisationKey Term_Detail_One = LocalisationKey.From("Classifications.Term.Detail.One");
     /// <summary>Localisation key for <c>Classifications.Term.Header</c>.</summary>
     public static readonly LocalisationKey Term_Header = LocalisationKey.From("Classifications.Term.Header");
     /// <summary>Localisation key for <c>Classifications.Term.HeaderIgnored</c>.</summary>
@@ -164,6 +178,8 @@ public static class ClassificationsText
     /// <summary>Localisation key for <c>Classifications.Import.TooLarge</c>.</summary>
     public static readonly LocalisationKey Import_TooLarge = LocalisationKey.From("Classifications.Import.TooLarge");
 
+    /// <summary>Localisation key for <c>Classifications.Terms.Summary.One</c>.</summary>
+    public static readonly LocalisationKey Terms_Summary_One = LocalisationKey.From("Classifications.Terms.Summary.One");
     /// <summary>Localisation key for <c>Classifications.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Classifications.Title");
 }
@@ -180,16 +196,40 @@ public static class CommonText
     public static readonly LocalisationKey CreateSyncJob = LocalisationKey.From("Common.CreateSyncJob");
     /// <summary>Localisation key for <c>Common.Disconnect</c>.</summary>
     public static readonly LocalisationKey Disconnect = LocalisationKey.From("Common.Disconnect");
+    /// <summary>Localisation key for <c>Common.Duration.Days</c>.</summary>
+    public static readonly LocalisationKey Duration_Days = LocalisationKey.From("Common.Duration.Days");
+    /// <summary>Localisation key for <c>Common.Duration.Days.One</c>.</summary>
+    public static readonly LocalisationKey Duration_Days_One = LocalisationKey.From("Common.Duration.Days.One");
+    /// <summary>Localisation key for <c>Common.Duration.Hours</c>.</summary>
+    public static readonly LocalisationKey Duration_Hours = LocalisationKey.From("Common.Duration.Hours");
+    /// <summary>Localisation key for <c>Common.Duration.Hours.One</c>.</summary>
+    public static readonly LocalisationKey Duration_Hours_One = LocalisationKey.From("Common.Duration.Hours.One");
+    /// <summary>Localisation key for <c>Common.Duration.LessThanAMinute</c>.</summary>
+    public static readonly LocalisationKey Duration_LessThanAMinute = LocalisationKey.From("Common.Duration.LessThanAMinute");
+    /// <summary>Localisation key for <c>Common.Duration.Minutes</c>.</summary>
+    public static readonly LocalisationKey Duration_Minutes = LocalisationKey.From("Common.Duration.Minutes");
+    /// <summary>Localisation key for <c>Common.Duration.Minutes.One</c>.</summary>
+    public static readonly LocalisationKey Duration_Minutes_One = LocalisationKey.From("Common.Duration.Minutes.One");
     /// <summary>Localisation key for <c>Common.FirstSync</c>.</summary>
     public static readonly LocalisationKey FirstSync = LocalisationKey.From("Common.FirstSync");
     /// <summary>Localisation key for <c>Common.LocalFolder</c>.</summary>
     public static readonly LocalisationKey LocalFolder = LocalisationKey.From("Common.LocalFolder");
     /// <summary>Localisation key for <c>Common.LocalFolderExample</c>.</summary>
     public static readonly LocalisationKey LocalFolderExample = LocalisationKey.From("Common.LocalFolderExample");
+    /// <summary>Localisation key for <c>Common.Named</c>.</summary>
+    public static readonly LocalisationKey Named = LocalisationKey.From("Common.Named");
+    /// <summary>Localisation key for <c>Common.NoneYet</c>.</summary>
+    public static readonly LocalisationKey NoneYet = LocalisationKey.From("Common.NoneYet");
+    /// <summary>Localisation key for <c>Common.Rate</c>.</summary>
+    public static readonly LocalisationKey Rate = LocalisationKey.From("Common.Rate");
     /// <summary>Localisation key for <c>Common.Reconnect</c>.</summary>
     public static readonly LocalisationKey Reconnect = LocalisationKey.From("Common.Reconnect");
     /// <summary>Localisation key for <c>Common.RemoteFolders</c>.</summary>
     public static readonly LocalisationKey RemoteFolders = LocalisationKey.From("Common.RemoteFolders");
+    /// <summary>Localisation key for <c>Common.Running</c>.</summary>
+    public static readonly LocalisationKey Running = LocalisationKey.From("Common.Running");
+    /// <summary>Localisation key for <c>Common.TimeRemaining</c>.</summary>
+    public static readonly LocalisationKey TimeRemaining = LocalisationKey.From("Common.TimeRemaining");
     /// <summary>Localisation key for <c>Common.Trust.Active</c>.</summary>
     public static readonly LocalisationKey Trust_Active = LocalisationKey.From("Common.Trust.Active");
     /// <summary>Localisation key for <c>Common.Trust.Attention</c>.</summary>
@@ -200,6 +240,12 @@ public static class CommonText
     public static readonly LocalisationKey Trust_Degraded = LocalisationKey.From("Common.Trust.Degraded");
     /// <summary>Localisation key for <c>Common.Trust.Healthy</c>.</summary>
     public static readonly LocalisationKey Trust_Healthy = LocalisationKey.From("Common.Trust.Healthy");
+    /// <summary>Localisation key for <c>Common.Trust.Unknown</c>.</summary>
+    public static readonly LocalisationKey Trust_Unknown = LocalisationKey.From("Common.Trust.Unknown");
+    /// <summary>Localisation key for <c>Common.Unavailable</c>.</summary>
+    public static readonly LocalisationKey Unavailable = LocalisationKey.From("Common.Unavailable");
+    /// <summary>Localisation key for <c>Common.Unknown</c>.</summary>
+    public static readonly LocalisationKey Unknown = LocalisationKey.From("Common.Unknown");
     /// <summary>Localisation key for <c>Common.WaitingForSignIn</c>.</summary>
     public static readonly LocalisationKey WaitingForSignIn = LocalisationKey.From("Common.WaitingForSignIn");
 }
@@ -214,10 +260,8 @@ public static class ConflictsText
     public static readonly LocalisationKey Action_KeepLocal = LocalisationKey.From("Conflicts.Action.KeepLocal");
     /// <summary>Localisation key for <c>Conflicts.Action.KeepRemote</c>.</summary>
     public static readonly LocalisationKey Action_KeepRemote = LocalisationKey.From("Conflicts.Action.KeepRemote");
-    /// <summary>Localisation key for <c>Conflicts.Age.Days</c>.</summary>
-    public static readonly LocalisationKey Age_Days = LocalisationKey.From("Conflicts.Age.Days");
-    /// <summary>Localisation key for <c>Conflicts.Age.Hours</c>.</summary>
-    public static readonly LocalisationKey Age_Hours = LocalisationKey.From("Conflicts.Age.Hours");
+    /// <summary>Localisation key for <c>Conflicts.Age</c>.</summary>
+    public static readonly LocalisationKey Age = LocalisationKey.From("Conflicts.Age");
     /// <summary>Localisation key for <c>Conflicts.ClearSelection</c>.</summary>
     public static readonly LocalisationKey ClearSelection = LocalisationKey.From("Conflicts.ClearSelection");
     /// <summary>Localisation key for <c>Conflicts.Compare.Local</c>.</summary>
@@ -234,6 +278,8 @@ public static class ConflictsText
     public static readonly LocalisationKey Compare_Size = LocalisationKey.From("Conflicts.Compare.Size");
     /// <summary>Localisation key for <c>Conflicts.Confirm</c>.</summary>
     public static readonly LocalisationKey Confirm = LocalisationKey.From("Conflicts.Confirm");
+    /// <summary>Localisation key for <c>Conflicts.Confirm.One</c>.</summary>
+    public static readonly LocalisationKey Confirm_One = LocalisationKey.From("Conflicts.Confirm.One");
     /// <summary>Localisation key for <c>Conflicts.ConfirmNo</c>.</summary>
     public static readonly LocalisationKey ConfirmNo = LocalisationKey.From("Conflicts.ConfirmNo");
     /// <summary>Localisation key for <c>Conflicts.ConfirmYes</c>.</summary>
@@ -276,8 +322,6 @@ public static class ConflictsText
     public static readonly LocalisationKey SelectedCount = LocalisationKey.From("Conflicts.SelectedCount");
     /// <summary>Localisation key for <c>Conflicts.Side.Missing</c>.</summary>
     public static readonly LocalisationKey Side_Missing = LocalisationKey.From("Conflicts.Side.Missing");
-    /// <summary>Localisation key for <c>Conflicts.Size.Kib</c>.</summary>
-    public static readonly LocalisationKey Size_Kib = LocalisationKey.From("Conflicts.Size.Kib");
     /// <summary>Localisation key for <c>Conflicts.Status.Deferred</c>.</summary>
     public static readonly LocalisationKey Status_Deferred = LocalisationKey.From("Conflicts.Status.Deferred");
     /// <summary>Localisation key for <c>Conflicts.Status.Unresolved</c>.</summary>
@@ -314,18 +358,6 @@ public static class DashboardText
     public static readonly LocalisationKey Attention_Warnings = LocalisationKey.From("Dashboard.Attention.Warnings");
     /// <summary>Localisation key for <c>Dashboard.Disconnected</c>.</summary>
     public static readonly LocalisationKey Disconnected = LocalisationKey.From("Dashboard.Disconnected");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Day</c>.</summary>
-    public static readonly LocalisationKey Duration_Day = LocalisationKey.From("Dashboard.Duration.Day");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Days</c>.</summary>
-    public static readonly LocalisationKey Duration_Days = LocalisationKey.From("Dashboard.Duration.Days");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Hour</c>.</summary>
-    public static readonly LocalisationKey Duration_Hour = LocalisationKey.From("Dashboard.Duration.Hour");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Hours</c>.</summary>
-    public static readonly LocalisationKey Duration_Hours = LocalisationKey.From("Dashboard.Duration.Hours");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Minute</c>.</summary>
-    public static readonly LocalisationKey Duration_Minute = LocalisationKey.From("Dashboard.Duration.Minute");
-    /// <summary>Localisation key for <c>Dashboard.Duration.Minutes</c>.</summary>
-    public static readonly LocalisationKey Duration_Minutes = LocalisationKey.From("Dashboard.Duration.Minutes");
     /// <summary>Localisation key for <c>Dashboard.Event.QueueDrained</c>.</summary>
     public static readonly LocalisationKey Event_QueueDrained = LocalisationKey.From("Dashboard.Event.QueueDrained");
     /// <summary>Localisation key for <c>Dashboard.Event.ReconciliationCompleted</c>.</summary>
@@ -384,20 +416,28 @@ public static class DashboardText
     public static readonly LocalisationKey Progress_Heading = LocalisationKey.From("Dashboard.Progress.Heading");
     /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysed</c>.</summary>
     public static readonly LocalisationKey Progress_ItemsAnalysed = LocalisationKey.From("Dashboard.Progress.ItemsAnalysed");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysed.One</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsAnalysed_One = LocalisationKey.From("Dashboard.Progress.ItemsAnalysed.One");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysedNoTotal</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsAnalysedNoTotal = LocalisationKey.From("Dashboard.Progress.ItemsAnalysedNoTotal");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysedNoTotal.One</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsAnalysedNoTotal_One = LocalisationKey.From("Dashboard.Progress.ItemsAnalysedNoTotal.One");
     /// <summary>Localisation key for <c>Dashboard.Progress.ItemsSynced</c>.</summary>
     public static readonly LocalisationKey Progress_ItemsSynced = LocalisationKey.From("Dashboard.Progress.ItemsSynced");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsSynced.One</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsSynced_One = LocalisationKey.From("Dashboard.Progress.ItemsSynced.One");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsSyncedNoTotal</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsSyncedNoTotal = LocalisationKey.From("Dashboard.Progress.ItemsSyncedNoTotal");
+    /// <summary>Localisation key for <c>Dashboard.Progress.ItemsSyncedNoTotal.One</c>.</summary>
+    public static readonly LocalisationKey Progress_ItemsSyncedNoTotal_One = LocalisationKey.From("Dashboard.Progress.ItemsSyncedNoTotal.One");
     /// <summary>Localisation key for <c>Dashboard.Progress.Phase</c>.</summary>
     public static readonly LocalisationKey Progress_Phase = LocalisationKey.From("Dashboard.Progress.Phase");
-    /// <summary>Localisation key for <c>Dashboard.Progress.Remaining</c>.</summary>
-    public static readonly LocalisationKey Progress_Remaining = LocalisationKey.From("Dashboard.Progress.Remaining");
     /// <summary>Localisation key for <c>Dashboard.Progress.Throughput</c>.</summary>
     public static readonly LocalisationKey Progress_Throughput = LocalisationKey.From("Dashboard.Progress.Throughput");
     /// <summary>Localisation key for <c>Dashboard.Providers.Heading</c>.</summary>
     public static readonly LocalisationKey Providers_Heading = LocalisationKey.From("Dashboard.Providers.Heading");
     /// <summary>Localisation key for <c>Dashboard.Providers.Row</c>.</summary>
     public static readonly LocalisationKey Providers_Row = LocalisationKey.From("Dashboard.Providers.Row");
-    /// <summary>Localisation key for <c>Dashboard.Queue.AccountRunning</c>.</summary>
-    public static readonly LocalisationKey Queue_AccountRunning = LocalisationKey.From("Dashboard.Queue.AccountRunning");
     /// <summary>Localisation key for <c>Dashboard.Queue.Completed</c>.</summary>
     public static readonly LocalisationKey Queue_Completed = LocalisationKey.From("Dashboard.Queue.Completed");
     /// <summary>Localisation key for <c>Dashboard.Queue.Failed</c>.</summary>
@@ -434,8 +474,6 @@ public static class DashboardText
     public static readonly LocalisationKey StageState_Pending = LocalisationKey.From("Dashboard.StageState.Pending");
     /// <summary>Localisation key for <c>Dashboard.StageState.Running</c>.</summary>
     public static readonly LocalisationKey StageState_Running = LocalisationKey.From("Dashboard.StageState.Running");
-    /// <summary>Localisation key for <c>Dashboard.Time.None</c>.</summary>
-    public static readonly LocalisationKey Time_None = LocalisationKey.From("Dashboard.Time.None");
     /// <summary>Localisation key for <c>Dashboard.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Dashboard.Title");
     /// <summary>Localisation key for <c>Dashboard.Trust.LastProviderPoll</c>.</summary>
@@ -460,16 +498,8 @@ public static class DiagnosticsText
     public static readonly LocalisationKey State_Running = LocalisationKey.From("Diagnostics.State.Running");
     /// <summary>Localisation key for <c>Diagnostics.State.Stopping</c>.</summary>
     public static readonly LocalisationKey State_Stopping = LocalisationKey.From("Diagnostics.State.Stopping");
-    /// <summary>Localisation key for <c>Diagnostics.Status.Degraded</c>.</summary>
-    public static readonly LocalisationKey Status_Degraded = LocalisationKey.From("Diagnostics.Status.Degraded");
-    /// <summary>Localisation key for <c>Diagnostics.Status.Healthy</c>.</summary>
-    public static readonly LocalisationKey Status_Healthy = LocalisationKey.From("Diagnostics.Status.Healthy");
-    /// <summary>Localisation key for <c>Diagnostics.Status.Unhealthy</c>.</summary>
-    public static readonly LocalisationKey Status_Unhealthy = LocalisationKey.From("Diagnostics.Status.Unhealthy");
     /// <summary>Localisation key for <c>Diagnostics.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Diagnostics.Title");
-    /// <summary>Localisation key for <c>Diagnostics.Uptime</c>.</summary>
-    public static readonly LocalisationKey Uptime = LocalisationKey.From("Diagnostics.Uptime");
     /// <summary>Localisation key for <c>Diagnostics.Uptime.Label</c>.</summary>
     public static readonly LocalisationKey Uptime_Label = LocalisationKey.From("Diagnostics.Uptime.Label");
     /// <summary>Localisation key for <c>Diagnostics.Version.Label</c>.</summary>
@@ -718,16 +748,8 @@ public static class OnboardingText
     public static readonly LocalisationKey Sync_Phase = LocalisationKey.From("Onboarding.Sync.Phase");
     /// <summary>Localisation key for <c>Onboarding.Sync.Remaining</c>.</summary>
     public static readonly LocalisationKey Sync_Remaining = LocalisationKey.From("Onboarding.Sync.Remaining");
-    /// <summary>Localisation key for <c>Onboarding.Sync.RemainingMinutes</c>.</summary>
-    public static readonly LocalisationKey Sync_RemainingMinutes = LocalisationKey.From("Onboarding.Sync.RemainingMinutes");
-    /// <summary>Localisation key for <c>Onboarding.Sync.RemainingSoon</c>.</summary>
-    public static readonly LocalisationKey Sync_RemainingSoon = LocalisationKey.From("Onboarding.Sync.RemainingSoon");
     /// <summary>Localisation key for <c>Onboarding.Sync.Throughput</c>.</summary>
     public static readonly LocalisationKey Sync_Throughput = LocalisationKey.From("Onboarding.Sync.Throughput");
-    /// <summary>Localisation key for <c>Onboarding.Sync.ThroughputValue</c>.</summary>
-    public static readonly LocalisationKey Sync_ThroughputValue = LocalisationKey.From("Onboarding.Sync.ThroughputValue");
-    /// <summary>Localisation key for <c>Onboarding.Unknown</c>.</summary>
-    public static readonly LocalisationKey Unknown = LocalisationKey.From("Onboarding.Unknown");
     /// <summary>Localisation key for <c>Onboarding.Welcome.Heading</c>.</summary>
     public static readonly LocalisationKey Welcome_Heading = LocalisationKey.From("Onboarding.Welcome.Heading");
     /// <summary>Localisation key for <c>Onboarding.Welcome.Intro</c>.</summary>
@@ -864,8 +886,6 @@ public static class ProvidersText
     public static readonly LocalisationKey Card_Activity = LocalisationKey.From("Providers.Card.Activity");
     /// <summary>Localisation key for <c>Providers.Card.LastSync</c>.</summary>
     public static readonly LocalisationKey Card_LastSync = LocalisationKey.From("Providers.Card.LastSync");
-    /// <summary>Localisation key for <c>Providers.Card.LastSync.Never</c>.</summary>
-    public static readonly LocalisationKey Card_LastSync_Never = LocalisationKey.From("Providers.Card.LastSync.Never");
     /// <summary>Localisation key for <c>Providers.Card.Manage</c>.</summary>
     public static readonly LocalisationKey Card_Manage = LocalisationKey.From("Providers.Card.Manage");
     /// <summary>Localisation key for <c>Providers.Card.Pause</c>.</summary>
@@ -876,14 +896,16 @@ public static class ProvidersText
     public static readonly LocalisationKey Card_Remove = LocalisationKey.From("Providers.Card.Remove");
     /// <summary>Localisation key for <c>Providers.Card.Resume</c>.</summary>
     public static readonly LocalisationKey Card_Resume = LocalisationKey.From("Providers.Card.Resume");
-    /// <summary>Localisation key for <c>Providers.Card.Running</c>.</summary>
-    public static readonly LocalisationKey Card_Running = LocalisationKey.From("Providers.Card.Running");
     /// <summary>Localisation key for <c>Providers.Card.Storage</c>.</summary>
     public static readonly LocalisationKey Card_Storage = LocalisationKey.From("Providers.Card.Storage");
     /// <summary>Localisation key for <c>Providers.Card.Storage.Unavailable</c>.</summary>
     public static readonly LocalisationKey Card_Storage_Unavailable = LocalisationKey.From("Providers.Card.Storage.Unavailable");
     /// <summary>Localisation key for <c>Providers.ConnectedProviders</c>.</summary>
     public static readonly LocalisationKey ConnectedProviders = LocalisationKey.From("Providers.ConnectedProviders");
+    /// <summary>Localisation key for <c>Providers.DriveRoot.Items</c>.</summary>
+    public static readonly LocalisationKey DriveRoot_Items = LocalisationKey.From("Providers.DriveRoot.Items");
+    /// <summary>Localisation key for <c>Providers.DriveRoot.Items.One</c>.</summary>
+    public static readonly LocalisationKey DriveRoot_Items_One = LocalisationKey.From("Providers.DriveRoot.Items.One");
     /// <summary>Localisation key for <c>Providers.Error.Code</c>.</summary>
     public static readonly LocalisationKey Error_Code = LocalisationKey.From("Providers.Error.Code");
     /// <summary>Localisation key for <c>Providers.Error.Correlation</c>.</summary>
@@ -900,16 +922,8 @@ public static class ProvidersText
     public static readonly LocalisationKey Glyph = LocalisationKey.From("Providers.Glyph");
     /// <summary>Localisation key for <c>Providers.Health.AuthenticationRequired</c>.</summary>
     public static readonly LocalisationKey Health_AuthenticationRequired = LocalisationKey.From("Providers.Health.AuthenticationRequired");
-    /// <summary>Localisation key for <c>Providers.Health.Error</c>.</summary>
-    public static readonly LocalisationKey Health_Error = LocalisationKey.From("Providers.Health.Error");
-    /// <summary>Localisation key for <c>Providers.Health.Healthy</c>.</summary>
-    public static readonly LocalisationKey Health_Healthy = LocalisationKey.From("Providers.Health.Healthy");
     /// <summary>Localisation key for <c>Providers.Health.Offline</c>.</summary>
     public static readonly LocalisationKey Health_Offline = LocalisationKey.From("Providers.Health.Offline");
-    /// <summary>Localisation key for <c>Providers.Health.Syncing</c>.</summary>
-    public static readonly LocalisationKey Health_Syncing = LocalisationKey.From("Providers.Health.Syncing");
-    /// <summary>Localisation key for <c>Providers.Health.Warning</c>.</summary>
-    public static readonly LocalisationKey Health_Warning = LocalisationKey.From("Providers.Health.Warning");
     /// <summary>Localisation key for <c>Providers.HealthSummary</c>.</summary>
     public static readonly LocalisationKey HealthSummary = LocalisationKey.From("Providers.HealthSummary");
     /// <summary>Localisation key for <c>Providers.NoProviders</c>.</summary>
@@ -934,8 +948,6 @@ public static class ProvidersText
 
 public static class QueueText
 {
-    /// <summary>Localisation key for <c>Queue.Account.Running</c>.</summary>
-    public static readonly LocalisationKey Account_Running = LocalisationKey.From("Queue.Account.Running");
     /// <summary>Localisation key for <c>Queue.ConflictsNote</c>.</summary>
     public static readonly LocalisationKey ConflictsNote = LocalisationKey.From("Queue.ConflictsNote");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Attempts</c>.</summary>
@@ -960,8 +972,12 @@ public static class QueueText
     public static readonly LocalisationKey DeadLetters_ResolveAll_Changed = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Changed");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Ignore</c>.</summary>
     public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Ignore = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Ignore");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Ignore.One</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Ignore_One = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Ignore.One");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Retry</c>.</summary>
     public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Retry = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Retry");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Confirm.Retry.One</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_ResolveAll_Confirm_Retry_One = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Confirm.Retry.One");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Label</c>.</summary>
     public static readonly LocalisationKey DeadLetters_ResolveAll_Label = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Label");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.No</c>.</summary>
@@ -1018,6 +1034,8 @@ public static class SearchText
     public static readonly LocalisationKey Sort_Size = LocalisationKey.From("Search.Sort.Size");
     /// <summary>Localisation key for <c>Search.Summary</c>.</summary>
     public static readonly LocalisationKey Summary = LocalisationKey.From("Search.Summary");
+    /// <summary>Localisation key for <c>Search.Summary.One</c>.</summary>
+    public static readonly LocalisationKey Summary_One = LocalisationKey.From("Search.Summary.One");
     /// <summary>Localisation key for <c>Search.Thumbnails</c>.</summary>
     public static readonly LocalisationKey Thumbnails = LocalisationKey.From("Search.Thumbnails");
     /// <summary>Localisation key for <c>Search.Thumbnails.NotSaved</c>.</summary>
@@ -1164,6 +1182,8 @@ public static class StartupText
 
 public static class StatusBarText
 {
+    /// <summary>Localisation key for <c>StatusBar.ErrorState.One</c>.</summary>
+    public static readonly LocalisationKey ErrorState_One = LocalisationKey.From("StatusBar.ErrorState.One");
     /// <summary>Localisation key for <c>StatusBar.SyncPaused</c>.</summary>
     public static readonly LocalisationKey SyncPaused = LocalisationKey.From("StatusBar.SyncPaused");
     /// <summary>Localisation key for <c>StatusBar.ErrorState</c>.</summary>
@@ -1174,14 +1194,8 @@ public static class StatusBarText
     public static readonly LocalisationKey ErrorState_Unknown = LocalisationKey.From("StatusBar.ErrorState.Unknown");
     /// <summary>Localisation key for <c>StatusBar.LastActivity</c>.</summary>
     public static readonly LocalisationKey LastActivity = LocalisationKey.From("StatusBar.LastActivity");
-    /// <summary>Localisation key for <c>StatusBar.LastActivity.None</c>.</summary>
-    public static readonly LocalisationKey LastActivity_None = LocalisationKey.From("StatusBar.LastActivity.None");
-    /// <summary>Localisation key for <c>StatusBar.LastActivity.Unknown</c>.</summary>
-    public static readonly LocalisationKey LastActivity_Unknown = LocalisationKey.From("StatusBar.LastActivity.Unknown");
     /// <summary>Localisation key for <c>StatusBar.ProviderHealth</c>.</summary>
     public static readonly LocalisationKey ProviderHealth = LocalisationKey.From("StatusBar.ProviderHealth");
-    /// <summary>Localisation key for <c>StatusBar.ProviderHealth.Unknown</c>.</summary>
-    public static readonly LocalisationKey ProviderHealth_Unknown = LocalisationKey.From("StatusBar.ProviderHealth.Unknown");
     /// <summary>Localisation key for <c>StatusBar.QueueActivity</c>.</summary>
     public static readonly LocalisationKey QueueActivity = LocalisationKey.From("StatusBar.QueueActivity");
     /// <summary>Localisation key for <c>StatusBar.QueueActivity.Unknown</c>.</summary>
@@ -1250,9 +1264,13 @@ public static class TrayText
     public static readonly LocalisationKey State_Degraded = LocalisationKey.From("Tray.State.Degraded");
     /// <summary>Localisation key for <c>Tray.State.Healthy</c>.</summary>
     public static readonly LocalisationKey State_Healthy = LocalisationKey.From("Tray.State.Healthy");
+    /// <summary>Localisation key for <c>Tray.State.Unknown</c>.</summary>
+    public static readonly LocalisationKey State_Unknown = LocalisationKey.From("Tray.State.Unknown");
     /// <summary>Localisation key for <c>Tray.ToolTip</c>.</summary>
     public static readonly LocalisationKey ToolTip = LocalisationKey.From("Tray.ToolTip");
     /// <summary>Localisation key for <c>Tray.ToolTip.Conflicts</c>.</summary>
     public static readonly LocalisationKey ToolTip_Conflicts = LocalisationKey.From("Tray.ToolTip.Conflicts");
+    /// <summary>Localisation key for <c>Tray.ToolTip.Conflicts.One</c>.</summary>
+    public static readonly LocalisationKey ToolTip_Conflicts_One = LocalisationKey.From("Tray.ToolTip.Conflicts.One");
 }
 

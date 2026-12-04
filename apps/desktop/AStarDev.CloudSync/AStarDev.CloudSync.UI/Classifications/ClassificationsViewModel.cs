@@ -204,7 +204,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     public IAsyncRelayCommand LoadMoreTermsCommand { get; }
 
     /// <summary>How many terms are shown and how many match the filter in all.</summary>
-    public string TermsSummary => localisation.Format(ClassificationsText.Terms_Summary, ("shown", Terms.Count), ("total", termsTotal));
+    public string TermsSummary => localisation.FormatCount(ClassificationsText.Terms_Summary, termsTotal, ("shown", Terms.Count), ("total", termsTotal));
 
     /// <summary>True when more terms match than are shown, so the screen offers "show more".</summary>
     public bool CanLoadMoreTerms => Terms.Count < termsTotal;
@@ -370,7 +370,7 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     private string CategoryOf(ClassificationTermView term) => categoryNames.GetValueOrDefault(term.CategoryId, string.Empty);
 
     private TermRowViewModel Row(ClassificationTermView term)
-        => new(term.Id, localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)), localisation.Format(ClassificationsText.Term_Detail, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
+        => new(term.Id, localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)), localisation.FormatCount(ClassificationsText.Term_Detail, term.FileCount, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
 
     private void ClearFiles()
     {

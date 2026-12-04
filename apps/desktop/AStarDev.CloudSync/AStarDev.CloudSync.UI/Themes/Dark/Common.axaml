@@ -5,6 +5,7 @@
   <SolidColorBrush x:Key="Trust.Degraded.Brush" Color="#FFB300" />
   <SolidColorBrush x:Key="Trust.Attention.Brush" Color="#FF7043" />
   <SolidColorBrush x:Key="Trust.Critical.Brush" Color="#EF5350" />
+  <SolidColorBrush x:Key="Trust.Unknown.Brush" Color="#9E9E9E" />
   <SolidColorBrush x:Key="Surface.Brush" Color="#14171C" />
   <SolidColorBrush x:Key="Surface.Raised.Brush" Color="#1B2028" />
   <SolidColorBrush x:Key="Border.Brush" Color="#3A424F" />

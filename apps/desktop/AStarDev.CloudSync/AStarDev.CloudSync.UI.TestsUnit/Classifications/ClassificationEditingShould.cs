@@ -226,7 +226,7 @@ public sealed class ClassificationEditingShould
 
         await screen.Reclassify.LoadStatusAsync(Token);
 
-        screen.Reclassify.StatusText.ShouldBe("No run has finished yet");
+        screen.Reclassify.StatusText.ShouldBe("Last run: none yet");
     }
 
     [Fact]

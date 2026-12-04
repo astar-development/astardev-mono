@@ -44,10 +44,10 @@ internal sealed class ClassificationReclassifyViewModel : ViewModelBase
 
     /// <summary>The state of the last or the active run as text: how far it has got, when the last one finished, or that none finished yet.</summary>
     public string StatusText => running
-        ? localisation.Format(ClassificationsText.Reclassify_Running, ("count", culture.FormatNumber(filesDone)))
+        ? localisation.FormatCount(ClassificationsText.Reclassify_Running, filesDone, ("count", culture.FormatNumber(filesDone)))
         : lastCompleted is { } at
-            ? localisation.Format(ClassificationsText.Reclassify_Done, ("count", culture.FormatNumber(filesDone)), ("date", culture.FormatDate(at)), ("time", culture.FormatTime(at)))
-            : localisation.Get(ClassificationsText.Reclassify_Never);
+            ? localisation.FormatCount(ClassificationsText.Reclassify_Done, filesDone, ("count", culture.FormatNumber(filesDone)), ("date", culture.FormatDate(at)), ("time", culture.FormatTime(at)))
+            : localisation.Format(ClassificationsText.Reclassify_Never, ("state", localisation.Get(CommonText.NoneYet)));
 
     /// <summary>Why the last request failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
