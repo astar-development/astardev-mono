@@ -189,6 +189,19 @@ public sealed class CanonicalStateBuilderShould
         states.Count.ShouldBe(200_000);
     }
 
+    // A scale check, not a stopwatch: applying the renames by lookup takes well under a second here, searching and shrinking the item list for each one takes minutes.
+    [Fact]
+    public async Task apply_a_move_of_two_hundred_thousand_files_without_searching_every_item_for_each()
+    {
+        var moves = Enumerable.Range(0, 200_000).Select(index => (Id: NewId(), Fingerprint: new ContentFingerprint($"h{index}"), Index: index)).ToList();
+        var items = moves.SelectMany(move => new[] { Remote(move.Id, $"old/{move.Index}"), LocalRow(NewId(), $"new/{move.Index}", move.Fingerprint) }).ToList();
+        var known = moves.Select(move => new KnownEntry(move.Id, Known($"old/{move.Index}") with { Fingerprint = move.Fingerprint })).ToList();
+
+        var states = await Task.Run(() => CanonicalStateBuilder.Build(items, known), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        states.Count.ShouldBe(200_000);
+    }
+
     private static ItemId NewId() => new(Guid.NewGuid());
 
     private static KnownSnapshot Known(string path) => new(new RelativePath(path), 10, Stamp, null, null);

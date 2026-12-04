@@ -48,12 +48,21 @@ internal static class CanonicalStateBuilder
             .ToList();
         var evidence = created.Select(item => ToEvidence(item.Local!)).ToList();
 
-        foreach (var rename in RenameDetector.DetectLocal(deleted, evidence))
+        var renames = RenameDetector.DetectLocal(deleted, evidence);
+        if (renames.Count == 0) return;
+
+        var byId = logical.DistinctBy(item => item.Id).ToDictionary(item => item.Id);
+        var createdAt = created.DistinctBy(item => item.Local!.Path).ToDictionary(item => item.Local!.Path);
+        var absorbed = new HashSet<Logical>();
+
+        foreach (var rename in renames)
         {
-            var moved = created.First(item => item.Local!.Path == rename.To);
-            logical.First(item => item.Id == rename.ItemId).Local = moved.Local;
-            logical.Remove(moved);
+            var moved = createdAt[rename.To];
+            byId[rename.ItemId].Local = moved.Local;
+            absorbed.Add(moved);
         }
+
+        logical.RemoveAll(absorbed.Contains);
     }
 
     private static RenameEvidence ToEvidence(KnownSnapshot snapshot, Dictionary<RelativePath, LocalIdentity> lastIdentities)

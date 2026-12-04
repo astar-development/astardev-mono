@@ -140,6 +140,78 @@ public sealed class RenameDetectionShould
         RenameDetector.DetectLocal([], [Evidence("/b/f.txt", 10, 0, "h", null)]).ShouldBeEmpty();
     }
 
+    [Fact]
+    public void list_identity_pairs_before_fingerprint_pairs_each_in_delete_order()
+    {
+        var deletes = new[]
+        {
+            Deleted(1, Evidence("/a/1", 1, 0, "h1", null)),
+            Deleted(2, Evidence("/a/2", 2, 0, null, "id2")),
+            Deleted(3, Evidence("/a/3", 3, 0, "h3", null)),
+            Deleted(4, Evidence("/a/4", 4, 0, null, "id4"))
+        };
+        var creates = new[] { Evidence("/b/4", 4, 0, null, "id4"), Evidence("/b/3", 3, 0, "h3", null), Evidence("/b/2", 2, 0, null, "id2"), Evidence("/b/1", 1, 0, "h1", null) };
+
+        RenameDetector.DetectLocal(deletes, creates).Select(rename => rename.To.Value).ShouldBe(["/b/2", "/b/4", "/b/1", "/b/3"]);
+    }
+
+    [Fact]
+    public void offer_items_left_ambiguous_by_identity_to_the_fingerprint_pass()
+    {
+        var deleted = new DeletedItem(First, Evidence("/a/f.txt", 10, 0, "h", "id1"));
+        var creates = new[] { Evidence("/b/f.txt", 10, 0, "x", "id1"), Evidence("/c/f.txt", 10, 0, "y", "id1"), Evidence("/d/f.txt", 10, 0, "h", null) };
+
+        RenameDetector.DetectLocal([deleted], creates).ShouldBe([new DetectedRename(First, new RelativePath("/d/f.txt"))]);
+    }
+
+    [Fact]
+    public void leave_two_identical_creates_unpaired()
+    {
+        var deleted = new DeletedItem(First, Evidence("/a/f.txt", 10, 0, "h", null));
+
+        RenameDetector.DetectLocal([deleted], [Evidence("/b/f.txt", 10, 0, "h", null), Evidence("/b/f.txt", 10, 0, "h", null)]).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void leave_a_create_matched_by_one_delete_of_two_candidates_unpaired()
+    {
+        var deletes = new[] { Deleted(1, Evidence("/a/1", 10, 0, "h", null)), Deleted(2, Evidence("/b/shared", 10, 0, "h", null)) };
+
+        // The second delete cannot pair with the create at its own path, so it only competes for the other one.
+        RenameDetector.DetectLocal(deletes, [Evidence("/b/shared", 10, 0, "h", null), Evidence("/b/other", 10, 0, "h", null)]).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void read_the_creates_a_fixed_number_of_times_however_many_deletes_there_are(bool local)
+    {
+        var deletes = Enumerable.Range(1, 200).Select(index => Deleted(index, Evidence($"/a/{index}", index, 0, null, $"id{index}"))).ToList();
+        var creates = new CountingList<RenameEvidence>([.. Enumerable.Range(1, 200).Select(index => Evidence($"/b/{index}", index, 0, null, $"id{index}"))]);
+
+        Detect(local, deletes, creates).Count.ShouldBe(200);
+
+        creates.Reads.ShouldBeLessThanOrEqualTo(3 * creates.Count);
+    }
+
+    // A scale check, not a stopwatch: dictionary pairing takes well under a second here, comparing every delete with every create and then counting the pairs takes many minutes.
+    [Theory]
+    [InlineData("identity")]
+    [InlineData("fingerprint")]
+    [InlineData("identical content under other identities")]
+    public async Task pair_a_move_of_a_hundred_thousand_files_without_comparing_every_delete_with_every_create(string evidence)
+    {
+        var identical = evidence == "identical content under other identities";
+        var deletes = Enumerable.Range(1, 100_000).Select(index => Deleted(index, Evidence($"/a/{index}", identical ? 0 : index, 0, "h", evidence == "fingerprint" ? null : $"old{index}"))).ToList();
+        var creates = Enumerable.Range(1, 100_000).Select(index => Evidence($"/b/{index}", identical ? 0 : index, 0, "h", evidence == "identity" ? $"old{index}" : identical ? $"new{index}" : null)).ToList();
+
+        var renames = await Task.Run(() => RenameDetector.DetectLocal(deletes, creates), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        renames.Count.ShouldBe(identical ? 0 : 100_000);
+    }
+
+    private static DeletedItem Deleted(int id, RenameEvidence evidence) => new(new ItemId(new Guid(id, 0, 0, new byte[8])), evidence);
+
     private static IReadOnlyList<DetectedRename> Detect(bool local, IReadOnlyList<DeletedItem> deleted, IReadOnlyList<RenameEvidence> created)
         => local ? RenameDetector.DetectLocal(deleted, created) : RenameDetector.DetectRemote(deleted, created);
 
