@@ -231,6 +231,8 @@ ResumeSync             (clears the pause: queued operations run and every enable
                        jobs held for another reason stay held; Accepted when nothing is paused)
 StopDaemon
 ResolveConflict, RetryOperation, IgnoreOperation
+ResolveAllDeadLetters  (retries or ignores every dead-lettered operation in one transaction, only when there are exactly
+                       ExpectedTotal of them; otherwise Rejected and nothing changes)
 SetSetting
 ```
 

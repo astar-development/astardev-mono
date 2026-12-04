@@ -23,7 +23,8 @@ public sealed class StoreErrorShould
             new OperationNotDeadLettered(new OperationId(Guid.NewGuid())),
             new ConflictNotFound(new ConflictId(Guid.NewGuid())),
             new UnknownSetting("x"),
-            new InvalidSettingValue("x", "y")
+            new InvalidSettingValue("x", "y"),
+            new DeadLetterCountChanged(1, 2)
         ];
 
         cases.ShouldExposeUniqueCodesAndLinks();

@@ -90,6 +90,47 @@ public sealed class DeadLetterHandlersShould
         ignore.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
     }
 
+    [Theory]
+    [InlineData(DeadLetterResolution.Retry)]
+    [InlineData(DeadLetterResolution.Ignore)]
+    public async Task resolve_all_the_dead_letters(DeadLetterResolution resolution)
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var dead = await SeedDeadLetterAsync(host);
+
+        var result = await host.Services.GetRequiredService<ResolveAllDeadLettersHandler>().HandleAsync(new ResolveAllDeadLetters(resolution, 1), Token);
+
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        var left = (await host.Services.GetRequiredService<IOperationStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value;
+        left.Select(operation => (operation.Id, operation.Status)).ShouldBe(resolution == DeadLetterResolution.Retry ? [(dead.Id, OperationStatus.Pending)] : []);
+    }
+
+    [Fact]
+    public async Task refuse_to_resolve_all_when_the_count_differs()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var dead = await SeedDeadLetterAsync(host);
+
+        var result = await host.Services.GetRequiredService<ResolveAllDeadLettersHandler>().HandleAsync(new ResolveAllDeadLetters(DeadLetterResolution.Ignore, 2), Token);
+
+        var reply = result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value;
+        reply.Outcome.ShouldBe(CommandOutcome.Rejected);
+        reply.Message.ShouldNotBeNullOrWhiteSpace();
+        (await StoredAsync(host, dead.Id)).Status.ShouldBe(OperationStatus.DeadLetter);
+    }
+
+    [Fact]
+    public async Task refuse_an_unknown_resolution()
+    {
+        await using var host = DaemonTestHost.CreateWith(new StubCloudProvider());
+        var dead = await SeedDeadLetterAsync(host);
+
+        var result = await host.Services.GetRequiredService<ResolveAllDeadLettersHandler>().HandleAsync(new ResolveAllDeadLetters((DeadLetterResolution)99, 1), Token);
+
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
+        (await StoredAsync(host, dead.Id)).Status.ShouldBe(OperationStatus.DeadLetter);
+    }
+
     [Fact]
     public async Task honour_cancellation()
     {
@@ -101,6 +142,7 @@ public sealed class DeadLetterHandlersShould
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<DeadLettersQuery>().HandleAsync(new GetDeadLetters(), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<RetryOperationHandler>().HandleAsync(new RetryOperation(Guid.NewGuid()), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<IgnoreOperationHandler>().HandleAsync(new IgnoreOperation(Guid.NewGuid()), cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<ResolveAllDeadLettersHandler>().HandleAsync(new ResolveAllDeadLetters(DeadLetterResolution.Retry, 1), cancelled.Token));
     }
 
     private static async Task<Operation> SeedDeadLetterAsync(DaemonTestHost host)

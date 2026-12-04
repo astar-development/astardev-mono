@@ -25,6 +25,10 @@ internal sealed class FailingOperationStore : IOperationStore
 
     public Task<Result<Unit, StoreError>> DiscardDeadLetterAsync(OperationId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ListAsync(SyncJobId jobId, IReadOnlyCollection<OperationStatus> statuses, CancellationToken cancellationToken) => throw new NotSupportedException();

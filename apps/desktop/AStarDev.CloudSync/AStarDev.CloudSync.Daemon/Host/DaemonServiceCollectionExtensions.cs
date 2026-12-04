@@ -104,6 +104,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<DeadLettersQuery>();
         services.AddSingleton<RetryOperationHandler>();
         services.AddSingleton<IgnoreOperationHandler>();
+        services.AddSingleton<ResolveAllDeadLettersHandler>();
         services.AddSingleton<ResolveConflictHandler>();
         services.AddSingleton<SettingsQuery>();
         services.AddSingleton<SetSettingHandler>();
