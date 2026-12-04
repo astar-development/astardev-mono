@@ -277,6 +277,8 @@ Store New Delta Token
 
 ---
 
+Planning follows each round of delta processing, but a job whose last plan succeeded is planned again only after a write that can change the plan: anything this process commits to the state database except a delta page without changes, which only moves bookmarks. The first round after a job starts, and every round after a failed plan, plans. The removed folder cleanup below runs every round.
+
 ### Remote Deletes
 
 A delta delete covers the reported item and every item linked below it by its provider-reported parent, never by path.
