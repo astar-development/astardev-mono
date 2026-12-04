@@ -1,18 +1,21 @@
+using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>
 /// Groups local snapshots by size and hash in SQL. Pairs that occur once are dropped through the <c>Size, Hash</c> index before any item is joined, so the cost follows the duplicates rather than the whole table.
-/// A copy is keyed by its absolute path, so one file reached through two jobs counts once.
+/// A copy is keyed by its absolute path, so one file reached through two jobs counts once. A filter keeps a group when any of its copies matches, so the group keeps every copy.
 /// </summary>
 internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IDuplicateStore
 {
     private const string FullPath = "rtrim(j.LocalRootPath, '/') || '/' || i.LocalPath";
     private const string OnDiskLocalFile = "s.SnapshotSource = 'Local' AND s.Hash IS NOT NULL AND i.IsOnDisk AND i.ItemType = 'File'";
+    private const string FileNameContains = "file_name_contains";
 
     public async Task<Result<DuplicateGroupsPage, StoreError>> ListGroupsAsync(DuplicateCriteria criteria, CancellationToken cancellationToken)
     {
@@ -36,6 +39,18 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     /// <summary>Every duplicate group, unordered. Internal so a test can check its query plan.</summary>
     internal static IQueryable<DuplicateGroupRow> Groups(CloudSyncDbContext context) => context.Database.SqlQueryRaw<DuplicateGroupRow>(GroupsSql);
 
+    // The category ids travel as one JSON array, read back by json_each, so any number fits one parameter.
+    private static IQueryable<DuplicateGroupRow> Groups(CloudSyncDbContext context, DuplicateCriteria criteria)
+    {
+        if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.CategoryIds is not { Count: > 0 }) return Groups(context);
+
+        // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET, as on the Search screen.
+        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(FileNameContains, (string path, string part) => path[(path.LastIndexOf('/') + 1)..].Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        var categories = JsonSerializer.Serialize((criteria.CategoryIds ?? []).Select(id => id.Value.ToString().ToUpperInvariant()));
+
+        return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, categories);
+    }
+
     private const string GroupsSql = $"""
         SELECT f.AccountId, f.AccountName, f.Size, f.Hash, COUNT(*) AS Copies
         FROM (SELECT DISTINCT j.AccountId, a.DisplayName AS AccountName, s.Size, s.Hash, {FullPath} AS FullPath
@@ -49,6 +64,21 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
               WHERE {OnDiskLocalFile}) AS f
         GROUP BY f.AccountId, f.Size, f.Hash
         HAVING COUNT(*) > 1
+        """;
+
+    private const string FilteredGroupsSql = $$"""
+        SELECT g.AccountId, g.AccountName, g.Size, g.Hash, g.Copies
+        FROM ({{GroupsSql}}) AS g
+        WHERE g.Size >= {0} AND EXISTS (
+            SELECT 1
+            FROM ItemSnapshots AS s
+            JOIN Items AS i ON i.Id = s.ItemId
+            JOIN SyncJobs AS j ON j.Id = i.SyncJobId
+            WHERE s.Size = g.Size AND s.Hash = g.Hash AND j.AccountId = g.AccountId AND {{OnDiskLocalFile}}
+              AND ({1} = '' OR file_name_contains(i.LocalPath, {1}))
+              AND ({2} = '[]' OR EXISTS (
+                  SELECT 1 FROM FileLinks AS l JOIN Terms AS t ON t.Id = l.TermId
+                  WHERE l.ItemId = i.Id AND t.Status = 'Active' AND t.CategoryId IN (SELECT value FROM json_each({2})))))
         """;
 
     private const string UnhashedSql = $"""
@@ -71,8 +101,9 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     private async Task<DuplicateGroupsPage> ReadGroupsAsync(DuplicateCriteria criteria, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var totals = await Groups(context).GroupBy(_ => 1).Select(all => new { Count = all.Count(), Wasted = all.Sum(group => group.Size * (group.Copies - 1)) }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await Groups(context).OrderByDescending(group => group.Size * (group.Copies - 1)).ThenByDescending(group => group.Size).ThenBy(group => group.Hash).ThenBy(group => group.AccountId)
+        await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var totals = await Groups(context, criteria).GroupBy(_ => 1).Select(all => new { Count = all.Count(), Wasted = all.Sum(group => group.Size * (group.Copies - 1)) }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await Groups(context, criteria).OrderByDescending(group => group.Size * (group.Copies - 1)).ThenByDescending(group => group.Size).ThenBy(group => group.Hash).ThenBy(group => group.AccountId)
             .Skip(criteria.Skip).Take(criteria.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unhashed = await context.Database.SqlQueryRaw<int>(UnhashedSql).SingleAsync(cancellationToken).ConfigureAwait(false);
         var groups = new List<DuplicateGroup>(rows.Count);

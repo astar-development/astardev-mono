@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Localisation;
@@ -11,7 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.CloudSync.UI.Duplicates;
 
 /// <summary>
-/// The Duplicates screen: groups of byte-identical files per account, most wasted space first. The daemon finds and pages the groups, and pages the copies of a large group; the screen holds one page of groups.
+/// The Duplicates screen: groups of byte-identical files per account, most wasted space first, filtered by name, minimum size and category. The daemon finds, filters and pages the groups, and pages the copies of a large group; the screen holds one page of groups.
 /// A local image shows a small picture read off the UI thread, as on the Search screen; every other file shows its first term.
 /// </summary>
 internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
@@ -46,6 +47,7 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
         OpenCommand = new AsyncRelayCommand(() => OpenAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         NextPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
         PreviousPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = Math.Max(0, applied.Skip - PageSize) }, CancellationToken.None));
+        FilterCommand = new AsyncRelayCommand(FilterAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
     }
 
     /// <inheritdoc/>
@@ -56,6 +58,36 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
 
     /// <inheritdoc/>
     public string Glyph => localisation.Get(DuplicatesText.Glyph);
+
+    /// <summary>A copy's file name must contain this.</summary>
+    public string NameFilter { get; set; } = string.Empty;
+
+    /// <summary>The size each copy must reach, as typed; empty for no lower bound.</summary>
+    public string MinimumSize { get; set; } = string.Empty;
+
+    /// <summary>The unit of <see cref="MinimumSize"/>.</summary>
+    public SearchSizeUnit MinimumSizeUnit { get; set; } = SearchSizeUnit.MiB;
+
+    /// <summary>The units a size can be typed in.</summary>
+    public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
+
+    /// <summary>The categories to filter by.</summary>
+    public ObservableCollection<SearchCategoryChoiceViewModel> Categories { get; } = [];
+
+    /// <summary>Shows the groups matching the filters as typed, from the first page.</summary>
+    public IAsyncRelayCommand FilterCommand { get; }
+
+    /// <summary>Hint inside the name box.</summary>
+    public string NameHint => localisation.Get(DuplicatesText.Name_Hint);
+
+    /// <summary>Label of the minimum size.</summary>
+    public string MinimumSizeLabel => localisation.Get(DuplicatesText.Size_Minimum);
+
+    /// <summary>Heading of the category filter.</summary>
+    public string CategoriesLabel => localisation.Get(DuplicatesText.Categories);
+
+    /// <summary>Label of the filter button.</summary>
+    public string FilterLabel => localisation.Get(DuplicatesText.Filter);
 
     /// <summary>The groups of the shown page.</summary>
     public ObservableCollection<DuplicateGroupViewModel> Groups { get; } = [];
@@ -109,9 +141,49 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => OpenCommand.Execute(null);
 
-    /// <summary>Reads the shown page of groups again. A failure lands in <see cref="ErrorMessage"/>.</summary>
+    /// <summary>Reads the categories, then the shown page of groups again. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
-    public Task OpenAsync(CancellationToken cancellationToken) => LoadAsync(applied, cancellationToken);
+    public async Task OpenAsync(CancellationToken cancellationToken)
+    {
+        var categories = await QueryAsync(new GetSearchCategories(), cancellationToken);
+        if (categories is Ok<SearchCategoriesView, ConnectFailure> ok) ShowCategories(ok.Value);
+
+        await LoadAsync(applied, cancellationToken);
+        if (categories is Fail<SearchCategoriesView, ConnectFailure> fail) ErrorMessage = fail.Error.Message;
+    }
+
+    private Task FilterAsync()
+    {
+        if (!TryReadSize(MinimumSize, MinimumSizeUnit, out var minimum))
+        {
+            ErrorMessage = localisation.Get(DuplicatesText.Size_Invalid);
+
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync(applied with { Name = NameFilter.Trim(), MinimumSize = minimum, CategoryIds = [.. Categories.Where(category => category.IsSelected).Select(category => category.Id)], Skip = 0 }, CancellationToken.None);
+    }
+
+    private bool TryReadSize(string text, SearchSizeUnit unit, out long? bytes)
+    {
+        bytes = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!decimal.TryParse(text, NumberStyles.Number, culture.Culture, out var amount) || amount < 0) return false;
+
+        var factor = 1L << (10 * (int)unit);
+        if (amount > long.MaxValue / factor) return false;
+
+        bytes = (long)(amount * factor);
+
+        return true;
+    }
+
+    private void ShowCategories(SearchCategoriesView view)
+    {
+        var selected = Categories.Where(category => category.IsSelected).Select(category => category.Id).ToHashSet();
+        Categories.Clear();
+        foreach (var category in view.Categories) Categories.Add(new SearchCategoryChoiceViewModel(category.Id, category.Name, selected.Contains(category.Id)));
+    }
 
     private async Task<Result<TResult, ConnectFailure>> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken)
     {

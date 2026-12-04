@@ -508,18 +508,28 @@ public static class DiagnosticsText
 
 public static class DuplicatesText
 {
+    /// <summary>Localisation key for <c>Duplicates.Categories</c>.</summary>
+    public static readonly LocalisationKey Categories = LocalisationKey.From("Duplicates.Categories");
     /// <summary>Localisation key for <c>Duplicates.Empty</c>.</summary>
     public static readonly LocalisationKey Empty = LocalisationKey.From("Duplicates.Empty");
+    /// <summary>Localisation key for <c>Duplicates.Filter</c>.</summary>
+    public static readonly LocalisationKey Filter = LocalisationKey.From("Duplicates.Filter");
     /// <summary>Localisation key for <c>Duplicates.Glyph</c>.</summary>
     public static readonly LocalisationKey Glyph = LocalisationKey.From("Duplicates.Glyph");
     /// <summary>Localisation key for <c>Duplicates.Group</c>.</summary>
     public static readonly LocalisationKey Group = LocalisationKey.From("Duplicates.Group");
     /// <summary>Localisation key for <c>Duplicates.MoreCopies</c>.</summary>
     public static readonly LocalisationKey MoreCopies = LocalisationKey.From("Duplicates.MoreCopies");
+    /// <summary>Localisation key for <c>Duplicates.Name.Hint</c>.</summary>
+    public static readonly LocalisationKey Name_Hint = LocalisationKey.From("Duplicates.Name.Hint");
     /// <summary>Localisation key for <c>Duplicates.Next</c>.</summary>
     public static readonly LocalisationKey Next = LocalisationKey.From("Duplicates.Next");
     /// <summary>Localisation key for <c>Duplicates.Previous</c>.</summary>
     public static readonly LocalisationKey Previous = LocalisationKey.From("Duplicates.Previous");
+    /// <summary>Localisation key for <c>Duplicates.Size.Invalid</c>.</summary>
+    public static readonly LocalisationKey Size_Invalid = LocalisationKey.From("Duplicates.Size.Invalid");
+    /// <summary>Localisation key for <c>Duplicates.Size.Minimum</c>.</summary>
+    public static readonly LocalisationKey Size_Minimum = LocalisationKey.From("Duplicates.Size.Minimum");
     /// <summary>Localisation key for <c>Duplicates.Summary</c>.</summary>
     public static readonly LocalisationKey Summary = LocalisationKey.From("Duplicates.Summary");
     /// <summary>Localisation key for <c>Duplicates.Summary.One</c>.</summary>

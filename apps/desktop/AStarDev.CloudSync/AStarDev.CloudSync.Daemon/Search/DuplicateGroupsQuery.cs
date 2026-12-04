@@ -13,6 +13,7 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
     private const int MaxGroupTake = 20;
     private const int MaxCopyTake = 5;
     private const int MaxCopiesPageTake = 100;
+    private const int MaxNameLength = 255;
     private const string RecoveryMessage = "Duplicates cannot be listed while the database is in recovery mode.";
 
     /// <summary>Reads one page of the duplicate groups.</summary>
@@ -21,7 +22,7 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
     {
         if (databaseState.Mode == DatabaseMode.Recovery) return new Fail<DuplicateGroupsView, IpcError>(new HandlerFailed(RecoveryMessage));
 
-        return await duplicates.ListGroupsAsync(new DuplicateCriteria(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake)), cancellationToken) switch
+        return await duplicates.ListGroupsAsync(Criteria(query), cancellationToken) switch
         {
             Ok<DuplicateGroupsPage, StoreError> page => new Ok<DuplicateGroupsView, IpcError>(new DuplicateGroupsView(page.Value.Total, page.Value.WastedBytes, page.Value.UnhashedFiles, [.. page.Value.Groups.Select(ToView)])),
             Fail<DuplicateGroupsPage, StoreError> fail => new Fail<DuplicateGroupsView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "duplicate files"))),
@@ -41,6 +42,15 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
             Fail<Page<DuplicateCopy>, StoreError> fail => new Fail<DuplicateCopiesView, IpcError>(new HandlerFailed(StoreErrorMessages.Describe(fail.Error, "read", "duplicate files"))),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
+    }
+
+    // A null name can arrive over the wire, so it counts as empty.
+    private static DuplicateCriteria Criteria(GetDuplicateGroups query)
+    {
+        var name = query.Name ?? string.Empty;
+
+        return new(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake), name.Length > MaxNameLength ? name[..MaxNameLength] : name,
+            query.MinimumSize, [.. (query.CategoryIds ?? []).Select(id => new CategoryId(id))]);
     }
 
     private static DuplicateGroupView ToView(DuplicateGroup group)

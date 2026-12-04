@@ -62,6 +62,45 @@ public sealed class DuplicatesViewModelShould
         group.CanShowMoreCopies.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task SendFiltersToTheDaemon()
+    {
+        var photo = Guid.NewGuid();
+        var asked = new List<GetDuplicateGroups>();
+        var client = new FakeIpcClient([], available: true)
+        {
+            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new ClassificationCategoryView(photo, "Photo"), new ClassificationCategoryView(Guid.NewGuid(), "Music")])),
+            DuplicateGroupsReply = query =>
+            {
+                asked.Add(query);
+
+                return new Ok<DuplicateGroupsView, IpcError>(new DuplicateGroupsView(40, 0, 0, []));
+            }
+        };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+        await screen.OpenAsync(Token);
+        await screen.NextPageCommand.ExecuteAsync(null);
+
+        screen.Categories.Select(category => category.Name).ShouldBe(["Photo", "Music"]);
+        screen.NameFilter = "  holiday ";
+        screen.MinimumSize = "1.5";
+        screen.MinimumSizeUnit = SearchSizeUnit.MiB;
+        screen.Categories[0].IsSelected = true;
+        await screen.FilterCommand.ExecuteAsync(null);
+
+        var sent = asked[^1];
+        (sent.Name, sent.MinimumSize, sent.Skip).ShouldBe(("holiday", 1572864L, 0));
+        sent.CategoryIds.ShouldBe([photo]);
+        (screen.FilterLabel, screen.NameHint, screen.MinimumSizeLabel, screen.CategoriesLabel).ShouldBe(("Filter", "File name contains", "Minimum size", "Categories"));
+
+        screen.MinimumSize = "lots";
+        await screen.FilterCommand.ExecuteAsync(null);
+
+        asked[^1].ShouldBe(sent);
+        screen.ErrorMessage.ShouldBe("Enter the size as a number of zero or more.");
+    }
+
     private static DuplicateCopyView Copy(string path) => new(Guid.NewGuid(), path, "/root/" + path, ["Photo"], null);
 
     private static IHost Create(FakeIpcClient client, FakeThumbnailLoader loader)
