@@ -1,0 +1,25 @@
+@page "/errors/{Code}"
+@inject NavigationManager Navigation
+
+@if (entry is not null)
+{
+    <ErrorHelpPage Code="@entry.Code"
+                   Title="@entry.Title"
+                   Description="@entry.Description"
+                   Guidance="@entry.Guidance" />
+}
+
+@code {
+    private ErrorHelpEntry? entry;
+
+    /// <summary>The error code taken from the route.</summary>
+    [Parameter]
+    public string Code { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        entry = ErrorCatalog.Find(Code);
+        if (entry is null) Navigation.NotFound();
+    }
+}
