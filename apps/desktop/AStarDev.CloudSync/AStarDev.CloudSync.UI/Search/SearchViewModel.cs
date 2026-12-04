@@ -19,8 +19,6 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
 {
     private const int PageSize = 100;
 
-    private static readonly HashSet<string> imageExtensions = new([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"], StringComparer.OrdinalIgnoreCase);
-
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
     private readonly Func<IIpcClient> createClient;
@@ -285,7 +283,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
             CategoriesText = string.Join(", ", file.Categories),
             AccountName = file.AccountName,
             TileText = file.Term ?? localisation.Get(SearchText.Tile_Generic),
-            ImagePath = imageExtensions.Contains(System.IO.Path.GetExtension(name)) ? file.LocalPath : null
+            ImagePath = ThumbnailRows.ImagePath(name, file.LocalPath)
         };
     }
 
@@ -325,26 +323,6 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
 
     private void StartThumbnails()
     {
-        if (showThumbnails) ThumbnailsLoaded = LoadThumbnailsAsync([.. Results], thumbnails.Token);
-    }
-
-    // One at a time, so a page of large photos never decodes them all at once. The token is checked rather than passed on as a failure, because leaving the page is not one.
-    private async Task LoadThumbnailsAsync(SearchResultRowViewModel[] rows, CancellationToken cancellationToken)
-    {
-        foreach (var row in rows)
-        {
-            if (cancellationToken.IsCancellationRequested) return;
-            if (row.ImagePath is not { } path) continue;
-
-            var image = await loader.LoadAsync(path, CancellationToken.None);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                (image as IDisposable)?.Dispose();
-
-                return;
-            }
-
-            row.Thumbnail = image;
-        }
+        if (showThumbnails) ThumbnailsLoaded = ThumbnailRows.LoadAsync(loader, [.. Results], thumbnails.Token);
     }
 }

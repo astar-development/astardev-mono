@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204193655_AddPendingFolderMoves";
+    public override string LastMigrationId => "20261204203118_AddDuplicateHashIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -311,6 +311,9 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ItemId", "SnapshotSource")
                     .IsUnique();
+
+                b.HasIndex("Size", "Hash")
+                    .HasFilter("SnapshotSource = 'Local' AND Hash IS NOT NULL");
 
                 b.ToTable("ItemSnapshots");
             });

@@ -70,20 +70,26 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
                           join job in context.SyncJobs on item.SyncJobId equals job.Id
                           join account in context.Accounts on job.AccountId equals account.Id
                           select new { file.ItemId, file.Size, item.LocalPath, item.IsOnDisk, job.LocalRootPath, account.DisplayName }).ToDictionaryAsync(row => row.ItemId, cancellationToken).ConfigureAwait(false);
-        var terms = (await (from link in context.FileLinks.AsNoTracking()
-                            where ids.Contains(link.ItemId)
-                            join term in context.Terms on link.TermId equals term.Id
-                            where term.Status == TermStatus.Active
-                            join category in context.Categories on term.CategoryId equals category.Id
-                            select new { link.ItemId, term.Text, Category = category.Name }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(row => row.ItemId);
+        var terms = await ActiveTermsAsync(context, ids, cancellationToken).ConfigureAwait(false);
 
         return [.. ids.Where(rows.ContainsKey).Select(id => rows[id]).Select(row => new FoundFile(row.ItemId, row.LocalPath, row.LocalRootPath, row.IsOnDisk, row.Size, row.DisplayName,
-            [.. terms[row.ItemId].Select(term => term.Category).Distinct().Order(StringComparer.OrdinalIgnoreCase)],
-            FirstTerm(row.LocalPath, terms[row.ItemId].Select(term => term.Text))))];
+            Categories(terms[row.ItemId]), FirstTerm(row.LocalPath, terms[row.ItemId].Select(term => term.Text))))];
     }
 
+    /// <summary>Reads the active terms of the files, each with its category name.</summary>
+    internal static async Task<ILookup<ItemId, (string Text, string Category)>> ActiveTermsAsync(CloudSyncDbContext context, List<ItemId> ids, CancellationToken cancellationToken)
+        => (await (from link in context.FileLinks.AsNoTracking()
+                   where ids.Contains(link.ItemId)
+                   join term in context.Terms on link.TermId equals term.Id
+                   where term.Status == TermStatus.Active
+                   join category in context.Categories on term.CategoryId equals category.Id
+                   select new { link.ItemId, term.Text, Category = category.Name }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(row => row.ItemId, row => (row.Text, row.Category));
+
+    /// <summary>The distinct category names of the terms, in alphabetical order.</summary>
+    internal static IReadOnlyList<string> Categories(IEnumerable<(string Text, string Category)> terms) => [.. terms.Select(term => term.Category).Distinct().Order(StringComparer.OrdinalIgnoreCase)];
+
     // An extension term is one the classifier matched against the file's own extension, which says nothing the name does not.
-    private static Option<string> FirstTerm(RelativePath path, IEnumerable<string> terms)
+    internal static Option<string> FirstTerm(RelativePath path, IEnumerable<string> terms)
     {
         var extension = System.IO.Path.GetExtension(path.Value).TrimStart('.');
 

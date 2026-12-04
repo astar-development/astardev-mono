@@ -110,6 +110,7 @@ public sealed class DaemonServiceCollectionExtensionsShould
             typeof(AuditRoutes),
             typeof(ObservabilityRoutes),
             typeof(SearchRoutes),
+            typeof(DuplicateRoutes),
             typeof(ClassificationTermRoutes),
             typeof(ClassificationTransferRoutes),
             typeof(ClassificationReclassifyRoutes)

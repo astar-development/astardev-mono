@@ -129,6 +129,8 @@ public sealed class IpcHostedServiceShould
             typeof(GetTermFiles),
             typeof(SearchFiles),
             typeof(GetSearchCategories),
+            typeof(GetDuplicateGroups),
+            typeof(GetDuplicateCopies),
             typeof(GetClassificationSuggestions),
             typeof(ExportClassification),
             typeof(ImportClassification),
