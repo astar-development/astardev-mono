@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon.Startup;
 
 /// <summary>Stage 5: start the background work. Today that is the crawl of every enabled job, which continues from its checkpoints, and the observation of its local root; the operation scheduler, workers and delta processing arrive in later slices.</summary>
-internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, ConflictResolver conflictResolver, ISyncPauseStore pause, IDatabaseState databaseState, StartupProgress progress, ILogger<BackgroundServicesStage> logger) : IStartupStage
+internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncJobRunners runners, ConflictResolver conflictResolver, ISyncPauseStore pause, IDatabaseState databaseState, StartupProgress progress, ILogger<BackgroundServicesStage> logger) : IStartupStage
 {
     /// <inheritdoc/>
     public string Name => ApplicationConstants.BackgroundServicesStageName;
@@ -29,12 +29,12 @@ internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner run
             case Fail<bool, StoreError> pauseFail:
                 return new Fail<Unit, StartupError>(new StartupError(Name, StoreErrorMessages.Describe(pauseFail.Error, "read", "pause")));
             case Ok<bool, StoreError> { Value: true }:
-                scheduler.Pause();
-                await runner.PauseAsync(cancellationToken);
+                runners.Scheduler.Pause();
+                await runners.Crawl.PauseAsync(cancellationToken);
                 break;
         }
 
-        scheduler.Start();
+        runners.Scheduler.Start();
         await progress.ReportAsync(StartupStep.CountingConflicts, cancellationToken);
         if (await conflictResolver.RefreshOpenConflictCountAsync(cancellationToken) is Fail<Unit, StoreError> countFail) StartupLog.ConflictCountUnreadable(logger, StoreErrorMessages.Describe(countFail.Error, "count", "conflict"), ErrorInfo.CodeOf(countFail.Error.Value));
 
@@ -51,8 +51,8 @@ internal sealed class BackgroundServicesStage(ISyncJobStore jobs, SyncRunner run
         foreach (var job in listed.Where(job => job.Enabled))
         {
             await progress.ReportAsync(StartupStep.ResumingSync, job.Name, cancellationToken);
-            if (await runner.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> fail) StartupLog.JobResumeFailed(logger, job.Id.Value, StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value));
-            if (await observation.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> observationFail) StartupLog.JobObservationFailed(logger, job.Id.Value, StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
+            if (await runners.Crawl.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> fail) StartupLog.JobResumeFailed(logger, job.Id.Value, StoreErrorMessages.Describe(fail.Error, "read", "sync job"), ErrorInfo.CodeOf(fail.Error.Value));
+            if (await runners.Observation.StartAsync(job.Id, cancellationToken) is Fail<Unit, StoreError> observationFail) StartupLog.JobObservationFailed(logger, job.Id.Value, StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
         }
 
         return new Ok<Unit, StartupError>(Unit.Instance);

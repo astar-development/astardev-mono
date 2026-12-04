@@ -2,14 +2,13 @@ using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Ports;
-using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Answers <see cref="AddSyncScope"/> by storing the folder as a scope of the job in the <see cref="ISyncScopeStore"/>, then starting the job's crawl and local observation, or waking the crawl when it already runs, so the folder syncs at once.</summary>
-internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncRunner runner, LocalObservationRunner observation, AuditJournal audit, ILogger<AddSyncScopeHandler> logger)
+internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncJobRunners runners, AuditJournal audit, ILogger<AddSyncScopeHandler> logger)
 {
     /// <summary>Stores the folder as a scope of the job.</summary>
     /// <returns>
@@ -48,10 +47,10 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
     private async Task<Result<CommandResult, IpcError>> StartAsync(AddSyncScope command, CancellationToken cancellationToken)
     {
         var jobId = new SyncJobId(command.SyncJobId);
-        var started = await runner.StartAsync(jobId, cancellationToken);
+        var started = await runners.Crawl.StartAsync(jobId, cancellationToken);
         if (started is Fail<Unit, StoreError> crawlFail) return Reject(StoreErrorMessages.Describe(crawlFail.Error, "read", "sync job"), ErrorInfo.CodeOf(crawlFail.Error.Value));
 
-        var observing = await observation.StartAsync(jobId, cancellationToken);
+        var observing = await runners.Observation.StartAsync(jobId, cancellationToken);
         if (observing is Fail<Unit, StoreError> observationFail) return Reject(StoreErrorMessages.Describe(observationFail.Error, "read", "sync job"), ErrorInfo.CodeOf(observationFail.Error.Value));
 
         return await RecordAsync(command, cancellationToken);

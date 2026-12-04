@@ -65,6 +65,7 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton<ConflictViewFactory>()
             .AddSingleton<IConflictEventSink, IpcConflictEventSink>()
             .AddSyncEngine()
+            .AddSingleton<SyncJobRunners>()
             .AddSingleInstance();
 
     private static IServiceCollection AddStartupAndInfrastructure(this IServiceCollection services)
@@ -113,6 +114,8 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<SetAccountConcurrencyHandler>();
         services.AddSingleton<TransferRate>();
         services.AddSingleton<SyncStatusQuery>();
+        services.AddSingleton<DashboardQueueReader>();
+        services.AddSingleton<DashboardReader>();
         services.AddSingleton<DashboardSnapshotQuery>();
         services.AddSingleton<OperationLookup>();
         services.AddSingleton<HistoryQuery>();

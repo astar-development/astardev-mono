@@ -70,6 +70,18 @@ public sealed class DaemonServiceCollectionExtensionsShould
     }
 
     [Fact]
+    public async Task register_the_sync_job_runners_over_the_sync_engine_singletons()
+    {
+        await using var host = DaemonTestHost.Create();
+
+        var runners = host.Services.GetRequiredService<SyncJobRunners>();
+
+        runners.Crawl.ShouldBeSameAs(host.Services.GetRequiredService<SyncEngine.SyncRunner>());
+        runners.Observation.ShouldBeSameAs(host.Services.GetRequiredService<SyncEngine.LocalObservationRunner>());
+        runners.Scheduler.ShouldBeSameAs(host.Services.GetRequiredService<SyncEngine.OperationScheduler>());
+    }
+
+    [Fact]
     public async Task reconnect_stored_accounts_before_the_daemon_accepts_connections()
     {
         var provider = new StubCloudProvider();
