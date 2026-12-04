@@ -2,10 +2,71 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AStarDev.CloudSync.UI.Queue"
              xmlns:svm="using:AStarDev.CloudSync.UI.Home"
+             xmlns:loc="using:AStarDev.CloudSync.UI.Localisation"
              xmlns:views="using:AStarDev.CloudSync.UI.Home.Views" xmlns:views2="using:AStarDev.CloudSync.UI.Operations.Views"
              x:Class="AStarDev.CloudSync.UI.Queue.Views.QueueView"
              x:DataType="vm:QueueViewModel">
     <DockPanel Margin="16">
+        <Border DockPanel.Dock="Right" Classes="details" IsVisible="{Binding HasDeadLetterDetails}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Title}}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" Margin="0,0,0,6" />
+                <Button DockPanel.Dock="Bottom" Content="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Close}}" Command="{Binding CloseDeadLetterDetailsCommand}" Margin="0,6,0,0" />
+                <ScrollViewer DataContext="{Binding DeadLetterDetails}" x:DataType="vm:DeadLetterRowViewModel">
+                    <StackPanel Spacing="6" Margin="0,0,12,0">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Type}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding TypeText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2" IsVisible="{Binding HasPath}">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Path}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding FullPath}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2" IsVisible="{Binding HasAccount}">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Account}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding AccountName}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Attempts}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding Attempts}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Queued}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <SelectableTextBlock Text="{Binding DateText}" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <SelectableTextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Text.Primary.Brush}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_OperationId}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding OperationId}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_ItemId}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding ItemId}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2" IsVisible="{Binding IsRecordedError}">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Message}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2" IsVisible="{Binding IsRecordedError}">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Code}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding Code}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="2" IsVisible="{Binding IsRecordedError}">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Link}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding RecordedLink}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                            <HyperlinkButton Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" Padding="0">
+                                <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_OpenLink}}" TextDecorations="Underline" Foreground="{DynamicResource Text.Primary.Brush}" />
+                            </HyperlinkButton>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc {x:Static loc:QueueText.DeadLetters_Details_Recorded}}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <SelectableTextBlock Text="{Binding RecordedText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
         <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding StatusCounts}" Margin="0,8,0,0">
             <ItemsControl.ItemsPanel>
@@ -58,6 +119,7 @@
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
                                                 <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).RetryText}" Command="{Binding RetryCommand}" />
                                                 <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).IgnoreText}" Command="{Binding IgnoreCommand}" />
+                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).DetailsText}" Command="{Binding DetailsCommand}" />
                                             </StackPanel>
                                             <WrapPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding TypeText}" FontWeight="SemiBold" Margin="0,0,16,0" Foreground="{DynamicResource Text.Primary.Brush}" />

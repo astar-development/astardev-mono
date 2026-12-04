@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.UI.Queue;
 
-/// <summary>One dead-lettered operation as text, with the Retry and Ignore buttons. Every value comes from the daemon's <see cref="DeadLetterView"/>; the only work done here is wording and formatting.</summary>
+/// <summary>One dead-lettered operation as text, with the Retry, Ignore and Details buttons. Every value comes from the daemon's <see cref="DeadLetterView"/>; the only work done here is wording and formatting.</summary>
 /// <remarks>Words the operation for display and wires its buttons to the screen.</remarks>
 /// <param name="view">What the daemon reported.</param>
 /// <param name="localisation">Supplies every text.</param>
@@ -15,6 +15,9 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
 {
     private readonly Match recorded = RecordedError().Match(view.LastError ?? string.Empty);
     private AsyncRelayCommand? openLink;
+
+    /// <summary>What the daemon reported, as given.</summary>
+    public DeadLetterView View => view;
 
     /// <summary>The daemon's identity for the operation, as sent back in the decision.</summary>
     public Guid OperationId { get; } = view.OperationId;
@@ -39,6 +42,33 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
 
     /// <summary>How many times the daemon tried before giving up.</summary>
     public string AttemptsText { get; } = localisation.Format(QueueText.DeadLetters_Attempts, ("count", view.Attempts));
+
+    /// <summary>The daemon's identity for the item acted on.</summary>
+    public Guid ItemId => view.ItemId;
+
+    /// <summary>The path as reported, without a label; empty when the daemon does not know the item.</summary>
+    public string FullPath => view.Path;
+
+    /// <summary>The account name as reported, without a label; empty when the daemon named none.</summary>
+    public string AccountName => view.AccountName;
+
+    /// <summary>The number of attempts, without a label.</summary>
+    public string Attempts { get; } = culture.FormatNumber(view.Attempts);
+
+    /// <summary>Whether the recorded text is a provider error, so <see cref="Message"/>, <see cref="Code"/> and <see cref="RecordedLink"/> have values.</summary>
+    public bool IsRecordedError => recorded.Success;
+
+    /// <summary>The message of a recorded provider error; otherwise empty.</summary>
+    public string Message => recorded.Groups["message"].Value;
+
+    /// <summary>The error code of a recorded provider error; otherwise empty.</summary>
+    public string Code => recorded.Groups["code"].Value;
+
+    /// <summary>The help link of a recorded provider error as plain text, whether or not it may be opened; otherwise empty.</summary>
+    public string RecordedLink => recorded.Groups["link"].Value;
+
+    /// <summary>The whole error text as the daemon recorded it, or a note that no reason was recorded.</summary>
+    public string RecordedText => view.LastError ?? localisation.Get(QueueText.DeadLetters_NoError);
 
     /// <summary>Why the last attempt failed: the message and error code of a recorded provider error, followed by its link when that cannot be opened; any other text unchanged; or a note that no reason was recorded.</summary>
     public string ErrorText => !recorded.Success
@@ -68,6 +98,9 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
 
     /// <summary>Asks the daemon to drop the operation.</summary>
     public IAsyncRelayCommand IgnoreCommand { get; } = new AsyncRelayCommand(cancellationToken => queue.IgnoreAsync(view.OperationId, cancellationToken));
+
+    /// <summary>Shows this operation in the details panel. Sends nothing to the daemon.</summary>
+    public IRelayCommand DetailsCommand { get; } = new RelayCommand(() => queue.ShowDetails(view));
 
     // The text the daemon stores for a dead-lettered ProviderError (its record ToString). RateLimited is always retried, so never ends up here.
     [GeneratedRegex(@"^(?:Transient|AuthenticationFailed|Permanent|InvalidDeltaToken) \{ Message = (?<message>.*), Code = (?<code>CS-[A-Z]{2,12}-[0-9]{4}), HelpLink = (?<link>\S+) \}\z", RegexOptions.Singleline | RegexOptions.NonBacktracking)]

@@ -954,6 +954,36 @@ public static class QueueText
     public static readonly LocalisationKey DeadLetters_Account = LocalisationKey.From("Queue.DeadLetters.Account");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Attempts</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Attempts = LocalisationKey.From("Queue.DeadLetters.Attempts");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details = LocalisationKey.From("Queue.DeadLetters.Details");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Account</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Account = LocalisationKey.From("Queue.DeadLetters.Details.Account");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Attempts</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Attempts = LocalisationKey.From("Queue.DeadLetters.Details.Attempts");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Close</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Close = LocalisationKey.From("Queue.DeadLetters.Details.Close");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Code</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Code = LocalisationKey.From("Queue.DeadLetters.Details.Code");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.ItemId</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_ItemId = LocalisationKey.From("Queue.DeadLetters.Details.ItemId");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Link</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Link = LocalisationKey.From("Queue.DeadLetters.Details.Link");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Message</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Message = LocalisationKey.From("Queue.DeadLetters.Details.Message");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.OpenLink</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_OpenLink = LocalisationKey.From("Queue.DeadLetters.Details.OpenLink");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.OperationId</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_OperationId = LocalisationKey.From("Queue.DeadLetters.Details.OperationId");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Path</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Path = LocalisationKey.From("Queue.DeadLetters.Details.Path");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Queued</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Queued = LocalisationKey.From("Queue.DeadLetters.Details.Queued");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Recorded</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Recorded = LocalisationKey.From("Queue.DeadLetters.Details.Recorded");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Title</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Title = LocalisationKey.From("Queue.DeadLetters.Details.Title");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Details.Type</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Details_Type = LocalisationKey.From("Queue.DeadLetters.Details.Type");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Error</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Error = LocalisationKey.From("Queue.DeadLetters.Error");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Heading</c>.</summary>

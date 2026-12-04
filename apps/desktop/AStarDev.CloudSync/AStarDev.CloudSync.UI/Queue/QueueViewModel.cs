@@ -12,7 +12,7 @@ using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Queue;
 
-/// <summary>The Queue screen: the daemon's dead-lettered operations with Retry and Ignore, one at a time or all at once, and a pointer to the Conflicts screen. It never resolves conflicts.</summary>
+/// <summary>The Queue screen: the daemon's dead-lettered operations with Retry and Ignore, one at a time or all at once, a details panel for one of them, and a pointer to the Conflicts screen. It never resolves conflicts.</summary>
 internal sealed class QueueViewModel : OperationListViewModel, IScreen
 {
     private readonly ILocalisationService localisation;
@@ -43,6 +43,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         RequestResolveAllCommand = new AsyncRelayCommand(RequestResolveAllAsync);
         ConfirmResolveAllCommand = new AsyncRelayCommand(ConfirmResolveAllAsync);
         CancelResolveAllCommand = new RelayCommand(() => Ask(null));
+        CloseDeadLetterDetailsCommand = new RelayCommand(() => Inspect(null));
         ResolutionChoices = ChoicesIn(localisation);
         selectedResolution = ResolutionChoices[0];
         connection.DeadLetters.CollectionChanged += (_, _) => Rebuild();
@@ -68,7 +69,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     /// <summary>Text pointing the user to the Conflicts screen, the only place conflicts are resolved.</summary>
     public string ConflictsNote => localisation.Get(QueueText.ConflictsNote);
 
-    /// <summary>The operations that gave up loaded so far, in claim order, each with Retry and Ignore.</summary>
+    /// <summary>The operations that gave up loaded so far, in claim order, each with Retry, Ignore and Details.</summary>
     public ObservableCollection<DeadLetterRowViewModel> DeadLetters { get; } = [];
 
     /// <summary>Whether any operation waits for a decision, so the section can hide itself when none does.</summary>
@@ -91,6 +92,22 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     /// <summary>Label of the button that drops an operation.</summary>
     public string IgnoreText => localisation.Get(QueueText.DeadLetters_Ignore);
+
+    /// <summary>Label of the button that shows an operation in the details panel.</summary>
+    public string DetailsText => localisation.Get(QueueText.DeadLetters_Details);
+
+    /// <summary>The dead-lettered operation shown in the details panel, or <see langword="null"/> when the panel is closed.</summary>
+    public DeadLetterRowViewModel? DeadLetterDetails { get; private set; }
+
+    /// <summary>True while the details panel shows an operation.</summary>
+    public bool HasDeadLetterDetails => DeadLetterDetails is not null;
+
+    /// <summary>Closes the details panel.</summary>
+    public IRelayCommand CloseDeadLetterDetailsCommand { get; }
+
+    /// <summary>Shows a dead-lettered operation in the details panel. Nothing is sent to the daemon.</summary>
+    /// <param name="view">The operation to show.</param>
+    public void ShowDetails(DeadLetterView view) => Inspect(RowFor(view));
 
     /// <summary>Every <see cref="DeadLetterResolution"/> the "Resolve all" dropdown offers, in the current language.</summary>
     public IReadOnlyList<ResolutionChoice> ResolutionChoices { get; private set; }
@@ -161,6 +178,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         switch (await ConnectAsync(client, cancellationToken).BindAsync(_ => client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From)))
         {
             case Ok<CommandResult, ConnectFailure> sent:
+                if (sent.Value.Outcome == CommandOutcome.Accepted) Inspect(null);
                 var remaining = await ListAsync(client, 0, cancellationToken);
                 Show(remaining);
                 if (sent.Value.Outcome != CommandOutcome.Accepted && remaining is Ok<DeadLettersView, ConnectFailure> list) ExplainRefusal(command, list.Value.Total, sent.Value.Message);
@@ -195,6 +213,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         ResolutionChoices = ChoicesIn(localisation);
         selectedResolution = ResolutionChoices.First(choice => choice.Value == selectedResolution.Value);
         Rebuild();
+        if (DeadLetterDetails is { } shown) ShowDetails(shown.View);
         base.RefreshTexts();
     }
 
@@ -230,12 +249,12 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     /// <summary>Asks the daemon to try a dead-lettered operation again, then shows the dead letters that remain. A refusal lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="operationId">The operation to retry.</param>
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
-    public Task RetryAsync(Guid operationId, CancellationToken cancellationToken) => DecideAsync(new RetryOperation(operationId), cancellationToken);
+    public Task RetryAsync(Guid operationId, CancellationToken cancellationToken) => DecideAsync(operationId, new RetryOperation(operationId), cancellationToken);
 
     /// <summary>Asks the daemon to drop a dead-lettered operation, then shows the dead letters that remain. A refusal lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="operationId">The operation to drop.</param>
     /// <param name="cancellationToken">Cancelling abandons the wait; the daemon may still finish the request.</param>
-    public Task IgnoreAsync(Guid operationId, CancellationToken cancellationToken) => DecideAsync(new IgnoreOperation(operationId), cancellationToken);
+    public Task IgnoreAsync(Guid operationId, CancellationToken cancellationToken) => DecideAsync(operationId, new IgnoreOperation(operationId), cancellationToken);
 
     /// <summary>Opens a dead letter's help page in the browser. Does nothing when no browser could be started.</summary>
     /// <param name="page">The address to open.</param>
@@ -260,18 +279,25 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
         }
     }
 
-    private async Task DecideAsync(ICommand command, CancellationToken cancellationToken)
+    private async Task DecideAsync(Guid operationId, ICommand command, CancellationToken cancellationToken)
     {
         await using var client = createClient();
 
-        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, command, cancellationToken)));
+        Show(await ConnectAsync(client, cancellationToken).BindAsync(_ => SendAndListAsync(client, command, () => CloseDetailsOf(operationId), cancellationToken)));
     }
 
     private static async Task<Result<Unit, ConnectFailure>> ConnectAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
-    private static async Task<Result<DeadLettersView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, 0, cancellationToken) : Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
+    private static async Task<Result<DeadLettersView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, Action accepted, CancellationToken cancellationToken)
+        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent =>
+        {
+            if (sent.Outcome != CommandOutcome.Accepted) return Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText)));
+
+            accepted();
+
+            return ListAsync(client, 0, cancellationToken);
+        });
 
     private static async Task<Result<DeadLettersView, ConnectFailure>> ListAsync(IIpcClient client, int skip, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetDeadLetters(skip), cancellationToken).MapErrorAsync(ConnectFailure.From);
@@ -301,10 +327,39 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private string AccountRunningText(AccountRunningView account)
         => localisation.Format(CommonText.Named, ("name", account.DisplayName), ("value", localisation.Format(CommonText.Running, ("running", account.Running), ("limit", account.MaxConcurrentOperations))));
 
+    private DeadLetterRowViewModel RowFor(DeadLetterView view) => new(view, localisation, culture, this);
+
+    private void Inspect(DeadLetterRowViewModel? row)
+    {
+        DeadLetterDetails = row;
+        OnPropertyChanged(nameof(DeadLetterDetails));
+        OnPropertyChanged(nameof(HasDeadLetterDetails));
+    }
+
+    private void CloseDetailsOf(Guid operationId)
+    {
+        if (DeadLetterDetails?.OperationId == operationId) Inspect(null);
+    }
+
+    // An unchanged operation keeps the same row, so a refresh does not drop the text the user has selected.
+    private void FollowDetails()
+    {
+        if (DeadLetterDetails is not { } shown) return;
+
+        var current = connection.DeadLetters.FirstOrDefault(deadLetter => deadLetter.OperationId == shown.OperationId);
+        if (current is not null)
+        {
+            if (current != shown.View) ShowDetails(current);
+        }
+        // shortcut: only a list holding every dead letter proves one has gone, so with more than one page (500) an operation resolved elsewhere stays shown until closed; add a query by operation id if that matters.
+        else if (connection.DeadLetters.Count >= connection.DeadLettersTotal) Inspect(null);
+    }
+
     private void Rebuild()
     {
         DeadLetters.Clear();
-        foreach (var deadLetter in connection.DeadLetters) DeadLetters.Add(new DeadLetterRowViewModel(deadLetter, localisation, culture, this));
+        foreach (var deadLetter in connection.DeadLetters) DeadLetters.Add(RowFor(deadLetter));
+        FollowDetails();
         OnPropertyChanged(nameof(HasDeadLetters));
         OnPropertyChanged(nameof(CanLoadMore));
         if (connection.DeadLettersTotal == 0 && IsConfirmingResolveAll) Ask(null);

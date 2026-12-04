@@ -31,7 +31,7 @@ public sealed class QueueViewLayoutShould
     [Fact]
     public void open_the_help_link_with_a_focusable_link_button_that_never_navigates_by_itself()
     {
-        var link = Bound("Command", "OpenLinkCommand");
+        var link = Bound("ItemsSource", "DeadLetters").Descendants().Single(element => element.Attribute("Command")?.Value == "{Binding OpenLinkCommand}");
 
         link.Name.LocalName.ShouldBe("HyperlinkButton");
         link.Attribute("NavigateUri").ShouldBeNull();
@@ -60,6 +60,50 @@ public sealed class QueueViewLayoutShould
     [InlineData("Text", "DeadLettersHeading")]
     public void keep_the_surrounding_text_out_of_the_scrolling_area(string attribute, string path)
         => Scrolls(Bound(attribute, path)).ShouldBeFalse();
+
+    [Fact]
+    public void offer_retry_ignore_and_details_on_each_card_in_that_order()
+        => Bound("Command", "DetailsCommand").Parent.ShouldNotBeNull().Elements().Select(button => button.Attribute("Command")?.Value)
+            .ShouldBe(["{Binding RetryCommand}", "{Binding IgnoreCommand}", "{Binding DetailsCommand}"]);
+
+    private static XElement Panel => Bound("IsVisible", "HasDeadLetterDetails");
+
+    [Fact]
+    public void style_the_details_panel_like_the_operation_details_panel()
+    {
+        var operations = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Views", "Operations", "Views", "OperationListView.axaml"));
+
+        Panel.Attribute("Classes")?.Value.ShouldBe("details");
+        operations.Descendants().ShouldContain(element => (string?)element.Attribute("Classes") == "details");
+        Panel.Attribute("DockPanel.Dock")?.Value.ShouldBe("Right");
+    }
+
+    [Theory]
+    [InlineData("TypeText")]
+    [InlineData("FullPath")]
+    [InlineData("AccountName")]
+    [InlineData("Attempts")]
+    [InlineData("DateText")]
+    [InlineData("TimeText")]
+    [InlineData("OperationId")]
+    [InlineData("ItemId")]
+    [InlineData("Message")]
+    [InlineData("Code")]
+    [InlineData("RecordedLink")]
+    [InlineData("RecordedText")]
+    public void show_each_detail_as_selectable_plain_text(string path)
+        => Panel.Descendants().Single(element => element.Attribute("Text")?.Value == $"{{Binding {path}}}").Name.LocalName.ShouldBe("SelectableTextBlock");
+
+    [Fact]
+    public void open_the_panels_help_link_only_through_the_checked_command_and_offer_close_but_no_decision()
+    {
+        var link = Panel.Descendants().Single(element => element.Name.LocalName == "HyperlinkButton");
+
+        link.Attribute("Command")?.Value.ShouldBe("{Binding OpenLinkCommand}");
+        link.Attribute("IsVisible")?.Value.ShouldBe("{Binding HasLink}");
+        link.Attribute("NavigateUri").ShouldBeNull();
+        Panel.Descendants().Where(element => element.Name.LocalName == "Button").ShouldHaveSingleItem().Attribute("Command")?.Value.ShouldBe("{Binding CloseDeadLetterDetailsCommand}");
+    }
 
     [Fact]
     public void show_the_account_in_the_card_header_only_when_there_is_one()
