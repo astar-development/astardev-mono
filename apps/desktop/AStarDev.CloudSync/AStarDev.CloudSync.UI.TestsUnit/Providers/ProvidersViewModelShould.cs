@@ -63,7 +63,7 @@ public sealed class ProvidersViewModelShould
         var client = ProviderTestHost.ClientWith(ada, grace);
         client.ProvidersReply = new Ok<ProvidersView, IpcError>(new ProvidersView(
             [new ProviderView("OneDrive", [ProviderCapability.SelectiveSync])],
-            [new ProviderInsightsView(ada.Id, Synced, 40_000_000_000, 100_000_000_000, 2, 1, 0, 7), new ProviderInsightsView(grace.Id, null, null, null, 0, 0, 3)]));
+            [new ProviderInsightsView(ada.Id, Synced, 40_000_000_000, 100_000_000_000, 2, 0, 7), new ProviderInsightsView(grace.Id, null, null, null, 0, 3)]));
         var screen = ResolveFromComposition(client, out var host);
         using var _ = host;
 
@@ -87,7 +87,7 @@ public sealed class ProvidersViewModelShould
     {
         var ada = ProviderTestHost.Account("ada@example.com");
         var client = ProviderTestHost.ClientWith(ada);
-        client.ProvidersReply = new Ok<ProvidersView, IpcError>(new ProvidersView([], [new ProviderInsightsView(ada.Id, null, null, null, 4, 0, 0)]));
+        client.ProvidersReply = new Ok<ProvidersView, IpcError>(new ProvidersView([], [new ProviderInsightsView(ada.Id, null, null, null, 4, 0)]));
         var screen = ResolveFromComposition(client, out var host);
         using var _ = host;
         await screen.Accounts.RefreshAsync(Token);
@@ -143,7 +143,7 @@ public sealed class ProvidersViewModelShould
         var ada = ProviderTestHost.Account("ada@example.com");
         var grace = ProviderTestHost.Account("grace@example.com", state: AccountState.ReauthenticationRequired);
         var client = ProviderTestHost.ClientWith(ada, grace);
-        client.ProvidersReply = new Ok<ProvidersView, IpcError>(new ProvidersView([], [new ProviderInsightsView(ada.Id, null, null, null, 0, 0, 2)]));
+        client.ProvidersReply = new Ok<ProvidersView, IpcError>(new ProvidersView([], [new ProviderInsightsView(ada.Id, null, null, null, 0, 2)]));
         var screen = ResolveFromComposition(client, out var host);
         using var _ = host;
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();

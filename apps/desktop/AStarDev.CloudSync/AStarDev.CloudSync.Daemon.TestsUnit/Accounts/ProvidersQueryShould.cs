@@ -76,8 +76,8 @@ public sealed class ProvidersQueryShould
 
         view.Accounts.ShouldBe(
         [
-            new ProviderInsightsView(first.Id.Value, Synced, 40, 100, 1, 0, 1, 1),
-            new ProviderInsightsView(second.Id.Value, null, null, null, 0, 0, 0)
+            new ProviderInsightsView(first.Id.Value, Synced, 40, 100, 1, 1, 1),
+            new ProviderInsightsView(second.Id.Value, null, null, null, 0, 0)
         ]);
     }
 
@@ -90,7 +90,7 @@ public sealed class ProvidersQueryShould
 
         var view = await AskAsync(host);
 
-        view.Accounts.ShouldBe([new ProviderInsightsView(account.Id.Value, null, null, null, 0, 0, 0)]);
+        view.Accounts.ShouldBe([new ProviderInsightsView(account.Id.Value, null, null, null, 0, 0)]);
     }
 
     [Fact]

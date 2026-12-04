@@ -49,7 +49,6 @@ internal sealed class ProvidersQuery(ICloudProvider provider, IAccountStore acco
             drive is Option<ProviderDriveInfo>.Some used ? used.Value.UsedBytes : null,
             drive is Option<ProviderDriveInfo>.Some total ? total.Value.TotalBytes : null,
             Count(own, OperationStatus.Pending),
-            Count(own, OperationStatus.Running),
             Count(own, OperationStatus.Failed) + Count(own, OperationStatus.DeadLetter),
             Count(own, OperationStatus.Completed));
     }

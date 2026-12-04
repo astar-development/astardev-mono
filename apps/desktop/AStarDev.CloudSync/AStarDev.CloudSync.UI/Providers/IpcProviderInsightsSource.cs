@@ -19,7 +19,7 @@ internal sealed class IpcProviderInsightsSource(IpcProvidersSource source, ILoca
     /// <remarks>An account the daemon has not reported yet shows as never synced, storage unavailable and no activity.</remarks>
     public ProviderInsights Describe(AccountView account)
     {
-        var figures = source.Current.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new ProviderInsightsView(account.Id, null, null, null, 0, 0, 0)]).First();
+        var figures = source.Current.Accounts.Where(candidate => candidate.AccountId == account.Id).Concat([new ProviderInsightsView(account.Id, null, null, null, 0, 0)]).First();
 
         return new ProviderInsights(HealthOf(figures), LastSync(figures), Storage(figures), Activity(figures));
     }
