@@ -65,14 +65,14 @@ internal sealed class EventJournalStore(IDbContextFactory<CloudSyncDbContext> co
     }
 
     /// <inheritdoc/>
-    public async Task<Result<Page<JournalEntry>, StoreError>> PageAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes, int skip, int take, CancellationToken cancellationToken)
+    public async Task<Result<Page<JournalEntry>, StoreError>> PageAsync(JournalPageQuery query, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Page<JournalEntry>>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            var matching = Matching(context, fromUtc, toUtc, eventTypes);
+            var matching = Matching(context, query.FromUtc, query.ToUtc, query.EventTypes);
             var total = await matching.CountAsync(token).ConfigureAwait(false);
-            var rows = await matching.OrderByDescending(row => row.OccurredUtc).ThenByDescending(row => row.Id).Skip(skip).Take(take).ToListAsync(token).ConfigureAwait(false);
+            var rows = await matching.OrderByDescending(row => row.OccurredUtc).ThenByDescending(row => row.Id).Skip(query.Skip).Take(query.Take).ToListAsync(token).ConfigureAwait(false);
 
             return new Page<JournalEntry>(total, [.. rows.Select(row => row.ToEntry())]);
         }, cancellationToken).ConfigureAwait(false);

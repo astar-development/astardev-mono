@@ -119,6 +119,23 @@ public sealed class EventJournalStoreShould
     }
 
     [Fact]
+    public async Task page_the_matching_entries_newest_first()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var journal = host.Services.GetRequiredService<IEventJournal>();
+        var oldest = Entry(Stamp, "ConflictResolved");
+        var middle = Entry(Stamp.AddHours(1), "ConflictResolved");
+        var newest = Entry(Stamp.AddHours(2), "ConflictResolved");
+        foreach (var entry in new[] { middle, newest, oldest, Entry(Stamp.AddHours(1), "SyncScopeAdded"), Entry(Stamp.AddDays(2), "ConflictResolved") }) await journal.AppendAsync(entry, Token);
+
+        var result = await journal.PageAsync(new JournalPageQuery(Stamp, Stamp.AddHours(2), ["ConflictResolved"], 1, 5), Token);
+
+        var page = result.ShouldBeOfType<Ok<Page<JournalEntry>, StoreError>>().Value;
+        page.Total.ShouldBe(3);
+        page.Items.ShouldBe([middle, oldest]);
+    }
+
+    [Fact]
     public async Task prune_with_one_delete_statement()
     {
         var logs = new EventCapturingLoggerProvider();
@@ -145,7 +162,7 @@ public sealed class EventJournalStoreShould
 
         await Should.ThrowAsync<OperationCanceledException>(() => journal.ListAsync(Stamp, Stamp, [], cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => journal.ListAsync(Stamp, Stamp, ["ConflictResolved"], cancelled.Token));
-        await Should.ThrowAsync<OperationCanceledException>(() => journal.PageAsync(Stamp, Stamp, [], 0, 1, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => journal.PageAsync(new JournalPageQuery(Stamp, Stamp, [], 0, 1), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => journal.PruneAsync(Stamp, cancelled.Token));
     }
 
