@@ -1,7 +1,7 @@
 # CloudSync duplicate detection: slices
 
 PRD: [cloudsync-duplicate-detection.md](cloudsync-duplicate-detection.md).
-Status: Draft plan. Date: 2026-12-04.
+Status: Issues created. Epic #522. Date: 2026-12-04.
 
 ## Epic
 
@@ -26,9 +26,9 @@ evidence, manual checks run by the owner.
 
 | Wave | Slice | Blocked by | Parallel with | Est. files |
 |------|-------|------------|---------------|------------|
-| 1 | S1 List duplicate groups | none | none | 26 |
-| 2 | S2 Filter groups | S1 | S3 | 12 |
-| 2 | S3 Remove copies to trash | S1 | S2 | 24 |
+| 1 | S1 (#523) List duplicate groups | none | none | 26 |
+| 2 | S2 (#524) Filter groups | S1 | S3 | 12 |
+| 2 | S3 (#525) Remove copies to trash | S1 | S2 | 24 |
 
 Critical path: S1 then S3.
 
