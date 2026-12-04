@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204121147_AddOperationAgeIndexes";
+    public override string LastMigrationId => "20261204191023_AddUnlinkedParentRemoteItemId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -252,6 +252,9 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("SyncJobId")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("UnlinkedParentRemoteItemId")
+                    .HasColumnType("TEXT");
+
                 b.Property<long>("UpdatedUtc")
                     .HasColumnType("INTEGER");
 
@@ -264,6 +267,9 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SyncJobId", "LocalPath");
 
                 b.HasIndex("SyncJobId", "RemoteItemId");
+
+                b.HasIndex("SyncJobId", "UnlinkedParentRemoteItemId")
+                    .HasFilter("UnlinkedParentRemoteItemId IS NOT NULL");
 
                 b.ToTable("Items");
             });

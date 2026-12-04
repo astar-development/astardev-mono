@@ -173,6 +173,36 @@ public sealed class ItemIndexStoreShould
         (await ParentsAsync(host))["b"].ShouldBe("other");
     }
 
+    [Fact]
+    public async Task link_a_child_listed_a_page_before_its_parent_once_the_enumeration_completes()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var store = host.Services.GetRequiredService<IItemIndexStore>();
+        await store.SavePageAsync(scope, [Reported("a", "docs/a.txt", ItemType.File, "docs"), Reported("lost", "gone/lost.txt", ItemType.File, "gone")], CrawlCheckpoint.None, Stamp, Token);
+
+        var saved = await store.SavePageAsync(scope, [Reported("docs", "docs", ItemType.Folder)], new CrawlCheckpoint(null, 3, true, null), Stamp, Token);
+
+        saved.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await ParentsAsync(host)).ShouldBe(new Dictionary<string, string> { ["a"] = "docs", ["docs"] = "", ["lost"] = "" });
+        await store.ApplyDeltaPageAsync(scope, [Deleted("docs")], null, Stamp, Token);
+        (await RemainingAsync(host)).ShouldBe(["lost"]);
+    }
+
+    [Fact]
+    public async Task link_a_child_reported_a_delta_page_before_its_parent_once_the_last_page_arrives()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var store = host.Services.GetRequiredService<IItemIndexStore>();
+        await store.ApplyDeltaPageAsync(scope, [new(ChangeKind.Created, new RemoteItemId("a"), Reported("a", "docs/a.txt", ItemType.File, "docs"))], null, Stamp, Token);
+
+        var applied = await store.ApplyDeltaPageAsync(scope, [new(ChangeKind.Created, new RemoteItemId("docs"), Reported("docs", "docs", ItemType.Folder))], new DeltaToken("next"), Stamp, Token);
+
+        applied.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await ParentsAsync(host))["a"].ShouldBe("docs");
+    }
+
     private static ProviderChange Modified(string remoteId, string path) => new(ChangeKind.Modified, new RemoteItemId(remoteId), new ProviderItem(new RemoteItemId(remoteId), new RelativePath(path), ItemType.File, 99, Stamp));
 
     private static ProviderItem Reported(string remoteId, string path, ItemType type) => new(new RemoteItemId(remoteId), new RelativePath(path), type, 1, Stamp);
