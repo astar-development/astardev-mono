@@ -187,4 +187,14 @@ public sealed class NotificationServiceShould
 
         presenter.Presented.ShouldBe([notification]);
     }
+
+    [Fact]
+    public void keep_only_the_newest_notifications_oldest_first()
+    {
+        var presenter = new InAppNotificationPresenter();
+
+        for (var index = 0; index < 250; index++) presenter.Present(new Notification(NotificationCategory.Conflict, $"k{index}", "Title", "Message", "Next", new NotificationTarget(ScreenId.Conflicts, null), 1));
+
+        presenter.Presented.Select(notification => notification.Key).ShouldBe(Enumerable.Range(150, 100).Select(index => $"k{index}"));
+    }
 }

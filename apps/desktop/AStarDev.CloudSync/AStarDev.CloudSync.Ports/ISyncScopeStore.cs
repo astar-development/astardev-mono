@@ -26,6 +26,11 @@ public interface ISyncScopeStore
     /// <param name="cancellationToken">Cancelling abandons the listing.</param>
     /// <returns>The scopes ordered by folder id; empty when none is selected or the job is unknown. Fails only with <see cref="StorageFailed"/>.</returns>
     Task<Result<IReadOnlyList<SyncScope>, StoreError>> ListAsync(SyncJobId syncJobId, CancellationToken cancellationToken);
+
+    /// <summary>Tells whether any job includes a folder, without listing the scopes of each job.</summary>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns><see langword="false"/> when no scope is stored or every one is an exclusion. Fails only with <see cref="StorageFailed"/>.</returns>
+    Task<Result<bool, StoreError>> HasAnyIncludedAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>A sync-scope store that can atomically replace a folder's inclusion or exclusion state.</summary>

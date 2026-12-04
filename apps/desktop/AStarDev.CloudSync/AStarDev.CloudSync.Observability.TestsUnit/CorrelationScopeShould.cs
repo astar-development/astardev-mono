@@ -3,7 +3,7 @@ namespace AStarDev.CloudSync.Observability.TestsUnit;
 public sealed class CorrelationScopeShould
 {
     [Fact]
-    public void include_the_correlation_ids_in_log_state()
+    public void include_the_correlation_ids_in_log_state_with_the_account_id_hashed()
     {
         var logger = new CapturingLogger();
 
@@ -15,7 +15,7 @@ public sealed class CorrelationScopeShould
             ["OperationId"] = "op-1",
             ["ItemId"] = "item-1",
             ["SyncJobId"] = "job-1",
-            ["AccountId"] = "account-1",
+            ["AccountId"] = "07e998012c1137de",
             ["RemoteItemId"] = "remote-1"
         });
     }

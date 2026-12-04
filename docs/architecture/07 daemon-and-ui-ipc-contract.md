@@ -284,6 +284,8 @@ QueueChanged        (the daemon polls the queue every 2 seconds and publishes on
 ReclassifyProgressChanged (after each batch of files, and once more when the run ends)
 ```
 
+A crawl progress report sends `CrawlProgressChanged` and `ActivityChanged` before the crawl continues. It asks the queue poll to run at once for `SyncStatusChanged`, `DashboardChanged` and `QueueChanged`, without waiting for it; requests still unanswered count as one.
+
 A client reads the current state with a query when a screen opens, then follows the events.
 
 ---

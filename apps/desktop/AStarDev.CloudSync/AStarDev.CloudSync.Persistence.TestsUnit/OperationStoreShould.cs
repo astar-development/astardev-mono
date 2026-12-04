@@ -1,6 +1,7 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -57,7 +58,7 @@ public sealed class OperationStoreShould
         var overTheLimit = NewOperation(job, OperationStatus.Completed, Start.AddMinutes(2));
         await EnqueueAsync(store, overTheLimit, finishedEarlier, withoutFinishTime, queuedFirstFinishedLast);
 
-        var listed = await store.ListLatestFinishedAsync([OperationStatus.Completed, OperationStatus.DeadLetter], 3, Token);
+        var listed = await store.ListLatestFinishedAsync([OperationStatus.Completed, OperationStatus.DeadLetter], string.Empty, 3, Token);
 
         listed.ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe([queuedFirstFinishedLast.Id, withoutFinishTime.Id, finishedEarlier.Id]);
     }
@@ -340,6 +341,63 @@ public sealed class OperationStoreShould
 
         result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new DeadLetterCountChanged(expected, 2));
         (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Status).ShouldBe([OperationStatus.DeadLetter, OperationStatus.DeadLetter]);
+    }
+
+    [Fact]
+    public async Task tell_when_the_last_operation_was_queued_from_the_index_alone()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var none = await store.LatestCreatedUtcAsync(Token);
+        await EnqueueAsync(store, NewOperation(job, OperationStatus.Completed, Start.AddMinutes(3)), NewOperation(job, OperationStatus.Pending, Start));
+
+        var latest = await store.LatestCreatedUtcAsync(Token);
+
+        none.ShouldBeOfType<Ok<Option<DateTimeOffset>, StoreError>>().Value.ShouldBe(Option.None<DateTimeOffset>());
+        latest.ShouldBeOfType<Ok<Option<DateTimeOffset>, StoreError>>().Value.ShouldBe(Option.Some(Start.AddMinutes(3)));
+        await using var context = await ContextAsync(host);
+        (await PlanAsync(context, OperationStore.NewestCreated(context))).ShouldBe(["SCAN o USING COVERING INDEX IX_Operations_CreatedUtc"]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("docs")]
+    public async Task walk_finished_history_in_finish_order_without_sorting(string pathText)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await ContextAsync(host);
+
+        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter], pathText, 10));
+
+        plan.ShouldContain("SCAN o USING INDEX IX_Operations_FinishedOrCreatedUtc");
+        plan.ShouldNotContain(step => step.Contains("TEMP B-TREE"));
+    }
+
+    [Fact]
+    public async Task seek_rare_statuses_by_status_instead_of_walking_all_history()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await ContextAsync(host);
+
+        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.Failed, OperationStatus.DeadLetter], string.Empty, 10));
+
+        plan.ShouldContain(step => step.StartsWith("SEARCH o USING INDEX IX_Operations_Status_Priority_CreatedUtc (Status=?)"));
+    }
+
+    private static Task<CloudSyncDbContext> ContextAsync(PersistenceTestHost host) => host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+
+    private static async Task<List<string>> PlanAsync<T>(CloudSyncDbContext context, IQueryable<T> query)
+    {
+        await using var command = query.CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+        var plan = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(Token);
+        while (await reader.ReadAsync(Token))
+            plan.Add(reader.GetString(3));
+
+        return plan;
     }
 
     private static Operation NewOperation(SyncJobId job, OperationStatus status, DateTimeOffset createdUtc)

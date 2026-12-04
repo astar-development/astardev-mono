@@ -83,6 +83,19 @@ internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> conte
         return outcome.ToResult(ToStorageFailure);
     }
 
+    /// <inheritdoc/>
+    public async Task<Result<bool, StoreError>> HasAnyIncludedAsync(CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+
+            return await context.SyncScopes.AnyAsync(scope => !scope.IsExcluded, token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToStorageFailure);
+    }
+
     private static StoreError ToStorageFailure(Exception exception) => new StorageFailed(exception.Message);
 
     private static StoreError ToStoreError(Exception exception, SyncScope scope)

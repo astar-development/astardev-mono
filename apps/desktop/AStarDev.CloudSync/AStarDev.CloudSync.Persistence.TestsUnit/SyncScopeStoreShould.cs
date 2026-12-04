@@ -24,6 +24,22 @@ public sealed class SyncScopeStoreShould
     }
 
     [Fact]
+    public async Task tell_whether_any_job_includes_a_folder()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var store = host.Services.GetRequiredService<ISyncScopeStore>();
+        var empty = await store.HasAnyIncludedAsync(Token);
+        await store.AddAsync(Scope(job.Id, "notes") with { IsExcluded = true }, Token);
+        var excludedOnly = await store.HasAnyIncludedAsync(Token);
+        await store.AddAsync(Scope(job.Id, "docs"), Token);
+
+        var included = await store.HasAnyIncludedAsync(Token);
+
+        new[] { empty, excludedOnly, included }.Select(result => result.ShouldBeOfType<Ok<bool, StoreError>>().Value).ShouldBe([false, false, true]);
+    }
+
+    [Fact]
     public async Task refuse_a_folder_the_job_already_holds()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

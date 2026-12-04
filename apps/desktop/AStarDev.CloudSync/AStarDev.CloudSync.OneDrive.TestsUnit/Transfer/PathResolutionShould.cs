@@ -135,6 +135,59 @@ public sealed class PathResolutionShould
         await Should.ThrowAsync<OperationCanceledException>(() => new PathResolver(Client(handler), telemetry).ResolveAsync(DriveRoot, [item], cancelled.Token));
     }
 
+    [Fact]
+    public async Task find_a_folder_path_with_one_request()
+    {
+        var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("""{ "id": "d", "name": "2026", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {}, "parentReference": { "id": "p", "path": "/drive/root:/Docs/Reports" } }"""));
+
+        var found = await FolderPath(handler, "d 1");
+
+        found.ShouldBe(Option.Some(new RelativePath("Docs/Reports/2026")));
+        handler.Requests.Single().AbsoluteUri.ShouldBe("https://graph.test/v1.0/me/drive/items/d%201?$select=id,name,parentReference,folder");
+    }
+
+    [Fact]
+    public async Task follow_parent_ids_to_a_folder_when_graph_omits_the_path()
+    {
+        var handler = new FakeGraphHandler(request => FakeGraphHandler.Json(request.RequestUri!.AbsolutePath.EndsWith("items/s")
+            ? Folder("s", "sub", "d")
+            : request.RequestUri.AbsolutePath.EndsWith("items/d") ? Folder("d", "docs", "R") : Top("R")));
+
+        var found = await FolderPath(handler, "s");
+
+        found.ShouldBe(Option.Some(new RelativePath("docs/sub")));
+        handler.Requests.Count.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "x", "name": "a.txt", "size": 1, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "file": {}, "parentReference": { "path": "/drive/root:" } }""", HttpStatusCode.OK)]
+    [InlineData("""{ "id": "x", "name": "root", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {}, "parentReference": { "driveId": "D" } }""", HttpStatusCode.OK)]
+    [InlineData("{}", HttpStatusCode.NotFound)]
+    public async Task find_no_folder_for_a_file_the_drive_itself_or_an_unknown_id(string body, HttpStatusCode status)
+    {
+        var found = await FolderPath(new FakeGraphHandler(_ => FakeGraphHandler.Json(body, status)), "x");
+
+        found.ShouldBe(Option.None<RelativePath>());
+    }
+
+    [Fact]
+    public async Task return_the_failure_when_a_folder_cannot_be_read()
+    {
+        using var telemetry = new OneDriveTelemetry();
+
+        var result = await new RootEnumerator(Client(new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", HttpStatusCode.ServiceUnavailable))), telemetry).GetFolderPathAsync(new RemoteItemId("d"), TestContext.Current.CancellationToken);
+
+        result.ShouldBeOfType<Fail<Option<RelativePath>, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+    }
+
+    private static async Task<Option<RelativePath>> FolderPath(FakeGraphHandler handler, string id)
+    {
+        using var telemetry = new OneDriveTelemetry();
+        var result = await new RootEnumerator(Client(handler), telemetry).GetFolderPathAsync(new RemoteItemId(id), TestContext.Current.CancellationToken);
+
+        return result.ShouldBeOfType<Ok<Option<RelativePath>, ProviderError>>().Value;
+    }
+
     private static async Task<ProviderSnapshotPage> Snapshot(FakeGraphHandler handler, RemoteItemId root, string? resumeToken = null)
     {
         using var telemetry = new OneDriveTelemetry();

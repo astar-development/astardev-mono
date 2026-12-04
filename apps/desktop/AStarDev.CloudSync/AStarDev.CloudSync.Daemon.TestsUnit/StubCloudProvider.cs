@@ -95,6 +95,24 @@ internal sealed class StubCloudProvider : ICloudProvider
         return Task.FromResult(ChildrenByParent?.Invoke(parent) ?? ChildrenResult);
     }
 
+    public Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(string accountIdentifier, RemoteItemId folder, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        AccountsCalled.Add(accountIdentifier);
+        var pending = new Queue<RemoteItemId>([new RemoteItemId("root")]);
+        var visited = new HashSet<RemoteItemId>();
+        while (pending.TryDequeue(out var parent))
+        {
+            if (!visited.Add(parent)) continue;
+            if ((ChildrenByParent?.Invoke(parent) ?? ChildrenResult) is not Ok<IReadOnlyList<ProviderItem>, ProviderError> listed) return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Fail<Option<RelativePath>, ProviderError>(new Permanent("unlisted")));
+            var folders = listed.Value.Where(item => item.ItemType == ItemType.Folder).ToList();
+            if (folders.FirstOrDefault(item => item.RemoteItemId == folder) is { } found) return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.Some(found.Path)));
+            foreach (var child in folders) pending.Enqueue(child.RemoteItemId);
+        }
+
+        return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.None<RelativePath>()));
+    }
+
     public Task<Result<Stream, ProviderError>> DownloadAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

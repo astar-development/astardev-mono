@@ -60,6 +60,11 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     public Task<Result<IReadOnlyList<ProviderItem>, ProviderError>> ListChildrenAsync(RemoteItemId parent, CancellationToken cancellationToken)
         => CollectAsync($"me/drive/items/{Uri.EscapeDataString(parent.Value)}/children?{PageSizeQuery}", cancellationToken);
 
+    /// <summary>Finds a folder's path from the drive root, reading it afresh so a folder moved since an earlier page is placed where it is now.</summary>
+    /// <returns>As <see cref="PathResolver.FindFolderAsync"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(RemoteItemId folder, CancellationToken cancellationToken)
+        => resolver.FindFolderAsync(folder, cancellationToken);
+
     /// <summary>Reads the drive quota. Graph has no item count, so the estimate is none.</summary>
     /// <returns>The quota as drive info, or the <see cref="ProviderError"/> met. A drive without a quota reports zeros. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<ProviderDriveInfo, ProviderError>> GetDriveInfoAsync(CancellationToken cancellationToken)

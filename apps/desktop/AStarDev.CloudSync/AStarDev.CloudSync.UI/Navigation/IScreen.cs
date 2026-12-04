@@ -20,4 +20,10 @@ public interface IScreen
     void OnNavigatedTo(string? targetId)
     {
     }
+
+    /// <summary>Called when the screen stops or starts being the one on show, before <see cref="OnNavigatedTo"/>. A screen nobody told otherwise counts as shown. The default ignores it; a screen that is costly to keep current overrides it.</summary>
+    /// <param name="shown">True when the screen is now the one on show.</param>
+    void OnShownChanged(bool shown)
+    {
+    }
 }

@@ -102,6 +102,23 @@ public sealed class EventJournalStoreShould
     }
 
     [Fact]
+    public async Task tell_when_one_of_the_asked_types_last_occurred()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var journal = host.Services.GetRequiredService<IEventJournal>();
+        await journal.AppendAsync(Entry(Stamp.AddDays(-2), "SyncScopeAdded"), Token);
+        await journal.AppendAsync(Entry(Stamp.AddDays(-1), "SyncScopeRemoved"), Token);
+        await journal.AppendAsync(Entry(Stamp, "ConflictResolved"), Token);
+        await journal.AppendAsync(Entry(Stamp.AddDays(5), "SyncScopeAdded"), Token);
+
+        var latest = await journal.LatestAsync(DateTimeOffset.UnixEpoch, Stamp, ["SyncScopeAdded", "SyncScopeRemoved"], Token);
+        var none = await journal.LatestAsync(DateTimeOffset.UnixEpoch, Stamp, ["SyncScopeExcluded"], Token);
+
+        latest.ShouldBeOfType<Ok<Option<DateTimeOffset>, StoreError>>().Value.ShouldBe(Option.Some(Stamp.AddDays(-1)));
+        none.ShouldBeOfType<Ok<Option<DateTimeOffset>, StoreError>>().Value.ShouldBe(Option.None<DateTimeOffset>());
+    }
+
+    [Fact]
     public async Task prune_with_one_delete_statement()
     {
         var logs = new EventCapturingLoggerProvider();

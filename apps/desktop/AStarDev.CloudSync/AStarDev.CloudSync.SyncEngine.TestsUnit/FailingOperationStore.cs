@@ -44,7 +44,9 @@ internal sealed class FailingOperationStore : IOperationStore
 
     public Task<Result<IReadOnlyList<Operation>, StoreError>> ListNewestAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<Result<Option<DateTimeOffset>, StoreError>> LatestCreatedUtcAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, string pathText, int take, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>> CountByJobAndStatusAsync(CancellationToken cancellationToken)
         => Task.FromResult<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>>(new Fail<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>(Down));

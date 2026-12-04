@@ -42,6 +42,20 @@ public sealed class NavigationServiceShould
     }
 
     [Fact]
+    public void tell_each_screen_when_it_is_hidden_or_shown()
+    {
+        var screens = AllScreens();
+        var navigation = new NavigationService(screens);
+
+        _ = navigation.Navigate(ScreenId.Queue);
+        _ = navigation.Navigate(ScreenId.Queue);
+
+        screens.Single(screen => screen.Id == ScreenId.Dashboard).Shown.ShouldBe([false]);
+        screens.Single(screen => screen.Id == ScreenId.Queue).Shown.ShouldBe([false, true]);
+        screens.Single(screen => screen.Id == ScreenId.Logs).Shown.ShouldBe([false]);
+    }
+
+    [Fact]
     public void treat_a_blank_target_as_no_target()
     {
         var navigation = new NavigationService(AllScreens());

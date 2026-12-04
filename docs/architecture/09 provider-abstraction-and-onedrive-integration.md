@@ -164,6 +164,15 @@ public interface ICloudProvider
 
 ---
 
+## Folder Path Lookup
+
+`GetFolderPathAsync` tells where one remote folder sits, so selecting a folder
+never walks the drive listing by listing. It returns none for an unknown id, a
+file or the drive root itself. The OneDrive provider reads the one item and
+takes its parent path, following parent ids only where Graph omits the path.
+
+---
+
 ## Provider Models
 
 Provider implementations return domain-friendly models, declared in

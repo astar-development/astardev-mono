@@ -35,6 +35,13 @@ public interface ICloudProvider
     /// <returns>The children in the order the provider reports them, empty for an empty folder; or the first <see cref="ProviderError"/> met, in which case nothing is returned from earlier pages. Items inside subfolders are not included.</returns>
     Task<Result<IReadOnlyList<ProviderItem>, ProviderError>> ListChildrenAsync(string accountIdentifier, RemoteItemId parent, CancellationToken cancellationToken);
 
+    /// <summary>Tells where one remote folder sits in the drive, without listing the folders above it.</summary>
+    /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
+    /// <param name="folder">The provider's id of the folder, not the root alias.</param>
+    /// <param name="cancellationToken">Cancelling abandons the call and surfaces as <see cref="OperationCanceledException"/>, never as a <see cref="ProviderError"/>.</param>
+    /// <returns>The folder's path from the drive root; none when no folder below the root has the id, including when it names a file or the root itself; or the <see cref="ProviderError"/> met.</returns>
+    Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(string accountIdentifier, RemoteItemId folder, CancellationToken cancellationToken);
+
     /// <summary>Lists the remote items under one remote root as they are now, one page at a time.</summary>
     /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
     /// <param name="root">The remote folder to list.</param>

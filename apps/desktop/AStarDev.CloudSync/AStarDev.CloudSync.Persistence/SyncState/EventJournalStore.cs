@@ -51,6 +51,20 @@ internal sealed class EventJournalStore(IDbContextFactory<CloudSyncDbContext> co
     }
 
     /// <inheritdoc/>
+    public async Task<Result<Option<DateTimeOffset>, StoreError>> LatestAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync<Option<DateTimeOffset>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            var latest = await Matching(context, fromUtc, toUtc, eventTypes).Select(row => (DateTimeOffset?)row.OccurredUtc).MaxAsync(token).ConfigureAwait(false);
+
+            return Option.FromNullable(latest);
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToStorageFailure);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<Page<JournalEntry>, StoreError>> PageAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes, int skip, int take, CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Page<JournalEntry>>(async token =>

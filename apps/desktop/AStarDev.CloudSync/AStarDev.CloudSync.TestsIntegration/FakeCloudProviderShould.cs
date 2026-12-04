@@ -49,6 +49,21 @@ public sealed class FakeCloudProviderShould
     }
 
     [Fact]
+    public async Task tell_the_path_of_a_folder_below_the_root()
+    {
+        var provider = new FakeCloudProvider(pageSize: 10);
+        var reports = new ProviderItem(new RemoteItemId("reports"), new RelativePath("docs/Reports"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch);
+        provider.AddChild(Scope, new ProviderItem(new RemoteItemId("docs"), new RelativePath("docs"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch));
+        provider.AddChild(new RemoteItemId("docs"), reports);
+
+        var found = await provider.GetFolderPathAsync("account", reports.RemoteItemId, TestContext.Current.CancellationToken);
+        var unknown = await provider.GetFolderPathAsync("account", new RemoteItemId("elsewhere"), TestContext.Current.CancellationToken);
+
+        found.ShouldBeOfType<Ok<Option<RelativePath>, ProviderError>>().Value.ShouldBe(Option.Some(reports.Path));
+        unknown.ShouldBeOfType<Ok<Option<RelativePath>, ProviderError>>().Value.ShouldBe(Option.None<RelativePath>());
+    }
+
+    [Fact]
     public async Task fail_as_scripted_then_succeed()
     {
         var provider = new FakeCloudProvider(pageSize: 10);

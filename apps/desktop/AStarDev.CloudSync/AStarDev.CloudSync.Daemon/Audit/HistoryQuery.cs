@@ -27,7 +27,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return await operations.ListLatestFinishedAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
+        return await operations.ListLatestFinishedAsync(StatusesOf(query), PathOf(query).Match(path => path, () => string.Empty), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
             .BindAsync(newest => DescribeAsync(query, limit, [.. newest.Where(operation => Keeps(query, operation))], cancellationToken))
             .MapErrorAsync(Failure);
     }
@@ -45,7 +45,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
             () => finished);
 
     private static bool IsNarrowedAfterRead(GetHistory query)
-        => query.Type is not null || query.From is not null || query.To is not null || query.Provider is not null || Option.FromNullable(query.Path).Bind(NonBlank) is Option<string>.Some;
+        => query.Type is not null || query.From is not null || query.To is not null || query.Provider is not null;
 
     private static bool Keeps(GetHistory query, Operation operation)
         => Passes(Option.FromNullable(query.Type), type => string.Equals(type, operation.Type.ToString(), StringComparison.OrdinalIgnoreCase))
@@ -54,9 +54,12 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private static bool Matches(GetHistory query, HistoryEntryView entry)
         => Passes(Option.FromNullable(query.Provider), provider => string.Equals(provider, entry.Provider, StringComparison.OrdinalIgnoreCase))
-            && Passes(Option.FromNullable(query.Path).Bind(NonBlank), path => entry.Path.Contains(path, StringComparison.OrdinalIgnoreCase));
+            // The store already narrowed by path; this drops an entry whose item is described by another row of the answer.
+            && Passes(PathOf(query), path => entry.Path.Contains(path, StringComparison.OrdinalIgnoreCase));
 
     private static bool Passes<T>(Option<T> filter, Func<T, bool> test) => filter.Match(test, () => true);
+
+    private static Option<string> PathOf(GetHistory query) => Option.FromNullable(query.Path).Bind(NonBlank);
 
     private static Option<string> NonBlank(string text) => string.IsNullOrWhiteSpace(text) ? Option.None<string>() : Option.Some(text);
 

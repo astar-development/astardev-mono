@@ -1,8 +1,10 @@
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Persistence;
 using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -104,6 +106,50 @@ public sealed class DashboardSnapshotQueryShould
 
         dashboard.Setup.ShouldBe(DashboardSetup.Ready);
         dashboard.Stage.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(-1, "QueueDrained,SyncScopeUpdated")]
+    [InlineData(1, "SyncScopeUpdated,QueueDrained")]
+    public async Task order_events_by_the_latest_scope_change_and_the_last_queued_operation(int scopeChangeSecondsAfterQueued, string expected)
+    {
+        var (host, job) = await HostWithJobAsync();
+        await using var _ = host;
+        var finished = await host.AddOperationAsync(job, OperationStatus.Running, Token);
+        await host.Services.GetRequiredService<IOperationStore>().CompleteAsync(finished.Id, Token);
+        var journal = host.Services.GetRequiredService<IEventJournal>();
+        foreach (var occurred in new[] { finished.CreatedUtc.AddSeconds(-60), finished.CreatedUtc.AddSeconds(scopeChangeSecondsAfterQueued) })
+            await journal.AppendAsync(new JournalEntry(Guid.NewGuid(), occurred.AddDays(1), "SyncScopeAdded", job.Id.Value, "{}"), Token);
+        await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(finished with { Id = new OperationId(Guid.NewGuid()), Status = OperationStatus.Completed, CreatedUtc = finished.CreatedUtc.AddDays(1) }, Token);
+
+        var dashboard = await SnapshotAsync(host);
+
+        dashboard.Events.ShouldBe(expected.Split(','));
+    }
+
+    [Fact]
+    public async Task send_as_many_commands_for_many_jobs_as_for_few()
+    {
+        var commands = new CommandCounter();
+        await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider()).ConfigureDbContext<CloudSyncDbContext>(options => options.AddInterceptors(commands)));
+        var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
+        await host.AddJobAsync(account, "/tmp/cloudsync-dashboard-1", Token);
+        await SnapshotAsync(host);
+        await host.AddJobAsync(account, "/tmp/cloudsync-dashboard-2", Token);
+        var forTwo = await CommandsOfASnapshotAsync(host, commands);
+        for (var index = 3; index <= 6; index++) await host.AddJobAsync(account, $"/tmp/cloudsync-dashboard-{index}", Token);
+
+        var forSix = await CommandsOfASnapshotAsync(host, commands);
+
+        forSix.ShouldBe(forTwo);
+    }
+
+    private static async Task<int> CommandsOfASnapshotAsync(DaemonTestHost host, CommandCounter commands)
+    {
+        commands.Reset();
+        await SnapshotAsync(host);
+
+        return commands.Commands;
     }
 
     [Fact]

@@ -138,6 +138,27 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         return Task.FromResult(result);
     }
 
+    /// <inheritdoc/>
+    /// <remarks>Consumes the next scripted failure first, then looks through the children added with <see cref="AddChild"/>, starting at <see cref="DefaultRoot"/>.</remarks>
+    public Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(string accountIdentifier, RemoteItemId folder, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Fail<Option<RelativePath>, ProviderError>(failure));
+
+        var reachable = new List<RemoteItemId> { DefaultRoot };
+        for (var index = 0; index < reachable.Count; index++)
+        {
+            foreach (var child in children.GetValueOrDefault(reachable[index], []).Where(item => item.ItemType == ItemType.Folder))
+            {
+                if (child.RemoteItemId == folder) return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.Some(child.Path)));
+                if (!reachable.Contains(child.RemoteItemId)) reachable.Add(child.RemoteItemId);
+            }
+        }
+
+        return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.None<RelativePath>()));
+    }
+
     public Task<Result<ProviderSnapshotPage, ProviderError>> GetSnapshotAsync(string accountIdentifier, RemoteItemId root, string? resumeToken, CancellationToken cancellationToken)
     {
         BeforePage?.Invoke(PagesServed + 1);
