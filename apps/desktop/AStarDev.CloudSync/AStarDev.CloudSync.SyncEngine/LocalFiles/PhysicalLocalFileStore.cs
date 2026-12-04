@@ -31,6 +31,10 @@ internal sealed class PhysicalLocalFileStore(ILocalIdentityReader identityReader
         => Inside(root, from).Bind(source => Inside(root, to).Bind(target => FolderOf(target).Bind(folder => Try.Run(() => MoveFile(source, target, folder)).ToResult(ToFailure))));
 
     /// <inheritdoc/>
+    public Result<Unit, ProviderError> MoveFolder(string root, RelativePath from, RelativePath to)
+        => Inside(root, from).Bind(source => Inside(root, to).Bind(target => Try.Run(() => MoveDirectory(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), source, target)).ToResult(ToFailure).Bind(static moved => moved)));
+
+    /// <inheritdoc/>
     public Task<Result<Unit, ProviderError>> DeleteAsync(string root, RelativePath path, KnownSnapshot expected, CancellationToken cancellationToken)
         => Inside(root, path).BindAsync(full => Try.RunAsync(token => DeleteUnchangedAsync(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), full, expected, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(deleted => Task.FromResult(deleted)));
 
@@ -136,6 +140,20 @@ internal sealed class PhysicalLocalFileStore(ILocalIdentityReader identityReader
 
         return Unit.Instance;
     }
+
+    private static Result<Unit, ProviderError> MoveDirectory(string root, string from, string to)
+    {
+        if (!Directory.Exists(from)) return new Ok<Unit, ProviderError>(Unit.Instance);
+        if (IsReachedThroughLink(root, from) || IsReachedThroughLink(root, to)) return NotMoved(from, "a symbolic link is on the way");
+        if (Path.Exists(to)) return NotMoved(from, $"'{to}' already exists");
+
+        if (Path.GetDirectoryName(to) is { } parent) Directory.CreateDirectory(parent);
+        Directory.Move(from, to);
+
+        return new Ok<Unit, ProviderError>(Unit.Instance);
+    }
+
+    private static Fail<Unit, ProviderError> NotMoved(string from, string reason) => new(new Permanent($"'{from}' was not moved because {reason}."));
 
     private static async Task<Result<Unit, ProviderError>> DeleteUnchangedAsync(string root, string full, KnownSnapshot expected, CancellationToken cancellationToken)
     {

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace AStarDev.CloudSync.SyncEngine;
 
 /// <summary>
-/// Runs the initial crawl of a job in the background, at most one run per job, then applies the provider's changes, plans the job into operations and removes the empty local folders of remotely deleted folders every <see cref="DeltaPollingOptions.Interval"/> once every scope has crawled; a scope that failed is crawled again each round.
+/// Runs the initial crawl of a job in the background, at most one run per job, then applies the provider's changes, moves the local folders of remotely renamed ones, plans the job into operations and removes the empty local folders of remotely deleted folders every <see cref="DeltaPollingOptions.Interval"/> once every scope has crawled; a scope that failed is crawled again each round.
 /// A job whose last plan succeeded is not planned again while <see cref="IPlanInputVersion"/> stands still; the folder cleanup runs every round.
 /// Starting a job that already runs wakes it, so a scope added meanwhile crawls at once. Stops on request or when the process shuts down.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class SyncRunner : IAsyncDisposable
     private readonly InitialCrawler crawler;
     private readonly DeltaProcessingService deltas;
     private readonly SyncPlanner planner;
+    private readonly RenamedFolderMover folderMover;
     private readonly RemovedFolderCleanup folderCleanup;
     private readonly DeltaPollingOptions options;
     private readonly TimeProvider timeProvider;
@@ -27,12 +28,13 @@ public sealed class SyncRunner : IAsyncDisposable
     private readonly IPlanInputVersion planInputs;
     private bool paused;
 
-    internal SyncRunner(ISyncJobStore jobs, InitialCrawler crawler, DeltaProcessingService deltas, SyncPlanner planner, RemovedFolderCleanup folderCleanup, IPlanInputVersion planInputs, IOptions<DeltaPollingOptions> options, TimeProvider timeProvider, ILogger<SyncRunner> logger)
+    internal SyncRunner(ISyncJobStore jobs, InitialCrawler crawler, DeltaProcessingService deltas, SyncPlanner planner, RenamedFolderMover folderMover, RemovedFolderCleanup folderCleanup, IPlanInputVersion planInputs, IOptions<DeltaPollingOptions> options, TimeProvider timeProvider, ILogger<SyncRunner> logger)
     {
         this.jobs = jobs;
         this.crawler = crawler;
         this.deltas = deltas;
         this.planner = planner;
+        this.folderMover = folderMover;
         this.folderCleanup = folderCleanup;
         this.planInputs = planInputs;
         this.options = options.Value;
@@ -148,7 +150,7 @@ public sealed class SyncRunner : IAsyncDisposable
 
                     completedLogged = true;
                     await deltas.ProcessJobAsync(syncJobId, cancellationToken);
-                    planned = await PlanAsync(syncJobId, planned, cancellationToken);
+                    if (await MoveFoldersAsync(syncJobId, cancellationToken)) planned = await PlanAsync(syncJobId, planned, cancellationToken);
                 }
 
                 await SleepAsync(wake, cancellationToken);
@@ -159,6 +161,15 @@ public sealed class SyncRunner : IAsyncDisposable
             SyncMetrics.Shared.JobStopped();
             lock (running) running.Remove(syncJobId);
         }
+    }
+
+    // False while a renamed folder is still to be moved: planning would judge items by paths the disk does not have yet.
+    private async Task<bool> MoveFoldersAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
+    {
+        var moved = await folderMover.RunAsync(syncJobId, cancellationToken);
+        if (moved is Fail<bool, StoreError> failure) EngineLog.FolderMovesFailed(logger, syncJobId.Value, failure.Error.Value, ErrorInfo.CodeOf(failure.Error.Value));
+
+        return moved is Ok<bool, StoreError> { Value: true };
     }
 
     // Returns the input version the job's plan is current for, or null when the next round has to plan whatever the version says.

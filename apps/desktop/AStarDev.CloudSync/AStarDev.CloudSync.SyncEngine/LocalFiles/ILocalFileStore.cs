@@ -35,6 +35,13 @@ internal interface ILocalFileStore
     /// <returns>Success, also when the file is already at the new path and nothing is left at the old one; or <see cref="Permanent"/> when the target is occupied, the file is locked or access is denied.</returns>
     Result<Unit, ProviderError> Move(string root, RelativePath from, RelativePath to);
 
+    /// <summary>Moves a folder with everything in it, in one step, without replacing or merging anything.</summary>
+    /// <param name="root">Absolute path of the job's local root.</param>
+    /// <param name="from">The folder, relative to the root.</param>
+    /// <param name="to">The new path, relative to the root. Missing folders above it are created.</param>
+    /// <returns>Success, also when there is no folder at <paramref name="from"/>, so calling twice is safe; or <see cref="Permanent"/>, leaving both as they were, when the target is occupied, a path leaves the root or goes through a symbolic link, or the disk refuses.</returns>
+    Result<Unit, ProviderError> MoveFolder(string root, RelativePath from, RelativePath to);
+
     /// <summary>Deletes a file only while it still holds the content the delete was decided on.</summary>
     /// <param name="root">Absolute path of the job's local root.</param>
     /// <param name="path">The file, relative to the root.</param>
