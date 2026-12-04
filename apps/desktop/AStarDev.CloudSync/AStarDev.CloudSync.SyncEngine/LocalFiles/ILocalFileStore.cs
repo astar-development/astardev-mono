@@ -42,4 +42,10 @@ internal interface ILocalFileStore
     /// <param name="cancellationToken">Cancelling before the delete leaves the file.</param>
     /// <returns>Success, also when the file is already gone, so calling twice is safe; or <see cref="Permanent"/>, leaving the file, when its content differs, it or a folder between it and the root is a symbolic link, it is locked, access is denied, or the path leaves the root.</returns>
     Task<Result<Unit, ProviderError>> DeleteAsync(string root, RelativePath path, KnownSnapshot expected, CancellationToken cancellationToken);
+
+    /// <summary>Removes a folder only while it is empty. It never removes a file and never removes anything recursively.</summary>
+    /// <param name="root">Absolute path of the job's local root.</param>
+    /// <param name="path">The folder, relative to the root.</param>
+    /// <returns>Success once there is nothing more to do: the folder was removed, or it is left alone because it is missing, holds anything (hidden files included), is not a folder, is the root, lies outside it, or is a symbolic link or reached through one. <see cref="Permanent"/> when the disk refuses, so it can be tried again.</returns>
+    Result<Unit, ProviderError> RemoveEmptyFolder(string root, RelativePath path);
 }

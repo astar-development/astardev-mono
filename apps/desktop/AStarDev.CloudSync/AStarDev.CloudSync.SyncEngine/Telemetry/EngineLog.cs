@@ -34,4 +34,10 @@ internal static partial class EngineLog
 
     [LoggerMessage(EventId = 1209, Level = LogLevel.Warning, Message = "Planning job {Job} after its crawl failed and will be retried next round: {Error} ({ErrorCode})")]
     internal static partial void PlanningAfterCrawlFailed(ILogger logger, Guid job, object? error, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 1210, Level = LogLevel.Warning, Message = "The remotely deleted folder {RelativePath} of job {Job} could not be removed and will be retried next round: {Error} ({ErrorCode})")]
+    internal static partial void FolderNotRemoved(ILogger logger, string relativePath, Guid job, object? error, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 1211, Level = LogLevel.Warning, Message = "Removing remotely deleted folders of job {Job} failed and will be retried next round: {Error} ({ErrorCode})")]
+    internal static partial void FolderCleanupFailed(ILogger logger, Guid job, object? error, ErrorCode errorCode);
 }

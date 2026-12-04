@@ -422,6 +422,23 @@ This preserves the rule:
 
 ---
 
+## Folder Removal Post-Step
+
+Operations act on files only. The local folders of a remote folder delete are not removed by an operation but by a Sync Engine step that runs after planning in each synchronisation round, using the folder records of doc 06. Records are judged deepest first:
+
+| State of the record | Action |
+| -- | -- |
+| A pending, running or dead-lettered operation, or an open or deferred conflict, belongs to an item at or below the folder (by its current or baseline path) | Keep the record and try again next round |
+| A remote folder is indexed at the path again, or no scope covers it | Drop the record |
+| The folder is empty | Remove it, then drop the record |
+| The folder is missing or holds anything, including untracked and hidden files | Drop the record |
+| The path is the sync root, lies outside it, or is a symbolic link or reached through one | Leave the disk alone and drop the record |
+| The disk refuses the removal | Log it, keep the record and those of the folders above, and go on with the others |
+
+The step removes one empty folder at a time. It never removes recursively and never deletes a file. Removal waits for the next round after the last operation finishes.
+
+---
+
 ## Crash Recovery
 
 Example:

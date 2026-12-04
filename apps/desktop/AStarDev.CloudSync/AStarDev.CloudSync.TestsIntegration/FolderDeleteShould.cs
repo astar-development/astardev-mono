@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.Versioning;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.FakeProvider;
 using AStarDev.CloudSync.OneDrive;
@@ -191,6 +192,270 @@ public sealed class FolderDeleteShould : IDisposable
             if (Directory.Exists(outside)) Directory.Delete(outside, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task remove_the_local_folders_of_a_remotely_deleted_folder_once_their_files_are_deleted()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await CleanUpAsync(host, job);
+        Directory.Exists(Full("Docs/sub")).ShouldBeTrue();
+        await RunAllAsync(host);
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs")).ShouldBeFalse();
+        File.Exists(Full("keep.txt")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task remove_the_local_folders_after_daemon_restarts_between_the_delete_and_the_cleanup()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+
+        await host.RestartAsync();
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+        await host.RestartAsync();
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task keep_the_folders_of_a_child_kept_by_a_conflict_until_the_conflict_is_resolved()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/sub/b.txt", "changed locally");
+        await ObserverStartScanAsync(host, job);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await CleanUpAsync(host, job);
+
+        File.Exists(Full("Docs/sub/b.txt")).ShouldBeTrue();
+        var conflict = (await ConflictsAsync(host, job)).ShouldHaveSingleItem();
+        (await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.KeepRemote, Token)).ShouldHaveSingleItem().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+        await RunAllAsync(host);
+        await CleanUpAsync(host, job);
+        Directory.Exists(Full("Docs")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task keep_the_folders_while_a_delete_under_them_is_dead_lettered()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync("Docs/sub/b.txt", "EDITS");
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await CleanUpAsync(host, job);
+        File.Delete(Full("Docs/sub/b.txt"));
+        var deadLetter = (await DeadLettersAsync(host)).ShouldHaveSingleItem();
+        (await host.Services.GetRequiredService<IOperationStore>().RequeueDeadLetterAsync(deadLetter.Id, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        await RunAllAsync(host);
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs")).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("Docs/untracked.txt")]
+    [InlineData("Docs/.directory")]
+    public async Task keep_a_folder_holding_an_untracked_file_and_forget_it(string untracked)
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await WriteLocalAsync(untracked, "mine");
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await CleanUpAsync(host, job);
+
+        File.Exists(Full(untracked)).ShouldBeTrue();
+        Directory.Exists(Full("Docs/sub")).ShouldBeFalse();
+        File.Delete(Full(untracked));
+        await CleanUpAsync(host, job);
+        Directory.Exists(Full("Docs")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task keep_a_folder_that_a_live_remote_folder_holds_again()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        var again = new ProviderItem(new RemoteItemId("FAKE!201"), new RelativePath("Docs"), ItemType.Folder, 0, Stamp);
+        await ApplyChangeAsync(host, job, new ProviderChange(ChangeKind.Created, again.RemoteItemId, again));
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs")).ShouldBeTrue();
+        Directory.Exists(Full("Docs/sub")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task keep_folders_while_an_operation_outlives_the_row_of_a_file_under_them()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        File.Delete(Full("Docs/sub/b.txt"));
+        await ObserverStartScanAsync(host, job);
+        (await PlanAsync(host, job)).Queued.ShouldBe(1);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs/sub")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task never_remove_a_linked_folder_or_anything_it_leads_to()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+        var outside = $"{localRoot}-outside";
+        try
+        {
+            Directory.Delete(Full("Docs/sub"));
+            Directory.Delete(Full("Docs"));
+            Directory.CreateDirectory(Path.Combine(outside, "sub"));
+            Directory.CreateSymbolicLink(Full("Docs"), outside);
+
+            await CleanUpAsync(host, job);
+
+            new DirectoryInfo(Full("Docs")).LinkTarget.ShouldBe(outside);
+            Directory.Exists(Path.Combine(outside, "sub")).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(outside)) Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task leave_folders_outside_every_scope()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+        (await host.Services.GetRequiredService<ISyncScopeStore>().RemoveAsync(new SyncScope(job, Root), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+        await CleanUpAsync(host, job);
+
+        Directory.Exists(Full("Docs/sub")).ShouldBeTrue();
+    }
+
+    [Fact]
+    [SupportedOSPlatform("linux")]
+    public async Task retry_a_folder_the_disk_refuses_to_remove_without_stopping_the_others()
+    {
+        await using var host = CreateHost();
+        var job = await SeedAsync(host);
+        using var telemetry = new OneDriveTelemetry();
+        var enumerator = Enumerator(telemetry);
+        await SyncedTreeAsync(host, job, enumerator);
+        Directory.CreateDirectory(Full("Another"));
+        var another = new ProviderItem(new RemoteItemId("FAKE!301"), new RelativePath("Another"), ItemType.Folder, 0, Stamp);
+        await ApplyChangeAsync(host, job, new ProviderChange(ChangeKind.Created, another.RemoteItemId, another));
+        await ApplyChangeAsync(host, job, new ProviderChange(ChangeKind.Deleted, another.RemoteItemId));
+        await ApplyFolderDeleteAsync(host, job, enumerator);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+        var mode = File.GetUnixFileMode(Full("Docs"));
+        try
+        {
+            File.SetUnixFileMode(Full("Docs"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+            await CleanUpAsync(host, job);
+
+            Directory.Exists(Full("Docs/sub")).ShouldBeTrue();
+            Directory.Exists(Full("Another")).ShouldBeFalse();
+        }
+        finally
+        {
+            File.SetUnixFileMode(Full("Docs"), mode);
+        }
+
+        await CleanUpAsync(host, job);
+        Directory.Exists(Full("Docs")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task remove_a_remotely_deleted_empty_folder_while_the_sync_runs()
+    {
+        var provider = new FakeCloudProvider(10);
+        var folder = new ProviderItem(new RemoteItemId("empty"), new RelativePath("Empty"), ItemType.Folder, 0, Stamp);
+        provider.AddItem(folder, Root);
+        provider.ScriptChanges(Root, new ProviderChange(ChangeKind.Deleted, folder.RemoteItemId));
+        await using var host = DatabaseTestHost.Create(services =>
+        {
+            services.AddSingleton<ICloudProvider>(provider);
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<ICrawlProgressSink>(new RecordingProgressSink());
+            services.AddSyncEngine();
+            services.Configure<DeltaPollingOptions>(options => options.Interval = TimeSpan.FromMilliseconds(50));
+        });
+        var job = await SeedAsync(host);
+        Directory.CreateDirectory(Full("Empty"));
+        var runner = host.Services.GetRequiredService<SyncRunner>();
+
+        await runner.StartAsync(job, Token);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (Directory.Exists(Full("Empty")) && DateTimeOffset.UtcNow < deadline) await Task.Delay(20, Token);
+        await runner.StopAsync(job, Token);
+
+        Directory.Exists(Full("Empty")).ShouldBeFalse();
+    }
+
+    private static async Task CleanUpAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<RemovedFolderCleanup>().RunAsync(job, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+    private static async Task ApplyChangeAsync(DatabaseTestHost host, SyncJobId job, ProviderChange change)
+        => (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [change], null, Stamp.AddHours(4), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
 
     private string Full(string path) => Path.Combine(localRoot, path);
 
