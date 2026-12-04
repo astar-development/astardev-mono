@@ -940,6 +940,8 @@ public static class QueueText
     public static readonly LocalisationKey ConflictsNote = LocalisationKey.From("Queue.ConflictsNote");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Attempts</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Attempts = LocalisationKey.From("Queue.DeadLetters.Attempts");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Error</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Error = LocalisationKey.From("Queue.DeadLetters.Error");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Heading</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Heading = LocalisationKey.From("Queue.DeadLetters.Heading");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Ignore</c>.</summary>
@@ -950,6 +952,8 @@ public static class QueueText
     public static readonly LocalisationKey DeadLetters_More = LocalisationKey.From("Queue.DeadLetters.More");
     /// <summary>Localisation key for <c>Queue.DeadLetters.NoError</c>.</summary>
     public static readonly LocalisationKey DeadLetters_NoError = LocalisationKey.From("Queue.DeadLetters.NoError");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.Path</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_Path = LocalisationKey.From("Queue.DeadLetters.Path");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Button</c>.</summary>
     public static readonly LocalisationKey DeadLetters_ResolveAll_Button = LocalisationKey.From("Queue.DeadLetters.ResolveAll.Button");
     /// <summary>Localisation key for <c>Queue.DeadLetters.ResolveAll.Changed</c>.</summary>

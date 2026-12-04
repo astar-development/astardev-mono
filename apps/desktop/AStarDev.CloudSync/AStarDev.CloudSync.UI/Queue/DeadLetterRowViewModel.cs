@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Localisation;
 using CommunityToolkit.Mvvm.Input;
@@ -10,8 +11,10 @@ namespace AStarDev.CloudSync.UI.Queue;
 /// <param name="localisation">Supplies every text.</param>
 /// <param name="culture">Formats the date and time.</param>
 /// <param name="queue">Performs the decision when a button is pressed.</param>
-internal sealed class DeadLetterRowViewModel(DeadLetterView view, ILocalisationService localisation, ICultureService culture, QueueViewModel queue)
+internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocalisationService localisation, ICultureService culture, QueueViewModel queue)
 {
+    private readonly Match recorded = RecordedError().Match(view.LastError ?? string.Empty);
+    private AsyncRelayCommand? openLink;
 
     /// <summary>The daemon's identity for the operation, as sent back in the decision.</summary>
     public Guid OperationId { get; } = view.OperationId;
@@ -19,14 +22,34 @@ internal sealed class DeadLetterRowViewModel(DeadLetterView view, ILocalisationS
     /// <summary>What the operation does, in words.</summary>
     public string TypeText { get; } = localisation.Get(LocalisationKey.From($"Queue.DeadLetters.Type.{view.Type}"));
 
-    /// <summary>The item acted on, by the daemon's identity; the daemon does not report the path.</summary>
+    /// <summary>The item acted on, by the daemon's identity.</summary>
     public string ItemText { get; } = localisation.Format(QueueText.DeadLetters_Item, ("id", view.ItemId));
+
+    /// <summary>Where the item is, relative to its sync root; empty when the daemon does not know the item.</summary>
+    public string PathText { get; } = view.Path.Length == 0 ? string.Empty : localisation.Format(QueueText.DeadLetters_Path, ("path", view.Path));
+
+    /// <summary>Whether the daemon reported a path, so the view can hide the line when it did not.</summary>
+    public bool HasPath => PathText.Length > 0;
 
     /// <summary>How many times the daemon tried before giving up.</summary>
     public string AttemptsText { get; } = localisation.Format(QueueText.DeadLetters_Attempts, ("count", view.Attempts));
 
-    /// <summary>Why the last attempt failed, or a note that no reason was recorded.</summary>
-    public string ErrorText { get; } = view.LastError ?? localisation.Get(QueueText.DeadLetters_NoError);
+    /// <summary>Why the last attempt failed: the message and error code of a recorded provider error, followed by its link when that cannot be opened; any other text unchanged; or a note that no reason was recorded.</summary>
+    public string ErrorText => !recorded.Success
+        ? view.LastError ?? localisation.Get(QueueText.DeadLetters_NoError)
+        : localisation.Format(QueueText.DeadLetters_Error, ("message", recorded.Groups["message"].Value), ("code", recorded.Groups["code"].Value)) + (HasLink ? string.Empty : $" {recorded.Groups["link"].Value}");
+
+    /// <summary>The help page of the recorded error; empty unless it is an <c>https</c> address.</summary>
+    public string LinkText => HelpPage?.AbsoluteUri ?? string.Empty;
+
+    /// <summary>Whether there is a help page to open.</summary>
+    public bool HasLink => HelpPage is not null;
+
+    // The stored error is untrusted text: nothing but an absolute https address may reach the browser.
+    private Uri? HelpPage => Uri.TryCreate(recorded.Groups["link"].Value, UriKind.Absolute, out var page) && page.Scheme == Uri.UriSchemeHttps ? page : null;
+
+    /// <summary>Opens <see cref="LinkText"/> in the browser. Does nothing when there is no help page.</summary>
+    public IAsyncRelayCommand OpenLinkCommand => openLink ??= new AsyncRelayCommand(cancellationToken => HelpPage is { } page ? queue.OpenLinkAsync(page, cancellationToken) : Task.CompletedTask);
 
     /// <summary>The day the operation was queued, in the culture's format.</summary>
     public string DateText { get; } = culture.FormatDate(view.CreatedUtc);
@@ -39,4 +62,8 @@ internal sealed class DeadLetterRowViewModel(DeadLetterView view, ILocalisationS
 
     /// <summary>Asks the daemon to drop the operation.</summary>
     public IAsyncRelayCommand IgnoreCommand { get; } = new AsyncRelayCommand(cancellationToken => queue.IgnoreAsync(view.OperationId, cancellationToken));
+
+    // The text the daemon stores for a dead-lettered ProviderError (its record ToString). RateLimited is always retried, so never ends up here.
+    [GeneratedRegex(@"^(?:Transient|AuthenticationFailed|Permanent|InvalidDeltaToken) \{ Message = (?<message>.*), Code = (?<code>CS-[A-Z]{2,12}-[0-9]{4}), HelpLink = (?<link>\S+) \}\z", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
+    private static partial Regex RecordedError();
 }

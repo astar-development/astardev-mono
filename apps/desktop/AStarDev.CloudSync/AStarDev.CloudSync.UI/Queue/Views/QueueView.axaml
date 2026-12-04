@@ -46,26 +46,32 @@
                     <Button Content="{Binding CancelText}" Command="{Binding CancelResolveAllCommand}" />
                 </StackPanel>
             </StackPanel>
-            <!-- shortcut: fixed cap so the operation list below keeps room; size by window share if short windows need it -->
-            <ScrollViewer MaxHeight="300">
+            <!-- shortcut: fixed cap fitting two cards in the default window of a 1080p screen, leaving the operation list room; size by window share if smaller screens need it -->
+            <ScrollViewer MaxHeight="360">
                 <StackPanel Spacing="8">
                     <ItemsControl ItemsSource="{Binding DeadLetters}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DeadLetterRowViewModel">
-                                <Border Classes="card" Margin="0,0,0,8">
+                                <Border Classes="card" Padding="12,12,16,12" Margin="0,0,0,8">
                                     <StackPanel Spacing="4">
-                                        <TextBlock Text="{Binding TypeText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                        <TextBlock Text="{Binding ItemText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                        <TextBlock Text="{Binding AttemptsText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).RetryText}" Command="{Binding RetryCommand}" />
+                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).IgnoreText}" Command="{Binding IgnoreCommand}" />
+                                            </StackPanel>
+                                            <WrapPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding TypeText}" FontWeight="SemiBold" Margin="0,0,16,0" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                                <TextBlock Text="{Binding AttemptsText}" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                <TextBlock Text="{Binding DateText}" Margin="0,0,8,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                            </WrapPanel>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding PathText}" IsVisible="{Binding HasPath}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                        <TextBlock Text="{Binding ItemText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
                                         <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" />
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Text="{Binding DateText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                            <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).RetryText}" Command="{Binding RetryCommand}" />
-                                            <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).IgnoreText}" Command="{Binding IgnoreCommand}" />
-                                        </StackPanel>
+                                        <HyperlinkButton Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" Padding="0" AutomationProperties.Name="{Binding LinkText}">
+                                            <TextBlock Text="{Binding LinkText}" TextWrapping="Wrap" TextDecorations="Underline" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                        </HyperlinkButton>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

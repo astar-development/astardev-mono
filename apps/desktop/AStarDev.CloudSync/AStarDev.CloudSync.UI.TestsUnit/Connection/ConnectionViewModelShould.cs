@@ -131,7 +131,7 @@ public sealed class ConnectionViewModelShould
     [Fact]
     public async Task load_the_dead_letters_on_connect()
     {
-        var dead = new DeadLetterView(Guid.NewGuid(), Guid.NewGuid(), "UploadFile", 5, "access denied", DateTimeOffset.UnixEpoch);
+        var dead = new DeadLetterView(Guid.NewGuid(), Guid.NewGuid(), "a.txt", "UploadFile", 5, "access denied", DateTimeOffset.UnixEpoch);
         var client = new FakeIpcClient([], available: true) { DeadLettersReply = new Ok<DeadLettersView, IpcError>(new DeadLettersView(1, [dead])) };
         var viewModel = Create(client);
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);

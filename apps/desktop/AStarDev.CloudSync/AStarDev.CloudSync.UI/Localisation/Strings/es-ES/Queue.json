@@ -8,6 +8,8 @@
   "Queue.DeadLetters.Retry": "Reintentar",
   "Queue.DeadLetters.Ignore": "Ignorar",
   "Queue.DeadLetters.Item": "Elemento: {id}",
+  "Queue.DeadLetters.Path": "Ruta: {path}",
+  "Queue.DeadLetters.Error": "{message} (código de error {code})",
   "Queue.DeadLetters.Attempts": "Intentos: {count}",
   "Queue.DeadLetters.NoError": "No se registró ningún motivo.",
   "Queue.DeadLetters.Type.UploadFile": "Subir archivo",

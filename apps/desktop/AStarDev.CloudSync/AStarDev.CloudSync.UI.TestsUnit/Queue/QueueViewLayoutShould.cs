@@ -21,6 +21,24 @@ public sealed class QueueViewLayoutShould
     }
 
     [Theory]
+    [InlineData("PathText")]
+    [InlineData("ErrorText")]
+    [InlineData("LinkText")]
+    public void wrap_long_card_text(string path)
+        => Bound("Text", path).Attribute("TextWrapping")?.Value.ShouldBe("Wrap");
+
+    [Fact]
+    public void open_the_help_link_with_a_focusable_link_button_that_never_navigates_by_itself()
+    {
+        var link = Bound("Command", "OpenLinkCommand");
+
+        link.Name.LocalName.ShouldBe("HyperlinkButton");
+        link.Attribute("NavigateUri").ShouldBeNull();
+        link.Attribute("Focusable").ShouldBeNull();
+        link.Attribute("IsVisible")?.Value.ShouldBe("{Binding HasLink}");
+    }
+
+    [Theory]
     [InlineData("ItemsSource", "ResolutionChoices")]
     [InlineData("Command", "RequestResolveAllCommand")]
     [InlineData("Command", "ConfirmResolveAllCommand")]
