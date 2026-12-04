@@ -7,7 +7,7 @@ public sealed class ProvidersMessagesShould
     {
         var view = new ProvidersView(
             [new ProviderView("OneDrive", [ProviderCapability.SelectiveSync, ProviderCapability.DeltaSync])],
-            [new ProviderInsightsView(Guid.NewGuid(), DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), 40, 100, 1, 2, 3), new ProviderInsightsView(Guid.NewGuid(), null, null, null, 0, 0, 0)]);
+            [new ProviderInsightsView(Guid.NewGuid(), DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), 40, 100, 1, 2, 3), new ProviderInsightsView(Guid.NewGuid(), null, null, null, 0, 0)]);
 
         var element = IpcJson.ToElement(view).ShouldSucceed();
 

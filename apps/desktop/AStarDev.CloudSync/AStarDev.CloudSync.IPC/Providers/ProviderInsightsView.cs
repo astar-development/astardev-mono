@@ -6,7 +6,6 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="StorageUsedBytes">Storage in use at the provider, in bytes; <see langword="null"/> when the provider could not say, or the account must sign in again.</param>
 /// <param name="StorageTotalBytes">Storage the account is allowed at the provider, in bytes; <see langword="null"/> exactly when <paramref name="StorageUsedBytes"/> is.</param>
 /// <param name="Pending">Operations of this account waiting to start.</param>
-/// <param name="Running">Operations of this account executing now.</param>
 /// <param name="Failed">Operations of this account that failed, retried ones and dead-lettered ones alike.</param>
-/// <param name="Completed">Operations of this account that finished; with the other three it adds up to the dashboard's item total.</param>
-public sealed record ProviderInsightsView(Guid AccountId, DateTimeOffset? LastSyncUtc, long? StorageUsedBytes, long? StorageTotalBytes, int Pending, int Running, int Failed, int Completed = 0);
+/// <param name="Completed">Operations of this account that finished.</param>
+public sealed record ProviderInsightsView(Guid AccountId, DateTimeOffset? LastSyncUtc, long? StorageUsedBytes, long? StorageTotalBytes, int Pending, int Failed, int Completed = 0);
