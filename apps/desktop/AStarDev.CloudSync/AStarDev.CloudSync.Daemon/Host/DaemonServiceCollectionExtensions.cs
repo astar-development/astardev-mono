@@ -60,6 +60,7 @@ internal static class DaemonServiceCollectionExtensions
         => services
             .AddOneDriveProvider()
             .AddSingleton<ActivityTracker>()
+            .AddSingleton<PublishRequests>()
             .AddSingleton<ICrawlProgressSink, IpcCrawlProgressSink>()
             .AddSingleton<ConflictViewFactory>()
             .AddSingleton<IConflictEventSink, IpcConflictEventSink>()

@@ -5,6 +5,7 @@ using AStarDev.CloudSync.SyncEngine;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace AStarDev.CloudSync.Daemon.TestsUnit.Sync;
 
@@ -72,6 +73,7 @@ public sealed class SyncStatusQueryShould
         await using var _ = host;
 
         await host.Services.GetRequiredService<ICrawlProgressSink>().ReportAsync(new CrawlProgress(job.Id, new RemoteItemId("docs"), 0, false, Failed: true), Token);
+        await host.Services.GetServices<IHostedService>().OfType<QueuePublisher>().Single().PublishAsync(Token);
 
         server.Published.OfType<SyncStatusChanged>().Last().Status.ErrorCount.ShouldBe(1);
     }

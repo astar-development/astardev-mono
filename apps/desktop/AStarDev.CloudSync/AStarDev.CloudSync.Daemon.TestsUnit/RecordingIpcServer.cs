@@ -7,6 +7,11 @@ internal sealed class RecordingIpcServer : IIpcServer
 {
     public List<IEvent> Published { get; } = [];
 
+    public IReadOnlyList<IEvent> Snapshot()
+    {
+        lock (Published) return [.. Published];
+    }
+
     public void MapCommand<TCommand>(Func<TCommand, CancellationToken, Task<Result<CommandResult, IpcError>>> handler)
         where TCommand : ICommand
     {
@@ -23,7 +28,7 @@ internal sealed class RecordingIpcServer : IIpcServer
         where TEvent : IEvent
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Published.Add(@event);
+        lock (Published) Published.Add(@event);
 
         return Task.FromResult<Result<Unit, IpcError>>(new Ok<Unit, IpcError>(Unit.Instance));
     }

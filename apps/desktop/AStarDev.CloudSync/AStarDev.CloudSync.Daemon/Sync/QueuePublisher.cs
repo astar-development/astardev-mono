@@ -9,11 +9,11 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>
-/// Looks at the queue every <see cref="ApplicationConstants.QueuePollInterval"/> and publishes <see cref="QueueChanged"/>, <see cref="SyncStatusChanged"/> and <see cref="DashboardChanged"/> when it moved, because operations start, finish and fail on scheduler workers that know nothing of IPC.
+/// Looks at the queue every <see cref="ApplicationConstants.QueuePollInterval"/>, and whenever <see cref="PublishRequests"/> asks, and publishes <see cref="QueueChanged"/>, <see cref="SyncStatusChanged"/> and <see cref="DashboardChanged"/> when it moved, because operations start, finish and fail on scheduler workers that know nothing of IPC.
 /// The queue is counted once a look and all three answers are built from that count.
 /// A failed publish is logged and dropped: a UI that misses one sees the next.
 /// </summary>
-internal sealed class QueuePublisher(QueueQuery queue, SyncStatusQuery status, DashboardSnapshotQuery dashboard, IOperationStore operations, IDatabaseWrites writes, TimeProvider timeProvider, ILogger<QueuePublisher> logger) : BackgroundService
+internal sealed class QueuePublisher(QueueQuery queue, SyncStatusQuery status, DashboardSnapshotQuery dashboard, IOperationStore operations, IDatabaseWrites writes, PublishRequests requests, TimeProvider timeProvider, ILogger<QueuePublisher> logger) : BackgroundService
 {
     /// <summary>Publishes the queue, the status bar values and the dashboard now when any differs from what was published last.</summary>
     /// <param name="cancellationToken">Cancelling surfaces as <see cref="OperationCanceledException"/>.</param>
@@ -28,7 +28,14 @@ internal sealed class QueuePublisher(QueueQuery queue, SyncStatusQuery status, D
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var polling = RequestEveryPollAsync(stoppingToken);
+        await foreach (var _ in requests.ReadAllAsync(stoppingToken).ConfigureAwait(false)) await PublishAsync(stoppingToken);
+        await polling.ConfigureAwait(false);
+    }
+
+    private async Task RequestEveryPollAsync(CancellationToken stoppingToken)
+    {
         using var timer = new PeriodicTimer(ApplicationConstants.QueuePollInterval, timeProvider);
-        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false)) await PublishAsync(stoppingToken);
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false)) requests.Request();
     }
 }
