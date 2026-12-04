@@ -51,7 +51,7 @@ Metrics, Logs, Traces and Diagnostics are available through Settings > Advanced.
 - Providers do not expose reconciliation logic.
 - Classifications does not change sync state: it reads terms and files from the daemon and sends the user's edits back.
 - Search only finds files: it does not open, edit or download them. Thumbnails are drawn from local jpg, jpeg, png, gif, webp and bmp files; every other file shows its first term.
-- Duplicates lists groups from stored hashes only; it reads no file content and does not change sync state. Copies show thumbnails as on Search, and a large group pages its copies.
+- Duplicates lists groups from stored hashes only; it reads no file content and does not change sync state. Copies show thumbnails as on Search, and a large group pages its copies. The user can tick copies to move to the desktop trash; the last copy of a group cannot be ticked, and an inline confirmation states the file count, the size and that the files are also deleted from OneDrive. The result of each file is listed after the removal. Removal is disabled with a reason when the daemon cannot trash files (not Linux, or `gio` missing).
 - Settings does not mutate sync state directly.
 
 ## Screens versus Panels

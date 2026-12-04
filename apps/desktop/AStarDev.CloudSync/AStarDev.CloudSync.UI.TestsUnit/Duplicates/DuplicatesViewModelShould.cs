@@ -101,6 +101,101 @@ public sealed class DuplicatesViewModelShould
         screen.ErrorMessage.ShouldBe("Enter the size as a number of zero or more.");
     }
 
+    [Fact]
+    public async Task KeepTheLastCopyUnselectable()
+    {
+        var client = new FakeIpcClient([], available: true) { DuplicateGroupsReply = _ => Groups(Group(2, Copy("a/photo.jpg"), Copy("b/photo.jpg")), Group(3, Copy("c/doc.txt"), Copy("d/doc.txt"))) };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+        await screen.OpenAsync(Token);
+        var pair = screen.Groups[0].Copies;
+        var partlyRead = screen.Groups[1].Copies;
+
+        pair[0].IsSelected = true;
+        pair[1].IsSelected = true;
+        partlyRead[0].IsSelected = true;
+        partlyRead[1].IsSelected = true;
+
+        (pair[0].IsSelected, pair[1].IsSelected).ShouldBe((true, false));
+        (pair[0].CanSelect, pair[1].CanSelect).ShouldBe((true, false));
+        (partlyRead[0].IsSelected, partlyRead[1].IsSelected).ShouldBe((true, true));
+
+        pair[0].IsSelected = false;
+
+        pair[1].CanSelect.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SendNothingWhenConfirmationIsCancelled()
+    {
+        var client = new FakeIpcClient([], available: true) { DuplicateGroupsReply = _ => Groups(Group(2, Copy("a/photo.jpg"), Copy("b/photo.jpg"))) };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+        await screen.OpenAsync(Token);
+        screen.Groups[0].Copies[0].IsSelected = true;
+
+        screen.RequestRemovalCommand.Execute(null);
+
+        screen.IsConfirmingRemoval.ShouldBeTrue();
+        screen.RemovalConfirmationText.ShouldBe("Move 1 file (1.5 KiB) to the trash? It will also be deleted from OneDrive.");
+
+        screen.CancelRemovalCommand.Execute(null);
+        await screen.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        screen.IsConfirmingRemoval.ShouldBeFalse();
+        client.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SendTheChosenCopiesAndShowWhatHappened()
+    {
+        var removed = Copy("a/photo.jpg");
+        var client = new FakeIpcClient([], available: true)
+        {
+            DuplicateGroupsReply = _ => Groups(Group(2, removed, Copy("b/photo.jpg"))),
+            DuplicateRemovalReply = _ => new Ok<DuplicateRemovalView, IpcError>(new DuplicateRemovalView([new DuplicateCopyRemovalView(removed.ItemId, removed.Path, DuplicateRemovalOutcome.TrashFailed, "no trash here")]))
+        };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+        await screen.OpenAsync(Token);
+        screen.Groups[0].Copies[0].IsSelected = true;
+        screen.RequestRemovalCommand.Execute(null);
+
+        await screen.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        var command = client.Sent.ShouldHaveSingleItem().ShouldBeOfType<RemoveDuplicateCopies>();
+        var group = command.Groups.ShouldHaveSingleItem();
+        (group.Size, group.Hash, group.ItemIds.Single()).ShouldBe((1536L, "hash", removed.ItemId));
+        screen.RemovalResults.ShouldBe(["photo.jpg: not removed, the trash refused it (no trash here)"]);
+        screen.Groups[0].Copies.ShouldAllBe(copy => !copy.IsSelected);
+    }
+
+    [Fact]
+    public async Task DisableDeleteOffLinux()
+    {
+        var client = new FakeIpcClient([], available: true)
+        {
+            DuplicateGroupsReply = _ => Groups(Group(2, Copy("a/photo.jpg"), Copy("b/photo.jpg"))),
+            DuplicateRemovalSupportReply = new Ok<DuplicateRemovalSupportView, IpcError>(new DuplicateRemovalSupportView(DuplicateRemovalSupport.NotLinux))
+        };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+        await screen.OpenAsync(Token);
+        screen.Groups[0].Copies[0].IsSelected = true;
+
+        screen.RequestRemovalCommand.Execute(null);
+
+        screen.Groups.ShouldHaveSingleItem();
+        screen.CanRemove.ShouldBeFalse();
+        screen.RemovalUnavailableText.ShouldBe("Removing copies is supported on Linux only.");
+        screen.IsConfirmingRemoval.ShouldBeFalse();
+        client.Sent.ShouldBeEmpty();
+    }
+
+    private static Ok<DuplicateGroupsView, IpcError> Groups(params DuplicateGroupView[] groups) => new(new DuplicateGroupsView(groups.Length, 0, 0, groups));
+
+    private static DuplicateGroupView Group(int copyCount, params DuplicateCopyView[] copies) => new(Guid.NewGuid(), "me@example.com", 1536, "hash", copyCount, 1536L * (copyCount - 1), copies);
+
     private static DuplicateCopyView Copy(string path) => new(Guid.NewGuid(), path, "/root/" + path, ["Photo"], null);
 
     private static IHost Create(FakeIpcClient client, FakeThumbnailLoader loader)

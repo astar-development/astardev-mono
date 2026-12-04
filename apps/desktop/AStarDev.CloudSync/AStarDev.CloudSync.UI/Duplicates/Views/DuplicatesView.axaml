@@ -37,6 +37,26 @@
         <TextBlock DockPanel.Dock="Top" Text="{Binding UnhashedText}" IsVisible="{Binding UnhashedText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
         <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Trust.Degraded.Brush}" />
         <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="0,8,0,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Content="{Binding RemoveLabel}" Command="{Binding RequestRemovalCommand}" IsEnabled="{Binding CanRemove}" />
+                <TextBlock Text="{Binding RemovalUnavailableText}" IsVisible="{Binding RemovalUnavailableText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding IsConfirmingRemoval}" Spacing="8">
+                <TextBlock Text="{Binding RemovalConfirmationText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{Binding ConfirmRemovalLabel}" Command="{Binding ConfirmRemovalCommand}" />
+                    <Button Content="{Binding CancelRemovalLabel}" Command="{Binding CancelRemovalCommand}" />
+                </StackPanel>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding RemovalResults}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <Button Content="{Binding PreviousLabel}" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}" />
             <Button Content="{Binding NextLabel}" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}" />
@@ -53,8 +73,9 @@
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding Copies}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="search:SearchResultRowViewModel">
+                                    <DataTemplate x:DataType="vm:DuplicateCopyRowViewModel">
                                         <DockPanel Margin="0,0,0,8">
+                                            <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0" />
                                             <Border DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}">
                                                 <Panel>
                                                     <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />

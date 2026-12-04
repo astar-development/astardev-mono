@@ -15,7 +15,7 @@ namespace AStarDev.CloudSync.UI.Duplicates;
 /// The Duplicates screen: groups of byte-identical files per account, most wasted space first, filtered by name, minimum size and category. The daemon finds, filters and pages the groups, and pages the copies of a large group; the screen holds one page of groups.
 /// A local image shows a small picture read off the UI thread, as on the Search screen; every other file shows its first term.
 /// </summary>
-internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
+internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
 {
     private const int PageSize = 20;
     private const int CopyPageSize = 5;
@@ -48,6 +48,9 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
         NextPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
         PreviousPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = Math.Max(0, applied.Skip - PageSize) }, CancellationToken.None));
         FilterCommand = new AsyncRelayCommand(FilterAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        RequestRemovalCommand = new RelayCommand(RequestRemoval);
+        ConfirmRemovalCommand = new AsyncRelayCommand(ConfirmRemovalAsync);
+        CancelRemovalCommand = new RelayCommand(() => AskToRemove(null));
     }
 
     /// <inheritdoc/>
@@ -141,11 +144,12 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => OpenCommand.Execute(null);
 
-    /// <summary>Reads the categories, then the shown page of groups again. A failure lands in <see cref="ErrorMessage"/>.</summary>
+    /// <summary>Reads the categories and whether copies can be removed here, then the shown page of groups again. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
         var categories = await QueryAsync(new GetSearchCategories(), cancellationToken);
+        await ReadRemovalSupportAsync(cancellationToken);
         if (categories is Ok<SearchCategoriesView, ConnectFailure> ok) ShowCategories(ok.Value);
 
         await LoadAsync(applied, cancellationToken);
@@ -239,7 +243,7 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
         switch (await QueryAsync(new GetDuplicateCopies(key.AccountId, key.Size, key.Hash, group.Copies.Count, MoreCopiesSize), CancellationToken.None))
         {
             case Ok<DuplicateCopiesView, ConnectFailure> ok:
-                SearchResultRowViewModel[] rows = [.. ok.Value.Copies.Select(copy => Row(key, copy))];
+                DuplicateCopyRowViewModel[] rows = [.. ok.Value.Copies.Select(copy => Row(key, copy))];
                 group.Add(rows, ok.Value.Total);
                 var token = thumbnails.Token;
                 var earlier = ThumbnailsLoaded;
@@ -254,12 +258,13 @@ internal sealed class DuplicatesViewModel : ViewModelBase, IScreen
     private string Heading(DuplicateGroupView group)
         => localisation.Format(DuplicatesText.Group, ("count", culture.FormatNumber(group.CopyCount)), ("size", culture.FormatBytes(group.Size)), ("wasted", culture.FormatBytes(group.WastedBytes)));
 
-    private SearchResultRowViewModel Row(DuplicateGroupView group, DuplicateCopyView copy)
+    private DuplicateCopyRowViewModel Row(DuplicateGroupView group, DuplicateCopyView copy)
     {
         var name = copy.Path[(copy.Path.LastIndexOf('/') + 1)..];
 
-        return new SearchResultRowViewModel
+        return new DuplicateCopyRowViewModel
         {
+            ItemId = copy.ItemId,
             Name = name,
             Path = copy.Path,
             SizeText = culture.FormatBytes(group.Size),

@@ -14,5 +14,17 @@
   "Duplicates.MoreCopies": "Show more copies",
   "Duplicates.Next": "Next",
   "Duplicates.Previous": "Previous",
-  "Duplicates.Empty": "No duplicate files found."
+  "Duplicates.Empty": "No duplicate files found.",
+  "Duplicates.Remove": "Move chosen copies to the trash",
+  "Duplicates.Remove.Confirm": "Move {count} files ({size}) to the trash? They will also be deleted from OneDrive.",
+  "Duplicates.Remove.Confirm.One": "Move {count} file ({size}) to the trash? It will also be deleted from OneDrive.",
+  "Duplicates.Remove.Yes": "Move to trash",
+  "Duplicates.Remove.No": "Cancel",
+  "Duplicates.Result.Removed": "{name}: moved to the trash",
+  "Duplicates.Result.EveryCopyChosen": "{name}: not removed, at least one copy must be kept",
+  "Duplicates.Result.GroupChanged": "{name}: not removed, the copies changed since they were listed",
+  "Duplicates.Result.TrashFailed": "{name}: not removed, the trash refused it ({detail})",
+  "Duplicates.Result.Failed": "{name}: not removed, the copies could not be read ({detail})",
+  "Duplicates.Unavailable.NotLinux": "Removing copies is supported on Linux only.",
+  "Duplicates.Unavailable.TrashToolMissing": "Removing copies needs the gio tool, which is not installed."
 }

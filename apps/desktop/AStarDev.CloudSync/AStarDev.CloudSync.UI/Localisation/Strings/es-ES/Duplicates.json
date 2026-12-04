@@ -14,5 +14,17 @@
   "Duplicates.MoreCopies": "Mostrar más copias",
   "Duplicates.Next": "Siguiente",
   "Duplicates.Previous": "Anterior",
-  "Duplicates.Empty": "No se encontraron archivos duplicados."
+  "Duplicates.Empty": "No se encontraron archivos duplicados.",
+  "Duplicates.Remove": "Mover las copias elegidas a la papelera",
+  "Duplicates.Remove.Confirm": "¿Mover {count} archivos ({size}) a la papelera? También se eliminarán de OneDrive.",
+  "Duplicates.Remove.Confirm.One": "¿Mover {count} archivo ({size}) a la papelera? También se eliminará de OneDrive.",
+  "Duplicates.Remove.Yes": "Mover a la papelera",
+  "Duplicates.Remove.No": "Cancelar",
+  "Duplicates.Result.Removed": "{name}: movido a la papelera",
+  "Duplicates.Result.EveryCopyChosen": "{name}: no se eliminó, hay que conservar al menos una copia",
+  "Duplicates.Result.GroupChanged": "{name}: no se eliminó, las copias cambiaron desde que se listaron",
+  "Duplicates.Result.TrashFailed": "{name}: no se eliminó, la papelera lo rechazó ({detail})",
+  "Duplicates.Result.Failed": "{name}: no se eliminó, no se pudieron leer las copias ({detail})",
+  "Duplicates.Unavailable.NotLinux": "Eliminar copias solo es posible en Linux.",
+  "Duplicates.Unavailable.TrashToolMissing": "Eliminar copias requiere la herramienta gio, que no está instalada."
 }
