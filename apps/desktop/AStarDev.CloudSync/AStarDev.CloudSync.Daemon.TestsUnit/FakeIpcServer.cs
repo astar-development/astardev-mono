@@ -12,6 +12,8 @@ internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = n
 
     public List<IEvent> Published { get; } = [];
 
+    public List<Type> Mapped { get; } = [];
+
     public bool Answers<TQuery>() => queries.ContainsKey(typeof(TQuery));
 
     public bool Handles<TCommand>() => commands.ContainsKey(typeof(TCommand));
@@ -25,12 +27,16 @@ internal sealed class FakeIpcServer(List<string> ran, IpcError? startFailure = n
     public void MapCommand<TCommand>(Func<TCommand, CancellationToken, Task<Result<CommandResult, IpcError>>> handler)
         where TCommand : ICommand
     {
+        Mapped.Add(typeof(TCommand));
         commands[typeof(TCommand)] = handler;
     }
 
     public void MapQuery<TQuery, TResult>(Func<TQuery, CancellationToken, Task<Result<TResult, IpcError>>> handler)
         where TQuery : IQuery<TResult>
-        => queries[typeof(TQuery)] = handler;
+    {
+        Mapped.Add(typeof(TQuery));
+        queries[typeof(TQuery)] = handler;
+    }
 
     public Task<Result<Unit, IpcError>> StartAsync(CancellationToken cancellationToken)
     {

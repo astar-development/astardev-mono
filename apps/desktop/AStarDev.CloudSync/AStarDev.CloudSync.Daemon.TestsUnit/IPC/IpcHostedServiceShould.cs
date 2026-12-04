@@ -1,6 +1,8 @@
 using AStarDev.CloudSync.Daemon.Startup;
 using AStarDev.CloudSync.IPC;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.CloudSync.Daemon.TestsUnit.IPC;
@@ -118,5 +120,78 @@ public sealed class IpcHostedServiceShould
 
         server.Answers<GetSettings>().ShouldBeTrue();
         server.Handles<SetSyncScopeSelection>().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task map_exactly_the_ipc_commands_and_queries_each_once()
+    {
+        var server = new FakeIpcServer([]);
+        await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<IIpcServer>().AddSingleton<IIpcServer>(server));
+        var service = host.Services.GetServices<IHostedService>().OfType<IpcHostedService>().Single();
+
+        await service.StartAsync(Token);
+
+        server.Mapped.Select(type => type.Name).Order().ShouldBe(new[]
+        {
+            typeof(ConnectAccount),
+            typeof(DisconnectAccount),
+            typeof(GetAccounts),
+            typeof(GetRemoteRootSummary),
+            typeof(GetDriveInfo),
+            typeof(GetRemoteFolders),
+            typeof(CreateSyncJob),
+            typeof(AddSyncScope),
+            typeof(SetSyncScopeSelection),
+            typeof(AddLocalFolderScope),
+            typeof(RemoveSyncScope),
+            typeof(GetSyncJobs),
+            typeof(GetSyncScopes),
+            typeof(StartSync),
+            typeof(StopSync),
+            typeof(PauseSync),
+            typeof(ResumeSync),
+            typeof(StopDaemon),
+            typeof(GetActivities),
+            typeof(GetConflicts),
+            typeof(GetDeadLetters),
+            typeof(RetryOperation),
+            typeof(IgnoreOperation),
+            typeof(ResolveAllDeadLetters),
+            typeof(ResolveConflict),
+            typeof(GetSettings),
+            typeof(SetSetting),
+            typeof(SetAccountConcurrency),
+            typeof(GetSyncStatus),
+            typeof(GetDashboardSnapshot),
+            typeof(GetHistory),
+            typeof(GetQueue),
+            typeof(GetLogs),
+            typeof(GetTraces),
+            typeof(GetDiagnostics),
+            typeof(GetMetrics),
+            typeof(GetProviders),
+            typeof(GetAudit),
+            typeof(ExportHistory),
+            typeof(ExportAudit),
+            typeof(GetClassificationTerms),
+            typeof(GetTermFiles),
+            typeof(SearchFiles),
+            typeof(GetSearchCategories),
+            typeof(GetClassificationSuggestions),
+            typeof(ExportClassification),
+            typeof(ImportClassification),
+            typeof(GetClassificationImportSummary),
+            typeof(StartReclassify),
+            typeof(GetReclassifyStatus),
+            typeof(AssignTerm),
+            typeof(PromoteSuggestion),
+            typeof(IgnoreSuggestion),
+            typeof(CreateCategory),
+            typeof(RenameCategory),
+            typeof(DeleteCategory),
+            typeof(CreateTerm),
+            typeof(UpdateTerm),
+            typeof(DeleteTerm)
+        }.Select(type => type.Name).Order());
     }
 }
