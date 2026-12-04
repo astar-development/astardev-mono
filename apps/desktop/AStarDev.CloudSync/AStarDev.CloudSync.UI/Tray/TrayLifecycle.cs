@@ -27,6 +27,9 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Raised by <see cref="PauseSync"/>. <see cref="TraySyncPause"/> listens and asks the daemon.</summary>
     public event EventHandler? PauseRequested;
 
+    /// <summary>Raised by <see cref="ResumeSync"/>. <see cref="TraySyncPause"/> listens and asks the daemon.</summary>
+    public event EventHandler? ResumeRequested;
+
     /// <summary>Whether the daemon reports syncing as paused; none while that is unknown. None until <see cref="SetSyncPaused"/> says otherwise.</summary>
     public Option<bool> SyncPaused { get; private set; } = Option.None<bool>();
 
@@ -78,11 +81,8 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Tray menu: Pause Sync. Raises <see cref="PauseRequested"/>.</summary>
     public void PauseSync() => PauseRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Tray menu: Resume Sync. Does nothing until the daemon has a resume command.</summary>
-    public void ResumeSync()
-    {
-        // astar-development/astardev-mono#469 — Implement Resume Sync tray command
-    }
+    /// <summary>Tray menu: Resume Sync. Raises <see cref="ResumeRequested"/>.</summary>
+    public void ResumeSync() => ResumeRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Tray menu: Exit CloudSync. The only way the UI ends; later window closes are no longer cancelled.</summary>
     public void Exit()

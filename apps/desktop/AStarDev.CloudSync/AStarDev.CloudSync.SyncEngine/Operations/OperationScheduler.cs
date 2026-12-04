@@ -117,7 +117,13 @@ public sealed class OperationScheduler(IOperationStore store, ISettingsStore set
         lock (gate) pausedAll = true;
     }
 
-    /// <summary>Whether <see cref="Pause"/> was called.</summary>
+    /// <summary>Undoes <see cref="Pause"/>. Jobs held by <see cref="HoldAsync"/> or paused by <see cref="PauseJobAsync"/> stay so. Safe to call when not paused.</summary>
+    public void Resume()
+    {
+        lock (gate) pausedAll = false;
+    }
+
+    /// <summary>Whether <see cref="Pause"/> was called and not yet undone by <see cref="Resume"/>.</summary>
     public bool IsPaused
     {
         get

@@ -17,4 +17,9 @@ public interface ISyncPauseStore
     /// <param name="cancellationToken">Cancelling before the write completes leaves the old state.</param>
     /// <returns>Success, or <see cref="StorageFailed"/> with nothing written.</returns>
     Task<Result<Unit, StoreError>> PauseAsync(CancellationToken cancellationToken);
+
+    /// <summary>Records that syncing is no longer paused. Safe to call twice or when never paused.</summary>
+    /// <param name="cancellationToken">Cancelling before the write completes leaves the old state.</param>
+    /// <returns>Success, or <see cref="StorageFailed"/> with nothing written.</returns>
+    Task<Result<Unit, StoreError>> ResumeAsync(CancellationToken cancellationToken);
 }

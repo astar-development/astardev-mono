@@ -218,5 +218,7 @@ public sealed class PauseSyncHandlerShould : IDisposable
         public Task<Result<bool, StoreError>> IsPausedAsync(CancellationToken cancellationToken) => Task.FromResult<Result<bool, StoreError>>(new Ok<bool, StoreError>(false));
 
         public Task<Result<Unit, StoreError>> PauseAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, StoreError>>(new Fail<Unit, StoreError>(new StorageFailed("disk full")));
+
+        public Task<Result<Unit, StoreError>> ResumeAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, StoreError>>(new Fail<Unit, StoreError>(new StorageFailed("disk full")));
     }
 }

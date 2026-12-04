@@ -37,6 +37,9 @@
   "Notifications.SyncPauseFailed.Title": "Sync not paused",
   "Notifications.SyncPauseFailed.Message": "CloudSync could not pause syncing.",
   "Notifications.SyncPauseFailed.NextStep": "Open the Dashboard to check the daemon, then try again.",
+  "Notifications.SyncResumeFailed.Title": "Sync not resumed",
+  "Notifications.SyncResumeFailed.Message": "CloudSync could not resume syncing.",
+  "Notifications.SyncResumeFailed.NextStep": "Open the Dashboard to check the daemon, then try again.",
   "Notifications.OpenAction": "Open",
   "Notifications.Body": "{message} {nextStep}",
   "Notifications.Repeated": "{message} ({count} times)"

@@ -31,6 +31,7 @@ public sealed class IpcHostedServiceShould
             services.GetRequiredService<StartSyncHandler>(),
             services.GetRequiredService<StopSyncHandler>(),
             services.GetRequiredService<PauseSyncHandler>(),
+            services.GetRequiredService<ResumeSyncHandler>(),
             services.GetRequiredService<StopDaemonHandler>(),
             services.GetRequiredService<ActivitiesQuery>(),
             services.GetRequiredService<ConflictsQuery>(),

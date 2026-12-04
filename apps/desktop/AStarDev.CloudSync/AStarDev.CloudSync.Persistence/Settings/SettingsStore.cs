@@ -32,6 +32,14 @@ internal sealed class SettingsStore(IDbContextFactory<CloudSyncDbContext> contex
     }
 
     /// <inheritdoc/>
+    public async Task<Result<Unit, StoreError>> ResumeAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return await SaveAsync(SyncPausedName, "false", cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<IReadOnlyDictionary<string, string>, StoreError>> GetAllAsync(CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync(async token =>

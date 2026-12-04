@@ -73,6 +73,7 @@ internal sealed class NotificationService(INotificationPresenter presenter, Tray
         NotificationEventKind.SyncScopeComplete => NotificationCategory.Informational,
         NotificationEventKind.UserActionRequired => NotificationCategory.Warning,
         NotificationEventKind.SyncPauseFailed => NotificationCategory.Error,
+        NotificationEventKind.SyncResumeFailed => NotificationCategory.Error,
         _ => NotificationCategory.Critical
     };
 

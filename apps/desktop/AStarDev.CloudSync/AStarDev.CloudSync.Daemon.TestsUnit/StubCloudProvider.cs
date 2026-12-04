@@ -30,6 +30,10 @@ internal sealed class StubCloudProvider : ICloudProvider
 
     public int DeltaCalls { get; private set; }
 
+    public Task? SnapshotGate { get; init; }
+
+    public List<string?> ResumeTokens { get; } = [];
+
     public List<string> AccountsCalled { get; } = [];
 
     public List<RemoteItemId> Roots { get; } = [];
@@ -68,8 +72,9 @@ internal sealed class StubCloudProvider : ICloudProvider
         cancellationToken.ThrowIfCancellationRequested();
         AccountsCalled.Add(accountIdentifier);
         Roots.Add(root);
+        ResumeTokens.Add(resumeToken);
 
-        return Task.FromResult(SnapshotResult);
+        return SnapshotGate is null ? Task.FromResult(SnapshotResult) : SnapshotGate.ContinueWith(_ => SnapshotResult, TaskScheduler.Default);
     }
 
     public Task<Result<ProviderDeltaPage, ProviderError>> GetDeltasAsync(string accountIdentifier, RemoteItemId root, DeltaToken token, string? resumeToken, CancellationToken cancellationToken)

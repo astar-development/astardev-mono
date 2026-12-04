@@ -227,6 +227,8 @@ AddLocalFolderScope   (one name from GetSyncScopes' UnsyncedFolders: the daemon 
 StartSync, StopSync
 PauseSync              (pauses all sync jobs: no new operation, crawl or delta poll starts, running operations finish;
                        the pause survives a restart; while paused StartSync is Accepted but crawls nothing)
+ResumeSync             (clears the pause: queued operations run and every enabled job crawls and polls again from its stored progress;
+                       jobs held for another reason stay held; Accepted when nothing is paused)
 StopDaemon
 ResolveConflict, RetryOperation, IgnoreOperation
 SetSetting
@@ -272,6 +274,7 @@ ActivityChanged
 DaemonStatusChanged
 SyncStatusChanged   (published only when the status differs from the last one; the status says whether syncing is paused)
 SyncPaused          (published once when PauseSync pauses syncing)
+SyncResumed         (published once when ResumeSync resumes syncing)
 DashboardChanged
 QueueChanged        (the daemon polls the queue every 2 seconds and publishes on change)
 ReclassifyProgressChanged (after each batch of files, and once more when the run ends)

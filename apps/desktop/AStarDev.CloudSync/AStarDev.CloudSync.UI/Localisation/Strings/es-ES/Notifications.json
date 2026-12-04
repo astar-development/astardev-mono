@@ -37,6 +37,9 @@
   "Notifications.SyncPauseFailed.Title": "Sincronización no pausada",
   "Notifications.SyncPauseFailed.Message": "CloudSync no pudo pausar la sincronización.",
   "Notifications.SyncPauseFailed.NextStep": "Abre el Panel para comprobar el servicio y vuelve a intentarlo.",
+  "Notifications.SyncResumeFailed.Title": "Sincronización no reanudada",
+  "Notifications.SyncResumeFailed.Message": "CloudSync no pudo reanudar la sincronización.",
+  "Notifications.SyncResumeFailed.NextStep": "Abre el Panel para comprobar el servicio y vuelve a intentarlo.",
   "Notifications.OpenAction": "Open",
   "Notifications.Body": "{message} {nextStep}",
   "Notifications.Repeated": "{message} ({count} times)"

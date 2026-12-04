@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Answers <see cref="PauseSync"/> by saving the pause in the <see cref="ISyncPauseStore"/>, then stopping the <see cref="OperationScheduler"/> from starting operations and the <see cref="SyncRunner"/> from crawling.</summary>
-internal sealed class PauseSyncHandler(ISyncPauseStore store, SyncRunner runner, OperationScheduler scheduler, AuditJournal audit, IIpcServer server, ILogger<PauseSyncHandler> logger)
+internal sealed class PauseSyncHandler(ISyncPauseStore store, SyncRunner runner, OperationScheduler scheduler, AuditJournal audit, IIpcServer server, SyncPauseGate gate, ILogger<PauseSyncHandler> logger)
 {
     /// <summary>Pauses all syncing and answers once every crawl has ended, without waiting for running operations, which finish on their own.</summary>
     /// <returns>
@@ -16,6 +16,19 @@ internal sealed class PauseSyncHandler(ISyncPauseStore store, SyncRunner runner,
     /// Cancellation propagates as <see cref="OperationCanceledException"/>.
     /// </returns>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(PauseSync command, CancellationToken cancellationToken)
+    {
+        await gate.Changing.WaitAsync(cancellationToken);
+        try
+        {
+            return await PauseAsync(cancellationToken);
+        }
+        finally
+        {
+            gate.Changing.Release();
+        }
+    }
+
+    private async Task<Result<CommandResult, IpcError>> PauseAsync(CancellationToken cancellationToken)
     {
         if (scheduler.IsPaused) return Accept();
 
