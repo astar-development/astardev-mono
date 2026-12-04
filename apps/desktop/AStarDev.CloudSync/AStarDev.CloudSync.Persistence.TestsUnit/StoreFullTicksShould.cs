@@ -50,17 +50,18 @@ public sealed class StoreFullTicksShould
     private static async Task<Operation> AddOperationInBinaryFormatAsync(PersistenceTestHost host)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(host.DatabasePath)!);
-        await MigrateToAsync(host, PreviousMigration);
+        await MigrateToAsync(host);
         var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
         var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, West, null, East);
         (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        await MigrateToAsync(host, PreviousMigration);
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         await context.Database.ExecuteSqlAsync($"UPDATE Operations SET CreatedUtc = {Binary(East)}, NextAttemptUtc = {Binary(West)}", Token);
 
         return operation;
     }
 
-    private static async Task MigrateToAsync(PersistenceTestHost host, string migration)
+    private static async Task MigrateToAsync(PersistenceTestHost host, string? migration = null)
     {
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         await context.GetService<IMigrator>().MigrateAsync(migration, Token);

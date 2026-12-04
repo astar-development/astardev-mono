@@ -12,9 +12,9 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
     private const string Failed = "Failed";
     private static readonly OperationStatus[] finished = [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter];
 
-    /// <summary>Lists the newest operations that completed or failed, at most <see cref="ApplicationConstants.HistoryListLimit"/>, newest first, narrowed by every filter the query sets, so one answer always fits an IPC frame however long the history is.</summary>
+    /// <summary>Lists the most recently finished operations that completed or failed, at most <see cref="ApplicationConstants.HistoryListLimit"/>, latest finish first, narrowed by every filter the query sets, so one answer always fits an IPC frame however long the history is.</summary>
     /// <returns>
-    /// The matching operations, empty when none match. An operation that gave up after its retries counts as failed. An operation whose item or account the daemon no longer knows keeps an empty path or provider and fails the path or provider filter when that filter is set.
+    /// The matching operations, empty when none match. Each is timed, ordered and date-filtered by when it finished, or by when it was queued if no finish time was recorded. An operation that gave up after its retries counts as failed. An operation whose item or account the daemon no longer knows keeps an empty path or provider and fails the path or provider filter when that filter is set.
     /// <see cref="HandlerFailed"/> carries a store failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.
     /// </returns>
     public Task<Result<HistoryView, IpcError>> HandleAsync(GetHistory query, CancellationToken cancellationToken) => ListAsync(query, ApplicationConstants.HistoryListLimit, cancellationToken);
@@ -27,7 +27,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return await operations.ListNewestAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
+        return await operations.ListLatestFinishedAsync(StatusesOf(query), IsNarrowedAfterRead(query) ? int.MaxValue : limit, cancellationToken)
             .BindAsync(newest => DescribeAsync(query, limit, [.. newest.Where(operation => Keeps(query, operation))], cancellationToken))
             .MapErrorAsync(Failure);
     }
@@ -49,8 +49,8 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private static bool Keeps(GetHistory query, Operation operation)
         => Passes(Option.FromNullable(query.Type), type => string.Equals(type, operation.Type.ToString(), StringComparison.OrdinalIgnoreCase))
-            && Passes(Option.FromNullable(query.From), from => operation.CreatedUtc >= from)
-            && Passes(Option.FromNullable(query.To), to => operation.CreatedUtc <= to);
+            && Passes(Option.FromNullable(query.From), from => TimeOf(operation) >= from)
+            && Passes(Option.FromNullable(query.To), to => TimeOf(operation) <= to);
 
     private static bool Matches(GetHistory query, HistoryEntryView entry)
         => Passes(Option.FromNullable(query.Provider), provider => string.Equals(provider, entry.Provider, StringComparison.OrdinalIgnoreCase))
@@ -62,8 +62,10 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     private static string OutcomeOf(OperationStatus status) => status == OperationStatus.Completed ? Completed : Failed;
 
+    private static DateTimeOffset TimeOf(Operation operation) => operation.FinishedUtc ?? operation.CreatedUtc;
+
     private static HistoryEntryView EntryOf(Operation operation, string provider, CanonicalItemState? state)
-        => new(operation.Id.Value, provider, operation.Type.ToString(), OutcomeOf(operation.Status), operation.CreatedUtc, OperationLookup.PathOf(state), OperationLookup.SizeOf(state));
+        => new(operation.Id.Value, provider, operation.Type.ToString(), OutcomeOf(operation.Status), TimeOf(operation), OperationLookup.PathOf(state), OperationLookup.SizeOf(state));
 
     private static IpcError Failure(StoreError error) => new HandlerFailed(StoreErrorMessages.Describe(error, "read", "operation history"));
 }

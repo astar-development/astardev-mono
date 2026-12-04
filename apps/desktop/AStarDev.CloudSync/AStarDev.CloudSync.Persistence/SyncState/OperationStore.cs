@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AStarDev.CloudSync.Persistence;
 
 /// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog.</summary>
-internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IOperationStore, IOperationQueuePruner
+internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory, TimeProvider timeProvider) : IOperationStore, IOperationQueuePruner
 {
     /// <inheritdoc/>
     public async Task<Result<Unit, StoreError>> EnqueueAsync(Operation operation, CancellationToken cancellationToken)
@@ -69,8 +69,9 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         return await RunStoreResultAsync<Unit>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            DateTimeOffset? finished = timeProvider.GetUtcNow();
             var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.Running)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Completed), token).ConfigureAwait(false);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Completed).SetProperty(row => row.FinishedUtc, finished), token).ConfigureAwait(false);
 
             return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotRunning(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
@@ -83,9 +84,10 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var running = context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.Running);
+            DateTimeOffset? finished = timeProvider.GetUtcNow();
             var changed = retryAtUtc is { } retryAt
                 ? await running.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.LastError, error).SetProperty(row => row.NextAttemptUtc, retryAt.ToUniversalTime()), token).ConfigureAwait(false)
-                : await running.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.DeadLetter).SetProperty(row => row.LastError, error), token).ConfigureAwait(false);
+                : await running.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.DeadLetter).SetProperty(row => row.LastError, error).SetProperty(row => row.FinishedUtc, finished), token).ConfigureAwait(false);
 
             return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotRunning(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
@@ -136,7 +138,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.DeadLetter)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0), token).ConfigureAwait(false);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0).SetProperty(row => row.FinishedUtc, (DateTimeOffset?)null), token).ConfigureAwait(false);
 
             return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
@@ -156,7 +158,7 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
-        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0), token), cancellationToken);
+        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0).SetProperty(row => row.FinishedUtc, (DateTimeOffset?)null), token), cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
@@ -232,6 +234,18 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             var rows = await context.Operations.AsNoTracking().Where(row => statuses.Contains(row.Status)).OrderByDescending(row => row.CreatedUtc).ThenBy(row => row.Priority).Take(Math.Max(take, 0)).ToListAsync(token).ConfigureAwait(false);
+
+            return [.. rows.Select(row => row.ToOperation())];
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Result<IReadOnlyList<Operation>, StoreError>> ListLatestFinishedAsync(IReadOnlyCollection<OperationStatus> statuses, int take, CancellationToken cancellationToken)
+    {
+        return await RunStoreAsync<IReadOnlyList<Operation>>(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            var rows = await context.Operations.AsNoTracking().Where(row => statuses.Contains(row.Status)).OrderByDescending(row => row.FinishedUtc ?? row.CreatedUtc).ThenBy(row => row.Priority).Take(Math.Max(take, 0)).ToListAsync(token).ConfigureAwait(false);
 
             return [.. rows.Select(row => row.ToOperation())];
         }, cancellationToken).ConfigureAwait(false);

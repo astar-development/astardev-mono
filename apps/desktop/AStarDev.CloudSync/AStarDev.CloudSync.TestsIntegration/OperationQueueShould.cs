@@ -324,7 +324,9 @@ public sealed class OperationQueueShould
         tooSoon.ShouldBeEmpty();
         due.Select(operation => operation.Id).ShouldBe([retried.Id]);
         due.Single().Attempts.ShouldBe(2);
-        listed.Single(operation => operation.Id == abandoned.Id).ShouldBe(abandoned with { Status = OperationStatus.DeadLetter, Attempts = 1, LastError = "access denied" });
+        var deadLetter = listed.Single(operation => operation.Id == abandoned.Id);
+        deadLetter.FinishedUtc.ShouldNotBeNull();
+        deadLetter.ShouldBe(abandoned with { Status = OperationStatus.DeadLetter, Attempts = 1, LastError = "access denied", FinishedUtc = deadLetter.FinishedUtc });
     }
 
     [Fact]

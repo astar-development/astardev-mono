@@ -26,16 +26,10 @@ public sealed class HistoryQueryShould
         return (host, job, stored.ToDictionary(item => item.Path.Value, item => item.ItemId));
     }
 
-    private static async Task<Operation> AddAsync(DaemonTestHost host, SyncJob job, ItemId item, OperationType type, OperationStatus status, DateTimeOffset createdUtc)
+    private static async Task<Operation> AddAsync(DaemonTestHost host, SyncJob job, ItemId item, OperationType type, OperationStatus status, DateTimeOffset createdUtc, DateTimeOffset? finishedUtc = null)
     {
-        var operation = new Operation(new OperationId(Guid.NewGuid()), job.Id, item, type, OperationPriority.Background, OperationStatus.Pending, 0, DateTimeOffset.UnixEpoch, null, createdUtc);
-        var store = host.Services.GetRequiredService<IOperationStore>();
-        await store.EnqueueAsync(operation, Token);
-        if (status == OperationStatus.Pending) return operation;
-
-        await store.ClaimNextAsync(DateTimeOffset.UtcNow, 100, Token);
-        if (status == OperationStatus.Completed) await store.CompleteAsync(operation.Id, Token);
-        if (status == OperationStatus.DeadLetter) await store.FailAsync(operation.Id, "forbidden", null, Token);
+        var operation = new Operation(new OperationId(Guid.NewGuid()), job.Id, item, type, OperationPriority.Background, status, 0, DateTimeOffset.UnixEpoch, null, createdUtc, FinishedUtc: finishedUtc);
+        await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token);
 
         return operation;
     }
@@ -62,6 +56,41 @@ public sealed class HistoryQueryShould
         entries.Select(entry => entry.OperationId).ShouldBe([newest.Id.Value, middle.Id.Value, oldest.Id.Value]);
         entries.Select(entry => entry.Status).ShouldBe(["Failed", "Completed", "Completed"]);
         entries[0].ShouldBe(new HistoryEntryView(newest.Id.Value, "OneDrive", "DownloadFile", "Failed", Stamp, "Photos/b.jpg", 42));
+    }
+
+    [Fact]
+    public async Task list_an_operation_queued_first_but_finished_last_at_the_top_of_the_screen_and_the_export()
+    {
+        var (host, job, items) = await SeedAsync();
+        await using var _ = host;
+        var queuedFirst = await AddAsync(host, job, items["Reports/a.txt"], OperationType.UploadFile, OperationStatus.Pending, Stamp.AddDays(-2));
+        var queuedLast = await AddAsync(host, job, items["Photos/b.jpg"], OperationType.UploadFile, OperationStatus.Pending, Stamp.AddDays(-1));
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        await store.ClaimNextAsync(DateTimeOffset.UtcNow, 100, Token);
+        await store.CompleteAsync(queuedLast.Id, Token);
+        await store.FailAsync(queuedFirst.Id, "forbidden", null, Token);
+
+        var entries = await QueryAsync(host, new GetHistory());
+        var exported = await host.Services.GetRequiredService<ExportQuery>().HandleAsync(new ExportHistory(new GetHistory()), Token);
+
+        entries.Select(entry => entry.OperationId).ShouldBe([queuedFirst.Id.Value, queuedLast.Id.Value]);
+        var rows = exported.ShouldBeOfType<Ok<ExportView, IpcError>>().Value.Csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1);
+        rows.Select(row => row.Split(',')[0]).ShouldBe(entries.Select(entry => entry.OperationId.ToString()));
+    }
+
+    [Fact]
+    public async Task time_and_date_filter_an_operation_by_when_it_finished()
+    {
+        var (host, job, items) = await SeedAsync();
+        await using var _ = host;
+        var finishedLate = await AddAsync(host, job, items["Reports/a.txt"], OperationType.UploadFile, OperationStatus.Completed, Stamp.AddDays(-10), Stamp);
+        var neverTimed = await AddAsync(host, job, items["Photos/b.jpg"], OperationType.UploadFile, OperationStatus.Completed, Stamp.AddDays(-5));
+
+        var recent = await QueryAsync(host, new GetHistory(From: Stamp.AddDays(-1)));
+        var earlier = await QueryAsync(host, new GetHistory(To: Stamp.AddDays(-1)));
+
+        recent.ShouldHaveSingleItem().ShouldSatisfyAllConditions(entry => entry.OperationId.ShouldBe(finishedLate.Id.Value), entry => entry.Timestamp.ShouldBe(Stamp));
+        earlier.ShouldHaveSingleItem().ShouldSatisfyAllConditions(entry => entry.OperationId.ShouldBe(neverTimed.Id.Value), entry => entry.Timestamp.ShouldBe(Stamp.AddDays(-5)));
     }
 
     [Fact]

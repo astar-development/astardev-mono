@@ -26,6 +26,8 @@ A live operational view of downloads, uploads, renames, deletions, conflict crea
 
 Records significant completed events and allows review of previous synchronisation actions.
 
+It lists the most recently finished operation first. The date and time shown for an entry, and the date filters, are when the operation completed or was dead-lettered, not when it was queued; an entry with no recorded finish time uses the queued time. The History export keeps the same order.
+
 ## Audit Screen Philosophy
 
 Audit prioritises accountability and recoverability rather than troubleshooting alone.
