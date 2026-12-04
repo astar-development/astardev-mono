@@ -388,6 +388,8 @@ DeleteLocalOperation
 
 Executors only perform work against their environment.
 
+`DeleteLocalOperation` removes a file only while it still holds the content the delete was decided on: its fingerprint when one is known, otherwise its size and modified time. A planned delete compares with the baseline; a delete the user chose in a conflict compares with the local observation they resolved. A file that differs, or that is a symbolic link or reached through one, is kept and the operation dead-letters.
+
 ---
 
 ## Snapshot Commit Stage

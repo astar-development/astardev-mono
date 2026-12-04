@@ -66,7 +66,7 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
 
     private static RelativePath ToRelative(string root, string fullPath) => new(Path.GetRelativePath(root, fullPath).Replace(Path.DirectorySeparatorChar, '/'));
 
-    private static async Task<ContentFingerprint> HashAsync(string fullPath, CancellationToken cancellationToken)
+    internal static async Task<ContentFingerprint> HashAsync(string fullPath, CancellationToken cancellationToken)
     {
         await using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, HashBufferSize, useAsync: true);
         var hash = new QuickXorHash();

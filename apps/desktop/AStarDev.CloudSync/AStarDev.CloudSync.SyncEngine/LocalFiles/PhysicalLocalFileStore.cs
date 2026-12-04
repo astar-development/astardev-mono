@@ -31,8 +31,8 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         => Inside(root, from).Bind(source => Inside(root, to).Bind(target => FolderOf(target).Bind(folder => Try.Run(() => MoveFile(source, target, folder)).ToResult(ToFailure))));
 
     /// <inheritdoc/>
-    public Result<Unit, ProviderError> Delete(string root, RelativePath path)
-        => Inside(root, path).Bind(full => Try.Run(() => DeleteFile(full)).ToResult(ToFailure));
+    public Task<Result<Unit, ProviderError>> DeleteAsync(string root, RelativePath path, KnownSnapshot expected, CancellationToken cancellationToken)
+        => Inside(root, path).BindAsync(full => Try.RunAsync(token => DeleteUnchangedAsync(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), full, expected, token), cancellationToken).ToResultAsync(ToFailure).BindAsync(deleted => Task.FromResult(deleted)));
 
     private static Option<string> Resolve(string root, RelativePath path)
     {
@@ -128,12 +128,38 @@ internal sealed class PhysicalLocalFileStore : ILocalFileStore
         return Unit.Instance;
     }
 
-    private static Unit DeleteFile(string path)
+    private static async Task<Result<Unit, ProviderError>> DeleteUnchangedAsync(string root, string full, KnownSnapshot expected, CancellationToken cancellationToken)
     {
-        if (File.Exists(path)) File.Delete(path);
+        if (!File.Exists(full)) return new Ok<Unit, ProviderError>(Unit.Instance);
+        if (IsReachedThroughLink(root, full)) return Kept(full, "it is reached through a symbolic link");
+        if (!await HoldsAsync(full, expected, cancellationToken).ConfigureAwait(false)) return Kept(full, "it has changed");
 
-        return Unit.Instance;
+        // shortcut: a write landing between the check and the delete is lost; closing that needs a move aside before the check.
+        File.Delete(full);
+
+        return new Ok<Unit, ProviderError>(Unit.Instance);
     }
+
+    private static bool IsReachedThroughLink(string root, string full)
+    {
+        for (var current = full; current is not null && current.Length > root.Length; current = Path.GetDirectoryName(current))
+        {
+            if (new FileInfo(current).LinkTarget is not null) return true;
+        }
+
+        return false;
+    }
+
+    private static async Task<bool> HoldsAsync(string full, KnownSnapshot expected, CancellationToken cancellationToken)
+    {
+        if (expected.Fingerprint is { } fingerprint) return await PhysicalLocalFileSystem.HashAsync(full, cancellationToken).ConfigureAwait(false) == fingerprint;
+
+        var file = new FileInfo(full);
+
+        return file.Length == expected.Size && ModifiedTimes.Same(new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), expected.ModifiedUtc);
+    }
+
+    private static Fail<Unit, ProviderError> Kept(string full, string reason) => new(new Permanent($"'{full}' was not deleted because {reason}."));
 
     private static ProviderError ToFailure(Exception exception) => new Permanent(exception.Message);
 }

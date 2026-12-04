@@ -176,15 +176,21 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         if (snapshots.Remove(gone.Id, out var snapshot)) context.Entry(snapshot).State = EntityState.Detached;
     }
 
-    /// <summary>Deletes the items a delta page reported as deleted, and every row still linked below them, with set-based statements after the page's other writes.</summary>
-    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. Baselines are not touched, so the planner still decides each child's local delete or conflict. Links inside the set are cleared before the delete because the self-referencing restrict key is checked row by row.</remarks>
+    /// <summary>Forgets the remote side of the items a delta page reported as deleted, and of every row still linked below them, with set-based statements after the page's other writes.</summary>
+    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. A file whose <c>Local</c> snapshot says it is on disk stays as a local-only row (no remote id, parent link or <c>Remote</c> snapshot), because a remote delete raises no local event and nothing would observe the file again before planning; every other row is deleted. Baselines are not touched, so the planner still decides each file's local delete or conflict. Links inside the set are cleared first because the self-referencing restrict key is checked row by row.</remarks>
     private static async Task DeleteItemsAsync(CloudSyncDbContext context, HashSet<ItemId> doomed, CancellationToken cancellationToken)
     {
         if (doomed.Count == 0) return;
 
         var descendants = await UnlinkDescendantsAsync(context, doomed, cancellationToken).ConfigureAwait(false);
         var ids = StoredIds(doomed.Concat(descendants));
-        await context.Database.ExecuteSqlAsync($"DELETE FROM Items WHERE Id IN (SELECT value FROM json_each({ids}))", cancellationToken).ConfigureAwait(false);
+        var file = nameof(ItemType.File);
+        var remote = nameof(SnapshotSource.Remote);
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM ItemSnapshots WHERE SnapshotSource = {remote} AND ItemId IN (SELECT value FROM json_each({ids}));
+            DELETE FROM Items WHERE Id IN (SELECT value FROM json_each({ids})) AND NOT (ItemType = {file} AND IsOnDisk);
+            UPDATE Items SET RemoteItemId = '', ParentItemId = NULL WHERE Id IN (SELECT value FROM json_each({ids}));
+            """, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Clears the parent link of every row linked below the given rows, at any depth, and returns those rows.</summary>

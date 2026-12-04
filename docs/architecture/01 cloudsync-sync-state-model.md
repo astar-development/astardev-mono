@@ -236,6 +236,8 @@ Filesystem
 OneDrive
 ```
 
+A row with an empty `RemoteItemId` is local-only: it exists on disk but the provider has no item for it. A local scan creates one for a new file, and a remote delete turns the row of a file that is still on disk into one (doc 06).
+
 ### ItemSnapshots
 
 | Column | Notes |
