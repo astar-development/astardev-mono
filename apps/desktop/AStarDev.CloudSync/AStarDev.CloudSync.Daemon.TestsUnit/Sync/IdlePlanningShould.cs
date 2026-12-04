@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
 using AStarDev.CloudSync.SyncEngine;
@@ -121,6 +122,7 @@ public sealed class IdlePlanningShould : IDisposable
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public async Task keep_retrying_a_refused_folder_removal_while_planning_is_skipped()
     {
         if (OperatingSystem.IsWindows()) Assert.Skip("Needs Unix file modes to make the disk refuse the removal.");
