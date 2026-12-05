@@ -50,6 +50,18 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string TopWallpapers { get; set; } = string.Empty;
 
+    /// <summary>Whether a run scrapes Hot.</summary>
+    [ObservableProperty]
+    public partial bool RunHot { get; set; }
+
+    /// <summary>Whether a run scrapes Top.</summary>
+    [ObservableProperty]
+    public partial bool RunTop { get; set; }
+
+    /// <summary>Whether a run scrapes Categories.</summary>
+    [ObservableProperty]
+    public partial bool RunCategories { get; set; }
+
     /// <summary>The legacy root folder.</summary>
     [ObservableProperty]
     public partial string RootDirectory { get; set; } = string.Empty;
@@ -136,7 +148,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// Replaces the configuration with the one in <paramref name="path"/>, an old scraper file or an export, and saves it. Credentials in the file are
-    /// never read. The current API key and person categories are kept when the file has none.
+    /// never read. The current API key and person categories are kept when the file has none, and the current mode toggles are always kept.
     /// </summary>
     public async Task ImportAsync(string path, CancellationToken cancellationToken)
     {
@@ -147,7 +159,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
             .Bind(LegacyConfigurationImport.Parse)
             .Map(found => found with
             {
-                Settings = found.Settings.ApiKey.IsSet ? found.Settings : found.Settings with { ApiKey = current.Settings.ApiKey },
+                Settings = (found.Settings.ApiKey.IsSet ? found.Settings : found.Settings with { ApiKey = current.Settings.ApiKey })
+                    with { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
                 PersonCategories = found.PersonCategories.Count > 0 ? found.PersonCategories : current.PersonCategories
             });
         var saved = await imported.BindAsync(SaveImportedAsync);
@@ -200,7 +213,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     private ScraperConfiguration Current() => new(
-        new ScraperSettings(BaseUrl.Trim(), SearchStringPrefix.Trim(), SearchStringSuffix.Trim(), TopWallpapers.Trim(), RootDirectory.Trim(), BaseSaveDirectory.Trim(), BaseDirectory.Trim(), BaseDirectoryFamous.Trim(), new ApiKey(ApiKey.Trim())),
+        new ScraperSettings(BaseUrl.Trim(), SearchStringPrefix.Trim(), SearchStringSuffix.Trim(), TopWallpapers.Trim(), RootDirectory.Trim(), BaseSaveDirectory.Trim(), BaseDirectory.Trim(), BaseDirectoryFamous.Trim(), new ApiKey(ApiKey.Trim()), RunHot, RunTop, RunCategories),
         [.. SearchCategories.Select(row => row.ToCategory())],
         [.. PersonCategories.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]);
 
@@ -211,6 +224,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SearchStringPrefix = settings.SearchStringPrefix;
         SearchStringSuffix = settings.SearchStringSuffix;
         TopWallpapers = settings.TopWallpapers;
+        RunHot = settings.RunHot;
+        RunTop = settings.RunTop;
+        RunCategories = settings.RunCategories;
         RootDirectory = settings.RootDirectory;
         BaseSaveDirectory = settings.BaseSaveDirectory;
         BaseDirectory = settings.BaseDirectory;

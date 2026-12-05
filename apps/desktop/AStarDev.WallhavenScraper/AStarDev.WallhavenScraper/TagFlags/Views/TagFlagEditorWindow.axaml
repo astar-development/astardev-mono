@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AStarDev.WallhavenScraper.TagFlags"
+        xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+        x:Class="AStarDev.WallhavenScraper.TagFlags.Views.TagFlagEditorWindow"
+        x:DataType="vm:TagFlagEditorViewModel"
+        Width="800" Height="640"
+        Title="{loc:Loc {x:Static loc:TagFlagsText.WindowTitle}}">
+    <DockPanel Margin="16">
+        <TextBox DockPanel.Dock="Top" Text="{Binding Filter}" PlaceholderText="{loc:Loc {x:Static loc:TagFlagsText.Filter}}" Margin="0,0,0,8" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Save}}" Command="{Binding SaveCommand}" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </StackPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,200,90,90,90" Margin="12,0,12,4">
+            <TextBlock Grid.Column="0" Text="{loc:Loc {x:Static loc:TagFlagsText.Name}}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{loc:Loc {x:Static loc:TagFlagsText.Category}}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="{loc:Loc {x:Static loc:TagFlagsText.Ignore}}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="3" Text="{loc:Loc {x:Static loc:TagFlagsText.IsName}}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="4" Text="{loc:Loc {x:Static loc:TagFlagsText.Famous}}" FontWeight="SemiBold" />
+        </Grid>
+        <!-- A ListBox virtualises its rows, so tens of thousands of tags stay responsive. -->
+        <ListBox ItemsSource="{Binding Tags}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:TagFlagRowViewModel">
+                    <Grid ColumnDefinitions="*,200,90,90,90">
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" Opacity="0.7" />
+                        <CheckBox Grid.Column="2" IsChecked="{Binding Ignore}" ToolTip.Tip="{loc:Loc {x:Static loc:TagFlagsText.Ignore}}" />
+                        <CheckBox Grid.Column="3" IsChecked="{Binding IsName}" ToolTip.Tip="{loc:Loc {x:Static loc:TagFlagsText.IsName}}" />
+                        <CheckBox Grid.Column="4" IsChecked="{Binding Famous}" ToolTip.Tip="{loc:Loc {x:Static loc:TagFlagsText.Famous}}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

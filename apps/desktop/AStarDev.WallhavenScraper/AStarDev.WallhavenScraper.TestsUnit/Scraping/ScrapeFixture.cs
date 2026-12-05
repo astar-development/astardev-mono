@@ -29,6 +29,10 @@ public abstract class ScrapeFixture : IDisposable
 
     internal CategoryScrape CategoryScrape() => new(Client(), Ingestion(), Store, ScrapePacing.None, NullLogger<CategoryScrape>.Instance);
 
+    internal HotAndTopScrape HotAndTopScrape() => new(Client(), Ingestion(), ScrapePacing.None, NullLogger<HotAndTopScrape>.Instance);
+
+    internal SearchOrchestrator SearchOrchestrator() => new(HotAndTopScrape(), CategoryScrape());
+
     public void Dispose()
     {
         if (Directory.Exists(root)) Directory.Delete(root, recursive: true);

@@ -4,12 +4,15 @@ namespace AStarDev.WallhavenScraper.Configuration;
 /// <param name="BaseUrl">The Wallhaven site address, for example <c>https://wallhaven.cc/</c>.</param>
 /// <param name="SearchStringPrefix">Put before a category's tag id to make its search path.</param>
 /// <param name="SearchStringSuffix">Put after a category's tag id; ends with the page parameter.</param>
-/// <param name="TopWallpapers">The path of the Top wallpapers list, ending with the page parameter.</param>
+/// <param name="TopWallpapers">The legacy Top wallpapers web path, kept for import and export; a Top run uses the API toplist search instead.</param>
 /// <param name="RootDirectory">The legacy <c>rootDirectory</c>.</param>
 /// <param name="BaseSaveDirectory">The legacy <c>baseSaveDirectory</c>.</param>
 /// <param name="BaseDirectory">The folder wallpapers are saved under.</param>
 /// <param name="BaseDirectoryFamous">The folder wallpapers with a famous tag are saved under.</param>
 /// <param name="ApiKey">The Wallhaven API key; never logged or shown.</param>
+/// <param name="RunHot">Whether a run scrapes Hot. Off by default, so an existing setup keeps running Categories only.</param>
+/// <param name="RunTop">Whether a run scrapes Top. Off by default.</param>
+/// <param name="RunCategories">Whether a run scrapes Categories. On by default.</param>
 public sealed record ScraperSettings(
     string BaseUrl,
     string SearchStringPrefix,
@@ -19,7 +22,10 @@ public sealed record ScraperSettings(
     string BaseSaveDirectory,
     string BaseDirectory,
     string BaseDirectoryFamous,
-    ApiKey ApiKey);
+    ApiKey ApiKey,
+    bool RunHot = false,
+    bool RunTop = false,
+    bool RunCategories = true);
 
 /// <summary>A Wallhaven tag search with its resume progress.</summary>
 /// <param name="TagId">The Wallhaven tag searched for.</param>

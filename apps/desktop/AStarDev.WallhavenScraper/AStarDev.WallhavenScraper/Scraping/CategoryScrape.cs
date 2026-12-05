@@ -6,16 +6,16 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.WallhavenScraper.Scraping;
 
-/// <summary>Where a Categories run is.</summary>
-/// <param name="Category">The search category's name.</param>
+/// <summary>Where a run is.</summary>
+/// <param name="Category">The search category's name, or Hot Wallpapers or Top Wallpapers.</param>
 /// <param name="Page">The last page done, or the stored last page when the category was skipped.</param>
 /// <param name="LastPage">The category's page count.</param>
 /// <param name="Downloaded">Wallpapers downloaded so far this run.</param>
 internal sealed record ScrapeProgress(string Category, int Page, int LastPage, int Downloaded);
 
-/// <summary>How a Categories run ended.</summary>
+/// <summary>How a run, or one of its modes, ended.</summary>
 /// <param name="Downloaded">Wallpapers downloaded.</param>
-/// <param name="FailedCategories">Categories that stopped on an error; their progress stays at their last complete page.</param>
+/// <param name="FailedCategories">Searches (Hot, Top or a category) that stopped on an error; a category's progress stays at its last complete page.</param>
 internal sealed record ScrapeSummary(int Downloaded, int FailedCategories);
 
 /// <summary>

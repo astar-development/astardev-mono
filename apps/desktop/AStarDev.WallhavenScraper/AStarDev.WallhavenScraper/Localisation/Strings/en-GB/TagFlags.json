@@ -1,0 +1,15 @@
+{
+  "TagFlags.Open": "Edit Tags",
+  "TagFlags.WindowTitle": "Tag flags",
+  "TagFlags.Filter": "Filter by name",
+  "TagFlags.Name": "Tag",
+  "TagFlags.Category": "Category",
+  "TagFlags.Ignore": "Ignore",
+  "TagFlags.IsName": "Is name",
+  "TagFlags.Famous": "Famous",
+  "TagFlags.Save": "Save",
+  "TagFlags.Loaded": "{count} tags.",
+  "TagFlags.Saved": "Saved {count} changed tags.",
+  "TagFlags.LoadFailed": "The tags could not be loaded: {reason}",
+  "TagFlags.SaveFailed": "The tags could not be saved: {reason}"
+}

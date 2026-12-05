@@ -13,6 +13,7 @@
                     DataContext="{Binding Scrape}" x:DataType="scraping:ScrapeViewModel">
             <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding RunCommand}" />
             <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding CancelCommand}" />
+            <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Open}}" Click="EditTags" />
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </StackPanel>
         <views:SettingsView DataContext="{Binding Settings}" />

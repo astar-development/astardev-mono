@@ -15,6 +15,10 @@ internal interface IScrapeStore
     /// <returns>The flags by tag id; or a <see cref="ScraperError"/> when the database cannot be read.</returns>
     Task<Result<IReadOnlyDictionary<WallhavenTagId, TagFlag>, ScraperError>> LoadTagFlagsAsync(IReadOnlyCollection<WallhavenTagId> tagIds, CancellationToken cancellationToken);
 
+    /// <summary>Every stored tag flag, by name, for the tag flag editor.</summary>
+    /// <returns>The flags; or a <see cref="ScraperError"/> when the database cannot be read.</returns>
+    Task<Result<IReadOnlyList<TagFlag>, ScraperError>> LoadAllTagFlagsAsync(CancellationToken cancellationToken);
+
     /// <summary>Adds the new tags and replaces the stored ones.</summary>
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
     Task<Result<Unit, ScraperError>> SaveTagFlagsAsync(IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken);
@@ -50,6 +54,10 @@ internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore
     public Task<Result<IReadOnlyDictionary<WallhavenTagId, TagFlag>, ScraperError>> LoadTagFlagsAsync(IReadOnlyCollection<WallhavenTagId> tagIds, CancellationToken cancellationToken)
         => RunAsync<IReadOnlyDictionary<WallhavenTagId, TagFlag>>(async (context, token)
             => await context.TagFlags.AsNoTracking().Where(row => tagIds.Contains(row.TagId)).ToDictionaryAsync(row => row.TagId, token), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<IReadOnlyList<TagFlag>, ScraperError>> LoadAllTagFlagsAsync(CancellationToken cancellationToken)
+        => RunAsync<IReadOnlyList<TagFlag>>(async (context, token) => await context.TagFlags.AsNoTracking().OrderBy(row => row.Name).ToListAsync(token), cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<Unit, ScraperError>> SaveTagFlagsAsync(IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken)

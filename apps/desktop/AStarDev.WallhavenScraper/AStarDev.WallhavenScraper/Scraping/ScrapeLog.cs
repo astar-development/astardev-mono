@@ -23,12 +23,18 @@ internal static partial class ScrapeLog
     [LoggerMessage(EventId = 205, Level = LogLevel.Warning, Message = "Wallhaven rate limited the scraper; retry {Retry} in {Delay}")]
     public static partial void RateLimited(ILogger logger, TimeSpan delay, int retry);
 
-    [LoggerMessage(EventId = 206, Level = LogLevel.Information, Message = "Categories run finished: {Downloaded} downloaded, {FailedCategories} categories failed")]
+    [LoggerMessage(EventId = 206, Level = LogLevel.Information, Message = "Scrape run finished: {Downloaded} downloaded, {FailedCategories} searches failed")]
     public static partial void Finished(ILogger logger, int downloaded, int failedCategories);
 
-    [LoggerMessage(EventId = 207, Level = LogLevel.Information, Message = "Categories run cancelled")]
+    [LoggerMessage(EventId = 207, Level = LogLevel.Information, Message = "Scrape run cancelled")]
     public static partial void Cancelled(ILogger logger);
 
-    [LoggerMessage(EventId = 208, Level = LogLevel.Warning, Message = "Categories run could not start: {Reason}")]
+    [LoggerMessage(EventId = 208, Level = LogLevel.Warning, Message = "Scrape run could not start: {Reason}")]
     public static partial void StartFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 220, Level = LogLevel.Information, Message = "{List} page {Page} of {LastPage} done; {Downloaded} downloaded")]
+    public static partial void ListPageDone(ILogger logger, string list, int page, int lastPage, int downloaded);
+
+    [LoggerMessage(EventId = 221, Level = LogLevel.Warning, Message = "{List} stopped: {Reason}")]
+    public static partial void ListFailed(ILogger logger, string list, string reason);
 }
