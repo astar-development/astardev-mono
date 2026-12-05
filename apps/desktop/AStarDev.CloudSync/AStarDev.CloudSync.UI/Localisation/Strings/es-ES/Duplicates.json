@@ -1,6 +1,6 @@
 {
   "Duplicates.Title": "Duplicados",
-  "Duplicates.Glyph": "⧉",
+  "Duplicates.Glyph": "📑",
   "Duplicates.Name.Hint": "El nombre del archivo contiene",
   "Duplicates.Size.Minimum": "Tamaño mínimo",
   "Duplicates.Size.Invalid": "Introduce el tamaño como un número igual o mayor que cero.",

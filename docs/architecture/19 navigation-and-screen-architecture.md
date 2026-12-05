@@ -102,7 +102,7 @@ Users locate operational information quickly while retaining confidence that Clo
 ☁ Providers
 🏷 Classifications
 🔍 Search
-⧉ Duplicates
+📑 Duplicates
 ⚙ Settings
 
 Settings
