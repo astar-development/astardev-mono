@@ -47,7 +47,7 @@ internal sealed class SearchConfigurationSection
 
 internal sealed class SearchCategorySection
 {
-    public long Id { get; init; }
+    public JsonElement? Id { get; init; }
 
     public string? Name { get; init; }
 

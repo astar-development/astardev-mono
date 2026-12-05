@@ -63,6 +63,33 @@ public sealed class SettingsShould : IDisposable
     }
 
     [Fact]
+    public async Task ImportValidCategoriesAndReportCategoriesWithInvalidTagIds()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        File.WriteAllText(exportPath, """
+            {
+              "scrapeConfiguration": {
+                "searchConfiguration": {
+                  "searchCategories": [
+                    { "id": 101, "name": "Valid" },
+                    { "id": 9223372036854775808, "name": "Too large" }
+                  ]
+                }
+              }
+            }
+            """);
+        store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(new Ok<Unit, ScraperError>(Unit.Instance));
+        var settings = new SettingsViewModel(store, LocalisationService.Load(typeof(SettingsViewModel).Assembly, "en-GB"), logger);
+
+        await settings.ImportAsync(exportPath, cancellationToken);
+
+        await store.Received(1).SaveAsync(
+            Arg.Is<ScraperConfiguration>(saved => saved.SearchCategories.SequenceEqual(new[] { new SearchCategory(new WallhavenTagId(101), "Valid", 0, 0, 0, true) })),
+            cancellationToken);
+        settings.Status.ShouldContain("skipped 1 with invalid tag IDs");
+    }
+
+    [Fact]
     public async Task NotSaveOrImportWhileAScrapeRuns()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

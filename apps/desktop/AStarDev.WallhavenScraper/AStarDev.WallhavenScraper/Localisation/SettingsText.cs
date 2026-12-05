@@ -77,6 +77,8 @@ public static class SettingsText
     public static readonly LocalisationKey LoadFailed = LocalisationKey.From("Settings.LoadFailed");
     /// <summary>Localisation key for <c>Settings.Imported</c>.</summary>
     public static readonly LocalisationKey Imported = LocalisationKey.From("Settings.Imported");
+    /// <summary>Localisation key for <c>Settings.ImportedWithSkippedCategories</c>.</summary>
+    public static readonly LocalisationKey ImportedWithSkippedCategories = LocalisationKey.From("Settings.ImportedWithSkippedCategories");
     /// <summary>Localisation key for <c>Settings.ImportFailed</c>.</summary>
     public static readonly LocalisationKey ImportFailed = LocalisationKey.From("Settings.ImportFailed");
     /// <summary>Localisation key for <c>Settings.Exported</c>.</summary>

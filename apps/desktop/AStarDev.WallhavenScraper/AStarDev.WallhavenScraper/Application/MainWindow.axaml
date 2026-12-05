@@ -6,6 +6,7 @@
         xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
         x:Class="AStarDev.WallhavenScraper.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
+        Icon="/Assets/astar-logo.ico"
         Width="1000" Height="760"
         Title="{loc:Loc {x:Static loc:SettingsText.WindowTitle}}">
     <DockPanel>

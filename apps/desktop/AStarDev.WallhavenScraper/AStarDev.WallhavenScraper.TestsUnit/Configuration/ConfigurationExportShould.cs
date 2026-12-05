@@ -18,7 +18,7 @@ public sealed class ConfigurationExportShould
         var json = ConfigurationExport.ToJson(configuration);
 
         json.ShouldNotContain(Key);
-        var reimported = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
+        var reimported = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration;
         reimported.Settings.ShouldBe(configuration.Settings with { ApiKey = ApiKey.None });
         reimported.SearchCategories.ShouldBe(configuration.SearchCategories);
         reimported.PersonCategories.ShouldBe(configuration.PersonCategories);
@@ -29,6 +29,6 @@ public sealed class ConfigurationExportShould
     {
         var json = ConfigurationExport.ToJson(configuration, ApiKeyExport.Include);
 
-        LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value.Settings.ApiKey.ShouldBe(new ApiKey(Key));
+        LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration.Settings.ApiKey.ShouldBe(new ApiKey(Key));
     }
 }

@@ -159,21 +159,27 @@ internal sealed partial class SettingsViewModel : ObservableObject
             .Bind(LegacyConfigurationImport.Parse)
             .Map(found => found with
             {
-                Settings = (found.Settings.ApiKey.IsSet ? found.Settings : found.Settings with { ApiKey = current.Settings.ApiKey })
-                    with { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
-                PersonCategories = found.PersonCategories.Count > 0 ? found.PersonCategories : current.PersonCategories
+                Configuration = found.Configuration with
+                {
+                    Settings = (found.Configuration.Settings.ApiKey.IsSet ? found.Configuration.Settings : found.Configuration.Settings with { ApiKey = current.Settings.ApiKey })
+                        with { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
+                    PersonCategories = found.Configuration.PersonCategories.Count > 0 ? found.Configuration.PersonCategories : current.PersonCategories
+                }
             });
         var saved = await imported.BindAsync(SaveImportedAsync);
-        Report(saved, "import", SettingsText.ImportFailed, configuration =>
+        Report(saved, "import", SettingsText.ImportFailed, result =>
         {
+            var configuration = result.Configuration;
             Show(configuration);
             SettingsLog.Imported(logger, configuration.SearchCategories.Count);
 
-            return localisation.Format(SettingsText.Imported, ("count", configuration.SearchCategories.Count));
+            return result.SkippedCategoryCount == 0
+                ? localisation.Format(SettingsText.Imported, ("count", configuration.SearchCategories.Count))
+                : localisation.Format(SettingsText.ImportedWithSkippedCategories, ("count", configuration.SearchCategories.Count), ("skipped", result.SkippedCategoryCount));
         });
 
-        async Task<Result<ScraperConfiguration, ScraperError>> SaveImportedAsync(ScraperConfiguration configuration)
-            => (await store.SaveAsync(configuration, cancellationToken)).Map(_ => configuration);
+        async Task<Result<LegacyConfigurationImportResult, ScraperError>> SaveImportedAsync(LegacyConfigurationImportResult result)
+            => (await store.SaveAsync(result.Configuration, cancellationToken)).Map(_ => result);
     }
 
     /// <summary>Writes the edited configuration to <paramref name="path"/>, with the API key only when <see cref="IncludeApiKeyInExport"/> is on.</summary>

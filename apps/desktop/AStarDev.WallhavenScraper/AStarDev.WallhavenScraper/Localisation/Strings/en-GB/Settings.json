@@ -36,6 +36,7 @@
   "Settings.SaveFailed": "The settings could not be saved: {reason}",
   "Settings.LoadFailed": "The settings could not be loaded: {reason}",
   "Settings.Imported": "Imported {count} search categories.",
+  "Settings.ImportedWithSkippedCategories": "Imported {count} search categories; skipped {skipped} with invalid tag IDs.",
   "Settings.ImportFailed": "The file could not be imported: {reason}",
   "Settings.Exported": "Settings exported.",
   "Settings.ExportFailed": "The settings could not be exported: {reason}",

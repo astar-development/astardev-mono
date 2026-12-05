@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 .NET monorepo (`net11.0`, single solution `AStarDev.slnx`, central package versions in `Directory.Packages.props`). Contents:
 
 - `apps/desktop/AStarDev.CloudSync/` — OneDrive sync client: headless **Daemon** + Avalonia **UI**, talk over Unix socket IPC. Most code and architecture docs cover this.
+- `apps/desktop/AStarDev.WallhavenScraper/` — Avalonia app that scrapes Wallhaven wallpapers and sends their tags to CloudSync.
 - `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon + UI together locally, with OTLP telemetry wiring.
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
@@ -65,5 +66,5 @@ Cross-module conventions:
 - File-scoped namespaces, `using` outside namespace, no `this.` qualification (`.editorconfig`).
 - Public members need XML doc comments; async methods take `CancellationToken`; never use `.Result`/`.Wait()`.
 - Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
-- Do TDD (CONTRIBUTING.md): write failing test first.
+- Do TDD (`.github/CONTRIBUTING.md`): write failing test first.
 - Commits use Conventional Commits: `<type>(<scope>): <subject>`, imperative, lower-case subject.
