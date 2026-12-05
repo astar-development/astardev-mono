@@ -14,6 +14,8 @@ user can browse and group files without reading paths.
 - Every synced file is classified automatically and kept current.
 - The user can assign, promote and ignore terms, and manage categories and
   terms.
+- Another program, such as the wallpaper scraper, can tag files by local path
+  over IPC without overriding the user's terms.
 - A reclassify of the whole index is safe to run and rerun, and never stalls
   sync.
 
@@ -76,9 +78,11 @@ Classification, and neither do SyncEngine, IPC, UI, OneDrive or Observability.
 
 - A category groups terms and comes from the seed or the user.
 - A term belongs to one category and has a status: suggested, active or
-  ignored.
+  ignored. Its source says where it came from: seed, user, auto, suggested, or
+  external for a term another program created through `TagFilesByPath`.
 - A file link joins an item to a term. It records its origin: automatic or
-  user. Automatic replacement never removes a user link.
+  user. Automatic replacement never removes a user link. Links made by
+  `TagFilesByPath` are user links.
 - Links key on `ItemId`, never on the path, so a rename or move keeps them and
   deleting an item deletes its links.
 
@@ -125,6 +129,20 @@ and is never assigned automatically. The user can promote a word to an active
 user term or ignore it; an ignored word is kept, never deleted, so it never
 comes back. Files are read a page at a time, so a scan never holds the whole
 index in memory.
+
+## External Tags
+
+`TagFilesByPath` (document 7) attaches tags from another program to files named
+by absolute local path. The Daemon resolves each path to its items through the
+sync jobs, their scopes and the item index, and reports a path as tagged, not
+yet known, or outside every scope. `IClassificationTagger` then finds each
+category by name, ignoring case, creating it when missing, and each term by
+normalised text in that category, adding a missing one as an active `External`
+term in one `AddMissing` write. It only ever adds terms, never updates them, so
+a term the user edited keeps its text, source and status, and an ignored term
+is neither linked nor re-activated. Promoting a suggestion is not used, because
+it re-activates an ignored term. The Daemon writes the links as user links, so a
+reclassify keeps them. The command is refused in recovery mode.
 
 ## Reclassify
 

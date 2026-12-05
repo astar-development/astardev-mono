@@ -125,6 +125,7 @@ ImportClassification
 AssignTerm, PromoteSuggestion, IgnoreSuggestion
 CreateCategory, RenameCategory, DeleteCategory
 CreateTerm, UpdateTerm, DeleteTerm
+TagFilesByPath
 ```
 
 ---
@@ -235,6 +236,7 @@ ResolveAllDeadLetters  (retries or ignores every dead-lettered operation in one 
                        ExpectedTotal of them; otherwise Rejected and nothing changes)
 SetSetting
 RemoveDuplicateCopies  (moves the chosen copies of duplicate groups to the desktop trash; see GetDuplicateRemoval)
+TagFilesByPath         (attaches tags, each a term text and a category name, to files named by absolute local path; see GetFileTagging)
 ```
 
 ### Queries
@@ -247,7 +249,7 @@ Conflicts:           GetConflicts, GetDeadLetters
 History and audit:   GetHistory, GetAudit, ExportHistory, ExportAudit
 Providers:           GetProviders
 Settings:            GetSettings
-Classification:      ExportClassification, GetClassificationImportSummary, GetClassificationTerms, GetTermFiles, GetClassificationSuggestions, GetReclassifyStatus
+Classification:      ExportClassification, GetClassificationImportSummary, GetClassificationTerms, GetTermFiles, GetClassificationSuggestions, GetReclassifyStatus, GetFileTagging
 Search:              SearchFiles, GetSearchCategories
 Duplicates:          GetDuplicateGroups, GetDuplicateCopies, GetDuplicateRemoval, GetDuplicateRemovalSupport
 Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
@@ -260,6 +262,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
 - `RemoveDuplicateCopies` names, per group (account, size, hash), the item ids of the copies to remove under a caller-chosen `RemovalId`. The daemon reads each group again and, just before acting, checks on disk that every chosen copy and at least one kept copy still have the group's size and hash; a group whose choice would remove every copy it holds, or that no longer matches, loses nothing. Each chosen file is moved to the desktop trash with `gio trash` (Linux only; the path is passed as one argument, never through a shell), which uses the trash of the drive that holds it. A file the trash refuses stays in place and is never deleted another way (`CS-DAEMON-0002`); one failure does not stop the other groups. Every removed file gets a `DuplicateCopyRemoved` audit entry. No provider is called: the local observer records the file gone and the planner queues `DeleteRemote`, or a `KeepDelete` conflict when the cloud copy changed meanwhile. The command is `Rejected` in recovery mode or when `GetDuplicateRemovalSupport` is not `Available` (not Linux, or `gio` missing), and `ValidationError` when a group names no copy. `GetDuplicateRemoval` returns the per-file outcome (`Removed`, `EveryCopyChosen`, `GroupChanged`, `TrashFailed`, `Failed`) of the latest removal only.
 - `StartReclassify` answers at once and the run goes on in the background; it is `Rejected` while a run is active. `GetReclassifyStatus` says whether a run is active, how far it has got, and when the last one finished.
 - The classification commands answer `ValidationError` when the text given is blank, `Rejected` with a message for the user when the daemon cannot do it (a name already taken, a category that still holds terms, a file or term that is gone), and `Accepted` once done. `AssignTerm`, `PromoteSuggestion`, `IgnoreSuggestion` and `CreateTerm` are safe to send twice. A term the user edits becomes a user term; an ignored term is kept, never deleted, so it never comes back as a suggestion. Every change drops the daemon's cached vocabulary, and the new vocabulary applies to files classified from then on; a reclassify applies it to the rest.
+- `TagFilesByPath` lets another program on the machine, such as the wallpaper scraper, tag the files it saves into a synced folder. Under a caller-chosen `TaggingId` it names, per file, its absolute local path and its tags, each a term text and a category name. The whole command must fit the 1 MiB frame, so a large set of files is sent as several commands. The daemon finds each path under the local root of every sync job and keeps it when the job's scopes cover it (document 25's `ScopeCoverage`), then looks the file up by its path below the root. It finds each category by name ignoring case, creating it when none has the name, and each term by normalised text in that category, creating it as an active term with source `External` when none has the text. An existing term is never changed: its text, source and status stay as the user left them. A tag whose term the user ignored is not attached and the term stays ignored. Links are written as user links, so no reclassify removes them, and sending the same command twice is safe. The command is `Rejected` in recovery mode or when a store fails (nothing is held back, so it can be sent again), and `ValidationError` when it names no file. `GetFileTagging` returns, for the latest tagging only and in the order sent, each path with `Tagged` (tags attached, ignored terms skipped), `NotYetKnown` (inside a scope, but the daemon has not recorded the file yet; send it again later) or `OutsideScope` (outside every scope, or not an absolute path; it can never be tagged).
 - `ExportClassification` and `ImportClassification` move the classification file (document 25) in parts of at most 512 KiB, so it fits the 1 MiB frame. Export part zero builds the file and the later parts, under the same `ExportId`, are cut from it. Import parts are sent in order under one `ImportId`, up to 64 MiB in all, and nothing is written until the last arrives. The daemon holds one export and one upload at a time. `GetClassificationImportSummary` then says how many categories the latest import added and how many terms it added or updated.
 - `GetHistory` lists the operations that completed or were dead-lettered, most recently finished first, at most 500, so the limit keeps the 500 most recently finished. `HistoryEntryView.Timestamp` is when the operation finished, and the `From` and `To` filters apply to it. An operation with no recorded finish time (stored before the time was recorded) uses the time it was queued for all three. `ExportHistory` writes every matching operation in the same order.
 - `ExportHistory` and `ExportAudit` take the same filter as `GetHistory` and `GetAudit` and return `ExportView(Csv)`: RFC 4180 with a header row, and a leading `'` on any cell that starts with `=`, `+`, `-` or `@`.

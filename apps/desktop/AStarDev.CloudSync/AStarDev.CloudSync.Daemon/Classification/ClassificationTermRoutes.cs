@@ -2,8 +2,8 @@ using AStarDev.CloudSync.IPC;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>Routes for classification categories, terms, suggestions and the files of a term.</summary>
-internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery termFiles, SuggestionsQuery suggestions, ClassificationCommands classification) : IIpcRouteGroup
+/// <summary>Routes for classification categories, terms, suggestions, the files of a term and tagging files by path.</summary>
+internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery termFiles, SuggestionsQuery suggestions, ClassificationCommands classification, TagFilesByPathHandler tagging) : IIpcRouteGroup
 {
     /// <inheritdoc/>
     public void Map(IIpcServer server)
@@ -20,5 +20,7 @@ internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery 
         server.MapCommand<CreateTerm>(classification.CreateTermAsync);
         server.MapCommand<UpdateTerm>(classification.UpdateTermAsync);
         server.MapCommand<DeleteTerm>(classification.DeleteTermAsync);
+        server.MapCommand<TagFilesByPath>(tagging.HandleAsync);
+        server.MapQuery<GetFileTagging, FileTaggingView>(tagging.HandleAsync);
     }
 }

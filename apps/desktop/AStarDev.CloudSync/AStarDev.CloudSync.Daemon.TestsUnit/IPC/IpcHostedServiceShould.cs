@@ -148,7 +148,9 @@ public sealed class IpcHostedServiceShould
             typeof(DeleteCategory),
             typeof(CreateTerm),
             typeof(UpdateTerm),
-            typeof(DeleteTerm)
+            typeof(DeleteTerm),
+            typeof(TagFilesByPath),
+            typeof(GetFileTagging)
         }.Select(type => type.Name).Order());
     }
 

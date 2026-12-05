@@ -137,6 +137,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<StartReclassifyHandler>();
         services.AddSingleton<ReclassifyStatusQuery>();
         services.AddSingleton<ClassificationCommands>();
+        services.AddSingleton<TagFilesByPathHandler>();
         services.AddSingleton<ClassificationTransferHandler>();
         return services;
     }
