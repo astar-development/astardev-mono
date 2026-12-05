@@ -1,0 +1,38 @@
+using AStarDev.WallhavenScraper.Configuration;
+
+namespace AStarDev.WallhavenScraper.TestsUnit.Scraping;
+
+public sealed class CategoryScrapeShould : ScrapeFixture
+{
+    private static readonly WallhavenTagId tagId = new(101);
+
+    [Fact]
+    public async Task SkipACompleteUnchangedCategory()
+    {
+        _ = Wallhaven.WithPage(1, total: 288, lastPage: 12, "aaa111");
+
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 12, 12, true)), _ => { }, TestContext.Current.CancellationToken);
+
+        // One search request is the only way to learn whether Wallhaven's total changed; nothing past it is fetched.
+        Wallhaven.Requests.ShouldHaveSingleItem().AbsolutePath.ShouldBe("/api/v1/search");
+        Store.SavedProgress.ShouldBeEmpty();
+        summary.Downloaded.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task RestartAtPageOneWhenTheTotalChanged()
+    {
+        _ = Wallhaven.WithPage(6, total: 30, lastPage: 2)
+            .WithPage(1, total: 30, lastPage: 2, "bbb222")
+            .WithPage(2, total: 30, lastPage: 2)
+            .WithTags("bbb222", (1, "beach", "Nature"));
+
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 480, 5, 20, true)), _ => { }, TestContext.Current.CancellationToken);
+
+        Wallhaven.SearchedPages.ShouldBe([6, 1, 2]);
+        Store.SavedProgress.ShouldBe([(tagId, 30, 1, 2), (tagId, 30, 2, 2)]);
+        summary.Downloaded.ShouldBe(1);
+    }
+
+    private ScraperConfiguration Configuration(SearchCategory category) => new(Settings, [category], PersonCategoryDefaults.Names);
+}

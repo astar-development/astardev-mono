@@ -36,9 +36,12 @@ public sealed record SearchCategory(WallhavenTagId TagId, string Name, int LastK
 /// <param name="PersonCategories">The Wallhaven tag categories whose tags can be famous.</param>
 public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyList<SearchCategory> SearchCategories, IReadOnlyList<string> PersonCategories)
 {
-    /// <summary>A new scraper's configuration: the Wallhaven address, no categories, no key and the default person categories.</summary>
+    /// <summary>
+    /// A new scraper's configuration: the Wallhaven address, the old scraper's Categories search (newest first, every purity, no AI art), no categories,
+    /// no key and the default person categories.
+    /// </summary>
     public static ScraperConfiguration Empty { get; } = new(
-        new ScraperSettings("https://wallhaven.cc/", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
+        new ScraperSettings("https://wallhaven.cc/", "api/v1/search?q=id:", "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
         [],
         PersonCategoryDefaults.Names);
 }

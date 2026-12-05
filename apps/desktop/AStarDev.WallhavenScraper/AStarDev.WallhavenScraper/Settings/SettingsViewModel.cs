@@ -28,7 +28,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         this.store = store;
         this.localisation = localisation;
         this.logger = logger;
-        SaveCommand = new AsyncRelayCommand(SaveAsync);
+        SaveCommand = new AsyncRelayCommand(SaveAsync, () => !IsScrapeRunning);
         AddCategoryCommand = new RelayCommand(AddCategory);
         RemoveCategoryCommand = new RelayCommand<SearchCategoryViewModel>(category => SearchCategories.Remove(category!));
         Show(ScraperConfiguration.Empty);
@@ -86,6 +86,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IncludeApiKeyInExport { get; set; }
 
+    /// <summary>
+    /// Whether a scrape is running. Save and Import are refused meanwhile: they rewrite the search categories, and the editor's progress is older than
+    /// the progress the run saves.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool IsScrapeRunning { get; set; }
+
     /// <summary>The outcome of the last load, save, import or export.</summary>
     [ObservableProperty]
     public partial string Status { get; private set; } = string.Empty;
@@ -112,9 +120,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
             return string.Empty;
         });
 
-    /// <summary>Saves the edited configuration to the database.</summary>
+    /// <summary>Saves the edited configuration to the database; does nothing while <see cref="IsScrapeRunning"/>.</summary>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
+        if (IsScrapeRunning) return;
+
         var configuration = Current();
         Report(await store.SaveAsync(configuration, cancellationToken), "save", SettingsText.SaveFailed, _ =>
         {
@@ -130,6 +140,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     public async Task ImportAsync(string path, CancellationToken cancellationToken)
     {
+        if (IsScrapeRunning) return;
+
         var current = Current();
         var imported = (await ConfigurationFiles.ReadAsync(path, cancellationToken))
             .Bind(LegacyConfigurationImport.Parse)

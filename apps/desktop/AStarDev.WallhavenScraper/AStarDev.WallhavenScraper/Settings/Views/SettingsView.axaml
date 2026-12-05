@@ -8,7 +8,7 @@
         <TextBlock DockPanel.Dock="Top" Text="{loc:Loc {x:Static loc:SettingsText.Heading}}" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <Button Content="{loc:Loc {x:Static loc:SettingsText.Save}}" Command="{Binding SaveCommand}" />
-            <Button Content="{loc:Loc {x:Static loc:SettingsText.Import}}" Click="Import" />
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Import}}" Click="Import" IsEnabled="{Binding !IsScrapeRunning}" />
             <Button Content="{loc:Loc {x:Static loc:SettingsText.Export}}" Click="Export" />
             <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.IncludeApiKeyInExport}}" IsChecked="{Binding IncludeApiKeyInExport}" />
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />

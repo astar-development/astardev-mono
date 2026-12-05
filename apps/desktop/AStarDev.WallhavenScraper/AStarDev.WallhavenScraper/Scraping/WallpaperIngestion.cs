@@ -1,0 +1,104 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.WallhavenScraper.Configuration;
+using AStarDev.WallhavenScraper.Database;
+using Microsoft.Extensions.Logging;
+
+namespace AStarDev.WallhavenScraper.Scraping;
+
+/// <summary>Where a search's wallpapers go and how their tags are judged.</summary>
+/// <param name="Settings">The site, API key and save roots.</param>
+/// <param name="PersonCategories">The Wallhaven tag categories whose new tags can be famous.</param>
+/// <param name="CategoryName">The search's name; its slug is the last folder segment.</param>
+internal sealed record ScrapeTarget(ScraperSettings Settings, IReadOnlyList<string> PersonCategories, string CategoryName)
+{
+    /// <summary>The Wallhaven site address; the caller checks <see cref="ScraperSettings.BaseUrl"/> is an absolute URL first.</summary>
+    public Uri Site => new(Settings.BaseUrl);
+}
+
+/// <summary>How a page went.</summary>
+/// <param name="Complete">Every wallpaper was downloaded, ignored or known; a page with a failure is not complete, so its progress is not saved.</param>
+/// <param name="Downloaded">How many wallpapers the page downloaded.</param>
+internal sealed record PageOutcome(bool Complete, int Downloaded);
+
+/// <summary>
+/// Ingests one search page: skips wallpaper ids downloaded or ignored before (the disk is never checked), fetches the rest's tags, stores their flags,
+/// remembers a wallpaper with an ignored tag as ignored, and downloads every other one to its save location.
+/// </summary>
+/// <param name="client">Talks to Wallhaven.</param>
+/// <param name="store">Known ids and tag flags.</param>
+/// <param name="pacing">The pause before each download.</param>
+/// <param name="logger">Records each skip and failure.</param>
+internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore store, ScrapePacing pacing, ILogger<WallpaperIngestion> logger)
+{
+    /// <summary>Ingests <paramref name="wallpapers"/> one at a time. A wallpaper that fails is logged and makes the page incomplete; the rest still run.</summary>
+    public async Task<PageOutcome> IngestPageAsync(ScrapeTarget target, IReadOnlyList<SearchWallpaper> wallpapers, CancellationToken cancellationToken)
+    {
+        var known = await store.FindKnownAsync([.. wallpapers.Select(wallpaper => new WallpaperId(wallpaper.Id))], cancellationToken);
+        if (known is Fail<IReadOnlySet<WallpaperId>, ScraperError> failure)
+        {
+            ScrapeLog.WallpaperFailed(logger, "page", failure.Error.Reason);
+            return new PageOutcome(false, 0);
+        }
+
+        var knownIds = ((Ok<IReadOnlySet<WallpaperId>, ScraperError>)known).Value;
+        var outcome = new PageOutcome(true, 0);
+        foreach (var wallpaper in wallpapers.Where(wallpaper => !knownIds.Contains(new WallpaperId(wallpaper.Id))))
+        {
+            var ingested = await IngestAsync(target, wallpaper, cancellationToken);
+            outcome = ingested.Match(
+                downloaded => outcome with { Downloaded = outcome.Downloaded + (downloaded ? 1 : 0) },
+                error =>
+                {
+                    ScrapeLog.WallpaperFailed(logger, wallpaper.Id, error.Reason);
+                    return outcome with { Complete = false };
+                });
+        }
+
+        return outcome;
+    }
+
+    /// <returns>Whether the wallpaper was downloaded (false when ignored); or the failure.</returns>
+    private async Task<Result<bool, ScraperError>> IngestAsync(ScrapeTarget target, SearchWallpaper wallpaper, CancellationToken cancellationToken)
+    {
+        var id = new WallpaperId(wallpaper.Id);
+
+        return await (await client.GetTagsAsync(target.Site, id, target.Settings.ApiKey, cancellationToken))
+            .BindAsync(tags => ResolveFlagsAsync(target, tags, cancellationToken))
+            .BindAsync(flags => flags.Any(flag => flag.Ignore) ? IgnoreAsync(id, cancellationToken) : DownloadAsync(target, wallpaper, flags, cancellationToken));
+    }
+
+    private async Task<Result<IReadOnlyList<TagFlag>, ScraperError>> ResolveFlagsAsync(ScrapeTarget target, IReadOnlyList<WallhavenTag> tags, CancellationToken cancellationToken)
+    {
+        var flags = (await store.LoadTagFlagsAsync([.. tags.Select(tag => new WallhavenTagId(tag.Id))], cancellationToken))
+            .Map(stored => TagFlagRules.Resolve(tags, stored, target.PersonCategories));
+
+        return await flags.BindAsync(SaveAsync);
+
+        async Task<Result<IReadOnlyList<TagFlag>, ScraperError>> SaveAsync(IReadOnlyList<TagFlag> resolved)
+            => (await store.SaveTagFlagsAsync(resolved, cancellationToken)).Map(_ => resolved);
+    }
+
+    private async Task<Result<bool, ScraperError>> IgnoreAsync(WallpaperId id, CancellationToken cancellationToken)
+    {
+        ScrapeLog.WallpaperIgnored(logger, id.Value);
+
+        return (await store.RecordIgnoredAsync(id, cancellationToken)).Map(_ => false);
+    }
+
+    private async Task<Result<bool, ScraperError>> DownloadAsync(ScrapeTarget target, SearchWallpaper wallpaper, IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(wallpaper.Path, UriKind.Absolute, out var imageUrl)) return new Fail<bool, ScraperError>(new ScraperError($"Wallhaven sent no usable image address for {wallpaper.Id}."));
+
+        var id = new WallpaperId(wallpaper.Id);
+        return await SaveLocation.For(target.Settings, target.CategoryName, id, SaveLocation.Extension(wallpaper), flags).BindAsync(DownloadToAsync);
+
+        async Task<Result<bool, ScraperError>> DownloadToAsync(string path)
+        {
+            await pacing.WaitAsync(cancellationToken);
+
+            return await (await client.DownloadAsync(imageUrl, path, cancellationToken)).BindAsync(RecordAsync);
+        }
+
+        async Task<Result<bool, ScraperError>> RecordAsync(Unit _) => (await store.RecordDownloadedAsync(id, cancellationToken)).Map(_ => true);
+    }
+}
