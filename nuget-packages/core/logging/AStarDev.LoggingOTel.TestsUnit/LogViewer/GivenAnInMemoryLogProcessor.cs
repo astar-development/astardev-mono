@@ -95,7 +95,7 @@ public sealed class GivenAnInMemoryLogProcessor
     public void when_dispose_is_called_then_observable_is_completed()
     {
         var sut = new InMemoryLogProcessor();
-        bool completed = false;
+        var completed = false;
         sut.EntryAdded.Subscribe(_ => { }, () => completed = true);
 
         sut.Dispose();

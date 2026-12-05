@@ -56,7 +56,7 @@ public static class LoggingExtensions
 
     private static void ConfigureAzureMonitor(IServiceCollection services, ConfigurationManager configuration, IHostEnvironment environment, string serviceName)
     {
-        string? connectionString = configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"] ?? configuration["ApplicationInsights:ConnectionString"];
+        var connectionString = configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"] ?? configuration["ApplicationInsights:ConnectionString"];
 
         if (connectionString.IsNotNullOrWhiteSpace())
             _ = services.AddOpenTelemetry().ConfigureResource(resource => ConfigureResource(resource, environment, serviceName, Assembly.GetEntryAssembly())).WithLogging(logging => logging.AddProcessor<ErrorTypeLogProcessor>()).UseAzureMonitor(options => options.ConnectionString = connectionString);
@@ -65,8 +65,8 @@ public static class LoggingExtensions
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "OpenTelemetry deployment.environment.name values are lower case by convention.")]
     internal static void ConfigureResource(ResourceBuilder resource, IHostEnvironment environment, string serviceName, Assembly? entryAssembly)
     {
-        string resolvedServiceName = serviceName.IsNotNullOrWhiteSpace() ? serviceName : environment.ApplicationName;
-        string? serviceVersion = entryAssembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+        var resolvedServiceName = serviceName.IsNotNullOrWhiteSpace() ? serviceName : environment.ApplicationName;
+        var serviceVersion = entryAssembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
         _ = resource.AddService(resolvedServiceName, serviceVersion: serviceVersion)
             .AddAttributes([new KeyValuePair<string, object>("deployment.environment.name", environment.EnvironmentName.ToLowerInvariant())]);

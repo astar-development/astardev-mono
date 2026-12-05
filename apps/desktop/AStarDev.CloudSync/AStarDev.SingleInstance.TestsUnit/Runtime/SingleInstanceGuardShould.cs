@@ -32,7 +32,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task hand_off_a_second_launch_and_ask_the_running_instance_to_show_itself()
     {
         await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
-        int activations = 0;
+        var activations = 0;
         primary.ActivationRequested += (_, _) => Interlocked.Increment(ref activations);
 
         var second = await Guard.ClaimAsync(data.Options(), CancellationToken);
@@ -204,7 +204,7 @@ public sealed class SingleInstanceGuardShould : IDisposable
     public async Task not_activate_the_running_instance_for_a_request_other_than_show_and_keep_answering()
     {
         await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
-        int activations = 0;
+        var activations = 0;
         primary.ActivationRequested += (_, _) => Interlocked.Increment(ref activations);
         using (var stranger = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
         {

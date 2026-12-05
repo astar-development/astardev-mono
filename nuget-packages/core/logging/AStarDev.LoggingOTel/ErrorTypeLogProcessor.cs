@@ -31,7 +31,7 @@ public sealed class ErrorTypeLogProcessor : BaseProcessor<LogRecord>
             if (!sourceKeys.Contains(attribute.Key))
                 continue;
 
-            string? value = attribute.Value?.ToString();
+            var value = attribute.Value?.ToString();
             data.Attributes = [.. attributes, new KeyValuePair<string, object?>(AttributeKey, string.IsNullOrWhiteSpace(value) ? OtherValue : value)];
 
             return;

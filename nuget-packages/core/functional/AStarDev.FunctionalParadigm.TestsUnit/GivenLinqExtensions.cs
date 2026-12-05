@@ -75,7 +75,7 @@ public sealed class GivenLinqExtensions
 
     private static async IAsyncEnumerable<string> AsyncSequence(params string[] items)
     {
-        foreach (string item in items)
+        foreach (var item in items)
         {
             await Task.CompletedTask;
 

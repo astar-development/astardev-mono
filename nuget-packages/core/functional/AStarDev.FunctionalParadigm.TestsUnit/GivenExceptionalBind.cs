@@ -30,7 +30,7 @@ public sealed class GivenExceptionalBind
     {
         var exception = new InvalidOperationException("err");
         var exceptional = Exceptional.Failure<int>(exception);
-        bool invoked = false;
+        var invoked = false;
 
         var actual = exceptional.Bind(value =>
         {

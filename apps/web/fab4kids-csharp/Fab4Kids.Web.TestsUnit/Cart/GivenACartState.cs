@@ -87,7 +87,7 @@ public class GivenACartState
     public async Task when_an_item_is_added_then_on_change_is_raised()
     {
         var sut = new CartState(localStorage);
-        bool raised = false;
+        var raised = false;
         sut.OnChange += () => raised = true;
 
         await sut.AddItemAsync(1, "Times Tables Pack", 2.50m);

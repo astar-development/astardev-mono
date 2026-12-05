@@ -10,8 +10,8 @@ public sealed class NugetPackageService(INugetApiClient apiClient, IMemoryCache 
 
     public async Task<Result<PackageData, string>> GetPackageDataAsync(string packageId, CancellationToken cancellationToken)
     {
-        string freshKey = FreshCacheKeyFor(packageId);
-        string lastGoodKey = LastGoodCacheKeyFor(packageId);
+        var freshKey = FreshCacheKeyFor(packageId);
+        var lastGoodKey = LastGoodCacheKeyFor(packageId);
 
         if (TryGetCached(freshKey, out var freshValue))
             return freshValue;

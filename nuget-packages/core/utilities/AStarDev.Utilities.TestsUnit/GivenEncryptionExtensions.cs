@@ -18,7 +18,7 @@ public sealed class GivenEncryptionExtensions
         const string key = "0123456789abcdef0123456789abcdef";
         const string iv = "0123456789abcdef";
 
-        string encrypted = "irrelevant-string".Encrypt(key, iv);
+        var encrypted = "irrelevant-string".Encrypt(key, iv);
 
         encrypted.Decrypt(key, iv).ShouldBe("irrelevant-string");
     }

@@ -6,7 +6,7 @@ public sealed class GivenResultEnsure
     public void when_ensure_is_called_on_a_success_result_then_the_finally_action_runs_and_the_same_result_is_returned()
     {
         var result = Result.Success<int, string>(4);
-        bool finallyActionInvoked = false;
+        var finallyActionInvoked = false;
 
         var actual = result.Ensure(() => finallyActionInvoked = true);
 
@@ -18,7 +18,7 @@ public sealed class GivenResultEnsure
     public void when_ensure_is_called_on_a_failure_result_then_the_finally_action_runs_and_the_same_result_is_returned()
     {
         var result = Result.Failure<int, string>("failed");
-        bool finallyActionInvoked = false;
+        var finallyActionInvoked = false;
 
         var actual = result.Ensure(() => finallyActionInvoked = true);
 
@@ -30,7 +30,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_task_result_with_a_value_task_finalizer_and_the_result_is_success_then_the_finalizer_runs()
     {
         var resultTask = Task.FromResult(Result.Success<int, string>(5));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() =>
         {
@@ -47,7 +47,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_task_result_with_a_value_task_finalizer_and_the_result_is_failure_then_the_finalizer_runs()
     {
         var resultTask = Task.FromResult(Result.Failure<int, string>("error"));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() =>
         {
@@ -64,7 +64,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_value_task_result_with_a_sync_finalizer_and_the_result_is_success_then_the_finalizer_runs()
     {
         var resultTask = ValueTask.FromResult(Result.Success<int, string>(6));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() => finalizerInvoked = true);
 
@@ -76,7 +76,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_value_task_result_with_a_sync_finalizer_and_the_result_is_failure_then_the_finalizer_runs()
     {
         var resultTask = ValueTask.FromResult(Result.Failure<int, string>("error"));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() => finalizerInvoked = true);
 
@@ -88,7 +88,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_value_task_result_with_a_value_task_finalizer_and_the_result_is_success_then_the_finalizer_runs()
     {
         var resultTask = ValueTask.FromResult(Result.Success<int, string>(7));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() =>
         {
@@ -105,7 +105,7 @@ public sealed class GivenResultEnsure
     public async Task when_ensure_async_is_called_on_a_value_task_result_with_a_value_task_finalizer_and_the_result_is_failure_then_the_finalizer_runs()
     {
         var resultTask = ValueTask.FromResult(Result.Failure<int, string>("error"));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(() =>
         {

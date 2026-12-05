@@ -25,7 +25,7 @@ public sealed class GivenStringExtensions
     [Fact]
     public void when_is_null_returns_false_then_the_compiler_narrows_the_value_to_not_null()
     {
-        string? value = MaybeNull(false);
+        var value = MaybeNull(false);
 
         if (!value.IsNull())
             value.Length.ShouldBe(NotNullString.Length);
@@ -42,7 +42,7 @@ public sealed class GivenStringExtensions
     [Fact]
     public void when_is_not_null_returns_true_then_the_compiler_narrows_the_value_to_not_null()
     {
-        string? value = MaybeNull(false);
+        var value = MaybeNull(false);
 
         if (value.IsNotNull())
             value.Length.ShouldBe(NotNullString.Length);
@@ -59,7 +59,7 @@ public sealed class GivenStringExtensions
     [Fact]
     public void when_is_null_or_white_space_returns_false_then_the_compiler_narrows_the_value_to_not_null()
     {
-        string? value = MaybeNull(false);
+        var value = MaybeNull(false);
 
         if (!value.IsNullOrWhiteSpace())
             value.Length.ShouldBe(NotNullString.Length);
@@ -72,7 +72,7 @@ public sealed class GivenStringExtensions
     [Fact]
     public void when_is_not_null_or_white_space_returns_true_then_the_compiler_narrows_the_value_to_not_null()
     {
-        string? value = MaybeNull(false);
+        var value = MaybeNull(false);
 
         if (value.IsNotNullOrWhiteSpace())
             value.Length.ShouldBe(NotNullString.Length);

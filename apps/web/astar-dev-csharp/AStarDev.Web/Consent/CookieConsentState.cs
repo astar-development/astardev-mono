@@ -18,7 +18,7 @@ public sealed class CookieConsentState(ILocalStorageService localStorage)
 
     public async Task InitializeAsync()
     {
-        string? stored = await localStorage.GetItemAsStringAsync(StorageKey);
+        var stored = await localStorage.GetItemAsStringAsync(StorageKey);
         AnalyticsAccepted = stored switch
         {
             "true" => Option.Some(true),

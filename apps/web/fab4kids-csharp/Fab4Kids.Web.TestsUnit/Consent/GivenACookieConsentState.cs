@@ -36,7 +36,7 @@ public class GivenACookieConsentState
 
         await sut.InitializeAsync();
 
-        sut.AnalyticsAccepted.TryGetValue(out bool accepted).ShouldBeTrue();
+        sut.AnalyticsAccepted.TryGetValue(out var accepted).ShouldBeTrue();
         accepted.ShouldBeTrue();
     }
 
@@ -48,7 +48,7 @@ public class GivenACookieConsentState
 
         await sut.InitializeAsync();
 
-        sut.AnalyticsAccepted.TryGetValue(out bool accepted).ShouldBeTrue();
+        sut.AnalyticsAccepted.TryGetValue(out var accepted).ShouldBeTrue();
         accepted.ShouldBeFalse();
     }
 
@@ -59,7 +59,7 @@ public class GivenACookieConsentState
 
         await sut.SetPreferenceAsync(analyticsAccepted: true);
 
-        sut.AnalyticsAccepted.TryGetValue(out bool accepted).ShouldBeTrue();
+        sut.AnalyticsAccepted.TryGetValue(out var accepted).ShouldBeTrue();
         accepted.ShouldBeTrue();
         await localStorage.Received(1).SetItemAsStringAsync("fab4kids-cookie-consent", "accepted", Arg.Any<CancellationToken>());
     }
@@ -78,7 +78,7 @@ public class GivenACookieConsentState
     public async Task when_a_preference_is_set_then_on_change_is_raised()
     {
         var sut = new CookieConsentState(localStorage);
-        bool raised = false;
+        var raised = false;
         sut.OnChange += () => raised = true;
 
         await sut.SetPreferenceAsync(analyticsAccepted: false);

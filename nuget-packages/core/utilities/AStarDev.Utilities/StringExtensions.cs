@@ -110,7 +110,7 @@ public static class StringExtensions
 
             if (value.Length <= truncateLength) return value;
 
-            int length = char.IsHighSurrogate(value[truncateLength - 1]) ? truncateLength - 1 : truncateLength;
+            var length = char.IsHighSurrogate(value[truncateLength - 1]) ? truncateLength - 1 : truncateLength;
 
             return value[..length];
         }
@@ -183,7 +183,7 @@ public static class StringExtensions
         {
             if (value is null || string.IsNullOrEmpty(ensureTrailing)) return string.Empty;
 
-            string valueString = value.ToString();
+            var valueString = value.ToString();
             return valueString.EndsWith(ensureTrailing, StringComparison.OrdinalIgnoreCase)
                 ? valueString
                 : valueString + ensureTrailing;
@@ -204,7 +204,7 @@ public static class StringExtensions
             if (string.IsNullOrWhiteSpace(path))
                 return "/";
 
-            string normalized = path.Trim()
+            var normalized = path.Trim()
                        .Replace("\\", "/", StringComparison.Ordinal)
                        .TrimEnd('/');
 
@@ -218,7 +218,7 @@ public static class StringExtensions
             if (string.IsNullOrWhiteSpace(path))
                 return "\\";
 
-            string normalized = path.Trim()
+            var normalized = path.Trim()
                        .Replace("/", "\\", comparisonType: StringComparison.Ordinal)
                        .TrimEnd('\\');
 

@@ -6,7 +6,7 @@ public sealed class GivenOrElseAsync
     public async Task when_result_is_success_then_returns_original_without_invoking_fallback()
     {
         var resultTask = Task.FromResult(Result.Success<int, string>(42));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await resultTask.OrElseAsync(_ =>
         {

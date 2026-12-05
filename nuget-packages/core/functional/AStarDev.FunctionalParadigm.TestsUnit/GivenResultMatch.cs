@@ -8,8 +8,8 @@ public sealed class GivenResultMatch
         var success = Result.Success<int, string>(4);
         var failure = Result.Failure<int, string>("error");
 
-        int actualSuccess = await success.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: error => Task.FromResult(-1));
-        int actualFailure = await failure.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: error => Task.FromResult(error.Length));
+        var actualSuccess = await success.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: error => Task.FromResult(-1));
+        var actualFailure = await failure.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: error => Task.FromResult(error.Length));
 
         actualSuccess.ShouldBe(5);
         actualFailure.ShouldBe(5);
@@ -21,8 +21,8 @@ public sealed class GivenResultMatch
         var successTask = Task.FromResult(Result.Success<int, string>(3));
         var failureTask = Task.FromResult(Result.Failure<int, string>("error"));
 
-        int actualSuccess = await successTask.MatchAsync(onSuccess: value => Task.FromResult(value * 2), onFailure: error => Task.FromResult(-1));
-        int actualFailure = await failureTask.MatchAsync(onSuccess: value => Task.FromResult(value * 2), onFailure: error => Task.FromResult(error.Length));
+        var actualSuccess = await successTask.MatchAsync(onSuccess: value => Task.FromResult(value * 2), onFailure: error => Task.FromResult(-1));
+        var actualFailure = await failureTask.MatchAsync(onSuccess: value => Task.FromResult(value * 2), onFailure: error => Task.FromResult(error.Length));
 
         actualSuccess.ShouldBe(6);
         actualFailure.ShouldBe(5);
@@ -34,8 +34,8 @@ public sealed class GivenResultMatch
         var successTask = Task.FromResult(Result.Success<int, string>(2));
         var failureTask = Task.FromResult(Result.Failure<int, string>("error"));
 
-        int actualSuccess = await successTask.MatchAsync(onSuccess: value => value * 3, onFailure: error => -1);
-        int actualFailure = await failureTask.MatchAsync(onSuccess: value => value * 3, onFailure: error => error.Length);
+        var actualSuccess = await successTask.MatchAsync(onSuccess: value => value * 3, onFailure: error => -1);
+        var actualFailure = await failureTask.MatchAsync(onSuccess: value => value * 3, onFailure: error => error.Length);
 
         actualSuccess.ShouldBe(6);
         actualFailure.ShouldBe(5);
@@ -47,8 +47,8 @@ public sealed class GivenResultMatch
         var success = Result.Success<int, string>(7);
         var failure = Result.Failure<int, string>("error");
 
-        int actualSuccess = await success.MatchAsync(onSuccess: value => value + 1, onFailure: error => ValueTask.FromResult(-1));
-        int actualFailure = await failure.MatchAsync(onSuccess: value => value + 1, onFailure: error => ValueTask.FromResult(error.Length));
+        var actualSuccess = await success.MatchAsync(onSuccess: value => value + 1, onFailure: error => ValueTask.FromResult(-1));
+        var actualFailure = await failure.MatchAsync(onSuccess: value => value + 1, onFailure: error => ValueTask.FromResult(error.Length));
 
         actualSuccess.ShouldBe(8);
         actualFailure.ShouldBe(5);

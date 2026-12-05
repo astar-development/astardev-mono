@@ -34,7 +34,7 @@ public sealed class GivenOptionLinqExtensions
     public void when_selectmany_is_called_on_none_then_returns_none_without_invoking_bind()
     {
         var option = Option.None<int>();
-        bool bindInvoked = false;
+        var bindInvoked = false;
 
         var actual = option.SelectMany(value =>
         {
@@ -84,7 +84,7 @@ public sealed class GivenOptionLinqExtensions
     public async Task when_selectawaitasync_is_called_on_a_task_of_none_then_returns_none_without_invoking_selector()
     {
         var optionTask = Task.FromResult(Option.None<int>());
-        bool selectorInvoked = false;
+        var selectorInvoked = false;
 
         var actual = await optionTask.SelectAwaitAsync(value =>
         {

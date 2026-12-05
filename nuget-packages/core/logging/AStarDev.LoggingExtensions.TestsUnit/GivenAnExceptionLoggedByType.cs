@@ -13,7 +13,7 @@ public sealed class GivenAnExceptionLoggedByType
     [Fact]
     public void when_the_error_type_of_an_exception_is_read_then_it_is_the_full_type_name()
     {
-        string errorType = ExceptionWithPii.ErrorType();
+        var errorType = ExceptionWithPii.ErrorType();
 
         errorType.ShouldBe("System.InvalidOperationException");
     }
@@ -52,7 +52,7 @@ public sealed class GivenAnExceptionLoggedByType
 
     private static void AssertNoPii(FakeLogger logger)
     {
-        string recorded = string.Join("|", logger.Logs.Select(log => log.Message).Concat(logger.States.SelectMany(state => state.Select(pair => $"{pair.Key}={pair.Value}"))));
+        var recorded = string.Join("|", logger.Logs.Select(log => log.Message).Concat(logger.States.SelectMany(state => state.Select(pair => $"{pair.Key}={pair.Value}"))));
 
         recorded.ShouldNotContain(Email);
         recorded.ShouldNotContain(Token);

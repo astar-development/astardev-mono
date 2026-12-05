@@ -116,7 +116,7 @@ public class GivenAStripeCheckoutSessionService
 
         var email = await sut.GetCustomerEmailAsync("cs_test_123", TestContext.Current.CancellationToken);
 
-        email.TryGetValue(out string _).ShouldBeFalse();
+        email.TryGetValue(out var _).ShouldBeFalse();
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class GivenAStripeCheckoutSessionService
 
         var email = await sut.GetCustomerEmailAsync("cs_test_123", TestContext.Current.CancellationToken);
 
-        email.TryGetValue(out string _).ShouldBeFalse();
+        email.TryGetValue(out var _).ShouldBeFalse();
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class GivenAStripeCheckoutSessionService
 
         var email = await sut.GetCustomerEmailAsync("cs_test_123", TestContext.Current.CancellationToken);
 
-        email.TryGetValue(out string value).ShouldBeTrue();
+        email.TryGetValue(out var value).ShouldBeTrue();
         value.ShouldBe("ada@example.com");
     }
 
@@ -153,7 +153,7 @@ public class GivenAStripeCheckoutSessionService
 
         var email = await sut.GetCustomerEmailAsync("cs_test_123", TestContext.Current.CancellationToken);
 
-        email.TryGetValue(out string _).ShouldBeFalse();
+        email.TryGetValue(out var _).ShouldBeFalse();
     }
 
     [Fact]

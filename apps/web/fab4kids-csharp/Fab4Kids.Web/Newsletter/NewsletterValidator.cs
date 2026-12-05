@@ -10,7 +10,7 @@ public static class NewsletterValidator
 
     public static Validation<string> Validate(string email)
     {
-        string trimmed = email.Trim();
+        var trimmed = email.Trim();
 
         if (trimmed.Length == 0)
             return Validation.Invalid<string>(ValidationErrorFactory.Create("email", "Email is required."));

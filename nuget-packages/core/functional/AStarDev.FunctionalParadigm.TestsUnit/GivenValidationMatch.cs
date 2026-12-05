@@ -9,7 +9,7 @@ public sealed class GivenValidationMatch
     {
         var validation = Validation.Valid(9);
 
-        int actual = validation.Match(value => value * 2, _ => -1);
+        var actual = validation.Match(value => value * 2, _ => -1);
 
         actual.ShouldBe(18);
     }
@@ -24,7 +24,7 @@ public sealed class GivenValidationMatch
         };
         var validation = Validation.Invalid<int>(errors);
 
-        string actual = validation.Match(_ => "valid", invalidErrors => string.Join(",", invalidErrors.Select(error => error.Message)));
+        var actual = validation.Match(_ => "valid", invalidErrors => string.Join(",", invalidErrors.Select(error => error.Message)));
 
         actual.ShouldBe("required,must be positive");
     }
@@ -33,7 +33,7 @@ public sealed class GivenValidationMatch
     public void when_validation_is_valid_then_the_invalid_branch_is_never_invoked()
     {
         var validation = Validation.Valid("value");
-        int invalidBranchInvocationCount = 0;
+        var invalidBranchInvocationCount = 0;
 
         _ = validation.Match(value => value, _ =>
         {
@@ -49,7 +49,7 @@ public sealed class GivenValidationMatch
     public void when_validation_is_invalid_then_the_valid_branch_is_never_invoked()
     {
         var validation = Validation.Invalid<string>(ValidationErrorFactory.Create("Name", "required"));
-        int validBranchInvocationCount = 0;
+        var validBranchInvocationCount = 0;
 
         _ = validation.Match(value =>
         {

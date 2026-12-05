@@ -48,7 +48,7 @@ public class GivenABlobSasDeliveryLinkGenerator
 
         var result = await sut.GenerateSignedUrlAsync("pdfs/file1.pdf", TestContext.Current.CancellationToken);
 
-        string url = result.Match(value => value, _ => string.Empty);
+        var url = result.Match(value => value, _ => string.Empty);
         url.ShouldStartWith("https://fakeaccount.blob.core.windows.net/pdfs/pdfs/file1.pdf?");
         url.ShouldContain("sig=");
     }
@@ -62,7 +62,7 @@ public class GivenABlobSasDeliveryLinkGenerator
         var result = await sut.GenerateSignedUrlAsync("pdfs/file1.pdf", TestContext.Current.CancellationToken);
 
         var after = DateTimeOffset.UtcNow.Add(TimeSpan.FromMinutes(15));
-        string url = result.Match(value => value, _ => string.Empty);
+        var url = result.Match(value => value, _ => string.Empty);
         var expiresOn = DateTimeOffset.Parse(Uri.UnescapeDataString(new Uri(url).Query.Split("se=")[1].Split('&')[0]), CultureInfo.InvariantCulture);
         expiresOn.ShouldBeInRange(before.AddSeconds(-5), after.AddSeconds(5));
     }

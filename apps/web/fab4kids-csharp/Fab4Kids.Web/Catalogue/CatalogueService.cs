@@ -17,8 +17,8 @@ public sealed class CatalogueService : ICatalogueService
 
     public CatalogueService(IHostEnvironment hostEnvironment)
     {
-        string catalogueFilePath = hostEnvironment.ContentRootPath.CombinePath("Data", "pdfs.json");
-        string json = File.ReadAllText(catalogueFilePath);
+        var catalogueFilePath = hostEnvironment.ContentRootPath.CombinePath("Data", "pdfs.json");
+        var json = File.ReadAllText(catalogueFilePath);
         var document = JsonSerializer.Deserialize<PdfCatalogueDocumentDto>(json, serializerOptions)
             ?? throw new InvalidOperationException($"Catalogue file '{catalogueFilePath}' could not be parsed.");
 

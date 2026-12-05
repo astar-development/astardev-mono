@@ -24,8 +24,8 @@ public sealed partial class Home : ComponentBase
             .Take(MaxFeaturedResources)
             .Select(pair =>
             {
-                string subjectSlug = pair.category.Name.ToSlug();
-                string color = SubjectAccents.Find(pair.category.Name).Match(accent => accent.Color, () => "var(--color-primary)");
+                var subjectSlug = pair.category.Name.ToSlug();
+                var color = SubjectAccents.Find(pair.category.Name).Match(accent => accent.Color, () => "var(--color-primary)");
 
                 return FeaturedResourceFactory.Create(
                     pair.entry.file,

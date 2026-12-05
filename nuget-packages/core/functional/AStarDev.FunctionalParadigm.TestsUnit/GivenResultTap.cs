@@ -6,7 +6,7 @@ public sealed class GivenResultTap
     public void when_tap_error_is_called_on_a_success_then_the_failure_handler_is_not_invoked_and_the_same_result_is_returned()
     {
         var result = Result.Success<int, string>(3);
-        bool failureHandlerInvoked = false;
+        var failureHandlerInvoked = false;
 
         var actual = result.TapError(_ => failureHandlerInvoked = true);
 
@@ -47,7 +47,7 @@ public sealed class GivenResultTap
     public async Task when_result_tap_async_is_called_on_a_failure_then_the_async_handler_is_not_invoked_and_the_same_failure_is_returned()
     {
         var result = Result.Failure<int, string>("error");
-        bool handlerInvoked = false;
+        var handlerInvoked = false;
 
         var actual = await result.TapAsync(_ =>
         {

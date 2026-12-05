@@ -26,7 +26,7 @@ public sealed class ContactSubmissionService(IContactRateLimiter rateLimiter, IC
         var validation = ContactFormValidator.Validate(name, email, message, sendCopy);
         if (validation.TryGetErrors(out var errors))
         {
-            string invalidProperties = string.Join(",", errors.Select(e => e.Property));
+            var invalidProperties = string.Join(",", errors.Select(e => e.Property));
             ContactLog.ValidationFailed(logger, invalidProperties);
 
             return ContactSubmissionOutcomeFactory.ValidationFailed(errors);

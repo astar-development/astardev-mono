@@ -7,7 +7,7 @@ public sealed class GivenValidationTryGetValue
     {
         var validation = Validation.Valid(42);
 
-        bool result = validation.TryGetValue(out int value);
+        var result = validation.TryGetValue(out var value);
 
         result.ShouldBeTrue();
         value.ShouldBe(42);
@@ -18,7 +18,7 @@ public sealed class GivenValidationTryGetValue
     {
         var validation = Validation.Invalid<int>(ValidationErrorFactory.Create("Name", "required"));
 
-        bool result = validation.TryGetValue(out int value);
+        var result = validation.TryGetValue(out var value);
 
         result.ShouldBeFalse();
         value.ShouldBe(0);
@@ -34,7 +34,7 @@ public sealed class GivenValidationTryGetValue
         };
         var validation = Validation.Invalid<int>(errors);
 
-        bool result = validation.TryGetErrors(out var outErrors);
+        var result = validation.TryGetErrors(out var outErrors);
 
         result.ShouldBeTrue();
         outErrors.ShouldBe(errors);
@@ -45,7 +45,7 @@ public sealed class GivenValidationTryGetValue
     {
         var validation = Validation.Valid(42);
 
-        bool result = validation.TryGetErrors(out var outErrors);
+        var result = validation.TryGetErrors(out var outErrors);
 
         result.ShouldBeFalse();
         outErrors.ShouldBeEmpty();

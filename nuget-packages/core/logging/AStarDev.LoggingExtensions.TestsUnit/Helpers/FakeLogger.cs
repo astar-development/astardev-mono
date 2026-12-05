@@ -12,7 +12,7 @@ internal sealed class FakeLogger : ILogger
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
-        string message = formatter(state, exception);
+        var message = formatter(state, exception);
         Logs.Add((logLevel, eventId, message, exception));
         States.Add(state as IReadOnlyList<KeyValuePair<string, object?>> ?? []);
     }

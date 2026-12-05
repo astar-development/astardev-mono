@@ -17,7 +17,7 @@ public sealed class GivenBindAsync
     public async Task when_result_is_failure_then_returns_failure_without_invoking_binder()
     {
         var result = Result.Failure<int, string>("fail");
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await result.BindAsync(value =>
         {
@@ -67,7 +67,7 @@ public sealed class GivenBindAsync
     public async Task when_task_result_failure_then_binder_not_invoked()
     {
         var resultTask = Task.FromResult(Result.Failure<int, string>("err"));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await resultTask.BindAsync(value =>
         {

@@ -31,7 +31,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_the_first_attempt_succeeds_then_the_operation_is_invoked_exactly_once()
     {
-        int attempts = 0;
+        var attempts = 0;
 
         await RetryExtensions.RetryOnceAsync(
             () =>
@@ -48,7 +48,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_the_first_attempt_succeeds_then_the_retry_callback_is_never_invoked()
     {
-        bool retryInvoked = false;
+        var retryInvoked = false;
 
         await RetryExtensions.RetryOnceAsync(
             () => Task.FromResult(Result.Success<int, string>(1)),
@@ -65,7 +65,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_the_first_attempt_fails_and_the_second_succeeds_then_the_result_is_the_second_attempts_success()
     {
-        int attempts = 0;
+        var attempts = 0;
 
         var actual = await RetryExtensions.RetryOnceAsync(
             () =>
@@ -82,7 +82,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_the_first_attempt_fails_and_the_second_succeeds_then_the_operation_is_invoked_exactly_twice()
     {
-        int attempts = 0;
+        var attempts = 0;
 
         await RetryExtensions.RetryOnceAsync(
             () =>
@@ -99,8 +99,8 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_the_first_attempt_fails_and_the_second_succeeds_then_the_retry_callback_is_invoked_exactly_once()
     {
-        int retryInvocations = 0;
-        int attempts = 0;
+        var retryInvocations = 0;
+        var attempts = 0;
 
         await RetryExtensions.RetryOnceAsync(
             () =>
@@ -122,7 +122,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_both_attempts_fail_then_the_result_is_the_second_attempts_failure()
     {
-        int attempts = 0;
+        var attempts = 0;
 
         var actual = await RetryExtensions.RetryOnceAsync(
             () =>
@@ -139,7 +139,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_both_attempts_fail_then_the_operation_is_invoked_exactly_twice()
     {
-        int attempts = 0;
+        var attempts = 0;
 
         await RetryExtensions.RetryOnceAsync(
             () =>
@@ -156,7 +156,7 @@ public sealed class GivenRetryOnceAsync
     [Fact]
     public async Task when_both_attempts_fail_then_the_retry_callback_is_invoked_exactly_once()
     {
-        int retryInvocations = 0;
+        var retryInvocations = 0;
 
         await RetryExtensions.RetryOnceAsync(
             () => Task.FromResult(Result.Failure<int, string>("failed")),

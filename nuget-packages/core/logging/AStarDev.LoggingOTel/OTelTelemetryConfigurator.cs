@@ -25,9 +25,9 @@ public static class OTelTelemetryConfigurator
     public static TelemetryProviders ConfigureOTelTelemetry(IConfigurationRoot configuration, string serviceName, string meterName, string activitySourceName, string connectionStringConfigurationKey = "ApplicationInsights:ConnectionString")
     {
         var resource = OTelLoggingConfigurator.CreateResourceBuilder(configuration, serviceName, Assembly.GetEntryAssembly(), Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"));
-        string? connectionString = configuration[connectionStringConfigurationKey];
-        bool hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
-        bool hasEndpoint = Uri.TryCreate(configuration[OTelLoggingConfigurator.OtlpEndpointConfigurationKey], UriKind.Absolute, out var endpoint) && (endpoint.Scheme == Uri.UriSchemeHttp || endpoint.Scheme == Uri.UriSchemeHttps);
+        var connectionString = configuration[connectionStringConfigurationKey];
+        var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
+        var hasEndpoint = Uri.TryCreate(configuration[OTelLoggingConfigurator.OtlpEndpointConfigurationKey], UriKind.Absolute, out var endpoint) && (endpoint.Scheme == Uri.UriSchemeHttp || endpoint.Scheme == Uri.UriSchemeHttps);
 
         var metrics = Sdk.CreateMeterProviderBuilder().SetResourceBuilder(resource).AddMeter(meterName);
         var traces = Sdk.CreateTracerProviderBuilder().SetResourceBuilder(resource).AddSource(activitySourceName);

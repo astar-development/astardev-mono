@@ -6,7 +6,7 @@ public sealed class GivenResultBind
     public async Task when_the_source_is_a_failure_result_and_the_binder_returns_a_value_task_then_the_binder_is_not_invoked_and_the_same_failure_is_returned()
     {
         var result = Result.Failure<int, string>("original error");
-        bool binderInvoked = false;
+        var binderInvoked = false;
 
         var actual = await result.BindAsync(value =>
         {
