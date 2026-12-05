@@ -5,7 +5,7 @@ PRD: [wallhaven-scraper.md](wallhaven-scraper.md). Status: Draft plan. Date:
 
 ## Epic
 
-Title: Wallhaven scraper app.
+Title: Wallhaven scraper app. Epic: #533.
 
 Summary: port the owner's Wallhaven scraper into this repo as its own Avalonia
 app with a small scraper-only database. Downloads land in synced Pictures
@@ -26,11 +26,11 @@ evidence, manual checks run by the owner.
 
 | Wave | Slice | Blocked by | Parallel with | Est. files |
 |------|-------|------------|---------------|------------|
-| 1 | S1 Tag files by path | none | S2 | 18 |
-| 1 | S2 Scraper app and settings | none | S1 | 28 |
-| 2 | S3 Categories scrape | S2 | none | 28 |
-| 3 | S4 Hot, Top, tag flags | S3 | S5 | 16 |
-| 3 | S5 Send tags to CloudSync | S1, S3 | S4 | 20 |
+| 1 | S1 (#534) Tag files by path | none | S2 | 18 |
+| 1 | S2 (#535) Scraper app and settings | none | S1 | 28 |
+| 2 | S3 (#536) Categories scrape | S2 | none | 28 |
+| 3 | S4 (#537) Hot, Top, tag flags | S3 | S5 | 16 |
+| 3 | S5 (#538) Send tags to CloudSync | S1, S3 | S4 | 20 |
 
 Critical path: S2 then S3 then S5.
 
