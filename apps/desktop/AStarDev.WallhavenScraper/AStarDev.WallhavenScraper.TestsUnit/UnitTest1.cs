@@ -8,7 +8,7 @@ public class UnitTest1(ITestOutputHelper output)
         // Generate 1,000 deterministic paths with a 20% multi-category conflict rate
         var testCases = TestPathGenerator.GenerateTestCases(count: 10_000, seed: 42, conflictRate: 0.25);
 
-        var` failures = 0;
+        var failures = 0;
         foreach (var test in testCases)
         {
             var detected = CategoryDetector.DetectDeepestCategory(test.FullPath);
