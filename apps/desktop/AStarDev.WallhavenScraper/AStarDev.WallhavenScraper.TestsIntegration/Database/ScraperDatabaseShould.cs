@@ -16,7 +16,7 @@ public sealed class ScraperDatabaseShould : IDisposable
         var database = new ScraperDatabase(databasePath);
         (await database.MigrateAsync(cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         var saved = new ScraperConfiguration(
-            new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey("made-up-key")),
+            new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey("made-up-key"), RunHot: true, RunTop: true, RunCategories: false),
             [new SearchCategory(new WallhavenTagId(101), "Test Landscapes", 480, 12, 20, true), new SearchCategory(new WallhavenTagId(202), "Test Cities", 48, 2, 2, false)],
             ["Test People", "Test Figures"]);
 

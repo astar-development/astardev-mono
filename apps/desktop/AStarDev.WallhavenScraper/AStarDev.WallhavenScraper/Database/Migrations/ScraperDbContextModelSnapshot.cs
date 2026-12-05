@@ -14,7 +14,7 @@ partial class ScraperDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205044023_InitialCreate";
+    public override string LastMigrationId => "20261205050935_AddScrapeModes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,6 +49,15 @@ partial class ScraperDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("RootDirectory")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("RunCategories")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("RunHot")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("RunTop")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("SearchStringPrefix")
                     .IsRequired()

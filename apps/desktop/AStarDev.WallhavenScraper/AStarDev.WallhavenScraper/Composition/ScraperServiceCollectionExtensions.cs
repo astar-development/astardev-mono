@@ -3,6 +3,7 @@ using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
 using AStarDev.WallhavenScraper.Scraping;
 using AStarDev.WallhavenScraper.Settings;
+using AStarDev.WallhavenScraper.TagFlags;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.WallhavenScraper.Composition;
@@ -14,8 +15,8 @@ internal static class ScraperServiceCollectionExtensions
     public const string ServiceName = "astardev-wallhaven-scraper";
 
     /// <summary>
-    /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, and the Categories
-    /// scrape with its Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing.
+    /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, and the
+    /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing.
     /// </summary>
     /// <example>
     /// <code>
@@ -29,6 +30,7 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<IScrapeStore, ScrapeStore>()
             .AddSingleton(_ => LocalisationService.Load(typeof(ScraperServiceCollectionExtensions).Assembly, CultureInfo.CurrentUICulture.Name))
             .AddSingleton<SettingsViewModel>()
+            .AddSingleton<TagFlagEditorViewModel>()
             .AddSingleton(TimeProvider.System)
             .AddSingleton(WallhavenRateLimitingHandler.CreateLimiter())
             .AddSingleton(ScrapePacing.Default)
@@ -37,6 +39,8 @@ internal static class ScraperServiceCollectionExtensions
             // shortcut: the singleton scrape keeps one typed client for the app's life, so its handlers never rotate; fine for a desktop app.
             .AddSingleton<WallpaperIngestion>()
             .AddSingleton<CategoryScrape>()
+            .AddSingleton<HotAndTopScrape>()
+            .AddSingleton<SearchOrchestrator>()
             .AddSingleton<ScrapeViewModel>()
             .AddHttpClient<WallhavenClient>(client => client.Timeout = WallhavenClient.Timeout)
             .AddHttpMessageHandler<WallhavenApiKeyHandler>()

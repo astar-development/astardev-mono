@@ -1,0 +1,15 @@
+{
+  "TagFlags.Open": "Editar etiquetas",
+  "TagFlags.WindowTitle": "Marcas de etiquetas",
+  "TagFlags.Filter": "Filtrar por nombre",
+  "TagFlags.Name": "Etiqueta",
+  "TagFlags.Category": "Categoría",
+  "TagFlags.Ignore": "Ignorar",
+  "TagFlags.IsName": "Es un nombre",
+  "TagFlags.Famous": "Famoso",
+  "TagFlags.Save": "Guardar",
+  "TagFlags.Loaded": "{count} etiquetas.",
+  "TagFlags.Saved": "Se guardaron {count} etiquetas cambiadas.",
+  "TagFlags.LoadFailed": "No se pudieron cargar las etiquetas: {reason}",
+  "TagFlags.SaveFailed": "No se pudieron guardar las etiquetas: {reason}"
+}

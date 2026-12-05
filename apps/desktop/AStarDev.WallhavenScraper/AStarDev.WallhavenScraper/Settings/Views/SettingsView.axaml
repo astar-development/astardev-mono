@@ -28,6 +28,14 @@
                 <TextBox Text="{Binding ApiKey}" PasswordChar="•" />
                 <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.ApiKeyNote}}" TextWrapping="Wrap" Opacity="0.7" />
 
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Modes_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Modes_Note}}" TextWrapping="Wrap" Opacity="0.7" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Modes_Hot}}" IsChecked="{Binding RunHot}" />
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Modes_Top}}" IsChecked="{Binding RunTop}" />
+                    <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.Modes_Categories}}" IsChecked="{Binding RunCategories}" />
+                </StackPanel>
+
                 <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Directories_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
                 <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.RootDirectory}}" />
                 <TextBox Text="{Binding RootDirectory}" />

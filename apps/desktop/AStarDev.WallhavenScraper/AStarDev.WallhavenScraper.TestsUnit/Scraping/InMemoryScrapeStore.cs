@@ -21,6 +21,9 @@ internal sealed class InMemoryScrapeStore : IScrapeStore
     public Task<Result<IReadOnlyDictionary<WallhavenTagId, TagFlag>, ScraperError>> LoadTagFlagsAsync(IReadOnlyCollection<WallhavenTagId> tagIds, CancellationToken cancellationToken)
         => Ok<IReadOnlyDictionary<WallhavenTagId, TagFlag>>(TagFlags.Where(pair => tagIds.Contains(pair.Key)).ToDictionary());
 
+    public Task<Result<IReadOnlyList<TagFlag>, ScraperError>> LoadAllTagFlagsAsync(CancellationToken cancellationToken)
+        => Ok<IReadOnlyList<TagFlag>>([.. TagFlags.Values.OrderBy(flag => flag.Name, StringComparer.Ordinal)]);
+
     public Task<Result<Unit, ScraperError>> SaveTagFlagsAsync(IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken)
     {
         foreach (var flag in flags) TagFlags[flag.TagId] = flag;

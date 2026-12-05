@@ -11,19 +11,19 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>
-/// Run and Cancel for Categories mode, with a status line. <see cref="RunCommand"/> cannot start while a run is going, so only one run happens at a time.
+/// Run and Cancel for a scrape run (the selected modes: Hot, Top, then Categories), with a status line. <see cref="RunCommand"/> cannot start while a run is going, so only one run happens at a time.
 /// A run reads the saved configuration; afterwards the settings editor reloads, so it shows the new progress and a later save does not overwrite it.
 /// </summary>
 internal sealed partial class ScrapeViewModel : ObservableObject
 {
     private readonly IScraperStore store;
-    private readonly CategoryScrape scrape;
+    private readonly SearchOrchestrator scrape;
     private readonly SettingsViewModel settings;
     private readonly LocalisationService localisation;
     private readonly ILogger<ScrapeViewModel> logger;
 
     /// <summary>Creates the controls.</summary>
-    public ScrapeViewModel(IScraperStore store, CategoryScrape scrape, SettingsViewModel settings, LocalisationService localisation, ILogger<ScrapeViewModel> logger)
+    public ScrapeViewModel(IScraperStore store, SearchOrchestrator scrape, SettingsViewModel settings, LocalisationService localisation, ILogger<ScrapeViewModel> logger)
     {
         this.store = store;
         this.scrape = scrape;
@@ -38,10 +38,10 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     [ObservableProperty]
     public partial string Status { get; private set; } = string.Empty;
 
-    /// <summary>Runs Categories mode.</summary>
+    /// <summary>Runs the selected modes.</summary>
     public IAsyncRelayCommand RunCommand { get; }
 
-    /// <summary>Stops the run; the pages already complete keep their progress.</summary>
+    /// <summary>Stops the whole run; the category pages already complete keep their progress.</summary>
     public ICommand CancelCommand { get; }
 
     private async Task RunAsync(CancellationToken cancellationToken)

@@ -17,6 +17,16 @@ public static class SettingsText
     public static readonly LocalisationKey SearchStringSuffix = LocalisationKey.From("Settings.SearchStringSuffix");
     /// <summary>Localisation key for <c>Settings.TopWallpapers</c>.</summary>
     public static readonly LocalisationKey TopWallpapers = LocalisationKey.From("Settings.TopWallpapers");
+    /// <summary>Localisation key for <c>Settings.Modes.Heading</c>.</summary>
+    public static readonly LocalisationKey Modes_Heading = LocalisationKey.From("Settings.Modes.Heading");
+    /// <summary>Localisation key for <c>Settings.Modes.Note</c>.</summary>
+    public static readonly LocalisationKey Modes_Note = LocalisationKey.From("Settings.Modes.Note");
+    /// <summary>Localisation key for <c>Settings.Modes.Hot</c>.</summary>
+    public static readonly LocalisationKey Modes_Hot = LocalisationKey.From("Settings.Modes.Hot");
+    /// <summary>Localisation key for <c>Settings.Modes.Top</c>.</summary>
+    public static readonly LocalisationKey Modes_Top = LocalisationKey.From("Settings.Modes.Top");
+    /// <summary>Localisation key for <c>Settings.Modes.Categories</c>.</summary>
+    public static readonly LocalisationKey Modes_Categories = LocalisationKey.From("Settings.Modes.Categories");
     /// <summary>Localisation key for <c>Settings.ApiKey</c>.</summary>
     public static readonly LocalisationKey ApiKey = LocalisationKey.From("Settings.ApiKey");
     /// <summary>Localisation key for <c>Settings.ApiKeyNote</c>.</summary>
