@@ -1,3 +1,4 @@
+using AStarDev.FunctionalParadigm;
 using AStarDev.Utilities;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
@@ -15,14 +16,23 @@ internal static class SaveLocation
     /// <c>{famous tags}_{wallhavenId}{extension}</c>, or <c>{wallhavenId}{extension}</c> without famous tags.
     /// </summary>
     /// <example><c>Jane Doe</c> famous in <c>Hot Wallpapers</c>: <c>{famous root}/jane-doe/hot-wallpapers/Jane_Doe_{id}.jpg</c>.</example>
-    public static string For(ScraperSettings settings, string categoryName, WallpaperId wallpaperId, string extension, IReadOnlyList<TagFlag> tags)
+    /// <returns>
+    /// The full file path; or a <see cref="ScraperError"/> when the root is not set, the id is not letters and digits only (Wallhaven's form), or the path
+    /// would leave the root. Ids, tags and category names come from outside, so this keeps every file under its root.
+    /// </returns>
+    public static Result<string, ScraperError> For(ScraperSettings settings, string categoryName, WallpaperId wallpaperId, string extension, IReadOnlyList<TagFlag> tags)
     {
         var root = tags.Any(tag => tag.Famous) ? settings.BaseDirectoryFamous : settings.BaseDirectory;
+        if (string.IsNullOrWhiteSpace(root)) return Refuse("The save folder is not set.");
+        if (wallpaperId.Value.Length == 0 || !wallpaperId.Value.All(char.IsAsciiLetterOrDigit)) return Refuse($"The wallpaper id {wallpaperId.Value} is not letters and digits.");
+
         var names = Join(tags.Where(tag => tag.IsName || tag.Famous).Select(tag => tag.Name.ToDirectorySlug().RemoveInvalidFileNameCharacters().Trim('.')));
         var prefix = Join(tags.Where(tag => tag.Famous).Select(tag => tag.Name.Trim().Replace(' ', '_').RemoveInvalidFileNameCharacters()));
         var fileName = prefix.Length == 0 ? $"{wallpaperId.Value}{extension}" : $"{prefix}_{wallpaperId.Value}{extension}";
+        var path = Path.Combine(root, names, categoryName.ToDirectorySlug().RemoveInvalidFileNameCharacters(), fileName);
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
 
-        return Path.Combine(root, names, categoryName.ToDirectorySlug().RemoveInvalidFileNameCharacters(), fileName);
+        return Path.GetFullPath(path).StartsWith(fullRoot, StringComparison.Ordinal) ? new Ok<string, ScraperError>(path) : Refuse($"The file for {wallpaperId.Value} would be saved outside {root}.");
     }
 
     /// <summary>
@@ -37,6 +47,8 @@ internal static class SaveLocation
         "image/webp" => ".webp",
         _ => Uri.TryCreate(wallpaper.Path, UriKind.Absolute, out var url) && Path.GetExtension(url.AbsolutePath) is { Length: > 1 } fromUrl ? fromUrl : ".jpg"
     };
+
+    private static Fail<string, ScraperError> Refuse(string reason) => new(new ScraperError(reason));
 
     private static string Join(IEnumerable<string> parts) => string.Join('_', parts.Where(part => part.Length > 0)).TruncateIfRequired(MaxSegmentLength);
 }

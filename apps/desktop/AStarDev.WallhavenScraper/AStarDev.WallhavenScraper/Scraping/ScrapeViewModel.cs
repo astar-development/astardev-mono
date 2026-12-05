@@ -47,6 +47,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         Status = localisation.Get(ScrapeText.Running);
+        settings.IsScrapeRunning = true;
         try
         {
             var loaded = await store.LoadAsync(cancellationToken);
@@ -68,6 +69,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
         }
         finally
         {
+            settings.IsScrapeRunning = false;
             await settings.LoadAsync(CancellationToken.None);
         }
     }

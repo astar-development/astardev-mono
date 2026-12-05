@@ -90,10 +90,14 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         if (!Uri.TryCreate(wallpaper.Path, UriKind.Absolute, out var imageUrl)) return new Fail<bool, ScraperError>(new ScraperError($"Wallhaven sent no usable image address for {wallpaper.Id}."));
 
         var id = new WallpaperId(wallpaper.Id);
-        var path = SaveLocation.For(target.Settings, target.CategoryName, id, SaveLocation.Extension(wallpaper), flags);
-        await pacing.WaitAsync(cancellationToken);
+        return await SaveLocation.For(target.Settings, target.CategoryName, id, SaveLocation.Extension(wallpaper), flags).BindAsync(DownloadToAsync);
 
-        return await (await client.DownloadAsync(imageUrl, path, cancellationToken)).BindAsync(RecordAsync);
+        async Task<Result<bool, ScraperError>> DownloadToAsync(string path)
+        {
+            await pacing.WaitAsync(cancellationToken);
+
+            return await (await client.DownloadAsync(imageUrl, path, cancellationToken)).BindAsync(RecordAsync);
+        }
 
         async Task<Result<bool, ScraperError>> RecordAsync(Unit _) => (await store.RecordDownloadedAsync(id, cancellationToken)).Map(_ => true);
     }

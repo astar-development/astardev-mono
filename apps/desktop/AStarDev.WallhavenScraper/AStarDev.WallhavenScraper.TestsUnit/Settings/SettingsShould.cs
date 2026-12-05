@@ -62,5 +62,19 @@ public sealed class SettingsShould : IDisposable
         settings.SearchCategories.Count.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task NotSaveOrImportWhileAScrapeRuns()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "legacy-scrape-configuration.json");
+        var settings = new SettingsViewModel(store, LocalisationService.Load(typeof(SettingsViewModel).Assembly, "en-GB"), logger) { IsScrapeRunning = true };
+
+        await settings.SaveAsync(cancellationToken);
+        await settings.ImportAsync(fixture, cancellationToken);
+
+        settings.SaveCommand.CanExecute(null).ShouldBeFalse();
+        await store.DidNotReceive().SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>());
+    }
+
     public void Dispose() => File.Delete(exportPath);
 }
