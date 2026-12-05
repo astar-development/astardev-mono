@@ -87,7 +87,7 @@ internal sealed class InitialCrawler(CrawlContext context, TimeProvider timeProv
     private async Task<Result<CrawlCheckpoint, CrawlFailure>> CrawlPageAsync(string account, SyncScope scope, CrawlCheckpoint current, CrawlProgressThrottle throttle, CancellationToken cancellationToken)
     {
         using var span = SyncEngineTelemetry.StartPage();
-        Result<CrawlCheckpoint, CrawlFailure> stored = await FetchPageAsync(account, scope, current, 1, cancellationToken) switch
+        var stored = await FetchPageAsync(account, scope, current, 1, cancellationToken) switch
         {
             Ok<ProviderSnapshotPage, ProviderError> ok => await StorePageAsync(scope, current, ok.Value, throttle, cancellationToken),
             Fail<ProviderSnapshotPage, ProviderError> fail => new Fail<CrawlCheckpoint, CrawlFailure>(new CrawlFailure(Reason(fail.Error.Value), ErrorInfo.CodeOf(fail.Error.Value))),

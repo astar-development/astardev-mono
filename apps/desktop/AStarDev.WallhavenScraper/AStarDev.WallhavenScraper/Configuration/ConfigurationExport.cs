@@ -29,7 +29,8 @@ internal static class ConfigurationExport
                         TotalPages = category.TotalPages,
                         IncludeInSearch = category.IncludeInSearch
                     })],
-                    PersonCategories = [.. configuration.PersonCategories]
+                    PersonCategories = [.. configuration.PersonCategories],
+                    FamousPeople = [.. configuration.FamousPeople]
                 },
                 ScrapeDirectories = new ScrapeDirectoriesSection
                 {

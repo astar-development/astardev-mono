@@ -43,6 +43,9 @@ internal sealed class SearchConfigurationSection
 
     /// <summary>Only in files this app exports.</summary>
     public List<string>? PersonCategories { get; init; }
+
+    /// <summary>Only in files this app exports.</summary>
+    public List<string>? FamousPeople { get; init; }
 }
 
 internal sealed class SearchCategorySection

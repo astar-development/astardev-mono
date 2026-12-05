@@ -10,7 +10,8 @@ public sealed class ConfigurationExportShould
     private static readonly ScraperConfiguration configuration = new(
         new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey(Key)),
         [new SearchCategory(new WallhavenTagId(7), "Test Forests", 96, 3, 4, false)],
-        ["Test People"]);
+        ["Test People"],
+        ["Test Person"]);
 
     [Fact]
     public void LeaveOutTheApiKeyByDefault()
@@ -22,6 +23,7 @@ public sealed class ConfigurationExportShould
         reimported.Settings.ShouldBe(configuration.Settings with { ApiKey = ApiKey.None });
         reimported.SearchCategories.ShouldBe(configuration.SearchCategories);
         reimported.PersonCategories.ShouldBe(configuration.PersonCategories);
+        reimported.FamousPeople.ShouldBe(configuration.FamousPeople);
     }
 
     [Fact]

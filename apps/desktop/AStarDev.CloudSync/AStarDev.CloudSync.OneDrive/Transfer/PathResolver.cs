@@ -19,7 +19,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     private const string DriveRootAlias = "root";
     private const int MaxRememberedFolders = 100_000;
 
-    private ImmutableDictionary<string, string> folders = ImmutableDictionary<string, string>.Empty;
+    private ImmutableDictionary<string, string> folders = [];
 
     /// <summary>Resolves the drive-relative path of every live item below the sync root, so an item of a scope folder keeps the folder in its path.</summary>
     /// <param name="root">The sync root. Only items below it are returned; the drive root alias <c>root</c> admits every item.</param>
@@ -30,7 +30,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     {
         var live = items.Where(item => item.Deleted is null).ToList();
         var pageFolders = live.Where(item => item.Folder is not null).GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.Last());
-        var start = new Lookup(ImmutableDictionary<string, Option<string>>.Empty, folders);
+        var start = new Lookup([], folders);
         var before = pageFolders.Keys.Where(start.Folders.ContainsKey).ToDictionary(id => id, id => start.Folders[id]);
 
         var outcome = await SettleFoldersAsync(pageFolders, start, cancellationToken)
@@ -38,7 +38,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
             .BindAsync(settled => RootPathAsync(root, pageFolders, settled, cancellationToken))
             .BindAsync(rooted => rooted.Path.Match(
                 path => ResolveBelowAsync(path, live, pageFolders, rooted.Lookup, cancellationToken),
-                () => Task.FromResult<Result<Resolved, ProviderError>>(new Ok<Resolved, ProviderError>(new Resolved(ImmutableDictionary<string, string>.Empty, rooted.Lookup)))))
+                () => Task.FromResult<Result<Resolved, ProviderError>>(new Ok<Resolved, ProviderError>(new Resolved([], rooted.Lookup)))))
             .TapAsync(resolved => folders = resolved.Lookup.Folders)
             .ConfigureAwait(false);
 
@@ -66,13 +66,13 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         => root.Value == DriveRootAlias ? Task.FromResult(Found(string.Empty, lookup)) : FolderPathAsync(root.Value, pageFolders, lookup, cancellationToken);
 
     private Task<Result<Resolved, ProviderError>> ResolveBelowAsync(string rootPath, List<GraphDriveItem> live, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
-        => live.FoldAsync(new Resolved(ImmutableDictionary<string, string>.Empty, lookup), async (resolved, item) => (await ItemPathAsync(item, pageFolders, resolved.Lookup, cancellationToken).ConfigureAwait(false)).Map(located => new Resolved(WithPath(resolved.Paths, item.Id, rootPath, located.Path), located.Lookup)));
+        => live.FoldAsync(new Resolved([], lookup), async (resolved, item) => (await ItemPathAsync(item, pageFolders, resolved.Lookup, cancellationToken).ConfigureAwait(false)).Map(located => new Resolved(WithPath(resolved.Paths, item.Id, rootPath, located.Path), located.Lookup)));
 
     private static ImmutableDictionary<string, string> WithPath(ImmutableDictionary<string, string> resolved, string id, string rootPath, Option<string> path)
         => path is Option<string>.Some full && IsBelow(rootPath, full.Value) ? resolved.SetItem(id, full.Value) : resolved;
 
     private Task<Result<Lookup, ProviderError>> SettleFoldersAsync(Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
-        => pageFolders.Keys.FoldAsync(lookup with { Memo = ImmutableDictionary<string, Option<string>>.Empty }, async (current, id) => (await FolderPathAsync(id, pageFolders, current, cancellationToken).ConfigureAwait(false)).Map(located => located.Lookup));
+        => pageFolders.Keys.FoldAsync(lookup with { Memo = [] }, async (current, id) => (await FolderPathAsync(id, pageFolders, current, cancellationToken).ConfigureAwait(false)).Map(located => located.Lookup));
 
     private async Task<Result<Located, ProviderError>> FolderPathAsync(string id, Dictionary<string, GraphDriveItem> pageFolders, Lookup lookup, CancellationToken cancellationToken)
     {
@@ -110,7 +110,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         using var span = telemetry.StartPage();
         telemetry.RecordRequest();
         var outcome = await Try.RunAsync(token => GetItemAsync(id, token), cancellationToken).ConfigureAwait(false);
-        Result<Option<GraphDriveItem>, ProviderError> item = outcome switch
+        var item = outcome switch
         {
             Success<Result<Option<GraphDriveItem>, ProviderError>> success => success.Value,
             Failure<Result<Option<GraphDriveItem>, ProviderError>> failure => new Fail<Option<GraphDriveItem>, ProviderError>(AuthenticationErrors.From(failure.Exception)),
@@ -146,7 +146,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     private sealed record Lookup(ImmutableDictionary<string, Option<string>> Memo, ImmutableDictionary<string, string> Folders)
     {
         /// <summary>No folder settled and none remembered, used after a folder moved so no stale path survives.</summary>
-        public static Lookup Empty { get; } = new(ImmutableDictionary<string, Option<string>>.Empty, ImmutableDictionary<string, string>.Empty);
+        public static Lookup Empty { get; } = new([], []);
 
         /// <summary>Settles a folder on this page and remembers a known path for later pages, starting the remembered map afresh once it is full.</summary>
         /// <param name="id">The folder.</param>
@@ -154,7 +154,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         /// <returns>A new lookup; this one is unchanged.</returns>
         public Lookup Remember(string id, Option<string> path)
             => path is Option<string>.Some known
-                ? new Lookup(Memo.SetItem(id, path), (Folders.Count >= MaxRememberedFolders ? ImmutableDictionary<string, string>.Empty : Folders).SetItem(id, known.Value))
+                ? new Lookup(Memo.SetItem(id, path), (Folders.Count >= MaxRememberedFolders ? [] : Folders).SetItem(id, known.Value))
                 : this with { Memo = Memo.SetItem(id, path) };
     }
 

@@ -36,7 +36,7 @@ public sealed class WallpaperIngestionShould : ScrapeFixture
         SavedFiles.ShouldBeEmpty();
     }
 
-    private ScrapeTarget Target() => new(Settings, PersonCategoryDefaults.Names, "Test Category");
+    private ScrapeTarget Target() => new(Settings, PersonCategoryDefaults.Names, FamousPeopleDefaults.Names, "Test Category");
 
     private static SearchWallpaper Wallpaper(string id) => new(id, "image/jpeg", FakeWallhaven.ImageUrl(id));
 }

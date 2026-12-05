@@ -42,7 +42,7 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
         var summary = new ScrapeSummary(0, 0);
         foreach (var category in configuration.SearchCategories.Where(category => category.IncludeInSearch).OrderBy(category => category.Name, StringComparer.OrdinalIgnoreCase))
         {
-            var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, category.Name);
+            var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, configuration.FamousPeople, category.Name);
             var result = await ScrapeAsync(target, category, downloaded => report(downloaded with { Downloaded = summary.Downloaded + downloaded.Downloaded }), cancellationToken);
             summary = result.Match(
                 downloaded => summary with { Downloaded = summary.Downloaded + downloaded },

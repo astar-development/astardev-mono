@@ -2,9 +2,13 @@ using AStarDev.WallhavenScraper.Configuration;
 
 namespace AStarDev.WallhavenScraper.Database;
 
-/// <summary>A Wallhaven tag category whose tags can be famous.</summary>
+/// <summary>A Wallhaven tag category whose upper-case tags name a person.</summary>
 /// <param name="Name">The Wallhaven tag category name, for example <c>Models</c>.</param>
 public sealed record PersonCategory(string Name);
+
+/// <summary>A person whose wallpapers go under the famous folder.</summary>
+/// <param name="Name">The person's name as Wallhaven tags it, for example <c>Margot Robbie</c>.</param>
+public sealed record FamousPerson(string Name);
 
 /// <summary>What the owner decided about one Wallhaven tag.</summary>
 /// <param name="TagId">The Wallhaven tag.</param>

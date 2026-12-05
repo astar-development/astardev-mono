@@ -13,7 +13,7 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
             .WithPage(2, total: 48, lastPage: 2, "top222")
             .WithTags("hot111", (1, "beach", "Nature"))
             .WithTags("top222", (2, "Jane Doe", "Models"));
-        var configuration = new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names);
+        var configuration = new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names, ["Jane Doe"]);
 
         var hot = await HotAndTopScrape().RunAsync(configuration, ListMode.Hot, _ => { }, cancellationToken);
         var top = await HotAndTopScrape().RunAsync(configuration, ListMode.Top, _ => { }, cancellationToken);
@@ -33,7 +33,7 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
     {
         _ = Wallhaven.WithPage(1, total: 1, lastPage: 1, "top333").WithTags("top333", (1, "beach", "Nature"));
 
-        _ = await HotAndTopScrape().RunAsync(new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names), ListMode.Top, _ => { }, TestContext.Current.CancellationToken);
+        _ = await HotAndTopScrape().RunAsync(new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names), ListMode.Top, _ => { }, TestContext.Current.CancellationToken);
 
         SavedFiles.ShouldHaveSingleItem().ShouldBe(Path.Combine(Settings.BaseDirectory, "top-wallpapers", "top333.jpg"));
     }

@@ -47,7 +47,7 @@ internal static class LegacyConfigurationImport
             categories.Add(new SearchCategory(new WallhavenTagId(tagId), category.Name ?? string.Empty, category.LastKnownImageCount, category.LastPageVisited, category.TotalPages, category.IncludeInSearch));
         }
 
-        return new LegacyConfigurationImportResult(new ScraperConfiguration(settings, categories, search.PersonCategories ?? []), skippedCategoryCount);
+        return new LegacyConfigurationImportResult(new ScraperConfiguration(settings, categories, search.PersonCategories ?? [], search.FamousPeople ?? []), skippedCategoryCount);
     }
 
     private static bool TryReadTagId(JsonElement? id, out long tagId)

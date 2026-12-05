@@ -41,7 +41,7 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
             return new ScrapeSummary(0, 1);
         }
 
-        var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, name);
+        var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, configuration.FamousPeople, name);
         var search = mode == ListMode.Hot ? HotSearch : TopSearch;
         var downloaded = 0;
         for (var number = 1; ; number++)

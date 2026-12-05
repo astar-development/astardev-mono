@@ -71,7 +71,7 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     {
         telemetry.RecordRequest();
         var outcome = await Try.RunAsync(FetchDriveAsync, cancellationToken).ConfigureAwait(false);
-        Result<ProviderDriveInfo, ProviderError> info = outcome switch
+        var info = outcome switch
         {
             Success<Result<ProviderDriveInfo, ProviderError>> success => success.Value,
             Failure<Result<ProviderDriveInfo, ProviderError>> failure => new Fail<ProviderDriveInfo, ProviderError>(AuthenticationErrors.From(failure.Exception)),
@@ -121,7 +121,7 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
         using var span = telemetry.StartPage();
         telemetry.RecordRequest();
         var outcome = await Try.RunAsync(token => FetchAsync(url, token), cancellationToken).ConfigureAwait(false);
-        Result<GraphChildrenPage, ProviderError> page = outcome switch
+        var page = outcome switch
         {
             Success<Result<GraphChildrenPage, ProviderError>> success => success.Value,
             Failure<Result<GraphChildrenPage, ProviderError>> failure => new Fail<GraphChildrenPage, ProviderError>(AuthenticationErrors.From(failure.Exception)),

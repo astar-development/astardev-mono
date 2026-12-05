@@ -34,5 +34,5 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         summary.Downloaded.ShouldBe(1);
     }
 
-    private ScraperConfiguration Configuration(SearchCategory category) => new(Settings, [category], PersonCategoryDefaults.Names);
+    private ScraperConfiguration Configuration(SearchCategory category) => new(Settings, [category], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names);
 }

@@ -117,7 +117,7 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
 
     private async Task<Result<T, ProviderError>> AuthorisedAsync<T>(string accountId, Func<CancellationToken, Task<Result<T, ProviderError>>> invoke, CancellationToken cancellationToken)
     {
-        Result<T, ProviderError> result = await refresher.EnsureFreshAsync(accountId, ReconnectCoreAsync, cancellationToken).ConfigureAwait(false) switch
+        var result = await refresher.EnsureFreshAsync(accountId, ReconnectCoreAsync, cancellationToken).ConfigureAwait(false) switch
         {
             Ok<Unit, ProviderError> => await invoke(cancellationToken).ConfigureAwait(false),
             Fail<Unit, ProviderError> fail => new Fail<T, ProviderError>(fail.Error),

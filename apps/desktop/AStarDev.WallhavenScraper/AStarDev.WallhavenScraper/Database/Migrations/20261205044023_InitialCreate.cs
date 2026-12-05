@@ -113,14 +113,14 @@ internal sealed partial class InitialCreate : Migration
         migrationBuilder.InsertData(
             table: "PersonCategories",
             column: "Name",
-            values: new object[]
-            {
+            values:
+            [
                 "Actress",
                 "Celebrities",
                 "Models",
                 "Other Figures",
                 "Pornstars"
-            });
+            ]);
 
         migrationBuilder.CreateIndex(
             name: "IX_PendingTags_LocalPath",

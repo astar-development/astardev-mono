@@ -18,7 +18,8 @@ public sealed class ScraperDatabaseShould : IDisposable
         var saved = new ScraperConfiguration(
             new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey("made-up-key"), RunHot: true, RunTop: true, RunCategories: false),
             [new SearchCategory(new WallhavenTagId(101), "Test Landscapes", 480, 12, 20, true), new SearchCategory(new WallhavenTagId(202), "Test Cities", 48, 2, 2, false)],
-            ["Test People", "Test Figures"]);
+            ["Test People", "Test Figures"],
+            ["Test Person"]);
 
         (await new ScraperStore(database).SaveAsync(saved, cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         var reloaded = (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
@@ -26,10 +27,11 @@ public sealed class ScraperDatabaseShould : IDisposable
         reloaded.Settings.ShouldBe(saved.Settings);
         reloaded.SearchCategories.ShouldBe(saved.SearchCategories, ignoreOrder: true);
         reloaded.PersonCategories.ShouldBe(saved.PersonCategories, ignoreOrder: true);
+        reloaded.FamousPeople.ShouldBe(saved.FamousPeople, ignoreOrder: true);
     }
 
     [Fact]
-    public async Task SeedThePersonCategoriesOnANewDatabase()
+    public async Task SeedThePersonCategoriesAndFamousPeopleOnANewDatabase()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var database = new ScraperDatabase(databasePath);
@@ -38,6 +40,7 @@ public sealed class ScraperDatabaseShould : IDisposable
         var loaded = (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
 
         loaded.PersonCategories.ShouldBe(PersonCategoryDefaults.Names, ignoreOrder: true);
+        loaded.FamousPeople.ShouldBe(FamousPeopleDefaults.Names, ignoreOrder: true);
         loaded.Settings.ShouldBe(ScraperConfiguration.Empty.Settings);
     }
 

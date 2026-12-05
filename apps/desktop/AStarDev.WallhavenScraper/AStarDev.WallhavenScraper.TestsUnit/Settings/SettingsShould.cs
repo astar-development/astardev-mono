@@ -23,7 +23,8 @@ public sealed class SettingsShould : IDisposable
         var stored = new ScraperConfiguration(
             new ScraperSettings("https://wallhaven.example.test/", "", "", "", "/root", "", "", "/famous", new ApiKey(StoredKey)),
             [new SearchCategory(new WallhavenTagId(1), "Test Category", 0, 0, 0, true)],
-            ["Test People"]);
+            ["Test People"],
+            ["Test Person"]);
         store.LoadAsync(Arg.Any<CancellationToken>()).Returns(new Ok<ScraperConfiguration, ScraperError>(stored));
         store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(
             new Ok<Unit, ScraperError>(Unit.Instance),

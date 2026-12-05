@@ -19,7 +19,7 @@ internal sealed partial class AddUnlinkedParentRemoteItemId : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Items_SyncJobId_UnlinkedParentRemoteItemId",
             table: "Items",
-            columns: new[] { "SyncJobId", "UnlinkedParentRemoteItemId" },
+            columns: ["SyncJobId", "UnlinkedParentRemoteItemId"],
             filter: "UnlinkedParentRemoteItemId IS NOT NULL");
     }
 

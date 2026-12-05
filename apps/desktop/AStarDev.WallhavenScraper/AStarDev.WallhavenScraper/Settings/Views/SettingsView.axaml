@@ -71,6 +71,10 @@
                 <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.PersonCategories_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
                 <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.PersonCategories_Note}}" TextWrapping="Wrap" Opacity="0.7" />
                 <TextBox Text="{Binding PersonCategories}" AcceptsReturn="True" MinHeight="100" />
+
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.FamousPeople_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.FamousPeople_Note}}" TextWrapping="Wrap" Opacity="0.7" />
+                <TextBox Text="{Binding FamousPeople}" AcceptsReturn="True" MinHeight="100" MaxHeight="300" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

@@ -16,21 +16,21 @@ public record GeneratedPathTestCase(
 public class TestPathGenerator
 {
     private static readonly string[] Categories =
-    {
+    [
         "Finance", "HR", "Legal", "Marketing", "Sales",
         "Engineering", "Operations", "Support", "Security", "Compliance",
         "Logistics", "Procurement", "Research", "Design", "Product",
         "Executive", "Training", "Facilities", "Audit", "Strategy"
-    };
+    ];
 
     private static readonly string[] FillerWords =
-    {
+    [
         "Data", "Archive", "2025", "2026", "Internal", "General",
         "Project", "Misc", "Temp", "Review", "Q1", "Q2", "Q3", "Q4",
         "Backup", "Shared", "Docs", "Reports", "Logs", "Assets"
-    };
+    ];
 
-    private static readonly string[] Extensions = { ".pdf", ".docx", ".xlsx", ".txt", ".csv" };
+    private static readonly string[] Extensions = [".pdf", ".docx", ".xlsx", ".txt", ".csv"];
 
     /// <summary>
     /// Deterministically generates file paths along with ground-truth metadata.

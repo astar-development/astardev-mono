@@ -7,9 +7,10 @@ namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>Where a search's wallpapers go and how their tags are judged.</summary>
 /// <param name="Settings">The site, API key and save roots.</param>
-/// <param name="PersonCategories">The Wallhaven tag categories whose new tags can be famous.</param>
+/// <param name="PersonCategories">The Wallhaven tag categories whose new upper-case tags are names.</param>
+/// <param name="FamousPeople">The names whose new tags are famous.</param>
 /// <param name="CategoryName">The search's name; its slug is the last folder segment.</param>
-internal sealed record ScrapeTarget(ScraperSettings Settings, IReadOnlyList<string> PersonCategories, string CategoryName)
+internal sealed record ScrapeTarget(ScraperSettings Settings, IReadOnlyList<string> PersonCategories, IReadOnlyList<string> FamousPeople, string CategoryName)
 {
     /// <summary>The Wallhaven site address; the caller checks <see cref="ScraperSettings.BaseUrl"/> is an absolute URL first.</summary>
     public Uri Site => new(Settings.BaseUrl);
@@ -70,7 +71,7 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
     private async Task<Result<IReadOnlyList<TagFlag>, ScraperError>> ResolveFlagsAsync(ScrapeTarget target, IReadOnlyList<WallhavenTag> tags, CancellationToken cancellationToken)
     {
         var flags = (await store.LoadTagFlagsAsync([.. tags.Select(tag => new WallhavenTagId(tag.Id))], cancellationToken))
-            .Map(stored => TagFlagRules.Resolve(tags, stored, target.PersonCategories));
+            .Map(stored => TagFlagRules.Resolve(tags, stored, target.PersonCategories, target.FamousPeople));
 
         return await flags.BindAsync(SaveAsync);
 

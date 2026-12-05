@@ -86,6 +86,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string PersonCategories { get; set; } = string.Empty;
 
+    /// <summary>The famous people, one per line.</summary>
+    [ObservableProperty]
+    public partial string FamousPeople { get; set; } = string.Empty;
+
     /// <summary>The tag id typed for a new category.</summary>
     [ObservableProperty]
     public partial string NewCategoryTagId { get; set; } = string.Empty;
@@ -148,7 +152,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// Replaces the configuration with the one in <paramref name="path"/>, an old scraper file or an export, and saves it. Credentials in the file are
-    /// never read. The current API key and person categories are kept when the file has none, and the current mode toggles are always kept.
+    /// never read. The current API key, person categories and famous people are kept when the file has none, and the current mode toggles are always kept.
     /// </summary>
     public async Task ImportAsync(string path, CancellationToken cancellationToken)
     {
@@ -163,7 +167,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 {
                     Settings = (found.Configuration.Settings.ApiKey.IsSet ? found.Configuration.Settings : found.Configuration.Settings with { ApiKey = current.Settings.ApiKey })
                         with { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
-                    PersonCategories = found.Configuration.PersonCategories.Count > 0 ? found.Configuration.PersonCategories : current.PersonCategories
+                    PersonCategories = found.Configuration.PersonCategories.Count > 0 ? found.Configuration.PersonCategories : current.PersonCategories,
+                    FamousPeople = found.Configuration.FamousPeople.Count > 0 ? found.Configuration.FamousPeople : current.FamousPeople
                 }
             });
         var saved = await imported.BindAsync(SaveImportedAsync);
@@ -221,7 +226,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private ScraperConfiguration Current() => new(
         new ScraperSettings(BaseUrl.Trim(), SearchStringPrefix.Trim(), SearchStringSuffix.Trim(), TopWallpapers.Trim(), RootDirectory.Trim(), BaseSaveDirectory.Trim(), BaseDirectory.Trim(), BaseDirectoryFamous.Trim(), new ApiKey(ApiKey.Trim()), RunHot, RunTop, RunCategories),
         [.. SearchCategories.Select(row => row.ToCategory())],
-        [.. PersonCategories.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]);
+        [.. PersonCategories.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+        [.. FamousPeople.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]);
 
     private void Show(ScraperConfiguration configuration)
     {
@@ -239,6 +245,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         BaseDirectoryFamous = settings.BaseDirectoryFamous;
         ApiKey = settings.ApiKey.Value;
         PersonCategories = string.Join(Environment.NewLine, configuration.PersonCategories);
+        FamousPeople = string.Join(Environment.NewLine, configuration.FamousPeople);
         SearchCategories.Clear();
         foreach (var category in configuration.SearchCategories.OrderBy(category => category.Name, StringComparer.CurrentCultureIgnoreCase)) SearchCategories.Add(Row(category));
     }

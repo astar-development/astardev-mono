@@ -61,6 +61,10 @@ public static class SettingsText
     public static readonly LocalisationKey PersonCategories_Heading = LocalisationKey.From("Settings.PersonCategories.Heading");
     /// <summary>Localisation key for <c>Settings.PersonCategories.Note</c>.</summary>
     public static readonly LocalisationKey PersonCategories_Note = LocalisationKey.From("Settings.PersonCategories.Note");
+    /// <summary>Localisation key for <c>Settings.FamousPeople.Heading</c>.</summary>
+    public static readonly LocalisationKey FamousPeople_Heading = LocalisationKey.From("Settings.FamousPeople.Heading");
+    /// <summary>Localisation key for <c>Settings.FamousPeople.Note</c>.</summary>
+    public static readonly LocalisationKey FamousPeople_Note = LocalisationKey.From("Settings.FamousPeople.Note");
     /// <summary>Localisation key for <c>Settings.Save</c>.</summary>
     public static readonly LocalisationKey Save = LocalisationKey.From("Settings.Save");
     /// <summary>Localisation key for <c>Settings.Import</c>.</summary>

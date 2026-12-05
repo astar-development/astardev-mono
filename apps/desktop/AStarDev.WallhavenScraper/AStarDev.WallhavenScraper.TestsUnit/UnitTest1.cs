@@ -1,4 +1,6 @@
-namespace AStarDev.Scratch.Tests.Unit;
+using AStarDev.WallhavenScraper.Scraping;
+
+namespace AStarDev.WallhavenScraper.TestsUnit;
 
 public class UnitTest1(ITestOutputHelper output)
 {
