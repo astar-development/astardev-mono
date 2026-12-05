@@ -70,7 +70,13 @@ internal static partial class DaemonLog
     [LoggerMessage(EventId = 6031, Level = LogLevel.Warning, Message = "A classification command was refused: {Message} ({ErrorCode})")]
     internal static partial void ClassificationCommandRefused(ILogger logger, string message, ErrorCode errorCode);
 
-    [LoggerMessage(EventId = 6040, Level = LogLevel.Warning, Message = "A duplicate copy could not be moved to the trash and stays in place ({ErrorCode})")]
+    [LoggerMessage(EventId = 6032, Level = LogLevel.Warning, Message = "Tagging files by path was refused: {Message} ({ErrorCode})")]
+    internal static partial void TagFilesByPathRefused(ILogger logger, string message, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 6033, Level = LogLevel.Information, Message = "Files tagged by path: {Tagged} tagged, {NotYetKnown} not yet known, {OutsideScope} outside every sync scope")]
+    internal static partial void FilesTaggedByPath(ILogger logger, int tagged, int notYetKnown, int outsideScope);
+
+    [LoggerMessage(EventId = 6040,Level = LogLevel.Warning, Message = "A duplicate copy could not be moved to the trash and stays in place ({ErrorCode})")]
     internal static partial void DuplicateCopyNotTrashed(ILogger logger, ErrorCode errorCode);
 
     [LoggerMessage(EventId = 6041, Level = LogLevel.Information, Message = "A duplicate group was left untouched: {Outcome}")]
