@@ -125,6 +125,19 @@ public sealed class ArchitectureTestsShouldEnsure
             "AStarDev.CloudSync.Persistence", "AStarDev.CloudSync.Daemon");
 
     [Fact]
+    public void the_scraper_reaches_cloudsync_through_ipc_only()
+    {
+        var scraper = typeof(WallhavenScraper.Application.App).Assembly;
+        ShouldNotDependOn(scraper,
+            "AStarDev.CloudSync.Classification", "AStarDev.CloudSync.Daemon", "AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors",
+            "AStarDev.CloudSync.FakeProvider", "AStarDev.CloudSync.Observability", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.Persistence",
+            "AStarDev.CloudSync.Ports", "AStarDev.CloudSync.SyncEngine", "AStarDev.CloudSync.UI");
+        scraper.GetReferencedAssemblies().Select(reference => reference.Name!)
+            .Where(name => name.StartsWith("AStarDev.CloudSync.", StringComparison.Ordinal))
+            .ShouldAllBe(name => name == "AStarDev.CloudSync.IPC");
+    }
+
+    [Fact]
     public void the_sync_engine_is_independently_testable()
         => ShouldNotDependOn(typeof(SyncEngine.SyncRunner).Assembly,
             "AStarDev.CloudSync.Persistence", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.IPC",

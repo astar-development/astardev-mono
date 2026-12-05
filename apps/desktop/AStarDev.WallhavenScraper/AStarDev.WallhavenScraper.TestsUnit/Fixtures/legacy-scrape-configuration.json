@@ -1,0 +1,35 @@
+{
+  "scrapeConfiguration": {
+    "userConfiguration": {
+      "loginEmailAddress": "made-up-person@example.test",
+      "username": "made-up-username",
+      "password": "made-up-password"
+    },
+    "searchConfiguration": {
+      "baseUrl": "https://wallhaven.example.test/",
+      "loginUrl": "https://wallhaven.example.test/login",
+      "searchCategories": [
+        { "id": "101", "name": "Test Landscapes", "lastKnownImageCount": 480, "lastPageVisited": 12, "totalPages": 20 },
+        { "id": 202, "name": "Test Cities", "lastKnownImageCount": 48, "lastPageVisited": 2, "totalPages": 2 }
+      ],
+      "searchStringPrefix": "search?q=id:",
+      "searchStringSuffix": "&categories=111&page=",
+      "topWallpapers": "toplist?page=",
+      "useHeadless": true,
+      "slowMotionDelay": 500,
+      "imagePauseInSeconds": 3,
+      "subscriptions": "subscription?page=",
+      "subscriptionsStartingPageNumber": 1,
+      "subscriptionsTotalPages": 4,
+      "topWallpapersStartingPageNumber": 1,
+      "topWallpapersTotalPages": 9
+    },
+    "scrapeDirectories": {
+      "rootDirectory": "/test/pictures",
+      "baseSaveDirectory": "/test/pictures/save",
+      "baseDirectory": "/test/pictures/wallhaven",
+      "baseDirectoryFamous": "/test/pictures/famous",
+      "subDirectoryName": "dead-sub-directory"
+    }
+  }
+}

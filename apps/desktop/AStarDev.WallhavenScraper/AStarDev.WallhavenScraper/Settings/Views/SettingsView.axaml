@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AStarDev.WallhavenScraper.Settings"
+             xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+             x:Class="AStarDev.WallhavenScraper.Settings.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Loc {x:Static loc:SettingsText.Heading}}" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Save}}" Command="{Binding SaveCommand}" />
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Import}}" Click="Import" />
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Export}}" Click="Export" />
+            <CheckBox Content="{loc:Loc {x:Static loc:SettingsText.IncludeApiKeyInExport}}" IsChecked="{Binding IncludeApiKeyInExport}" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </StackPanel>
+        <ScrollViewer>
+            <StackPanel Spacing="6" MaxWidth="900" HorizontalAlignment="Left">
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Site_Heading}}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.BaseUrl}}" />
+                <TextBox Text="{Binding BaseUrl}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.SearchStringPrefix}}" />
+                <TextBox Text="{Binding SearchStringPrefix}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.SearchStringSuffix}}" />
+                <TextBox Text="{Binding SearchStringSuffix}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.TopWallpapers}}" />
+                <TextBox Text="{Binding TopWallpapers}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.ApiKey}}" />
+                <TextBox Text="{Binding ApiKey}" PasswordChar="•" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.ApiKeyNote}}" TextWrapping="Wrap" Opacity="0.7" />
+
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Directories_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.RootDirectory}}" />
+                <TextBox Text="{Binding RootDirectory}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.BaseSaveDirectory}}" />
+                <TextBox Text="{Binding BaseSaveDirectory}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.BaseDirectory}}" />
+                <TextBox Text="{Binding BaseDirectory}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.BaseDirectoryFamous}}" />
+                <TextBox Text="{Binding BaseDirectoryFamous}" />
+
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Categories_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <ItemsControl ItemsSource="{Binding SearchCategories}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SearchCategoryViewModel">
+                            <Grid ColumnDefinitions="Auto,80,*,Auto,Auto" Margin="0,2">
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IncludeInSearch}" ToolTip.Tip="{loc:Loc {x:Static loc:SettingsText.Categories_Include}}" />
+                                <TextBlock Grid.Column="1" Text="{Binding TagId}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="{Binding ProgressText}" VerticalAlignment="Center" Opacity="0.7" Margin="12,0" />
+                                <Button Grid.Column="4" Content="{loc:Loc {x:Static loc:SettingsText.Categories_Remove}}"
+                                        Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).RemoveCategoryCommand}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox Text="{Binding NewCategoryTagId}" PlaceholderText="{loc:Loc {x:Static loc:SettingsText.Categories_NewTagId}}" Width="120" />
+                    <TextBox Text="{Binding NewCategoryName}" PlaceholderText="{loc:Loc {x:Static loc:SettingsText.Categories_NewName}}" Width="280" />
+                    <Button Content="{loc:Loc {x:Static loc:SettingsText.Categories_Add}}" Command="{Binding AddCategoryCommand}" />
+                </StackPanel>
+
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.PersonCategories_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" />
+                <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.PersonCategories_Note}}" TextWrapping="Wrap" Opacity="0.7" />
+                <TextBox Text="{Binding PersonCategories}" AcceptsReturn="True" MinHeight="100" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

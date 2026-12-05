@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AStarDev.WallhavenScraper.Settings"
+        xmlns:views="using:AStarDev.WallhavenScraper.Settings.Views"
+        xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+        x:Class="AStarDev.WallhavenScraper.Application.MainWindow"
+        x:DataType="vm:SettingsViewModel"
+        Width="1000" Height="760"
+        Title="{loc:Loc {x:Static loc:SettingsText.WindowTitle}}">
+    <views:SettingsView />
+</Window>

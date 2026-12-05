@@ -22,4 +22,9 @@ builder.AddDotnetProject("CloudSync", Project("../../desktop/AStarDev.CloudSync/
     .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
     .WaitFor(daemon);
 
+builder.AddDotnetProject("WallhavenScraper", Project("../../desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj"))
+    .WithEnvironment("Ipc__SocketPath", socketPath)
+    .WithEnvironment("ApplicationInsights__ConnectionString", "")
+    .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
+
 builder.Build().Run();

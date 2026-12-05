@@ -16,6 +16,7 @@ public sealed class AppHostShould
         var names = builder.Resources.Select(resource => resource.Name).ToList();
         names.ShouldContain("CloudSyncDaemon");
         names.ShouldContain("CloudSync");
+        names.ShouldContain("WallhavenScraper");
     }
 
     [Fact]
@@ -44,6 +45,7 @@ public sealed class AppHostShould
         var uiPath = await EnvironmentValue(builder.ExecutionContext, ui, "Ipc__SocketPath", cancellationToken);
         daemonPath.ShouldNotBeNullOrWhiteSpace();
         uiPath.ShouldBe(daemonPath);
+        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(resource => resource.Name == "WallhavenScraper"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
     }
 
     [Fact]
@@ -54,7 +56,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync" })
+        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "WallhavenScraper" })
         {
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "OpenTelemetry__OtlpEndpoint", cancellationToken)).ShouldBe("http://localhost:19213");

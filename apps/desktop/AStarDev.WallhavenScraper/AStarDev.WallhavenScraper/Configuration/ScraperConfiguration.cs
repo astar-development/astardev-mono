@@ -1,0 +1,65 @@
+namespace AStarDev.WallhavenScraper.Configuration;
+
+/// <summary>The working scraper settings. Browser login, headless, slow-motion, image pause, subscriptions and sub-directory settings of the old app are gone on purpose.</summary>
+/// <param name="BaseUrl">The Wallhaven site address, for example <c>https://wallhaven.cc/</c>.</param>
+/// <param name="SearchStringPrefix">Put before a category's tag id to make its search path.</param>
+/// <param name="SearchStringSuffix">Put after a category's tag id; ends with the page parameter.</param>
+/// <param name="TopWallpapers">The path of the Top wallpapers list, ending with the page parameter.</param>
+/// <param name="RootDirectory">The legacy <c>rootDirectory</c>.</param>
+/// <param name="BaseSaveDirectory">The legacy <c>baseSaveDirectory</c>.</param>
+/// <param name="BaseDirectory">The folder wallpapers are saved under.</param>
+/// <param name="BaseDirectoryFamous">The folder wallpapers with a famous tag are saved under.</param>
+/// <param name="ApiKey">The Wallhaven API key; never logged or shown.</param>
+public sealed record ScraperSettings(
+    string BaseUrl,
+    string SearchStringPrefix,
+    string SearchStringSuffix,
+    string TopWallpapers,
+    string RootDirectory,
+    string BaseSaveDirectory,
+    string BaseDirectory,
+    string BaseDirectoryFamous,
+    ApiKey ApiKey);
+
+/// <summary>A Wallhaven tag search with its resume progress.</summary>
+/// <param name="TagId">The Wallhaven tag searched for.</param>
+/// <param name="Name">The name shown for the category and used for its folder.</param>
+/// <param name="LastKnownImageCount">Wallhaven's total for the search when it was last read.</param>
+/// <param name="LastPageVisited">The last complete page.</param>
+/// <param name="TotalPages">Wallhaven's page count for the search when it was last read.</param>
+/// <param name="IncludeInSearch">Whether a Categories run searches it.</param>
+public sealed record SearchCategory(WallhavenTagId TagId, string Name, int LastKnownImageCount, int LastPageVisited, int TotalPages, bool IncludeInSearch);
+
+/// <summary>Everything the settings editor edits, imports and exports.</summary>
+/// <param name="Settings">The working settings.</param>
+/// <param name="SearchCategories">The tag searches with their progress.</param>
+/// <param name="PersonCategories">The Wallhaven tag categories whose tags can be famous.</param>
+public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyList<SearchCategory> SearchCategories, IReadOnlyList<string> PersonCategories)
+{
+    /// <summary>A new scraper's configuration: the Wallhaven address, no categories, no key and the default person categories.</summary>
+    public static ScraperConfiguration Empty { get; } = new(
+        new ScraperSettings("https://wallhaven.cc/", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
+        [],
+        PersonCategoryDefaults.Names);
+}
+
+/// <summary>The person categories the old scraper started with.</summary>
+public static class PersonCategoryDefaults
+{
+    /// <summary>Celebrities, Models, Pornstars, Other Figures and Actress.</summary>
+    public static IReadOnlyList<string> Names { get; } = ["Celebrities", "Models", "Pornstars", "Other Figures", "Actress"];
+}
+
+/// <summary>Why reading, writing or storing the configuration failed.</summary>
+/// <param name="Reason">A plain explanation; never holds the API key.</param>
+public sealed record ScraperError(string Reason);
+
+/// <summary>Whether an export writes the API key. Exports leave it out unless the user asks, so a shared file does not leak it.</summary>
+public enum ApiKeyExport
+{
+    /// <summary>The key is left out.</summary>
+    Exclude,
+
+    /// <summary>The key is written.</summary>
+    Include
+}
