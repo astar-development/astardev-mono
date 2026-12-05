@@ -1,0 +1,9 @@
+{
+  "Scrape.Run": "Run categories",
+  "Scrape.Cancel": "Cancel",
+  "Scrape.Running": "Scraping categories...",
+  "Scrape.Progress": "{category}: page {page} of {pages}. {downloaded} downloaded this run.",
+  "Scrape.Finished": "Finished: {downloaded} downloaded, {failed} categories stopped on an error.",
+  "Scrape.Cancelled": "Scrape cancelled. Completed pages are saved.",
+  "Scrape.StartFailed": "The scrape could not start: {reason}"
+}

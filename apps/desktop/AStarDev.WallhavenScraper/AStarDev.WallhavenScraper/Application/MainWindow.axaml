@@ -1,11 +1,20 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:AStarDev.WallhavenScraper.Settings"
+        xmlns:app="using:AStarDev.WallhavenScraper.Application"
+        xmlns:scraping="using:AStarDev.WallhavenScraper.Scraping"
         xmlns:views="using:AStarDev.WallhavenScraper.Settings.Views"
         xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
         x:Class="AStarDev.WallhavenScraper.Application.MainWindow"
-        x:DataType="vm:SettingsViewModel"
+        x:DataType="app:MainWindowViewModel"
         Width="1000" Height="760"
         Title="{loc:Loc {x:Static loc:SettingsText.WindowTitle}}">
-    <views:SettingsView />
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="16,16,16,0"
+                    DataContext="{Binding Scrape}" x:DataType="scraping:ScrapeViewModel">
+            <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding RunCommand}" />
+            <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding CancelCommand}" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </StackPanel>
+        <views:SettingsView DataContext="{Binding Settings}" />
+    </DockPanel>
 </Window>
