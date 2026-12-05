@@ -1,4 +1,5 @@
 using AStarDev.WallhavenScraper.Application;
+using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Scraping;
 using AStarDev.WallhavenScraper.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,5 +22,13 @@ public sealed class ScraperCompositionShould
         using var host = App.CreateHost(Path.Combine(Path.GetTempPath(), $"wallhaven-scraper-{Guid.NewGuid():N}.db"));
 
         host.Services.GetRequiredService<ScrapeViewModel>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ResolveTheCloudSyncLink()
+    {
+        using var host = App.CreateHost(Path.Combine(Path.GetTempPath(), $"wallhaven-scraper-{Guid.NewGuid():N}.db"));
+
+        host.Services.GetRequiredService<CloudSyncViewModel>().ShouldNotBeNull();
     }
 }

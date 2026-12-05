@@ -20,7 +20,7 @@ public sealed class ScrapeStoreShould : IDisposable
         var store = new ScrapeStore(database);
         var flag = new TagFlag(new WallhavenTagId(7), "Jane Doe", "Models", false, false, true);
 
-        (await store.RecordDownloadedAsync(new WallpaperId("down1"), cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+        (await store.RecordDownloadedAsync(new WallpaperId("down1"), [], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         (await store.RecordIgnoredAsync(new WallpaperId("ign1"), cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         (await store.SaveTagFlagsAsync([flag], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         (await store.SaveTagFlagsAsync([flag with { Name = "Jane Roe", Ignore = true }], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
@@ -32,6 +32,22 @@ public sealed class ScrapeStoreShould : IDisposable
             .ShouldBeOfType<Ok<IReadOnlyDictionary<WallhavenTagId, TagFlag>, ScraperError>>().Value.Values.ShouldBe([flag with { Name = "Jane Roe", Ignore = true }]);
         (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>()
             .Value.SearchCategories.ShouldBe([category with { LastKnownImageCount = 48, LastPageVisited = 2, TotalPages = 2 }]);
+    }
+
+    [Fact]
+    public async Task QueueLoadAndRemovePendingTags()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = new ScraperDatabase(databasePath);
+        _ = await database.MigrateAsync(cancellationToken);
+        var store = new ScrapeStore(database);
+        PendingTag kept = new("/pictures/b.jpg", "beach", "Nature");
+
+        _ = await store.RecordDownloadedAsync(new WallpaperId("a1"), [new("/pictures/a.jpg", "Jane Doe", "Models"), new("/pictures/a.jpg", "beach", "Nature")], cancellationToken);
+        _ = await store.RecordDownloadedAsync(new WallpaperId("b1"), [kept], cancellationToken);
+        (await store.RemovePendingTagsAsync(["/pictures/a.jpg"], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+
+        (await store.LoadPendingTagsAsync(cancellationToken)).ShouldBeOfType<Ok<IReadOnlyList<PendingTag>, ScraperError>>().Value.ShouldBe([kept]);
     }
 
     public void Dispose()

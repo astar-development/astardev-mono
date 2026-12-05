@@ -23,9 +23,9 @@ internal interface IScrapeStore
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
     Task<Result<Unit, ScraperError>> SaveTagFlagsAsync(IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken);
 
-    /// <summary>Remembers a downloaded wallpaper, so it is never fetched again.</summary>
+    /// <summary>Remembers a downloaded wallpaper, so it is never fetched again, and queues its <paramref name="tags"/> for CloudSync in the same save.</summary>
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
-    Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, CancellationToken cancellationToken);
+    Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, IReadOnlyList<PendingTag> tags, CancellationToken cancellationToken);
 
     /// <summary>Remembers a wallpaper skipped for an ignored tag, so it is never fetched again.</summary>
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
@@ -36,9 +36,21 @@ internal interface IScrapeStore
     Task<Result<Unit, ScraperError>> SaveProgressAsync(WallhavenTagId category, int imageCount, int lastPageVisited, int totalPages, CancellationToken cancellationToken);
 }
 
+/// <summary>The tags queued for CloudSync, one row per tag of a downloaded file.</summary>
+internal interface IPendingTagStore
+{
+    /// <summary>Every queued tag.</summary>
+    /// <returns>The queued tags; or a <see cref="ScraperError"/> when the database cannot be read.</returns>
+    Task<Result<IReadOnlyList<PendingTag>, ScraperError>> LoadPendingTagsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Removes every queued tag of the files at <paramref name="localPaths"/>.</summary>
+    /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was removed.</returns>
+    Task<Result<Unit, ScraperError>> RemovePendingTagsAsync(IReadOnlyCollection<string> localPaths, CancellationToken cancellationToken);
+}
+
 /// <summary>Keeps the scrape's records in the scraper's SQLite database.</summary>
 /// <param name="database">Opens the database.</param>
-internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore
+internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore, IPendingTagStore
 {
     /// <inheritdoc/>
     public Task<Result<IReadOnlySet<WallpaperId>, ScraperError>> FindKnownAsync(IReadOnlyCollection<WallpaperId> wallpaperIds, CancellationToken cancellationToken)
@@ -73,8 +85,14 @@ internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore
         }, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, CancellationToken cancellationToken)
-        => SaveAsync((context, _) => Task.FromResult(context.DownloadedWallpapers.Add(new DownloadedWallpaper(wallpaperId))), cancellationToken);
+    public Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, IReadOnlyList<PendingTag> tags, CancellationToken cancellationToken)
+        => SaveAsync((context, token) =>
+        {
+            _ = context.DownloadedWallpapers.Add(new DownloadedWallpaper(wallpaperId));
+            context.PendingTags.AddRange(tags);
+
+            return Task.CompletedTask;
+        }, cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<Unit, ScraperError>> RecordIgnoredAsync(WallpaperId wallpaperId, CancellationToken cancellationToken)
@@ -88,6 +106,19 @@ internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore
                 .SetProperty(column => column.LastKnownImageCount, imageCount)
                 .SetProperty(column => column.LastPageVisited, lastPageVisited)
                 .SetProperty(column => column.TotalPages, totalPages), token);
+
+            return Unit.Instance;
+        }, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<IReadOnlyList<PendingTag>, ScraperError>> LoadPendingTagsAsync(CancellationToken cancellationToken)
+        => RunAsync<IReadOnlyList<PendingTag>>(async (context, token) => await context.PendingTags.AsNoTracking().ToListAsync(token), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<Unit, ScraperError>> RemovePendingTagsAsync(IReadOnlyCollection<string> localPaths, CancellationToken cancellationToken)
+        => RunAsync(async (context, token) =>
+        {
+            _ = await context.PendingTags.Where(row => localPaths.Contains(row.LocalPath)).ExecuteDeleteAsync(token);
 
             return Unit.Instance;
         }, cancellationToken);

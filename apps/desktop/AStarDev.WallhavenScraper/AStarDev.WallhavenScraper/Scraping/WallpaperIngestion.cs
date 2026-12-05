@@ -22,7 +22,7 @@ internal sealed record PageOutcome(bool Complete, int Downloaded);
 
 /// <summary>
 /// Ingests one search page: skips wallpaper ids downloaded or ignored before (the disk is never checked), fetches the rest's tags, stores their flags,
-/// remembers a wallpaper with an ignored tag as ignored, and downloads every other one to its save location.
+/// remembers a wallpaper with an ignored tag as ignored, and downloads every other one to its save location, queueing its tags for CloudSync.
 /// </summary>
 /// <param name="client">Talks to Wallhaven.</param>
 /// <param name="store">Known ids and tag flags.</param>
@@ -96,9 +96,10 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         {
             await pacing.WaitAsync(cancellationToken);
 
-            return await (await client.DownloadAsync(imageUrl, path, cancellationToken)).BindAsync(RecordAsync);
+            return await (await client.DownloadAsync(imageUrl, path, cancellationToken)).BindAsync(_ => RecordAsync(Path.GetFullPath(path)));
         }
 
-        async Task<Result<bool, ScraperError>> RecordAsync(Unit _) => (await store.RecordDownloadedAsync(id, cancellationToken)).Map(_ => true);
+        async Task<Result<bool, ScraperError>> RecordAsync(string path)
+            => (await store.RecordDownloadedAsync(id, [.. flags.Where(flag => !flag.Ignore).Select(flag => new PendingTag(path, flag.Name, flag.Category))], cancellationToken)).Map(_ => true);
     }
 }
