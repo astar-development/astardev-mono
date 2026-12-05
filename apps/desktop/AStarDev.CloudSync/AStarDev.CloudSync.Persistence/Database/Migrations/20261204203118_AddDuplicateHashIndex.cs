@@ -13,7 +13,7 @@ internal sealed partial class AddDuplicateHashIndex : Migration
         migrationBuilder.CreateIndex(
             name: "IX_ItemSnapshots_Size_Hash",
             table: "ItemSnapshots",
-            columns: new[] { "Size", "Hash" },
+            columns: ["Size", "Hash"],
             filter: "SnapshotSource = 'Local' AND Hash IS NOT NULL");
     }
 

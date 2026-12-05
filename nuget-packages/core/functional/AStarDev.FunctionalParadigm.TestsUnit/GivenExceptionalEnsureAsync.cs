@@ -20,7 +20,7 @@ public sealed class GivenExceptionalEnsureAsync
     {
         var exception = new InvalidOperationException("boom");
         var resultTask = Task.FromResult<Exceptional<int>>(new Failure<int>(exception));
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await resultTask.EnsureAsync(_ => finalizerInvoked = true);
 
@@ -33,7 +33,7 @@ public sealed class GivenExceptionalEnsureAsync
     public async Task when_task_resolves_to_failure_then_finalizer_receives_default_value()
     {
         var resultTask = Task.FromResult<Exceptional<string>>(new Failure<string>(new InvalidOperationException("boom")));
-        string finalizerValue = "not-null";
+        var finalizerValue = "not-null";
 
         await resultTask.EnsureAsync(value => finalizerValue = value);
 
@@ -43,7 +43,7 @@ public sealed class GivenExceptionalEnsureAsync
     [Fact]
     public async Task when_chained_directly_onto_run_async_then_finalizer_runs_before_awaited_result_is_used()
     {
-        bool finalizerInvoked = false;
+        var finalizerInvoked = false;
 
         var actual = await Try.RunAsync(() => Task.FromResult(3)).EnsureAsync(_ => finalizerInvoked = true);
 

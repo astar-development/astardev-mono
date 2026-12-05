@@ -46,23 +46,23 @@ internal sealed partial class AddFileSearch : Migration
         migrationBuilder.CreateIndex(
             name: "IX_FileSearch_Category",
             table: "FileSearch",
-            columns: new[] { "Uncategorised", "Category", "Name", "ItemId", "Size" });
+            columns: ["Uncategorised", "Category", "Name", "ItemId", "Size"]);
 
         migrationBuilder.CreateIndex(
             name: "IX_FileSearch_CategoryDescending",
             table: "FileSearch",
-            columns: new[] { "Uncategorised", "Category", "Name", "ItemId", "Size" },
-            descending: new[] { false, true, true, true, false });
+            columns: ["Uncategorised", "Category", "Name", "ItemId", "Size"],
+            descending: [false, true, true, true, false]);
 
         migrationBuilder.CreateIndex(
             name: "IX_FileSearch_Name_ItemId_Size",
             table: "FileSearch",
-            columns: new[] { "Name", "ItemId", "Size" });
+            columns: ["Name", "ItemId", "Size"]);
 
         migrationBuilder.CreateIndex(
             name: "IX_FileSearch_Size_ItemId_Name",
             table: "FileSearch",
-            columns: new[] { "Size", "ItemId", "Name" });
+            columns: ["Size", "ItemId", "Name"]);
     }
 
     /// <inheritdoc />

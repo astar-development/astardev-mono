@@ -7,7 +7,7 @@ public sealed class GivenExceptionalMatch
     {
         var exceptional = Exceptional.Success(4);
 
-        int actual = exceptional.Match(onSuccess: value => value + 1, onFailure: _ => -1);
+        var actual = exceptional.Match(onSuccess: value => value + 1, onFailure: _ => -1);
 
         actual.ShouldBe(5);
     }
@@ -17,7 +17,7 @@ public sealed class GivenExceptionalMatch
     {
         var exceptional = Exceptional.Failure<int>(new InvalidOperationException("bad"));
 
-        int actual = exceptional.Match(onSuccess: value => value + 1, onFailure: ex => ex.Message.Length);
+        var actual = exceptional.Match(onSuccess: value => value + 1, onFailure: ex => ex.Message.Length);
 
         actual.ShouldBe(3);
     }

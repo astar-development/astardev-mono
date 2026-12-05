@@ -6,7 +6,7 @@ public sealed class GivenTapAsync
     public async Task when_called_on_task_result_then_returns_same_result_and_executes_side_effect()
     {
         var resultTask = Task.FromResult(Result.Success<int, string>(7));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await resultTask.TapAsync(value => sideEffect = value == 7);
 
@@ -19,7 +19,7 @@ public sealed class GivenTapAsync
     public async Task when_called_on_value_task_result_then_returns_same_result_and_executes_side_effect()
     {
         var resultTask = ValueTask.FromResult(Result.Success<int, string>(9));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await resultTask.TapAsync(value => sideEffect = value == 9);
 
@@ -32,7 +32,7 @@ public sealed class GivenTapAsync
     public async Task when_called_on_task_failure_then_returns_same_failure_and_executes_failure_handler()
     {
         var resultTask = Task.FromResult(Result.Failure<int, string>("error"));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await resultTask.TapAsync(_ => { }, error => sideEffect = error == "error");
 
@@ -45,7 +45,7 @@ public sealed class GivenTapAsync
     public async Task when_called_on_task_result_then_returns_same_result_and_executes_finalizer()
     {
         var resultTask = Task.FromResult(Result.Success<int, string>(7));
-        bool finalizerCalled = false;
+        var finalizerCalled = false;
 
         var actual = await resultTask.EnsureAsync(() => finalizerCalled = true);
 
@@ -58,7 +58,7 @@ public sealed class GivenTapAsync
     public async Task when_called_on_task_failure_then_returns_same_failure_and_executes_finalizer()
     {
         var resultTask = Task.FromResult(Result.Failure<int, string>("error"));
-        bool finalizerCalled = false;
+        var finalizerCalled = false;
 
         var actual = await resultTask.EnsureAsync(() => finalizerCalled = true);
 

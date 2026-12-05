@@ -11,7 +11,7 @@ public sealed class LegacyConfigurationImportShould
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "legacy-scrape-configuration.json"));
 
-        var configuration = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
+        var configuration = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration;
 
         configuration.SearchCategories.ShouldBe(
         [
@@ -29,10 +29,32 @@ public sealed class LegacyConfigurationImportShould
     }
 
     [Fact]
+    public void ImportValidCategoriesWhenOneHasAnUnrepresentableId()
+    {
+        var json = """
+            {
+              "scrapeConfiguration": {
+                "searchConfiguration": {
+                  "searchCategories": [
+                    { "id": 101, "name": "Valid" },
+                    { "id": 9223372036854775808, "name": "Too large" }
+                  ]
+                }
+              }
+            }
+            """;
+
+        var result = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value;
+
+        result.Configuration.SearchCategories.ShouldBe([new SearchCategory(new WallhavenTagId(101), "Valid", 0, 0, 0, true)]);
+        result.SkippedCategoryCount.ShouldBe(1);
+    }
+
+    [Fact]
     public void FailWhenTheScrapeConfigurationSectionIsMissing()
-        => LegacyConfigurationImport.Parse("""{ "somethingElse": {} }""").ShouldBeOfType<Fail<ScraperConfiguration, ScraperError>>();
+        => LegacyConfigurationImport.Parse("""{ "somethingElse": {} }""").ShouldBeOfType<Fail<LegacyConfigurationImportResult, ScraperError>>();
 
     [Fact]
     public void FailWhenTheFileIsNotJson()
-        => LegacyConfigurationImport.Parse("not json").ShouldBeOfType<Fail<ScraperConfiguration, ScraperError>>();
+        => LegacyConfigurationImport.Parse("not json").ShouldBeOfType<Fail<LegacyConfigurationImportResult, ScraperError>>();
 }

@@ -10,7 +10,7 @@ public class GivenANewsletterValidator
     {
         var sut = NewsletterValidator.Validate("  ada@example.com  ");
 
-        sut.TryGetValue(out string email).ShouldBeTrue();
+        sut.TryGetValue(out var email).ShouldBeTrue();
         email.ShouldBe("ada@example.com");
     }
 

@@ -22,14 +22,15 @@ internal static class ConfigurationExport
                     ApiKey = apiKey == ApiKeyExport.Include && settings.ApiKey.IsSet ? settings.ApiKey.Value : null,
                     SearchCategories = [.. configuration.SearchCategories.Select(category => new SearchCategorySection
                     {
-                        Id = category.TagId.Value,
+                        Id = JsonSerializer.SerializeToElement(category.TagId.Value),
                         Name = category.Name,
                         LastKnownImageCount = category.LastKnownImageCount,
                         LastPageVisited = category.LastPageVisited,
                         TotalPages = category.TotalPages,
                         IncludeInSearch = category.IncludeInSearch
                     })],
-                    PersonCategories = [.. configuration.PersonCategories]
+                    PersonCategories = [.. configuration.PersonCategories],
+                    FamousPeople = [.. configuration.FamousPeople]
                 },
                 ScrapeDirectories = new ScrapeDirectoriesSection
                 {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using AStarDev.FunctionalParadigm;
 
@@ -8,16 +9,16 @@ internal static class LegacyConfigurationImport
 {
     /// <summary>
     /// Takes the working settings, directories and search categories with their progress. The login email, username and password,
-    /// and the dead settings, are never read. A file without a key gives <see cref="ApiKey.None"/>, and one without person categories gives none,
-    /// so the caller can keep what it already has.
+    /// and the dead settings, are never read. Categories with tag ids that cannot be represented as a <see cref="long"/> are skipped and counted.
+    /// A file without a key gives <see cref="ApiKey.None"/>, and one without person categories gives none, so the caller can keep what it already has.
     /// </summary>
-    /// <returns>The configuration; or a <see cref="ScraperError"/> when the text is not JSON or has no <c>scrapeConfiguration.searchConfiguration</c>.</returns>
-    public static Result<ScraperConfiguration, ScraperError> Parse(string json)
+    /// <returns>The configuration and skipped-category count; or a <see cref="ScraperError"/> when the text is not JSON or has no <c>scrapeConfiguration.searchConfiguration</c>.</returns>
+    public static Result<LegacyConfigurationImportResult, ScraperError> Parse(string json)
         => Try.Run(() => JsonSerializer.Deserialize<ConfigurationDocument>(json, ConfigurationDocument.JsonOptions))
             .ToResult(exception => new ScraperError(exception.Message))
             .Bind(ToConfiguration);
 
-    private static Result<ScraperConfiguration, ScraperError> ToConfiguration(ConfigurationDocument? document)
+    private static Result<LegacyConfigurationImportResult, ScraperError> ToConfiguration(ConfigurationDocument? document)
     {
         if (document?.ScrapeConfiguration?.SearchConfiguration is not { } search)
             return new ScraperError("The file has no scrapeConfiguration.searchConfiguration section.");
@@ -33,10 +34,35 @@ internal static class LegacyConfigurationImport
             directories.BaseDirectory ?? string.Empty,
             directories.BaseDirectoryFamous ?? string.Empty,
             new ApiKey(search.ApiKey ?? string.Empty));
-        var categories = (search.SearchCategories ?? [])
-            .Select(category => new SearchCategory(new WallhavenTagId(category.Id), category.Name ?? string.Empty, category.LastKnownImageCount, category.LastPageVisited, category.TotalPages, category.IncludeInSearch))
-            .ToList();
+        var categories = new List<SearchCategory>();
+        var skippedCategoryCount = 0;
+        foreach (var category in search.SearchCategories ?? [])
+        {
+            if (!TryReadTagId(category.Id, out var tagId))
+            {
+                skippedCategoryCount++;
+                continue;
+            }
 
-        return new ScraperConfiguration(settings, categories, search.PersonCategories ?? []);
+            categories.Add(new SearchCategory(new WallhavenTagId(tagId), category.Name ?? string.Empty, category.LastKnownImageCount, category.LastPageVisited, category.TotalPages, category.IncludeInSearch));
+        }
+
+        return new LegacyConfigurationImportResult(new ScraperConfiguration(settings, categories, search.PersonCategories ?? [], search.FamousPeople ?? []), skippedCategoryCount);
+    }
+
+    private static bool TryReadTagId(JsonElement? id, out long tagId)
+    {
+        tagId = default;
+        if (id is not { } value) return false;
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number => value.TryGetInt64(out tagId),
+            JsonValueKind.String => long.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out tagId),
+            _ => false
+        };
     }
 }
+
+/// <summary>The imported configuration and the number of categories skipped because their tag ids were invalid.</summary>
+internal sealed record LegacyConfigurationImportResult(ScraperConfiguration Configuration, int SkippedCategoryCount);

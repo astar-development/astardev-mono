@@ -55,7 +55,7 @@ public sealed class GivenOption
     {
         var option = Option.Some(42);
 
-        int actual = option.Match(value => value * 2, () => -1);
+        var actual = option.Match(value => value * 2, () => -1);
 
         actual.ShouldBe(84);
     }
@@ -65,7 +65,7 @@ public sealed class GivenOption
     {
         var option = Option.None<int>();
 
-        int actual = option.Match(value => value * 2, () => -1);
+        var actual = option.Match(value => value * 2, () => -1);
 
         actual.ShouldBe(-1);
     }

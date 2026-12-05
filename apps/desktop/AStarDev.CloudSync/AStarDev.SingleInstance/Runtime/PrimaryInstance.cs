@@ -62,11 +62,11 @@ public sealed class PrimaryInstance : IAsyncDisposable
 
     private async Task ListenAsync(Socket socket, CancellationToken cancellationToken)
     {
-        int failures = 0;
+        var failures = 0;
         while (failures < MaxConsecutiveAcceptFailures && !cancellationToken.IsCancellationRequested)
         {
             var accepted = await Attempt.RunAsync(() => socket.AcceptAsync(cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
-            bool succeeded = await accepted.Match(client => AnswerAsync(client, cancellationToken), exception => AcceptFailedAsync(exception, cancellationToken)).ConfigureAwait(false);
+            var succeeded = await accepted.Match(client => AnswerAsync(client, cancellationToken), exception => AcceptFailedAsync(exception, cancellationToken)).ConfigureAwait(false);
             failures = succeeded ? 0 : failures + 1;
         }
 

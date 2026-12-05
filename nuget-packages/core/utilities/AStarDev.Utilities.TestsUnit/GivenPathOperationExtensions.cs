@@ -5,9 +5,9 @@ public sealed class GivenPathOperationExtensions
     [Fact]
     public void when_combine_path_is_called_with_relative_segments_then_returns_the_combined_path()
     {
-        string basePath = Path.Join("root", "base");
+        var basePath = Path.Join("root", "base");
 
-        string result = basePath.CombinePath("child", "file.txt");
+        var result = basePath.CombinePath("child", "file.txt");
 
         result.ShouldBe("root/base/child/file.txt");
     }
@@ -15,7 +15,7 @@ public sealed class GivenPathOperationExtensions
     [Fact]
     public void when_combine_path_calls_are_chained_without_rooted_segments_then_returns_the_combined_path()
     {
-        string result = "base".CombinePath("child2").CombinePath("file.txt");
+        var result = "base".CombinePath("child2").CombinePath("file.txt");
 
         result.ShouldBe("base/child2/file.txt");
     }
@@ -69,8 +69,8 @@ public sealed class GivenPathOperationExtensions
     [Fact]
     public void when_clean_path_is_called_with_an_invalid_path_character_then_replaces_it_with_a_space()
     {
-        char invalidChar = Path.GetInvalidPathChars().First();
-        string path = $"path{invalidChar}file.txt";
+        var invalidChar = Path.GetInvalidPathChars().First();
+        var path = $"path{invalidChar}file.txt";
 
         path.CleanPath().ShouldBe("path file.txt");
     }

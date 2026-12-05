@@ -39,24 +39,26 @@ public sealed record SearchCategory(WallhavenTagId TagId, string Name, int LastK
 /// <summary>Everything the settings editor edits, imports and exports.</summary>
 /// <param name="Settings">The working settings.</param>
 /// <param name="SearchCategories">The tag searches with their progress.</param>
-/// <param name="PersonCategories">The Wallhaven tag categories whose tags can be famous.</param>
-public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyList<SearchCategory> SearchCategories, IReadOnlyList<string> PersonCategories)
+/// <param name="PersonCategories">The Wallhaven tag categories whose upper-case tags name a person, so each gets a folder.</param>
+/// <param name="FamousPeople">The people whose wallpapers go under the famous folder, matched against person tag names.</param>
+public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyList<SearchCategory> SearchCategories, IReadOnlyList<string> PersonCategories, IReadOnlyList<string> FamousPeople)
 {
     /// <summary>
     /// A new scraper's configuration: the Wallhaven address, the old scraper's Categories search (newest first, every purity, no AI art), no categories,
-    /// no key and the default person categories.
+    /// no key, the default person categories and the default famous people.
     /// </summary>
     public static ScraperConfiguration Empty { get; } = new(
         new ScraperSettings("https://wallhaven.cc/", "api/v1/search?q=id:", "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
         [],
-        PersonCategoryDefaults.Names);
+        PersonCategoryDefaults.Names,
+        FamousPeopleDefaults.Names);
 }
 
-/// <summary>The person categories the old scraper started with.</summary>
+/// <summary>The person categories a new scraper starts with: the old scraper's, plus Musicians so singers get a folder.</summary>
 public static class PersonCategoryDefaults
 {
-    /// <summary>Celebrities, Models, Pornstars, Other Figures and Actress.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["Celebrities", "Models", "Pornstars", "Other Figures", "Actress"];
+    /// <summary>Celebrities, Models, Pornstars, Other Figures, Actress and Musicians.</summary>
+    public static IReadOnlyList<string> Names { get; } = ["Celebrities", "Models", "Pornstars", "Other Figures", "Actress", "Musicians"];
 }
 
 /// <summary>Why reading, writing or storing the configuration failed.</summary>

@@ -63,7 +63,7 @@ public sealed class InMemoryLogProcessor : BaseProcessor<LogRecord>, ILogEntryPr
 
     private static LogEntry ToLogEntry(LogRecord logRecord)
     {
-        string rendered = PiiScrubber.Scrub(logRecord.FormattedMessage ?? string.Empty);
+        var rendered = PiiScrubber.Scrub(logRecord.FormattedMessage ?? string.Empty);
         var timestamp = new DateTimeOffset(logRecord.Timestamp, TimeSpan.Zero);
 
         return LogEntryFactory.Create(timestamp, logRecord.LogLevel, rendered);

@@ -23,7 +23,7 @@ public static class ApplicationPathsProvider
 
     private static string ResolveLogsDirectory(string applicationName)
     {
-        string logDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData).CombinePath(applicationName, "logs");
+        var logDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData).CombinePath(applicationName, "logs");
 
         _ = Directory.CreateDirectory(logDirectory);
 
@@ -32,7 +32,7 @@ public static class ApplicationPathsProvider
 
     private static string ResolveUsersDirectory(string applicationName)
     {
-        string usersDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments).CombinePath(applicationName, "sync");
+        var usersDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments).CombinePath(applicationName, "sync");
 
         _ = Directory.CreateDirectory(usersDirectory);
 
@@ -41,9 +41,9 @@ public static class ApplicationPathsProvider
 
     private static string GetPlatformDataDirectory(string applicationName)
     {
-        string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-        string directory = OperatingSystem.IsWindows()
+        var directory = OperatingSystem.IsWindows()
             ? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 applicationName)

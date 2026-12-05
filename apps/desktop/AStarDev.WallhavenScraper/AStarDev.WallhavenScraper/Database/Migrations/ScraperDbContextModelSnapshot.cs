@@ -14,7 +14,7 @@ partial class ScraperDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205050935_AddScrapeModes";
+    public override string LastMigrationId => "20261205215040_AddFamousPeople";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -112,6 +112,1350 @@ partial class ScraperDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DownloadedWallpapers");
             });
 
+        modelBuilder.Entity("AStarDev.WallhavenScraper.Database.FamousPerson", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Name");
+
+                b.ToTable("FamousPeople");
+
+                b.HasData(
+                    new
+                    {
+                        Name = "Alexandra Daddario"
+                    },
+                    new
+                    {
+                        Name = "Alicia Vikander"
+                    },
+                    new
+                    {
+                        Name = "Amanda Seyfried"
+                    },
+                    new
+                    {
+                        Name = "Amber Heard"
+                    },
+                    new
+                    {
+                        Name = "Amy Adams"
+                    },
+                    new
+                    {
+                        Name = "Ana de Armas"
+                    },
+                    new
+                    {
+                        Name = "Angelina Jolie"
+                    },
+                    new
+                    {
+                        Name = "Anne Hathaway"
+                    },
+                    new
+                    {
+                        Name = "Anya Taylor-Joy"
+                    },
+                    new
+                    {
+                        Name = "Brie Larson"
+                    },
+                    new
+                    {
+                        Name = "Cameron Diaz"
+                    },
+                    new
+                    {
+                        Name = "Cate Blanchett"
+                    },
+                    new
+                    {
+                        Name = "Charlize Theron"
+                    },
+                    new
+                    {
+                        Name = "Chloë Grace Moretz"
+                    },
+                    new
+                    {
+                        Name = "Chloe Grace Moretz"
+                    },
+                    new
+                    {
+                        Name = "Daisy Ridley"
+                    },
+                    new
+                    {
+                        Name = "Dakota Johnson"
+                    },
+                    new
+                    {
+                        Name = "Deepika Padukone"
+                    },
+                    new
+                    {
+                        Name = "Elizabeth Olsen"
+                    },
+                    new
+                    {
+                        Name = "Elle Fanning"
+                    },
+                    new
+                    {
+                        Name = "Emilia Clarke"
+                    },
+                    new
+                    {
+                        Name = "Emily Blunt"
+                    },
+                    new
+                    {
+                        Name = "Emily Ratajkowski"
+                    },
+                    new
+                    {
+                        Name = "Emma Roberts"
+                    },
+                    new
+                    {
+                        Name = "Emma Stone"
+                    },
+                    new
+                    {
+                        Name = "Emma Watson"
+                    },
+                    new
+                    {
+                        Name = "Eva Green"
+                    },
+                    new
+                    {
+                        Name = "Eva Mendes"
+                    },
+                    new
+                    {
+                        Name = "Florence Pugh"
+                    },
+                    new
+                    {
+                        Name = "Gal Gadot"
+                    },
+                    new
+                    {
+                        Name = "Gemma Arterton"
+                    },
+                    new
+                    {
+                        Name = "Halle Berry"
+                    },
+                    new
+                    {
+                        Name = "Hailee Steinfeld"
+                    },
+                    new
+                    {
+                        Name = "Hayley Atwell"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Aniston"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Connelly"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Garner"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Lawrence"
+                    },
+                    new
+                    {
+                        Name = "Jenna Ortega"
+                    },
+                    new
+                    {
+                        Name = "Jessica Alba"
+                    },
+                    new
+                    {
+                        Name = "Jessica Biel"
+                    },
+                    new
+                    {
+                        Name = "Jessica Chastain"
+                    },
+                    new
+                    {
+                        Name = "Jodie Comer"
+                    },
+                    new
+                    {
+                        Name = "Julia Roberts"
+                    },
+                    new
+                    {
+                        Name = "Kaley Cuoco"
+                    },
+                    new
+                    {
+                        Name = "Karen Gillan"
+                    },
+                    new
+                    {
+                        Name = "Kate Beckinsale"
+                    },
+                    new
+                    {
+                        Name = "Kate Mara"
+                    },
+                    new
+                    {
+                        Name = "Kate Upton"
+                    },
+                    new
+                    {
+                        Name = "Kate Winslet"
+                    },
+                    new
+                    {
+                        Name = "Katherine Langford"
+                    },
+                    new
+                    {
+                        Name = "Keira Knightley"
+                    },
+                    new
+                    {
+                        Name = "Kristen Bell"
+                    },
+                    new
+                    {
+                        Name = "Kristen Stewart"
+                    },
+                    new
+                    {
+                        Name = "Lily Collins"
+                    },
+                    new
+                    {
+                        Name = "Lily James"
+                    },
+                    new
+                    {
+                        Name = "Lucy Liu"
+                    },
+                    new
+                    {
+                        Name = "Lupita Nyong'o"
+                    },
+                    new
+                    {
+                        Name = "Maisie Williams"
+                    },
+                    new
+                    {
+                        Name = "Margot Robbie"
+                    },
+                    new
+                    {
+                        Name = "Megan Fox"
+                    },
+                    new
+                    {
+                        Name = "Michelle Rodriguez"
+                    },
+                    new
+                    {
+                        Name = "Mila Kunis"
+                    },
+                    new
+                    {
+                        Name = "Millie Bobby Brown"
+                    },
+                    new
+                    {
+                        Name = "Monica Bellucci"
+                    },
+                    new
+                    {
+                        Name = "Natalie Dormer"
+                    },
+                    new
+                    {
+                        Name = "Natalie Portman"
+                    },
+                    new
+                    {
+                        Name = "Naomi Scott"
+                    },
+                    new
+                    {
+                        Name = "Naomi Watts"
+                    },
+                    new
+                    {
+                        Name = "Nicole Kidman"
+                    },
+                    new
+                    {
+                        Name = "Nina Dobrev"
+                    },
+                    new
+                    {
+                        Name = "Olivia Wilde"
+                    },
+                    new
+                    {
+                        Name = "Penélope Cruz"
+                    },
+                    new
+                    {
+                        Name = "Penelope Cruz"
+                    },
+                    new
+                    {
+                        Name = "Priyanka Chopra"
+                    },
+                    new
+                    {
+                        Name = "Rachel McAdams"
+                    },
+                    new
+                    {
+                        Name = "Rebecca Ferguson"
+                    },
+                    new
+                    {
+                        Name = "Rooney Mara"
+                    },
+                    new
+                    {
+                        Name = "Rosamund Pike"
+                    },
+                    new
+                    {
+                        Name = "Rose Byrne"
+                    },
+                    new
+                    {
+                        Name = "Saoirse Ronan"
+                    },
+                    new
+                    {
+                        Name = "Salma Hayek"
+                    },
+                    new
+                    {
+                        Name = "Sandra Bullock"
+                    },
+                    new
+                    {
+                        Name = "Scarlett Johansson"
+                    },
+                    new
+                    {
+                        Name = "Sophie Turner"
+                    },
+                    new
+                    {
+                        Name = "Sydney Sweeney"
+                    },
+                    new
+                    {
+                        Name = "Thandiwe Newton"
+                    },
+                    new
+                    {
+                        Name = "Tessa Thompson"
+                    },
+                    new
+                    {
+                        Name = "Uma Thurman"
+                    },
+                    new
+                    {
+                        Name = "Vanessa Hudgens"
+                    },
+                    new
+                    {
+                        Name = "Victoria Justice"
+                    },
+                    new
+                    {
+                        Name = "Zendaya"
+                    },
+                    new
+                    {
+                        Name = "Zoe Saldana"
+                    },
+                    new
+                    {
+                        Name = "Zoey Deutch"
+                    },
+                    new
+                    {
+                        Name = "Elisha Cuthbert"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Love Hewitt"
+                    },
+                    new
+                    {
+                        Name = "Mary Elizabeth Winstead"
+                    },
+                    new
+                    {
+                        Name = "Odessa Young"
+                    },
+                    new
+                    {
+                        Name = "Sofia Vergara"
+                    },
+                    new
+                    {
+                        Name = "Adele"
+                    },
+                    new
+                    {
+                        Name = "Alicia Keys"
+                    },
+                    new
+                    {
+                        Name = "Ariana Grande"
+                    },
+                    new
+                    {
+                        Name = "Avril Lavigne"
+                    },
+                    new
+                    {
+                        Name = "Beyoncé"
+                    },
+                    new
+                    {
+                        Name = "Beyonce"
+                    },
+                    new
+                    {
+                        Name = "Billie Eilish"
+                    },
+                    new
+                    {
+                        Name = "Britney Spears"
+                    },
+                    new
+                    {
+                        Name = "Camila Cabello"
+                    },
+                    new
+                    {
+                        Name = "Cardi B"
+                    },
+                    new
+                    {
+                        Name = "Carly Rae Jepsen"
+                    },
+                    new
+                    {
+                        Name = "Celine Dion"
+                    },
+                    new
+                    {
+                        Name = "Charli XCX"
+                    },
+                    new
+                    {
+                        Name = "Cher"
+                    },
+                    new
+                    {
+                        Name = "Christina Aguilera"
+                    },
+                    new
+                    {
+                        Name = "Demi Lovato"
+                    },
+                    new
+                    {
+                        Name = "Doja Cat"
+                    },
+                    new
+                    {
+                        Name = "Ellie Goulding"
+                    },
+                    new
+                    {
+                        Name = "Gwen Stefani"
+                    },
+                    new
+                    {
+                        Name = "Halsey"
+                    },
+                    new
+                    {
+                        Name = "Hayley Williams"
+                    },
+                    new
+                    {
+                        Name = "Iggy Azalea"
+                    },
+                    new
+                    {
+                        Name = "Jennifer Lopez"
+                    },
+                    new
+                    {
+                        Name = "Jessie J"
+                    },
+                    new
+                    {
+                        Name = "Jessie Ware"
+                    },
+                    new
+                    {
+                        Name = "Katy Perry"
+                    },
+                    new
+                    {
+                        Name = "Kesha"
+                    },
+                    new
+                    {
+                        Name = "Kylie Minogue"
+                    },
+                    new
+                    {
+                        Name = "Lady Gaga"
+                    },
+                    new
+                    {
+                        Name = "Lana Del Rey"
+                    },
+                    new
+                    {
+                        Name = "Lizzo"
+                    },
+                    new
+                    {
+                        Name = "Lorde"
+                    },
+                    new
+                    {
+                        Name = "Madonna"
+                    },
+                    new
+                    {
+                        Name = "Mariah Carey"
+                    },
+                    new
+                    {
+                        Name = "Miley Cyrus"
+                    },
+                    new
+                    {
+                        Name = "Nelly Furtado"
+                    },
+                    new
+                    {
+                        Name = "Nicki Minaj"
+                    },
+                    new
+                    {
+                        Name = "Normani"
+                    },
+                    new
+                    {
+                        Name = "Olivia Rodrigo"
+                    },
+                    new
+                    {
+                        Name = "Pink"
+                    },
+                    new
+                    {
+                        Name = "Rihanna"
+                    },
+                    new
+                    {
+                        Name = "Rita Ora"
+                    },
+                    new
+                    {
+                        Name = "Sabrina Carpenter"
+                    },
+                    new
+                    {
+                        Name = "Selena Gomez"
+                    },
+                    new
+                    {
+                        Name = "Shakira"
+                    },
+                    new
+                    {
+                        Name = "Sia"
+                    },
+                    new
+                    {
+                        Name = "SZA"
+                    },
+                    new
+                    {
+                        Name = "Taylor Swift"
+                    },
+                    new
+                    {
+                        Name = "Tate McRae"
+                    },
+                    new
+                    {
+                        Name = "Ava Max"
+                    },
+                    new
+                    {
+                        Name = "Bebe Rexha"
+                    },
+                    new
+                    {
+                        Name = "Becky G"
+                    },
+                    new
+                    {
+                        Name = "Anitta"
+                    },
+                    new
+                    {
+                        Name = "Karol G"
+                    },
+                    new
+                    {
+                        Name = "Rosalía"
+                    },
+                    new
+                    {
+                        Name = "Rosalia"
+                    },
+                    new
+                    {
+                        Name = "Grimes"
+                    },
+                    new
+                    {
+                        Name = "Amy Lee"
+                    },
+                    new
+                    {
+                        Name = "Lindsey Stirling"
+                    },
+                    new
+                    {
+                        Name = "Zara Larsson"
+                    },
+                    new
+                    {
+                        Name = "Dua Lipa"
+                    },
+                    new
+                    {
+                        Name = "Raye"
+                    },
+                    new
+                    {
+                        Name = "Mabel"
+                    },
+                    new
+                    {
+                        Name = "Anne-Marie"
+                    },
+                    new
+                    {
+                        Name = "Jess Glynne"
+                    },
+                    new
+                    {
+                        Name = "Florence Welch"
+                    },
+                    new
+                    {
+                        Name = "Paloma Faith"
+                    },
+                    new
+                    {
+                        Name = "Leona Lewis"
+                    },
+                    new
+                    {
+                        Name = "Cheryl"
+                    },
+                    new
+                    {
+                        Name = "Lisa (Blackpink)"
+                    },
+                    new
+                    {
+                        Name = "Jennie (Blackpink)"
+                    },
+                    new
+                    {
+                        Name = "Jisoo (Blackpink)"
+                    },
+                    new
+                    {
+                        Name = "Rosé (Blackpink)"
+                    },
+                    new
+                    {
+                        Name = "IU"
+                    },
+                    new
+                    {
+                        Name = "Taeyeon (Girls' Generation)"
+                    },
+                    new
+                    {
+                        Name = "Yoona (Girls' Generation)"
+                    },
+                    new
+                    {
+                        Name = "Irene (Red Velvet)"
+                    },
+                    new
+                    {
+                        Name = "Seulgi (Red Velvet)"
+                    },
+                    new
+                    {
+                        Name = "Wendy (Red Velvet)"
+                    },
+                    new
+                    {
+                        Name = "Joy (Red Velvet)"
+                    },
+                    new
+                    {
+                        Name = "Yeri (Red Velvet)"
+                    },
+                    new
+                    {
+                        Name = "Karina (Aespa)"
+                    },
+                    new
+                    {
+                        Name = "Winter (Aespa)"
+                    },
+                    new
+                    {
+                        Name = "Giselle (Aespa)"
+                    },
+                    new
+                    {
+                        Name = "Ningning (Aespa)"
+                    },
+                    new
+                    {
+                        Name = "Nayeon (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Jihyo (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Sana (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Momo (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Mina (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Tzuyu (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Dahyun (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Chaeyoung (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Jeongyeon (Twice)"
+                    },
+                    new
+                    {
+                        Name = "Yuna (Itzy)"
+                    },
+                    new
+                    {
+                        Name = "Ryujin (Itzy)"
+                    },
+                    new
+                    {
+                        Name = "Yeji (Itzy)"
+                    },
+                    new
+                    {
+                        Name = "Chaeryeong (Itzy)"
+                    },
+                    new
+                    {
+                        Name = "Lia (Itzy)"
+                    },
+                    new
+                    {
+                        Name = "Hanni (NewJeans)"
+                    },
+                    new
+                    {
+                        Name = "Haerin (NewJeans)"
+                    },
+                    new
+                    {
+                        Name = "Minji (NewJeans)"
+                    },
+                    new
+                    {
+                        Name = "Danielle (NewJeans)"
+                    },
+                    new
+                    {
+                        Name = "Hyein (NewJeans)"
+                    },
+                    new
+                    {
+                        Name = "Jang Wonyoung"
+                    },
+                    new
+                    {
+                        Name = "Wonyoung (Ive)"
+                    },
+                    new
+                    {
+                        Name = "Yujin (Ive)"
+                    },
+                    new
+                    {
+                        Name = "Sakura (Le Sserafim)"
+                    },
+                    new
+                    {
+                        Name = "Kazuha (Le Sserafim)"
+                    },
+                    new
+                    {
+                        Name = "Chaewon (Le Sserafim)"
+                    },
+                    new
+                    {
+                        Name = "Yunjin (Le Sserafim)"
+                    },
+                    new
+                    {
+                        Name = "Eunchae (Le Sserafim)"
+                    },
+                    new
+                    {
+                        Name = "Soyeon ((G)I-dle)"
+                    },
+                    new
+                    {
+                        Name = "Miyeon ((G)I-dle)"
+                    },
+                    new
+                    {
+                        Name = "Yuqi ((G)I-dle)"
+                    },
+                    new
+                    {
+                        Name = "Minnie ((G)I-dle)"
+                    },
+                    new
+                    {
+                        Name = "Ahyeon (Babymonster)"
+                    },
+                    new
+                    {
+                        Name = "Wonhee (Illit)"
+                    },
+                    new
+                    {
+                        Name = "Minju (Illit)"
+                    },
+                    new
+                    {
+                        Name = "Yunah (Illit)"
+                    },
+                    new
+                    {
+                        Name = "Tsuki (Billlie)"
+                    },
+                    new
+                    {
+                        Name = "Manon Bannerman"
+                    },
+                    new
+                    {
+                        Name = "Sophia Laforteza"
+                    },
+                    new
+                    {
+                        Name = "Daniela Avanzini"
+                    },
+                    new
+                    {
+                        Name = "Megan Skiendiel"
+                    },
+                    new
+                    {
+                        Name = "Lara Raj"
+                    },
+                    new
+                    {
+                        Name = "Adriana Lima"
+                    },
+                    new
+                    {
+                        Name = "Alessandra Ambrosio"
+                    },
+                    new
+                    {
+                        Name = "Barbara Palvin"
+                    },
+                    new
+                    {
+                        Name = "Behati Prinsloo"
+                    },
+                    new
+                    {
+                        Name = "Bella Hadid"
+                    },
+                    new
+                    {
+                        Name = "Candice Swanepoel"
+                    },
+                    new
+                    {
+                        Name = "Cara Delevingne"
+                    },
+                    new
+                    {
+                        Name = "Cindy Crawford"
+                    },
+                    new
+                    {
+                        Name = "Claudia Schiffer"
+                    },
+                    new
+                    {
+                        Name = "Doutzen Kroes"
+                    },
+                    new
+                    {
+                        Name = "Elsa Hosk"
+                    },
+                    new
+                    {
+                        Name = "Gigi Hadid"
+                    },
+                    new
+                    {
+                        Name = "Gisele Bündchen"
+                    },
+                    new
+                    {
+                        Name = "Gisele Bundchen"
+                    },
+                    new
+                    {
+                        Name = "Heidi Klum"
+                    },
+                    new
+                    {
+                        Name = "Irina Shayk"
+                    },
+                    new
+                    {
+                        Name = "Isabeli Fontana"
+                    },
+                    new
+                    {
+                        Name = "Jasmine Tookes"
+                    },
+                    new
+                    {
+                        Name = "Josephine Skriver"
+                    },
+                    new
+                    {
+                        Name = "Joan Smalls"
+                    },
+                    new
+                    {
+                        Name = "Karlie Kloss"
+                    },
+                    new
+                    {
+                        Name = "Kate Moss"
+                    },
+                    new
+                    {
+                        Name = "Kendall Jenner"
+                    },
+                    new
+                    {
+                        Name = "Kylie Jenner"
+                    },
+                    new
+                    {
+                        Name = "Kim Kardashian"
+                    },
+                    new
+                    {
+                        Name = "Lily Aldridge"
+                    },
+                    new
+                    {
+                        Name = "Lily Donaldson"
+                    },
+                    new
+                    {
+                        Name = "Lindsey Wixson"
+                    },
+                    new
+                    {
+                        Name = "Liu Wen"
+                    },
+                    new
+                    {
+                        Name = "Martha Hunt"
+                    },
+                    new
+                    {
+                        Name = "Miranda Kerr"
+                    },
+                    new
+                    {
+                        Name = "Naomi Campbell"
+                    },
+                    new
+                    {
+                        Name = "Natasha Poly"
+                    },
+                    new
+                    {
+                        Name = "Romee Strijd"
+                    },
+                    new
+                    {
+                        Name = "Rosie Huntington-Whiteley"
+                    },
+                    new
+                    {
+                        Name = "Sara Sampaio"
+                    },
+                    new
+                    {
+                        Name = "Stella Maxwell"
+                    },
+                    new
+                    {
+                        Name = "Taylor Hill"
+                    },
+                    new
+                    {
+                        Name = "Tyra Banks"
+                    },
+                    new
+                    {
+                        Name = "Winnie Harlow"
+                    },
+                    new
+                    {
+                        Name = "Hailey Bieber"
+                    },
+                    new
+                    {
+                        Name = "Hailey Baldwin"
+                    },
+                    new
+                    {
+                        Name = "Chrissy Teigen"
+                    },
+                    new
+                    {
+                        Name = "Christie Brinkley"
+                    },
+                    new
+                    {
+                        Name = "Elle Macpherson"
+                    },
+                    new
+                    {
+                        Name = "Eva Herzigová"
+                    },
+                    new
+                    {
+                        Name = "Eva Herzigova"
+                    },
+                    new
+                    {
+                        Name = "Helena Christensen"
+                    },
+                    new
+                    {
+                        Name = "Linda Evangelista"
+                    },
+                    new
+                    {
+                        Name = "Christy Turlington"
+                    },
+                    new
+                    {
+                        Name = "Carla Bruni"
+                    },
+                    new
+                    {
+                        Name = "Laetitia Casta"
+                    },
+                    new
+                    {
+                        Name = "Natalia Vodianova"
+                    },
+                    new
+                    {
+                        Name = "Karolína Kurková"
+                    },
+                    new
+                    {
+                        Name = "Karolina Kurkova"
+                    },
+                    new
+                    {
+                        Name = "Anja Rubik"
+                    },
+                    new
+                    {
+                        Name = "Magdalena Frackowiak"
+                    },
+                    new
+                    {
+                        Name = "Constance Jablonski"
+                    },
+                    new
+                    {
+                        Name = "Frida Gustavsson"
+                    },
+                    new
+                    {
+                        Name = "Grace Elizabeth"
+                    },
+                    new
+                    {
+                        Name = "Devon Windsor"
+                    },
+                    new
+                    {
+                        Name = "Lais Ribeiro"
+                    },
+                    new
+                    {
+                        Name = "Shanina Shaik"
+                    },
+                    new
+                    {
+                        Name = "Sui He"
+                    },
+                    new
+                    {
+                        Name = "Ming Xi"
+                    },
+                    new
+                    {
+                        Name = "Kelly Gale"
+                    },
+                    new
+                    {
+                        Name = "Sabrina Lynn"
+                    },
+                    new
+                    {
+                        Name = "Toni Garrn"
+                    },
+                    new
+                    {
+                        Name = "Vita Sidorkina"
+                    },
+                    new
+                    {
+                        Name = "Georgia Fowler"
+                    },
+                    new
+                    {
+                        Name = "Cindy Bruna"
+                    },
+                    new
+                    {
+                        Name = "Leomie Anderson"
+                    },
+                    new
+                    {
+                        Name = "Alexina Graham"
+                    },
+                    new
+                    {
+                        Name = "Lorena Rae"
+                    },
+                    new
+                    {
+                        Name = "Alanna Arrington"
+                    },
+                    new
+                    {
+                        Name = "Myla Dalbesio"
+                    },
+                    new
+                    {
+                        Name = "Hannah Ferguson"
+                    },
+                    new
+                    {
+                        Name = "Nina Agdal"
+                    },
+                    new
+                    {
+                        Name = "Kate Bock"
+                    },
+                    new
+                    {
+                        Name = "Camille Kostek"
+                    },
+                    new
+                    {
+                        Name = "Charlotte McKinney"
+                    },
+                    new
+                    {
+                        Name = "Genevieve Morton"
+                    },
+                    new
+                    {
+                        Name = "Hannah Davis"
+                    },
+                    new
+                    {
+                        Name = "Chanel Iman"
+                    },
+                    new
+                    {
+                        Name = "Ashley Graham"
+                    },
+                    new
+                    {
+                        Name = "Iskra Lawrence"
+                    },
+                    new
+                    {
+                        Name = "Robyn Lawley"
+                    },
+                    new
+                    {
+                        Name = "Emily DiDonato"
+                    },
+                    new
+                    {
+                        Name = "Abbey Lee Kershaw"
+                    },
+                    new
+                    {
+                        Name = "Jourdan Dunn"
+                    },
+                    new
+                    {
+                        Name = "Edie Campbell"
+                    },
+                    new
+                    {
+                        Name = "Adwoa Aboah"
+                    },
+                    new
+                    {
+                        Name = "Kaia Gerber"
+                    },
+                    new
+                    {
+                        Name = "Paloma Elsesser"
+                    },
+                    new
+                    {
+                        Name = "Imaan Hammam"
+                    },
+                    new
+                    {
+                        Name = "Anok Yai"
+                    },
+                    new
+                    {
+                        Name = "Adut Akech"
+                    },
+                    new
+                    {
+                        Name = "Vittoria Ceretti"
+                    },
+                    new
+                    {
+                        Name = "Mona Tougaard"
+                    },
+                    new
+                    {
+                        Name = "Rianne van Rompaey"
+                    },
+                    new
+                    {
+                        Name = "Sasha Luss"
+                    },
+                    new
+                    {
+                        Name = "Valentina Sampaio"
+                    },
+                    new
+                    {
+                        Name = "Gizele Oliveira"
+                    },
+                    new
+                    {
+                        Name = "Daria Strokous"
+                    },
+                    new
+                    {
+                        Name = "Sara Jean Underwood"
+                    },
+                    new
+                    {
+                        Name = "Kelly Brook"
+                    },
+                    new
+                    {
+                        Name = "Lucy Pinder"
+                    },
+                    new
+                    {
+                        Name = "Holly Peers"
+                    });
+            });
+
         modelBuilder.Entity("AStarDev.WallhavenScraper.Database.IgnoredWallpaper", b =>
             {
                 b.Property<string>("WallpaperId")
@@ -176,6 +1520,10 @@ partial class ScraperDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Name = "Actress"
+                    },
+                    new
+                    {
+                        Name = "Musicians"
                     });
             });
 

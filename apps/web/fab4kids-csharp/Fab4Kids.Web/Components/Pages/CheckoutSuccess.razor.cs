@@ -27,7 +27,7 @@ public sealed partial class CheckoutSuccess : ComponentBase
         }
 
         var email = await CheckoutSessionService.GetCustomerEmailAsync(SessionId, CancellationToken.None);
-        email.TryGetValue(out string value);
+        email.TryGetValue(out var value);
         customerEmail = value;
     }
 }

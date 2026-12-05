@@ -28,7 +28,7 @@ public sealed class StripeCheckoutSessionService(IOptions<CheckoutOptions> optio
             return CheckoutSessionOutcomeFactory.Failed("Checkout is currently unavailable.");
         }
 
-        string itemCount = items.Count.ToString(CultureInfo.InvariantCulture);
+        var itemCount = items.Count.ToString(CultureInfo.InvariantCulture);
         LogMessage.Information(logger, "checkout/session-start", itemCount);
 
         var sessionOptions = BuildSessionOptions(items, settings.SiteUrl);

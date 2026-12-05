@@ -164,7 +164,7 @@ internal static class ItemNeighbourhood
         /// <param name="rows">The rows to start from.</param>
         /// <returns>A reach holding the rows that has read nothing yet.</returns>
         public static Reach Open(IReadOnlyList<StoredItem> rows)
-            => new Reach(ImmutableList<StoredItem>.Empty, [], ImmutableList<KnownEntry>.Empty, [], [], [], []).With(rows, []);
+            => new Reach([], [], [], [], [], [], []).With(rows, []);
 
         /// <summary>Starts from rows and baselines that already hold everything they depend on, so none of their ids or paths is read again.</summary>
         /// <param name="closed">A result of the expansion, such as the rename candidates.</param>

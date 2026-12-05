@@ -7,7 +7,7 @@ public sealed class GivenOptionExtensions
     {
         var option = Option.Some(42);
 
-        bool result = option.TryGetValue(out int value);
+        var result = option.TryGetValue(out var value);
 
         result.ShouldBeTrue();
         value.ShouldBe(42);
@@ -18,7 +18,7 @@ public sealed class GivenOptionExtensions
     {
         var option = Option.None<int>();
 
-        bool result = option.TryGetValue(out int value);
+        var result = option.TryGetValue(out var value);
 
         result.ShouldBeFalse();
         value.ShouldBe(0);
@@ -99,7 +99,7 @@ public sealed class GivenOptionExtensions
     [Fact]
     public void when_tap_is_called_on_some_then_invokes_the_action_and_returns_the_original_option()
     {
-        int tappedValue = 0;
+        var tappedValue = 0;
 
         var option = Option.Some(42).Tap(value => tappedValue = value);
 
@@ -110,7 +110,7 @@ public sealed class GivenOptionExtensions
     [Fact]
     public void when_tap_is_called_on_none_then_does_not_invoke_the_action_and_returns_the_original_option()
     {
-        bool actionInvoked = false;
+        var actionInvoked = false;
 
         var option = Option.None<int>().Tap(_ => actionInvoked = true);
 

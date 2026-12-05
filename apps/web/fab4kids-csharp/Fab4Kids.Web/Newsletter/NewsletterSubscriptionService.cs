@@ -22,7 +22,7 @@ public sealed class NewsletterSubscriptionService(INewsletterSubscriberStore sub
             return NewsletterSubscriptionOutcomeFactory.ValidationFailed(errors);
         }
 
-        validation.TryGetValue(out string validatedEmail);
+        validation.TryGetValue(out var validatedEmail);
         NewsletterLog.SubscribeStarted(logger);
 
         return await subscriberStore.ExistsAsync(validatedEmail, cancellationToken).MatchAsync(

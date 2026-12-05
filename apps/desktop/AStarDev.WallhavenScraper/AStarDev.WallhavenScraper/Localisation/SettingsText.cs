@@ -61,6 +61,10 @@ public static class SettingsText
     public static readonly LocalisationKey PersonCategories_Heading = LocalisationKey.From("Settings.PersonCategories.Heading");
     /// <summary>Localisation key for <c>Settings.PersonCategories.Note</c>.</summary>
     public static readonly LocalisationKey PersonCategories_Note = LocalisationKey.From("Settings.PersonCategories.Note");
+    /// <summary>Localisation key for <c>Settings.FamousPeople.Heading</c>.</summary>
+    public static readonly LocalisationKey FamousPeople_Heading = LocalisationKey.From("Settings.FamousPeople.Heading");
+    /// <summary>Localisation key for <c>Settings.FamousPeople.Note</c>.</summary>
+    public static readonly LocalisationKey FamousPeople_Note = LocalisationKey.From("Settings.FamousPeople.Note");
     /// <summary>Localisation key for <c>Settings.Save</c>.</summary>
     public static readonly LocalisationKey Save = LocalisationKey.From("Settings.Save");
     /// <summary>Localisation key for <c>Settings.Import</c>.</summary>
@@ -77,6 +81,8 @@ public static class SettingsText
     public static readonly LocalisationKey LoadFailed = LocalisationKey.From("Settings.LoadFailed");
     /// <summary>Localisation key for <c>Settings.Imported</c>.</summary>
     public static readonly LocalisationKey Imported = LocalisationKey.From("Settings.Imported");
+    /// <summary>Localisation key for <c>Settings.ImportedWithSkippedCategories</c>.</summary>
+    public static readonly LocalisationKey ImportedWithSkippedCategories = LocalisationKey.From("Settings.ImportedWithSkippedCategories");
     /// <summary>Localisation key for <c>Settings.ImportFailed</c>.</summary>
     public static readonly LocalisationKey ImportFailed = LocalisationKey.From("Settings.ImportFailed");
     /// <summary>Localisation key for <c>Settings.Exported</c>.</summary>

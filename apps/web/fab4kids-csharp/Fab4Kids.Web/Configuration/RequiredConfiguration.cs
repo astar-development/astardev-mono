@@ -34,7 +34,7 @@ public static class RequiredConfiguration
     public static void Report(ILogger logger, IHostEnvironment environment, IReadOnlyList<string> missingFeatures)
     {
         var level = environment.IsProduction() ? LogLevel.Critical : LogLevel.Warning;
-        foreach (string feature in missingFeatures)
+        foreach (var feature in missingFeatures)
             ConfigurationLog.RequiredConfigurationMissing(logger, level, feature);
     }
 }

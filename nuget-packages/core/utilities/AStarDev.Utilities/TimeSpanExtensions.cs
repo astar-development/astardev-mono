@@ -34,7 +34,7 @@ public static class TimeSpanExtensions
 
     private static string FormatUnit(double value, string unit)
     {
-        double rounded = Math.Round(value, 2);
+        var rounded = Math.Round(value, 2);
 
         return $"{rounded:0.##} {unit}{(Math.Abs(rounded - 1) < 0.005 ? string.Empty : "s")}";
     }

@@ -22,7 +22,7 @@ public class GivenAContactRateLimiter
     {
         var sut = CreateSut();
 
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
             sut.TryAcquire("1.2.3.4").ShouldBeTrue();
     }
 
@@ -30,7 +30,7 @@ public class GivenAContactRateLimiter
     public void when_an_ip_address_makes_an_eleventh_request_within_the_window_then_it_is_blocked()
     {
         var sut = CreateSut();
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
             sut.TryAcquire("1.2.3.4");
 
         sut.TryAcquire("1.2.3.4").ShouldBeFalse();
@@ -40,7 +40,7 @@ public class GivenAContactRateLimiter
     public void when_different_ip_addresses_make_requests_then_each_has_its_own_budget()
     {
         var sut = CreateSut();
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
             sut.TryAcquire("1.2.3.4");
 
         sut.TryAcquire("5.6.7.8").ShouldBeTrue();
@@ -50,7 +50,7 @@ public class GivenAContactRateLimiter
     public void when_the_window_has_elapsed_then_the_budget_resets()
     {
         var sut = CreateSut();
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
             sut.TryAcquire("1.2.3.4");
         sut.TryAcquire("1.2.3.4").ShouldBeFalse();
 

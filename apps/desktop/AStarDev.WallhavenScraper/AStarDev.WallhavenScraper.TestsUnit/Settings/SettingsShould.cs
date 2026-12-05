@@ -23,7 +23,8 @@ public sealed class SettingsShould : IDisposable
         var stored = new ScraperConfiguration(
             new ScraperSettings("https://wallhaven.example.test/", "", "", "", "/root", "", "", "/famous", new ApiKey(StoredKey)),
             [new SearchCategory(new WallhavenTagId(1), "Test Category", 0, 0, 0, true)],
-            ["Test People"]);
+            ["Test People"],
+            ["Test Person"]);
         store.LoadAsync(Arg.Any<CancellationToken>()).Returns(new Ok<ScraperConfiguration, ScraperError>(stored));
         store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(
             new Ok<Unit, ScraperError>(Unit.Instance),
@@ -60,6 +61,33 @@ public sealed class SettingsShould : IDisposable
 
         await store.Received(1).SaveAsync(Arg.Is<ScraperConfiguration>(saved => saved.Settings.ApiKey == new ApiKey(StoredKey) && saved.SearchCategories.Count == 2 && saved.PersonCategories.SequenceEqual(PersonCategoryDefaults.Names)), Arg.Any<CancellationToken>());
         settings.SearchCategories.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ImportValidCategoriesAndReportCategoriesWithInvalidTagIds()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        File.WriteAllText(exportPath, """
+            {
+              "scrapeConfiguration": {
+                "searchConfiguration": {
+                  "searchCategories": [
+                    { "id": 101, "name": "Valid" },
+                    { "id": 9223372036854775808, "name": "Too large" }
+                  ]
+                }
+              }
+            }
+            """);
+        store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(new Ok<Unit, ScraperError>(Unit.Instance));
+        var settings = new SettingsViewModel(store, LocalisationService.Load(typeof(SettingsViewModel).Assembly, "en-GB"), logger);
+
+        await settings.ImportAsync(exportPath, cancellationToken);
+
+        await store.Received(1).SaveAsync(
+            Arg.Is<ScraperConfiguration>(saved => saved.SearchCategories.SequenceEqual(new[] { new SearchCategory(new WallhavenTagId(101), "Valid", 0, 0, 0, true) })),
+            cancellationToken);
+        settings.Status.ShouldContain("skipped 1 with invalid tag IDs");
     }
 
     [Fact]

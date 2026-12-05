@@ -21,6 +21,8 @@ internal sealed class ScraperDbContext(DbContextOptions<ScraperDbContext> option
 
     public DbSet<PersonCategory> PersonCategories => Set<PersonCategory>();
 
+    public DbSet<FamousPerson> FamousPeople => Set<FamousPerson>();
+
     public DbSet<TagFlag> TagFlags => Set<TagFlag>();
 
     public DbSet<DownloadedWallpaper> DownloadedWallpapers => Set<DownloadedWallpaper>();
@@ -47,6 +49,11 @@ internal sealed class ScraperDbContext(DbContextOptions<ScraperDbContext> option
         {
             category.HasKey(row => row.Name);
             category.HasData(PersonCategoryDefaults.Names.Select(name => new PersonCategory(name)));
+        });
+        modelBuilder.Entity<FamousPerson>(person =>
+        {
+            person.HasKey(row => row.Name);
+            person.HasData(FamousPeopleDefaults.Names.Select(name => new FamousPerson(name)));
         });
         modelBuilder.Entity<TagFlag>(flag =>
         {

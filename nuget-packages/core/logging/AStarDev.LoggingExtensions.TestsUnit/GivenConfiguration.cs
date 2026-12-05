@@ -6,9 +6,9 @@ public sealed class GivenConfiguration
     [Fact]
     public void ReturnDefaultFilename_ForExternalSettingsFile()
     {
-        string expected = "astar-logging-settings.json";
+        var expected = "astar-logging-settings.json";
 
-        string result = Configuration.ExternalSettingsFile;
+        var result = Configuration.ExternalSettingsFile;
 
         result.ShouldBe(expected);
     }
@@ -16,7 +16,7 @@ public sealed class GivenConfiguration
     [Fact]
     public void NotReturnEmptyString_ForExternalSettingsFile()
     {
-        string result = Configuration.ExternalSettingsFile;
+        var result = Configuration.ExternalSettingsFile;
 
         result.ShouldNotBeNullOrEmpty("ExternalSettingsFile should not be an empty string.");
     }
@@ -24,7 +24,7 @@ public sealed class GivenConfiguration
     [Fact]
     public void NotReturnNull_ForExternalSettingsFile()
     {
-        string result = Configuration.ExternalSettingsFile;
+        var result = Configuration.ExternalSettingsFile;
 
         result.ShouldNotBeNull();
     }
@@ -34,7 +34,7 @@ public sealed class GivenConfiguration
     [InlineData("ASTAR-LOGGING-SETTINGS.JSON")] // Case-insensitivity check
     public void MatchContentRegardlessOfCase_ForExternalSettingsFile(string comparisonValue)
     {
-        string result = Configuration.ExternalSettingsFile;
+        var result = Configuration.ExternalSettingsFile;
 
         string.Equals(result, comparisonValue, StringComparison.OrdinalIgnoreCase)
               .ShouldBeTrue($"Expected {comparisonValue}, but got {result}.");

@@ -6,7 +6,7 @@ public sealed class GivenExceptionalTap
     public void when_exceptional_is_success_then_executes_success_handler_and_returns_same()
     {
         var exceptional = Exceptional.Success(7);
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = exceptional.Tap(value => sideEffect = value == 7);
 
@@ -20,7 +20,7 @@ public sealed class GivenExceptionalTap
     {
         var exception = new InvalidOperationException("oops");
         var exceptional = Exceptional.Failure<int>(exception);
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = exceptional.Tap(_ => { }, ex => sideEffect = ex == exception);
 

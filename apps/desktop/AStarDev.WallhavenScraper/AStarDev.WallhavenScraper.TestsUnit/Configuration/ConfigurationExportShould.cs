@@ -10,7 +10,8 @@ public sealed class ConfigurationExportShould
     private static readonly ScraperConfiguration configuration = new(
         new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey(Key)),
         [new SearchCategory(new WallhavenTagId(7), "Test Forests", 96, 3, 4, false)],
-        ["Test People"]);
+        ["Test People"],
+        ["Test Person"]);
 
     [Fact]
     public void LeaveOutTheApiKeyByDefault()
@@ -18,10 +19,11 @@ public sealed class ConfigurationExportShould
         var json = ConfigurationExport.ToJson(configuration);
 
         json.ShouldNotContain(Key);
-        var reimported = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
+        var reimported = LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration;
         reimported.Settings.ShouldBe(configuration.Settings with { ApiKey = ApiKey.None });
         reimported.SearchCategories.ShouldBe(configuration.SearchCategories);
         reimported.PersonCategories.ShouldBe(configuration.PersonCategories);
+        reimported.FamousPeople.ShouldBe(configuration.FamousPeople);
     }
 
     [Fact]
@@ -29,6 +31,6 @@ public sealed class ConfigurationExportShould
     {
         var json = ConfigurationExport.ToJson(configuration, ApiKeyExport.Include);
 
-        LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value.Settings.ApiKey.ShouldBe(new ApiKey(Key));
+        LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration.Settings.ApiKey.ShouldBe(new ApiKey(Key));
     }
 }

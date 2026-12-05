@@ -68,7 +68,7 @@ public static class OTelLoggingConfigurator
         options.ParseStateValues = true;
         _ = options.AddConsoleExporter();
 
-        string? connectionString = configuration[connectionStringConfigurationKey];
+        var connectionString = configuration[connectionStringConfigurationKey];
 
         if (!string.IsNullOrWhiteSpace(connectionString))
             _ = options.AddAzureMonitorLogExporter(exporterOptions => exporterOptions.ConnectionString = connectionString);
@@ -80,9 +80,9 @@ public static class OTelLoggingConfigurator
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "OpenTelemetry deployment.environment.name values are lower case by convention.")]
     internal static ResourceBuilder CreateResourceBuilder(IConfiguration configuration, string serviceName, Assembly? entryAssembly, string? dotnetEnvironment)
     {
-        string resolvedServiceName = string.IsNullOrWhiteSpace(serviceName) ? entryAssembly?.GetName().Name ?? "unknown_service" : serviceName;
-        string? serviceVersion = entryAssembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
-        string deploymentEnvironment = (configuration[DeploymentEnvironmentConfigurationKey] ?? dotnetEnvironment ?? "production").ToLowerInvariant();
+        var resolvedServiceName = string.IsNullOrWhiteSpace(serviceName) ? entryAssembly?.GetName().Name ?? "unknown_service" : serviceName;
+        var serviceVersion = entryAssembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+        var deploymentEnvironment = (configuration[DeploymentEnvironmentConfigurationKey] ?? dotnetEnvironment ?? "production").ToLowerInvariant();
 
         return ResourceBuilder.CreateDefault()
             .AddService(resolvedServiceName, serviceVersion: serviceVersion)

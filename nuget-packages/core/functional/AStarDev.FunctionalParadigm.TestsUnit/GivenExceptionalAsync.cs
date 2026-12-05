@@ -52,7 +52,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("fail");
         var exceptional = Exceptional.Failure<int>(exception);
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptional.BindAsync(value =>
         {
@@ -69,7 +69,7 @@ public sealed class GivenExceptionalAsync
     public async Task when_tap_async_on_task_of_success_then_executes_handler_and_returns_same()
     {
         var exceptionalTask = Task.FromResult(Exceptional.Success(9));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(value => sideEffect = value == 9);
 
@@ -83,7 +83,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("boom");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(_ => { }, ex => sideEffect = ex == exception);
 
@@ -96,7 +96,7 @@ public sealed class GivenExceptionalAsync
     {
         var exceptional = Exceptional.Success(3);
 
-        int actual = await exceptional.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: _ => -1);
+        var actual = await exceptional.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: _ => -1);
 
         actual.ShouldBe(4);
     }
@@ -107,7 +107,7 @@ public sealed class GivenExceptionalAsync
         var exception = new InvalidOperationException("err");
         var exceptional = Exceptional.Failure<int>(exception);
 
-        int actual = await exceptional.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: ex => ex.Message.Length);
+        var actual = await exceptional.MatchAsync(onSuccess: value => Task.FromResult(value + 1), onFailure: ex => ex.Message.Length);
 
         actual.ShouldBe(3);
     }
@@ -151,7 +151,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("bad");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptionalTask.MapAsync(value =>
         {
@@ -192,7 +192,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("fail");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptionalTask.BindAsync(value =>
         {
@@ -222,7 +222,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("fail");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptionalTask.BindAsync(value =>
         {
@@ -252,7 +252,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("fail");
         var exceptionalTask = ValueTask.FromResult(Exceptional.Failure<int>(exception));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptionalTask.BindAsync(value =>
         {
@@ -282,7 +282,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("fail");
         var exceptionalTask = ValueTask.FromResult(Exceptional.Failure<int>(exception));
-        bool invoked = false;
+        var invoked = false;
 
         var actual = await exceptionalTask.BindAsync(value =>
         {
@@ -300,7 +300,7 @@ public sealed class GivenExceptionalAsync
     public async Task when_tap_on_task_of_success_then_executes_handler_and_returns_same()
     {
         var exceptionalTask = Task.FromResult(Exceptional.Success(9));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(value => sideEffect = value == 9);
 
@@ -314,7 +314,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("boom");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(_ => { }, ex => sideEffect = ex == exception);
 
@@ -326,7 +326,7 @@ public sealed class GivenExceptionalAsync
     public async Task when_tap_on_value_task_of_success_then_executes_handler_and_returns_same()
     {
         var exceptionalTask = ValueTask.FromResult(Exceptional.Success(11));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(value => sideEffect = value == 11);
 
@@ -340,7 +340,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("boom");
         var exceptionalTask = ValueTask.FromResult(Exceptional.Failure<int>(exception));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(_ => { }, ex => sideEffect = ex == exception);
 
@@ -352,7 +352,7 @@ public sealed class GivenExceptionalAsync
     public async Task when_tap_async_on_value_task_of_success_then_executes_handler_and_returns_same()
     {
         var exceptionalTask = ValueTask.FromResult(Exceptional.Success(13));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(value => sideEffect = value == 13);
 
@@ -366,7 +366,7 @@ public sealed class GivenExceptionalAsync
     {
         var exception = new InvalidOperationException("boom");
         var exceptionalTask = ValueTask.FromResult(Exceptional.Failure<int>(exception));
-        bool sideEffect = false;
+        var sideEffect = false;
 
         var actual = await exceptionalTask.TapAsync(_ => { }, ex => sideEffect = ex == exception);
 
@@ -379,7 +379,7 @@ public sealed class GivenExceptionalAsync
     {
         var exceptionalTask = Task.FromResult(Exceptional.Success(3));
 
-        int actual = await exceptionalTask.MatchAsync(onSuccess: value => value + 1, onFailure: _ => -1);
+        var actual = await exceptionalTask.MatchAsync(onSuccess: value => value + 1, onFailure: _ => -1);
 
         actual.ShouldBe(4);
     }
@@ -390,7 +390,7 @@ public sealed class GivenExceptionalAsync
         var exception = new InvalidOperationException("err");
         var exceptionalTask = Task.FromResult(Exceptional.Failure<int>(exception));
 
-        int actual = await exceptionalTask.MatchAsync(onSuccess: value => value + 1, onFailure: ex => ex.Message.Length);
+        var actual = await exceptionalTask.MatchAsync(onSuccess: value => value + 1, onFailure: ex => ex.Message.Length);
 
         actual.ShouldBe(3);
     }
