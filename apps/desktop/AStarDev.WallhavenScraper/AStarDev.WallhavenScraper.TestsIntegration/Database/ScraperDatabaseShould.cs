@@ -1,0 +1,49 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.WallhavenScraper.Configuration;
+using AStarDev.WallhavenScraper.Database;
+using Microsoft.Data.Sqlite;
+
+namespace AStarDev.WallhavenScraper.TestsIntegration.Database;
+
+public sealed class ScraperDatabaseShould : IDisposable
+{
+    private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"wallhaven-scraper-{Guid.NewGuid():N}.db");
+
+    [Fact]
+    public async Task SaveAndReloadSearchProgress()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = new ScraperDatabase(databasePath);
+        (await database.MigrateAsync(cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+        var saved = new ScraperConfiguration(
+            new ScraperSettings("https://wallhaven.example.test/", "search?q=id:", "&page=", "toplist?page=", "/root", "/save", "/base", "/famous", new ApiKey("made-up-key")),
+            [new SearchCategory(new WallhavenTagId(101), "Test Landscapes", 480, 12, 20, true), new SearchCategory(new WallhavenTagId(202), "Test Cities", 48, 2, 2, false)],
+            ["Test People", "Test Figures"]);
+
+        (await new ScraperStore(database).SaveAsync(saved, cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+        var reloaded = (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
+
+        reloaded.Settings.ShouldBe(saved.Settings);
+        reloaded.SearchCategories.ShouldBe(saved.SearchCategories, ignoreOrder: true);
+        reloaded.PersonCategories.ShouldBe(saved.PersonCategories, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task SeedThePersonCategoriesOnANewDatabase()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = new ScraperDatabase(databasePath);
+        _ = await database.MigrateAsync(cancellationToken);
+
+        var loaded = (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value;
+
+        loaded.PersonCategories.ShouldBe(PersonCategoryDefaults.Names, ignoreOrder: true);
+        loaded.Settings.ShouldBe(ScraperConfiguration.Empty.Settings);
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        File.Delete(databasePath);
+    }
+}

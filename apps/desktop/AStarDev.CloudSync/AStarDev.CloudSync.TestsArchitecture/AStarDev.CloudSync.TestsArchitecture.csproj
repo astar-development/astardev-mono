@@ -40,6 +40,7 @@
     <ProjectReference Include="..\AStarDev.CloudSync.SyncEngine\AStarDev.CloudSync.SyncEngine.csproj" />
     <ProjectReference Include="..\AStarDev.CloudSync.UI\AStarDev.CloudSync.UI.csproj" />
     <ProjectReference Include="..\AStarDev.SingleInstance\AStarDev.SingleInstance.csproj" />
+    <ProjectReference Include="..\..\AStarDev.WallhavenScraper\AStarDev.WallhavenScraper\AStarDev.WallhavenScraper.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
   </ItemGroup>
 
