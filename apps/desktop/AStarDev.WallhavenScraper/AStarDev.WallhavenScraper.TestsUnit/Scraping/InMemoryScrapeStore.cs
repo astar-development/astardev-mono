@@ -5,8 +5,10 @@ using AStarDev.WallhavenScraper.Database;
 namespace AStarDev.WallhavenScraper.TestsUnit.Scraping;
 
 /// <summary>The scrape store kept in memory, so a test can seed and inspect it.</summary>
-internal sealed class InMemoryScrapeStore : IScrapeStore
+internal sealed class InMemoryScrapeStore : IScrapeStore, IPendingTagStore
 {
+    public List<PendingTag> Pending { get; } = [];
+
     public HashSet<WallpaperId> Downloaded { get; } = [];
 
     public HashSet<WallpaperId> Ignored { get; } = [];
@@ -31,9 +33,10 @@ internal sealed class InMemoryScrapeStore : IScrapeStore
         return Ok(Unit.Instance);
     }
 
-    public Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, CancellationToken cancellationToken)
+    public Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, IReadOnlyList<PendingTag> tags, CancellationToken cancellationToken)
     {
         _ = Downloaded.Add(wallpaperId);
+        Pending.AddRange(tags);
 
         return Ok(Unit.Instance);
     }
@@ -48,6 +51,16 @@ internal sealed class InMemoryScrapeStore : IScrapeStore
     public Task<Result<Unit, ScraperError>> SaveProgressAsync(WallhavenTagId category, int imageCount, int lastPageVisited, int totalPages, CancellationToken cancellationToken)
     {
         SavedProgress.Add((category, imageCount, lastPageVisited, totalPages));
+
+        return Ok(Unit.Instance);
+    }
+
+    public Task<Result<IReadOnlyList<PendingTag>, ScraperError>> LoadPendingTagsAsync(CancellationToken cancellationToken)
+        => Ok<IReadOnlyList<PendingTag>>([.. Pending]);
+
+    public Task<Result<Unit, ScraperError>> RemovePendingTagsAsync(IReadOnlyCollection<string> localPaths, CancellationToken cancellationToken)
+    {
+        _ = Pending.RemoveAll(tag => localPaths.Contains(tag.LocalPath));
 
         return Ok(Unit.Instance);
     }

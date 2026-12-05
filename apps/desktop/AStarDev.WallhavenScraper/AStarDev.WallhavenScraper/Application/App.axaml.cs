@@ -1,5 +1,6 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
+using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Composition;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
@@ -23,7 +24,7 @@ public partial class App : Avalonia.Application
 
     /// <summary>
     /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window,
-    /// then migrates the database and loads the settings into it. Other lifetimes get no window.
+    /// then migrates the database, loads the settings into it and starts the CloudSync link. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
     {
@@ -40,7 +41,7 @@ public partial class App : Avalonia.Application
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
             var settings = host.Services.GetRequiredService<SettingsViewModel>();
-            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(host.Services.GetRequiredService<ScrapeViewModel>(), settings, host.Services.GetRequiredService<TagFlagEditorViewModel>()) };
+            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(host.Services.GetRequiredService<ScrapeViewModel>(), settings, host.Services.GetRequiredService<TagFlagEditorViewModel>(), host.Services.GetRequiredService<CloudSyncViewModel>()) };
             _ = StartAsync(host, settings, shutdown.Token);
         }
 
@@ -71,5 +72,6 @@ public partial class App : Avalonia.Application
         }
 
         await settings.LoadAsync(cancellationToken);
+        await host.Services.GetRequiredService<CloudSyncViewModel>().RunAsync(cancellationToken);
     }
 }

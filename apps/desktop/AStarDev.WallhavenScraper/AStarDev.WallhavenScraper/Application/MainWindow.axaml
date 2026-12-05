@@ -16,6 +16,8 @@
             <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Open}}" Click="EditTags" />
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Margin="16,8,16,0" TextWrapping="Wrap" Foreground="DarkOrange"
+                   Text="{Binding CloudSync.SaveRootWarning}" IsVisible="{Binding CloudSync.SaveRootWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <views:SettingsView DataContext="{Binding Settings}" />
     </DockPanel>
 </Window>

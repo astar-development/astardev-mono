@@ -1,9 +1,13 @@
 using System.Globalization;
+using AStarDev.CloudSync.IPC;
+using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
 using AStarDev.WallhavenScraper.Scraping;
 using AStarDev.WallhavenScraper.Settings;
 using AStarDev.WallhavenScraper.TagFlags;
+using Avalonia.Threading;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.WallhavenScraper.Composition;
@@ -15,8 +19,9 @@ internal static class ScraperServiceCollectionExtensions
     public const string ServiceName = "astardev-wallhaven-scraper";
 
     /// <summary>
-    /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, and the
-    /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing.
+    /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, the
+    /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing,
+    /// and the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default).
     /// </summary>
     /// <example>
     /// <code>
@@ -27,7 +32,9 @@ internal static class ScraperServiceCollectionExtensions
         services
             .AddSingleton(new ScraperDatabase(databasePath))
             .AddSingleton<IScraperStore, ScraperStore>()
-            .AddSingleton<IScrapeStore, ScrapeStore>()
+            .AddSingleton<ScrapeStore>()
+            .AddSingleton<IScrapeStore>(provider => provider.GetRequiredService<ScrapeStore>())
+            .AddSingleton<IPendingTagStore>(provider => provider.GetRequiredService<ScrapeStore>())
             .AddSingleton(_ => LocalisationService.Load(typeof(ScraperServiceCollectionExtensions).Assembly, CultureInfo.CurrentUICulture.Name))
             .AddSingleton<SettingsViewModel>()
             .AddSingleton<TagFlagEditorViewModel>()
@@ -42,6 +49,15 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<HotAndTopScrape>()
             .AddSingleton<SearchOrchestrator>()
             .AddSingleton<ScrapeViewModel>()
+            .AddSingleton<Func<IIpcClient>>(provider =>
+            {
+                var socketPath = DaemonConnection.SocketPath(provider.GetRequiredService<IConfiguration>(), Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+
+                return () => UnixSocketIpc.CreateClient(socketPath);
+            })
+            .AddSingleton<SaveRootCheck>()
+            .AddSingleton<PendingTagSender>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<CloudSyncViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddHttpClient<WallhavenClient>(client => client.Timeout = WallhavenClient.Timeout)
             .AddHttpMessageHandler<WallhavenApiKeyHandler>()
             .AddHttpMessageHandler<WallhavenRateLimitingHandler>()

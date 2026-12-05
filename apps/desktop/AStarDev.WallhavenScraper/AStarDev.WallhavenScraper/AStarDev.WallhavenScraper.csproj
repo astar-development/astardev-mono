@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\logging\AStarDev.LoggingOTel\AStarDev.LoggingOTel.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\utilities\AStarDev.Utilities\AStarDev.Utilities.csproj" />
