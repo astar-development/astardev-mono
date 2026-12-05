@@ -167,6 +167,36 @@ public sealed class ItemTransferShould
     }
 
     [Fact]
+    public async Task create_the_missing_parent_folders_and_rename_again_when_graph_rejects_the_move()
+    {
+        var patches = 0;
+        var handler = new FakeGraphHandler(request => request.Method == HttpMethod.Patch
+            ? FakeGraphHandler.Json("{}", ++patches == 1 ? HttpStatusCode.BadRequest : HttpStatusCode.OK)
+            : FakeGraphHandler.Json("""{ "id": "folder-1", "name": "x", "size": 0, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "folder": {} }""", HttpStatusCode.Created));
+        using var client = Client(handler);
+
+        var result = await new ItemTransfer(client, client, Stall).RenameAsync(new RemoteItemId("a1"), new RelativePath("Docs/Sub/new.txt"), Token);
+
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        handler.Calls.Select(call => call.Method).ShouldBe([HttpMethod.Patch, HttpMethod.Post, HttpMethod.Post, HttpMethod.Patch]);
+        handler.Calls[1].Uri.AbsolutePath.ShouldEndWith("me/drive/root/children");
+        handler.Calls[1].Body.ShouldContain("\"name\":\"Docs\"");
+        handler.Calls[2].Body.ShouldContain("\"name\":\"Sub\"");
+    }
+
+    [Fact]
+    public async Task not_create_folders_when_a_top_level_rename_is_rejected()
+    {
+        var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", HttpStatusCode.BadRequest));
+        using var client = Client(handler);
+
+        var result = await new ItemTransfer(client, client, Stall).RenameAsync(new RemoteItemId("a1"), new RelativePath("new.txt"), Token);
+
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>();
+        handler.Calls.Single().Method.ShouldBe(HttpMethod.Patch);
+    }
+
+    [Fact]
     public async Task rename_a_top_level_item_into_the_drive_root()
     {
         var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("{}"));

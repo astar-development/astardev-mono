@@ -40,9 +40,13 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         => GuardAsync(token => request.Content.Length <= SimpleUploadLimit ? PutAsync(request, token) : PutInChunksAsync(request, token), cancellationToken);
 
     /// <summary>Gives an item a new name and parent folder.</summary>
+    /// <remarks>
+    /// Graph cannot move an item into a folder it does not have, as after a local folder move, and answers 400 or 404. Then each folder above the
+    /// new path is created, or reused when it exists, and the rename is sent once more.
+    /// </remarks>
     /// <returns>Success, or the <see cref="ProviderError"/> met. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<Unit, ProviderError>> RenameAsync(RemoteItemId itemId, RelativePath path, CancellationToken cancellationToken)
-        => GuardAsync(token => PatchAsync(ItemUrl(itemId), new { name = NameOf(path), parentReference = new { path = ParentOf(path) } }, token), cancellationToken);
+        => GuardAsync(token => MoveAsync(itemId, path, token), cancellationToken);
 
     /// <summary>Creates a folder at a path, asking Graph to fail rather than rename on a clash, and reuses the folder already there when Graph reports one.</summary>
     /// <returns>The folder's id, new or existing; <see cref="Permanent"/> when a file holds the name or the parent folder is missing; or the other <see cref="ProviderError"/> met. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
@@ -214,6 +218,26 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
             { Folder: null } => new Fail<RemoteItemId, ProviderError>(new Permanent("A file already has the folder's name.")),
             { } folder => new Ok<RemoteItemId, ProviderError>(new RemoteItemId(folder.Id))
         };
+    }
+
+    private async Task<Result<Unit, ProviderError>> MoveAsync(RemoteItemId itemId, RelativePath path, CancellationToken cancellationToken)
+    {
+        var body = new { name = NameOf(path), parentReference = new { path = ParentOf(path) } };
+        using (var request = new HttpRequestMessage(HttpMethod.Patch, ItemUrl(itemId)) { Content = JsonContent.Create(body, options: GraphJson.Options) })
+        using (var response = await graph.SendAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            if (response.IsSuccessStatusCode) return Done();
+            if (response.StatusCode is not (HttpStatusCode.BadRequest or HttpStatusCode.NotFound) || !path.Value.Contains('/')) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
+        }
+
+        var segments = path.Value.Split('/');
+        for (var depth = 1; depth < segments.Length; depth++)
+        {
+            if (await MakeFolderAsync(new RelativePath(string.Join('/', segments[..depth])), cancellationToken).ConfigureAwait(false) is Fail<RemoteItemId, ProviderError> fail)
+                return new Fail<Unit, ProviderError>(fail.Error);
+        }
+
+        return await PatchAsync(ItemUrl(itemId), body, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Result<Unit, ProviderError>> PatchAsync(string url, object body, CancellationToken cancellationToken)
