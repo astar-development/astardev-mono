@@ -69,4 +69,7 @@
     <Project Path="nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
     <Project Path="nuget-packages/core/utilities/AStarDev.Utilities.TestsUnit/AStarDev.Utilities.TestsUnit.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AStarDev.Repository.TestsArchitecture/AStarDev.Repository.TestsArchitecture.csproj" />
+  </Folder>
 </Solution>
