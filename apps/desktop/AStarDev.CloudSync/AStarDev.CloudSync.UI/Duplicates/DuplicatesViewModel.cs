@@ -121,7 +121,13 @@ internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
     public bool IsEmpty => total == 0;
 
     /// <summary>Which groups are shown, and the space every group wastes.</summary>
-    public string Summary => localisation.FormatCount(DuplicatesText.Summary, total, ("from", culture.FormatNumber(Groups.Count == 0 ? 0 : applied.Skip + 1)), ("to", culture.FormatNumber(applied.Skip + Groups.Count)), ("total", culture.FormatNumber(total)), ("wasted", culture.FormatBytes(wastedBytes)));
+    public string Summary => localisation.FormatCount(
+        DuplicatesText.Summary,
+        total,
+        ("from", culture.FormatNumber(Groups.Count == 0 ? 0 : applied.Skip + 1)),
+        ("to", culture.FormatNumber(applied.Skip + Groups.Count)),
+        ("total", culture.FormatNumber(total)),
+        ("wasted", culture.FormatBytes(wastedBytes)));
 
     /// <summary>How many files were not checked because they have no hash yet, so an empty list is not taken as complete; <see langword="null"/> when every file was checked.</summary>
     public string? UnhashedText => unhashedFiles == 0 ? null : localisation.FormatCount(DuplicatesText.Unhashed, unhashedFiles, ("count", culture.FormatNumber(unhashedFiles)));

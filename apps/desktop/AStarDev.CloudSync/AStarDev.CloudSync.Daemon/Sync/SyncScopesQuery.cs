@@ -9,7 +9,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class SyncScopesQuery(ISyncScopeStore store, ISyncJobStore jobs)
 {
     /// <summary>Lists a job's included and excluded folders and the local folders it does not synchronise.</summary>
-    /// <returns>The scopes ordered by folder id and the unsynced local top-level folders, both empty for an unknown job, or <see cref="HandlerFailed"/> carrying the store's failure worded for the user. A local root that cannot be read lists no unsynced folders. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The scopes ordered by folder id and the unsynced local top-level folders, both empty for an unknown job, or <see cref="HandlerFailed"/> carrying the store's failure worded for the user. A local root that cannot be read lists no unsynced folders. Cancellation propagates as
+    /// <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<SyncScopesView, IpcError>> HandleAsync(GetSyncScopes query, CancellationToken cancellationToken)
         => await store.ListAsync(new SyncJobId(query.SyncJobId), cancellationToken) switch
         {

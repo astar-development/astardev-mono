@@ -36,7 +36,8 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
             cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc/>
-    /// <remarks>Removes only this account from the token cache, keeping the entry while another account is signed in, and drops its access token held in memory. The client id is read from the <c>OneDrive:ClientId</c> setting on every call; a missing one is an <see cref="AuthenticationFailed"/> value that says so.</remarks>
+    /// <remarks>Removes only this account from the token cache, keeping the entry while another account is signed in, and drops its access token held in memory. The client id is read from the <c>OneDrive:ClientId</c> setting on every call; a missing one is an <see cref="AuthenticationFailed"/>
+    /// value that says so.</remarks>
     public Task<Result<Unit, ProviderError>> DisconnectAsync(string accountIdentifier, CancellationToken cancellationToken)
         => ObserveAsync("Disconnect", accountIdentifier, null, token => DisconnectCoreAsync(accountIdentifier, token), cancellationToken);
 
@@ -58,8 +59,10 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
     /// <inheritdoc/>
     /// <remarks>
     /// Without a successful <see cref="ConnectAsync"/> first, Graph refuses the request and the result is <see cref="AuthenticationFailed"/>.
-    /// Returns one page of the whole tree under the root through Graph's delta endpoint, so the listing is recursive and flat; the resume token is a Graph next link. The last page carries the Graph delta link as the delta token. Graph reports no total, so <see cref="ProviderSnapshotPage.TotalItems"/> is <see langword="null"/>.
-    /// Paths are built from parent ids and names, so they are relative to the drive root, keeping the scope folder, and correct where OneDrive Personal omits parent paths. A parent not yet seen is read from Graph, costing one request per unknown folder after a restart; an item whose parent Graph no longer has, or that lies outside <paramref name="root"/>, is left out, as is <paramref name="root"/> itself.
+    /// Returns one page of the whole tree under the root through Graph's delta endpoint, so the listing is recursive and flat; the resume token is a Graph next link. The last page carries the Graph delta link as the delta token. Graph reports no total, so
+    /// <see cref="ProviderSnapshotPage.TotalItems"/> is <see langword="null"/>.
+    /// Paths are built from parent ids and names, so they are relative to the drive root, keeping the scope folder, and correct where OneDrive Personal omits parent paths. A parent not yet seen is read from Graph, costing one request per unknown folder after a restart; an item whose parent Graph
+    /// no longer has, or that lies outside <paramref name="root"/>, is left out, as is <paramref name="root"/> itself.
     /// </remarks>
     public Task<Result<ProviderSnapshotPage, ProviderError>> GetSnapshotAsync(string accountIdentifier, RemoteItemId root, string? resumeToken, CancellationToken cancellationToken)
         => ObserveAuthorisedAsync("GetSnapshot", accountIdentifier, root.Value, token => accounts.For(accountIdentifier).Enumerator.GetSnapshotAsync(root, resumeToken, token), cancellationToken);
@@ -93,7 +96,8 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
         => ObserveAuthorisedAsync("Upload", accountIdentifier, null, token => accounts.For(accountIdentifier).Transfer.UploadAsync(request, token), cancellationToken);
 
     /// <inheritdoc/>
-    /// <remarks>Posts the folder to its parent's children with Graph's conflict behaviour <c>fail</c>; Graph's 409 means the name is taken, so the item at the path is read and its id returned when it is a folder. Graph answers 404, so <see cref="Permanent"/>, when the parent folder does not exist.</remarks>
+    /// <remarks>Posts the folder to its parent's children with Graph's conflict behaviour <c>fail</c>; Graph's 409 means the name is taken, so the item at the path is read and its id returned when it is a folder. Graph answers 404, so <see cref="Permanent"/>, when the parent folder does not
+    /// exist.</remarks>
     public Task<Result<RemoteItemId, ProviderError>> CreateFolderAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)
         => ObserveAuthorisedAsync("CreateFolder", accountIdentifier, null, token => accounts.For(accountIdentifier).Transfer.CreateFolderAsync(path, token), cancellationToken);
 

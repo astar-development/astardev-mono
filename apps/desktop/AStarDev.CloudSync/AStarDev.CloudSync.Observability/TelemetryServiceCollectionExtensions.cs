@@ -20,7 +20,8 @@ public static class TelemetryServiceCollectionExtensions
     /// <c>OpenTelemetry:OtlpEndpoint</c> setting; when it is empty nothing is exported. A malformed endpoint makes the host fail when the options are first read.
     /// </summary>
     /// <param name="services">The collection to add the telemetry services to.</param>
-    /// <param name="serviceName">The <c>service.name</c> resource attribute that identifies the process in the dashboard. The <c>OTEL_SERVICE_NAME</c> and <c>OTEL_RESOURCE_ATTRIBUTES</c> settings override it and the generated instance id, which is how AppHost makes the dashboard show the process under its resource name.</param>
+    /// <param name="serviceName">The <c>service.name</c> resource attribute that identifies the process in the dashboard. The <c>OTEL_SERVICE_NAME</c> and <c>OTEL_RESOURCE_ATTRIBUTES</c> settings override it and the generated instance id, which is how AppHost makes the dashboard show the process
+    /// under its resource name.</param>
     /// <returns>The same collection, for chaining.</returns>
     /// <example>
     /// <code>

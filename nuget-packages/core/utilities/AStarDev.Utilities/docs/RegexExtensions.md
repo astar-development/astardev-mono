@@ -47,7 +47,8 @@ Returns `true` if `value` contains one or more decimal digits (`0–9`).
 public static bool ContainsAtLeastOneSpecialCharacter(this string value)
 ```
 
-Returns `true` if `value` contains one or more special characters. The matched set covers printable non-alphanumeric ASCII characters including `!`, `"`, `#`, `$`, `%`, `&`, `'`, `(`, `)`, `*`, `+`, `,`, `-`, `.`, `/`, `:`, `;`, `<`, `=`, `>`, `?`, `@`, `[`, `\`, `]`, `^`, `_`, `` ` ``, `{`, `|`, `}`, `~`, and `¬`.
+Returns `true` if `value` contains one or more special characters.
+The matched set covers printable non-alphanumeric ASCII characters including `!`, `"`, `#`, `$`, `%`, `&`, `'`, `(`, `)`, `*`, `+`, `,`, `-`, `.`, `/`, `:`, `;`, `<`, `=`, `>`, `?`, `@`, `[`, `\`, `]`, `^`, `_`, `` ` ``, `{`, `|`, `}`, `~`, and `¬`.
 
 ---
 

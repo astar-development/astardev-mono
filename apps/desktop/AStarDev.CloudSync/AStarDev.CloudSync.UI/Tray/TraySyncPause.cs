@@ -62,7 +62,9 @@ internal sealed class TraySyncPause
 
     private async Task<Result<Unit, ConnectFailure>> SendAsync<TCommand>(IIpcClient client, TCommand command, LocalisationKey rejected, CancellationToken cancellationToken)
         where TCommand : ICommand
-        => (await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From)).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(rejected))));
+        => (await client.SendAsync(command, cancellationToken)
+            .MapErrorAsync(ConnectFailure.From))
+            .Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(ConnectFailure.Rejected(sent, localisation.Get(rejected))));
 
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs args)
     {

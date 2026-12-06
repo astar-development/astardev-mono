@@ -12,13 +12,19 @@ internal static class TrayIconFactory
 {
     /// <summary>
     /// Creates the icon with the menu Open dashboard, Conflicts (with the count), Pause sync, Resume sync, Settings, Exit CloudSync. Clicking the icon opens the Dashboard.
-    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes. Pause sync and Resume sync are enabled as <see cref="TrayLifecycle.CanPauseSync"/> and <see cref="TrayLifecycle.CanResumeSync"/> say, and the tooltip says when syncing is paused.
+    /// The icon shape and tooltip follow <see cref="TrayLifecycle.IconState"/>, and a badge, the tooltip and the Conflicts item follow <see cref="TrayLifecycle.ConflictCount"/>; all redraw whenever either changes. Pause sync and Resume sync are enabled as <see cref="TrayLifecycle.CanPauseSync"/>
+    /// and <see cref="TrayLifecycle.CanResumeSync"/> say, and the tooltip says when syncing is paused.
     /// Every text is read again when the language changes.
     /// </summary>
     public static TrayIcon Create(TrayLifecycle lifecycle, ILocalisationService localisation)
     {
         var conflicts = Item(lifecycle.OpenConflicts);
-        (NativeMenuItem Item, LocalisationKey Key)[] labelled = [(Item(lifecycle.OpenDashboard), TrayText.OpenDashboard), (Item(lifecycle.PauseSync), TrayText.PauseSync), (Item(lifecycle.ResumeSync), TrayText.ResumeSync), (Item(lifecycle.OpenSettings), TrayText.Settings), (Item(lifecycle.Exit), TrayText.Exit)];
+        (NativeMenuItem Item, LocalisationKey Key)[] labelled = [
+            (Item(lifecycle.OpenDashboard), TrayText.OpenDashboard),
+            (Item(lifecycle.PauseSync), TrayText.PauseSync),
+            (Item(lifecycle.ResumeSync), TrayText.ResumeSync),
+            (Item(lifecycle.OpenSettings), TrayText.Settings),
+            (Item(lifecycle.Exit), TrayText.Exit)];
         var menu = new NativeMenu();
         menu.Items.Add(labelled[0].Item);
         menu.Items.Add(conflicts);

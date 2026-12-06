@@ -301,7 +301,9 @@ public sealed class SearchViewModelShould
 
     private static FakeIpcClient Client(List<SearchFiles> asked, int? total = null, FileSearchResultView[]? files = null) => new([], available: true)
     {
-        SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Document, "Document", [new SearchTermView(Pdf, "pdf", 3)]), new SearchCategoryView(Photo, "Photo", [new SearchTermView(Lake, "lake", 1), new SearchTermView(Storm, "storm", 1042)])])),
+        SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([
+            new SearchCategoryView(Document, "Document", [new SearchTermView(Pdf, "pdf", 3)]),
+            new SearchCategoryView(Photo, "Photo", [new SearchTermView(Lake, "lake", 1), new SearchTermView(Storm, "storm", 1042)])])),
         SearchReply = query =>
         {
             asked.Add(query);

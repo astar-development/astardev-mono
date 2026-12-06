@@ -2,7 +2,8 @@
 
 Status: notes from a review on 2026-11-24, kept so the decisions can be picked up later. Nothing here is implemented, and nothing here changes the architecture docs. Where a statement was not verified it says so.
 
-Context: the PRD (`docs/prds/cloudsync-mvp.md`) scopes the MVP as Linux only, with "Release automation, upgrade strategy" and "Windows support, named-pipe transport" as non-goals. This note records what shipping the app (AppImage, auto-update) and supporting other platforms would involve, based on the old app's publishing in `astardev-mono`.
+Context: the PRD (`docs/prds/cloudsync-mvp.md`) scopes the MVP as Linux only, with "Release automation, upgrade strategy" and "Windows support, named-pipe transport" as non-goals.
+This note records what shipping the app (AppImage, auto-update) and supporting other platforms would involve, based on the old app's publishing in `astardev-mono`.
 
 ## 1. What the old repo does today
 
@@ -32,11 +33,20 @@ Reviewed in `astardev-mono` (`.github/workflows`, `.github/desktop-apps.json`, `
 | Package | Versions on NuGet.org | Purpose |
 |---|---|---|
 | `AStarDev.VelopackPublishing` | 1.3.1 | Wraps Velopack's `UpdateManager`. Reads `Updates:GithubRepositoryUrl` and `Updates:ChannelPrefix`; channel is `{ChannelPrefix}-{platform}`. Adds an update policy, a JSON deferral store and `IUpdateApplyGate`. Namespace `AStar.Dev.Velopack.Publishing`. |
-| `AStarDev.VelopackPublishingAvalonia` | 0.1.0, 1.2.1 | The "update available" dialog (Restart now / Later), its view model, a scheduler and notification service. Needs 8 theme brush keys (`BackgroundPrimaryBrush`, `TextPrimaryBrush`, and so on) and an `IUpdateDialogTextProvider` (depends on `AStarDev.Localization` 0.1.0). |
+| `AStarDev.VelopackPublishingAvalonia` | 0.1.0, 1.2.1 | See the notes below the table. |
+
+Notes:
+
+- `AStarDev.VelopackPublishingAvalonia`: The "update available" dialog (Restart now / Later), its view model, a scheduler and notification service.
+  Needs 8 theme brush keys (`BackgroundPrimaryBrush`, `TextPrimaryBrush`, and so on) and an `IUpdateDialogTextProvider` (depends on `AStarDev.Localization` 0.1.0).
 
 ### Problems found with reusing them as published
 
-- **Binary incompatible with this repo's `AStarDev.FunctionalParadigm`.** Both packages were built against the published 0.1.4 package (the old `Exceptional<T>` class). This repo's `nuget-packages/AStarDev.FunctionalParadigm` has the same assembly name and a different API. Comparing the member references in the package DLLs against this repo's assembly found `Unit.Instance` missing, and the `Try.Run`, `Try.RunAsync`, `Match` and `MatchAsync` signatures differ. NuGet would use this repo's project, so a `MissingMemberException` at runtime is expected. Not run, so the exact failing code path is unconfirmed.
+- **Binary incompatible with this repo's `AStarDev.FunctionalParadigm`.** Both packages were built against the published 0.1.4 package (the old `Exceptional<T>` class).
+  This repo's `nuget-packages/AStarDev.FunctionalParadigm` has the same assembly name and a different API.
+  Comparing the member references in the package DLLs against this repo's assembly found `Unit.Instance` missing, and the `Try.Run`, `Try.RunAsync`, `Match` and `MatchAsync` signatures differ.
+  NuGet would use this repo's project, so a `MissingMemberException` at runtime is expected.
+  Not run, so the exact failing code path is unconfirmed.
 - **Heavy transitive dependencies:** `AStarDev.LoggingExtensions` (with LoggingOTel and Utilities), Azure Monitor and OpenTelemetry exporters, MSAL and System.Reactive. Both packages target net10.0.
 
 ### Velopack on Linux

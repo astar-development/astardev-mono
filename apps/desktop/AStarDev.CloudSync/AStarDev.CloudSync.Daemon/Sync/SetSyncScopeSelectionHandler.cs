@@ -9,7 +9,16 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Changes one folder's effective selection, adding an exclusion when it is covered by a selected ancestor.</summary>
-internal sealed class SetSyncScopeSelectionHandler(ISyncScopeUpsertStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncRunner runner, LocalObservationRunner observation, OperationScheduler scheduler, IOperationQueuePruner queuePruner, AuditJournal audit, ILogger<SetSyncScopeSelectionHandler> logger)
+internal sealed class SetSyncScopeSelectionHandler(
+    ISyncScopeUpsertStore store,
+    IJobAccounts jobAccounts,
+    ICloudProvider provider,
+    SyncRunner runner,
+    LocalObservationRunner observation,
+    OperationScheduler scheduler,
+    IOperationQueuePruner queuePruner,
+    AuditJournal audit,
+    ILogger<SetSyncScopeSelectionHandler> logger)
 {
     /// <summary>Sets a folder's selection and wakes the job so the change takes effect.</summary>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(SetSyncScopeSelection command, CancellationToken cancellationToken)

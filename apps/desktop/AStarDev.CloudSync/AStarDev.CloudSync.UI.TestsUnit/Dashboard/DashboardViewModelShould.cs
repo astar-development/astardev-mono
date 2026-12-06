@@ -20,7 +20,17 @@ public sealed class DashboardViewModelShould
 
     private static readonly DateTimeOffset Moment = new(2026, 11, 21, 14, 32, 11, TimeSpan.Zero);
 
-    private static DashboardSnapshot Snapshot(SyncHealth health, int conflicts = 0, int errors = 0, int warnings = 0, Option<ReconciliationStage>? stage = null, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready, long pending = 1245, long running = 8, double rate = 4232, TimeSpan? remaining = null) => new(
+    private static DashboardSnapshot Snapshot(
+        SyncHealth health,
+        int conflicts = 0,
+        int errors = 0,
+        int warnings = 0,
+        Option<ReconciliationStage>? stage = null,
+        IPC.DashboardSetup setup = IPC.DashboardSetup.Ready,
+        long pending = 1245,
+        long running = 8,
+        double rate = 4232,
+        TimeSpan? remaining = null) => new(
         health,
         new(Option.Some(Moment), Option.Some(Moment), Option.Some(Moment)),
         new(183442, Option.Some(702144L), stage ?? Option.Some(ReconciliationStage.EnumerateRemoteState), Option.Some(rate), Option.Some(remaining ?? TimeSpan.FromMinutes(17))),
@@ -464,7 +474,12 @@ public sealed class DashboardViewModelShould
     public async Task honour_cancellation_when_refreshing()
     {
         var culture = new CultureService("en-GB");
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new IpcDashboardSource(() => new FakeIpcClient([], available: true)), new ConnectionViewModel(() => new FakeIpcClient([], available: false), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+        using var dashboard = new DashboardViewModel(
+            RealLocalisation(culture),
+            culture,
+            () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]),
+            new IpcDashboardSource(() => new FakeIpcClient([], available: true)),
+            new ConnectionViewModel(() => new FakeIpcClient([], available: false), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 

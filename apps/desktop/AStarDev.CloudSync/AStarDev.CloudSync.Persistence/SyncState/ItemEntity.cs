@@ -14,7 +14,8 @@ internal sealed class ItemEntity
     /// <summary>Whether the item is a file or a folder.</summary>
     public ItemType ItemType { get; set; }
 
-    /// <summary>The row of the folder the provider last reported the item in; <see langword="null"/> when that folder is not stored for the job, as for a top-level item. Deleting a folder through delta also forgets the remote side of every row linked below it; a file still on disk stays as a local-only row.</summary>
+    /// <summary>The row of the folder the provider last reported the item in; <see langword="null"/> when that folder is not stored for the job, as for a top-level item. Deleting a folder through delta also forgets the remote side of every row linked below it; a file still on disk stays as a
+    /// local-only row.</summary>
     public ItemId? ParentItemId { get; set; }
 
     /// <summary>The parent folder's provider id while no row for it is stored, so <see cref="ParentItemId"/> can be set once it is listed; <see langword="null"/> when the item is linked or no parent was reported.</summary>
@@ -26,7 +27,8 @@ internal sealed class ItemEntity
     /// <summary>The item's current location under the job's local root.</summary>
     public RelativePath LocalPath { get; set; }
 
-    /// <summary>Whether the item's <c>Local</c> snapshot records it on disk: <see langword="false"/> until the local observer first sees it and again once it records the deletion. It copies what the snapshot says so rename candidates can be found through an index instead of reading every file of the job.</summary>
+    /// <summary>Whether the item's <c>Local</c> snapshot records it on disk: <see langword="false"/> until the local observer first sees it and again once it records the deletion. It copies what the snapshot says so rename candidates can be found through an index instead of reading every file of
+    /// the job.</summary>
     public bool IsOnDisk { get; set; }
 
     /// <summary>When the item was first seen.</summary>

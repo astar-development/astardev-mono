@@ -109,7 +109,12 @@ public sealed class ConflictQueryShould : IDisposable
         await known.CommitAsync(operation, Token);
         var observations = host.Services.GetRequiredService<ILocalObservationStore>();
         await observations.RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("old.txt"), 30, Stamp, null, new ContentFingerprint("fp30"))], [], Stamp, Token);
-        await observations.RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("both.txt"), 20, Stamp, null, new ContentFingerprint("fp20")), new LocalSnapshot(new RelativePath("new.txt"), 30, Stamp, null, new ContentFingerprint("fp30"))], [new RelativePath("old.txt")], Stamp.AddHours(1), Token);
+        await observations.RecordAsync(
+            job.Id,
+            [new LocalSnapshot(new RelativePath("both.txt"), 20, Stamp, null, new ContentFingerprint("fp20")), new LocalSnapshot(new RelativePath("new.txt"), 30, Stamp, null, new ContentFingerprint("fp30"))],
+            [new RelativePath("old.txt")],
+            Stamp.AddHours(1),
+            Token);
         var conflicts = host.Services.GetRequiredService<IConflictStore>();
         await conflicts.AddAsync(new Conflict(new ConflictId(Guid.NewGuid()), job.Id, both, ConflictType.CreateCreate, ConflictStatus.Open, Stamp), Token);
         await conflicts.AddAsync(new Conflict(new ConflictId(Guid.NewGuid()), job.Id, moved, ConflictType.RenameRename, ConflictStatus.Open, Stamp.AddMinutes(1)), Token);

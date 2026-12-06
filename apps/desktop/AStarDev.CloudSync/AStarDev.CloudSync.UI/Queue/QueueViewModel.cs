@@ -318,7 +318,9 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
 
     private void ShowCounts(QueueView queue)
     {
-        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }.Where(count => count.Item2 > 0).Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get(LocalisationKey.From($"Operations.Status.{count.Item1}"))}: {culture.FormatNumber(count.Item2)}"))];
+        StatusCounts = [.. new[] { (OperationStatus.Pending, queue.Pending), (OperationStatus.Running, queue.Running), (OperationStatus.Completed, queue.Completed), (OperationStatus.Failed, queue.Failed) }
+            .Where(count => count.Item2 > 0)
+            .Select(count => new StatusIndicatorViewModel(OperationStatusLevel.Of(count.Item1), $"{localisation.Get(LocalisationKey.From($"Operations.Status.{count.Item1}"))}: {culture.FormatNumber(count.Item2)}"))];
         AccountsRunning = [.. queue.Accounts.Select(AccountRunningText)];
         OnPropertyChanged(nameof(StatusCounts));
         OnPropertyChanged(nameof(AccountsRunning));

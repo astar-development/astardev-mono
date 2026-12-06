@@ -15,4 +15,12 @@ namespace AStarDev.CloudSync.Daemon;
 /// <param name="Running">The running operations with their paths.</param>
 /// <param name="ScopeUpdated">When a folder was last added to or removed from a selection, or none.</param>
 /// <param name="Setup">How far the user got with accounts and folders.</param>
-internal sealed record DashboardReads(HealthStatus ProviderHealth, IReadOnlyDictionary<OperationStatus, int> Counts, int OpenConflicts, IReadOnlyList<Account> Accounts, Option<DateTimeOffset> LastQueued, IReadOnlyList<DashboardOperationView> Running, Option<DateTimeOffset> ScopeUpdated, DashboardSetup Setup);
+internal sealed record DashboardReads(
+    HealthStatus ProviderHealth,
+    IReadOnlyDictionary<OperationStatus, int> Counts,
+    int OpenConflicts,
+    IReadOnlyList<Account> Accounts,
+    Option<DateTimeOffset> LastQueued,
+    IReadOnlyList<DashboardOperationView> Running,
+    Option<DateTimeOffset> ScopeUpdated,
+    DashboardSetup Setup);

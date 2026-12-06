@@ -65,7 +65,8 @@ internal sealed class ItemStateStore(IDbContextFactory<CloudSyncDbContext> conte
            from remote in remotes.DefaultIfEmpty()
            select new ItemWithSnapshots { Item = item, Local = local, Remote = remote };
 
-    /// <summary>The job's files local rename detection pairs: a baselined file no longer on disk, and an unbaselined local-only file on disk. It reads only the files off disk and the local-only files, through the <c>(SyncJobId, IsOnDisk)</c> and <c>(SyncJobId, RemoteItemId)</c> indexes, instead of every file of the job.</summary>
+    /// <summary>The job's files local rename detection pairs: a baselined file no longer on disk, and an unbaselined local-only file on disk. It reads only the files off disk and the local-only files, through the <c>(SyncJobId, IsOnDisk)</c> and <c>(SyncJobId, RemoteItemId)</c> indexes, instead of
+    /// every file of the job.</summary>
     internal static IQueryable<ItemEntity> RenameCandidates(CloudSyncDbContext context, SyncJobId jobId)
     {
         var known = context.KnownSnapshots;

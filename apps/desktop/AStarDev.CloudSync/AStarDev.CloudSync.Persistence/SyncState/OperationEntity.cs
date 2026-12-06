@@ -45,7 +45,21 @@ internal sealed class OperationEntity
     /// <param name="operation">The operation to store.</param>
     /// <returns>A new, untracked entity.</returns>
     public static OperationEntity From(Operation operation)
-        => new() { Id = operation.Id, SyncJobId = operation.SyncJobId, ItemId = operation.ItemId, Type = operation.Type, Priority = operation.Priority, Status = operation.Status, Attempts = operation.Attempts, NextAttemptUtc = operation.NextAttemptUtc.ToUniversalTime(), LastError = operation.LastError, CreatedUtc = operation.CreatedUtc.ToUniversalTime(), TraceParent = operation.TraceParent, FinishedUtc = operation.FinishedUtc?.ToUniversalTime() };
+        => new()
+        {
+            Id = operation.Id,
+            SyncJobId = operation.SyncJobId,
+            ItemId = operation.ItemId,
+            Type = operation.Type,
+            Priority = operation.Priority,
+            Status = operation.Status,
+            Attempts = operation.Attempts,
+            NextAttemptUtc = operation.NextAttemptUtc.ToUniversalTime(),
+            LastError = operation.LastError,
+            CreatedUtc = operation.CreatedUtc.ToUniversalTime(),
+            TraceParent = operation.TraceParent,
+            FinishedUtc = operation.FinishedUtc?.ToUniversalTime()
+        };
 
     /// <summary>Builds the domain operation from the stored row.</summary>
     /// <returns>An immutable operation with the same values.</returns>

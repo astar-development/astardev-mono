@@ -35,7 +35,14 @@ public sealed class ItemStateStoreShould
 
         var listed = await ListAsync(host, job.Id);
 
-        listed.ShouldBe([new StoredItem(item, new RemoteItemId("remote-a"), new RelativePath("Docs/a.txt"), new LocalSnapshot(new RelativePath("Docs/a.txt"), 3, Stamp, new LocalIdentity("2049:1"), new ContentFingerprint("fp-local")), new RemoteSnapshot(new RemoteItemId("remote-a"), new RelativePath("Docs/a.txt"), 4, Stamp, new ETag("etag"), new CTag("ctag"), new ContentFingerprint("fp-remote")), new LocalIdentity("2049:1"), true)]);
+        listed.ShouldBe([new StoredItem(
+            item,
+            new RemoteItemId("remote-a"),
+            new RelativePath("Docs/a.txt"),
+            new LocalSnapshot(new RelativePath("Docs/a.txt"), 3, Stamp, new LocalIdentity("2049:1"), new ContentFingerprint("fp-local")),
+            new RemoteSnapshot(new RemoteItemId("remote-a"), new RelativePath("Docs/a.txt"), 4, Stamp, new ETag("etag"), new CTag("ctag"), new ContentFingerprint("fp-remote")),
+            new LocalIdentity("2049:1"),
+            true)]);
     }
 
     [Fact]

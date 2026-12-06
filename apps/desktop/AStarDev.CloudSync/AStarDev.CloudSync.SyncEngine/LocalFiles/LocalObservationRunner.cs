@@ -24,7 +24,8 @@ public sealed class LocalObservationRunner : IAsyncDisposable
     /// <summary>Starts observing the job's local root: a scan of the whole root, then the watcher. Returns before the scan finishes.</summary>
     /// <param name="syncJobId">The job to observe.</param>
     /// <param name="cancellationToken">Cancelling abandons the start, not an observer already running.</param>
-    /// <returns>Success once the observer runs, also when it was already running, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>. An observer that cannot watch or scan the root ends and is logged; the job's sync is not affected.</returns>
+    /// <returns>Success once the observer runs, also when it was already running, so calling twice is safe; <see cref="SyncJobNotFound"/> when the job does not exist; or <see cref="StorageFailed"/>. An observer that cannot watch or scan the root ends and is logged; the job's sync is not
+    /// affected.</returns>
     public async Task<Result<Unit, StoreError>> StartAsync(SyncJobId syncJobId, CancellationToken cancellationToken)
         => await jobs.GetAsync(syncJobId, cancellationToken) switch
         {

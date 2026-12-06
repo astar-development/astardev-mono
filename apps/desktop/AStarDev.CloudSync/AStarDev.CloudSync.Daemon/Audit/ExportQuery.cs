@@ -15,7 +15,8 @@ internal sealed class ExportQuery(HistoryQuery history, AuditQuery audit)
     public async Task<Result<ExportView, IpcError>> HandleAsync(ExportHistory query, CancellationToken cancellationToken)
         => await history.ListAllAsync(query.Filter, cancellationToken) switch
         {
-            Ok<HistoryView, IpcError> ok => new Ok<ExportView, IpcError>(new ExportView(CsvRows.Write(historyHeader, ok.Value.Entries.Select(entry => (IReadOnlyList<string>)[entry.OperationId.ToString(), Stamp(entry.Timestamp), entry.Provider, entry.Type, entry.Status, entry.Path, entry.SizeBytes.ToString(CultureInfo.InvariantCulture)])))),
+            Ok<HistoryView, IpcError> ok => new Ok<ExportView, IpcError>(new ExportView(CsvRows.Write(historyHeader, ok.Value.Entries.Select(entry =>
+                (IReadOnlyList<string>)[entry.OperationId.ToString(), Stamp(entry.Timestamp), entry.Provider, entry.Type, entry.Status, entry.Path, entry.SizeBytes.ToString(CultureInfo.InvariantCulture)])))),
             Fail<HistoryView, IpcError> fail => new Fail<ExportView, IpcError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };

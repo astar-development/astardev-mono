@@ -23,4 +23,7 @@ The socket is `$XDG_RUNTIME_DIR/astardev-cloudsync/daemon.sock`, the same path t
 
 ## Stop and restart from the UI
 
-Settings > Advanced > Daemon sends `StopDaemon`. Stop ends the daemon with exit code 0, so systemd leaves it stopped (`systemctl --user start astardev-cloudsync` starts it again). Restart ends it with exit code 75, which `RestartForceExitStatus=75` turns into a restart after `RestartSec` seconds. Run any other way, Restart only stops the daemon.
+Settings > Advanced > Daemon sends `StopDaemon`.
+Stop ends the daemon with exit code 0, so systemd leaves it stopped (`systemctl --user start astardev-cloudsync` starts it again).
+Restart ends it with exit code 75, which `RestartForceExitStatus=75` turns into a restart after `RestartSec` seconds.
+Run any other way, Restart only stops the daemon.

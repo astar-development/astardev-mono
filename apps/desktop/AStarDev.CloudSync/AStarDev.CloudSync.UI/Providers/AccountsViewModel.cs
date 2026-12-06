@@ -76,7 +76,9 @@ public sealed partial class AccountsViewModel(Func<IIpcClient> createClient) : V
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private static async Task<Result<AccountsView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
-        => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, cancellationToken) : Task.FromResult(Result.Failure<AccountsView, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.RequestRejectedText))));
+        => await client.SendAsync(command, cancellationToken)
+            .MapErrorAsync(ConnectFailure.From)
+            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, cancellationToken) : Task.FromResult(Result.Failure<AccountsView, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.RequestRejectedText))));
 
     private static async Task<Result<AccountsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetAccounts(), cancellationToken).MapErrorAsync(ConnectFailure.From);

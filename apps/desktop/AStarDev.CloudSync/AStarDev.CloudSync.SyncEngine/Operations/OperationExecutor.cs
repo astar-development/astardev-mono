@@ -83,7 +83,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return await provider.DownloadAsync(target.AccountIdentifier, remote.ItemId, cancellationToken).ConfigureAwait(false) switch
         {
-            Ok<Stream, ProviderError> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken).BindAsync(written => RestageAsync(operation, Downloaded(path, remote), cancellationToken).BindAsync(_ => ObservedAsync(target.Job, written, cancellationToken))).ConfigureAwait(false),
+            Ok<Stream, ProviderError> content => await SaveAsync(target.Root, path, content.Value, remote.ModifiedUtc, cancellationToken)
+                .BindAsync(written => RestageAsync(operation, Downloaded(path, remote), cancellationToken)
+                    .BindAsync(_ => ObservedAsync(target.Job, written, cancellationToken))).ConfigureAwait(false),
             Fail<Stream, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };

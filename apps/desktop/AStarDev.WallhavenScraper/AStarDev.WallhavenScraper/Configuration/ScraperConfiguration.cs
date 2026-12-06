@@ -49,7 +49,16 @@ public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyLis
     /// no key, the default person categories and the default famous people.
     /// </summary>
     public static ScraperConfiguration Empty { get; } = new(
-        new ScraperSettings("https://wallhaven.cc/", "api/v1/search?q=id:", "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=", "api/v1/search?categories=001&purity=111&sorting=toplist&topRange=1M&ai_art_filter=0&page=", string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
+        new ScraperSettings(
+            "https://wallhaven.cc/",
+            "api/v1/search?q=id:",
+            "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=",
+            "api/v1/search?categories=001&purity=111&sorting=toplist&topRange=1M&ai_art_filter=0&page=",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            ApiKey.None),
         [],
         PersonCategoryDefaults.Names,
         FamousPeopleDefaults.Names);

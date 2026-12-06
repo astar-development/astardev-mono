@@ -26,7 +26,8 @@ internal sealed class DashboardQueueReader(IOperationStore operations, IEventJou
         => DashboardReader.Read(operations.LatestCreatedUtcAsync(cancellationToken), "operation queue")
             .BindAsync(lastQueued => DashboardReader.Read(operations.ListNewestAsync([OperationStatus.Running], int.MaxValue, cancellationToken), "operation queue")
                 .BindAsync(runningOperations => DashboardReader.Read(journal.LatestAsync(DateTimeOffset.UnixEpoch, timeProvider.GetUtcNow().AddDays(1), scopeEvents, cancellationToken), "recent events")
-                    .BindAsync(async Task<Result<(Option<DateTimeOffset> LastQueued, IReadOnlyList<DashboardOperationView> Running, Option<DateTimeOffset> ScopeUpdated), IpcError>> (scopeUpdated) => (await DashboardReader.Read(RunningAsync(runningOperations, cancellationToken), "running operations"))
+                    .BindAsync(async Task<Result<(Option<DateTimeOffset> LastQueued, IReadOnlyList<DashboardOperationView> Running, Option<DateTimeOffset> ScopeUpdated), IpcError>> (scopeUpdated) =>
+                        (await DashboardReader.Read(RunningAsync(runningOperations, cancellationToken), "running operations"))
                         .Map(running => (lastQueued, running, scopeUpdated)))));
 
     private Task<Result<IReadOnlyList<DashboardOperationView>, StoreError>> RunningAsync(IReadOnlyList<Operation> running, CancellationToken cancellationToken)

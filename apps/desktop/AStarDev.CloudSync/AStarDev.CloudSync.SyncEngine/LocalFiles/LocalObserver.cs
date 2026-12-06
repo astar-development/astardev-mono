@@ -19,7 +19,8 @@ internal sealed class LocalObserver(ILocalFileSystem fileSystem, ILocalObservati
     /// <summary>Observes the job until cancelled.</summary>
     /// <param name="job">The job whose <see cref="SyncJob.LocalRootPath"/> to observe.</param>
     /// <param name="cancellationToken">Cancelling stops the watcher and surfaces as <see cref="OperationCanceledException"/>.</param>
-    /// <returns>Only a failure: <see cref="FileSystemFailed"/> when the root cannot be watched or the first scan cannot read it, or <see cref="ObservationStoreFailed"/> when the first scan cannot be stored. A later scan that fails is logged and the whole root is scanned again at the next change.</returns>
+    /// <returns>Only a failure: <see cref="FileSystemFailed"/> when the root cannot be watched or the first scan cannot read it, or <see cref="ObservationStoreFailed"/> when the first scan cannot be stored. A later scan that fails is logged and the whole root is scanned again at the next
+    /// change.</returns>
     public async Task<Result<Unit, LocalObservationError>> RunAsync(SyncJob job, CancellationToken cancellationToken)
     {
         var pending = new PendingChanges();

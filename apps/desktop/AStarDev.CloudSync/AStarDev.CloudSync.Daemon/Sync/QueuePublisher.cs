@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>
-/// Looks at the queue every <see cref="ApplicationConstants.QueuePollInterval"/>, and whenever <see cref="PublishRequests"/> asks, and publishes <see cref="QueueChanged"/>, <see cref="SyncStatusChanged"/> and <see cref="DashboardChanged"/> when it moved, because operations start, finish and fail on scheduler workers that know nothing of IPC.
+/// Looks at the queue every <see cref="ApplicationConstants.QueuePollInterval"/>, and whenever <see cref="PublishRequests"/> asks, and publishes <see cref="QueueChanged"/>, <see cref="SyncStatusChanged"/> and <see cref="DashboardChanged"/> when it moved, because operations start, finish and fail
+/// on scheduler workers that know nothing of IPC.
 /// The queue is counted once a look and all three answers are built from that count.
 /// A failed publish is logged and dropped: a UI that misses one sees the next.
 /// </summary>

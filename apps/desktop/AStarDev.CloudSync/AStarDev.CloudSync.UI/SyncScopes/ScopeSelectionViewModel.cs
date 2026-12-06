@@ -307,7 +307,10 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         => await client.ConnectAsync(cancellationToken).MapErrorAsync(ConnectFailure.From);
 
     private async Task<Result<StoredSelection, ConnectFailure>> LoadAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSyncJobs(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(jobs => JobOfAccount(jobs).Match(stored => LoadScopesAsync(client, stored, cancellationToken), () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection, ConnectFailure>(new StoredSelection(Option.None<SyncJobView>(), [], [])))));
+        => await client.QueryAsync(new GetSyncJobs(), cancellationToken)
+            .MapErrorAsync(ConnectFailure.From)
+            .BindAsync(jobs => JobOfAccount(jobs).Match(stored => LoadScopesAsync(client, stored, cancellationToken),
+                () => Task.FromResult<Result<StoredSelection, ConnectFailure>>(new Ok<StoredSelection, ConnectFailure>(new StoredSelection(Option.None<SyncJobView>(), [], [])))));
 
     private static async Task<Result<StoredSelection, ConnectFailure>> LoadScopesAsync(IIpcClient client, SyncJobView stored, CancellationToken cancellationToken)
         => (await client.QueryAsync(new GetSyncScopes(stored.Id), cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(scopes => new StoredSelection(Option.Some(stored), scopes.Scopes, scopes.UnsyncedFolders));
@@ -317,13 +320,21 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     private Option<AccountView> AccountOf(AccountsView view) => Option.FromNullable(accountId.Match(chosen => view.Accounts.FirstOrDefault(account => account.Id == chosen), () => view.Accounts.FirstOrDefault()));
 
     private async Task<Result<CreatedJob, ConnectFailure>> CreateAsync(IIpcClient client, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetAccounts(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(accounts => AccountOf(accounts).Match(account => SendCreateAsync(client, account, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))));
+        => await client.QueryAsync(new GetAccounts(), cancellationToken)
+            .MapErrorAsync(ConnectFailure.From)
+            .BindAsync(accounts => AccountOf(accounts).Match(account => SendCreateAsync(client, account, cancellationToken),
+                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> SendCreateAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
-        => await client.SendAsync(new CreateSyncJob(account.Id, localRoot.Trim(), bootstrapMode), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? FindJobAsync(client, account, cancellationToken) : Task.FromResult(Result.Failure<CreatedJob, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
+        => await client.SendAsync(new CreateSyncJob(account.Id, localRoot.Trim(), bootstrapMode), cancellationToken)
+            .MapErrorAsync(ConnectFailure.From)
+            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? FindJobAsync(client, account, cancellationToken) : Task.FromResult(Result.Failure<CreatedJob, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> FindJobAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
-        => await client.QueryAsync(new GetSyncJobs(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(jobs => Option.FromNullable(jobs.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken), () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))));
+        => await client.QueryAsync(new GetSyncJobs(), cancellationToken)
+            .MapErrorAsync(ConnectFailure.From)
+            .BindAsync(jobs => Option.FromNullable(jobs.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken),
+                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> AddScopesAsync(IIpcClient client, SyncJobView created, CancellationToken cancellationToken)
     {

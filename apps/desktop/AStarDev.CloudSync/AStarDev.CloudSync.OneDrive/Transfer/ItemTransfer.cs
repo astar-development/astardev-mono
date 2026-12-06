@@ -30,7 +30,8 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
     public TimeSpan StallTimeout => stallTimeout;
 
     /// <summary>Opens the content of one item.</summary>
-    /// <returns>The content stream, which the caller disposes and whose asynchronous reads throw <see cref="IOException"/> when no bytes arrive within the stall timeout, or the <see cref="ProviderError"/> met; a timeout before the headers arrive is <see cref="Transient"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The content stream, which the caller disposes and whose asynchronous reads throw <see cref="IOException"/> when no bytes arrive within the stall timeout, or the <see cref="ProviderError"/> met; a timeout before the headers arrive is <see cref="Transient"/>. Cancellation propagates
+    /// as <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<Stream, ProviderError>> DownloadAsync(RemoteItemId itemId, CancellationToken cancellationToken)
         => GuardAsync(token => OpenAsync(itemId, token), cancellationToken);
 

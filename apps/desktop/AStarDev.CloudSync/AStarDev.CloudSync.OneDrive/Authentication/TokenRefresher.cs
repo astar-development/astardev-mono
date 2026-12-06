@@ -14,7 +14,8 @@ internal sealed class TokenRefresher(OneDriveAccounts accounts, TimeProvider tim
     /// <param name="accountIdentifier">The provider's id for the account.</param>
     /// <param name="renew">Signs the account in again silently and stores the new token.</param>
     /// <param name="cancellationToken">Cancelling abandons the wait for another renewal and the renewal itself.</param>
-    /// <returns>Success when the token is fresh or was renewed, or the <see cref="ProviderError"/> that <paramref name="renew"/> returned, such as <see cref="AuthenticationFailed"/> when the user must sign in again. A failed renewal is hidden while the held token is still valid, so a brief outage in the last five minutes does not fail calls the old token can serve. Renewals run one at a time across accounts, because they share one token cache; concurrent calls for one account renew once.</returns>
+    /// <returns>Success when the token is fresh or was renewed, or the <see cref="ProviderError"/> that <paramref name="renew"/> returned, such as <see cref="AuthenticationFailed"/> when the user must sign in again. A failed renewal is hidden while the held token is still valid, so a brief outage
+    /// in the last five minutes does not fail calls the old token can serve. Renewals run one at a time across accounts, because they share one token cache; concurrent calls for one account renew once.</returns>
     public async Task<Result<Unit, ProviderError>> EnsureFreshAsync(string accountIdentifier, Func<string, CancellationToken, Task<Result<ProviderAccount, ProviderError>>> renew, CancellationToken cancellationToken)
     {
         var holder = accounts.For(accountIdentifier).Holder;

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.Ports;
@@ -72,14 +73,19 @@ internal sealed class LocalObservationStore(IDbContextFactory<CloudSyncDbContext
         return outcome.ToResult(ToStorageFailure).Bind(static result => result);
     }
 
-    /// <summary>The items of <paramref name="jobId"/> at any of <paramref name="subtrees"/> or below one; an empty subtree means every item of the job. A sibling that only shares the name prefix (<c>docs2</c> for <c>docs</c>) is not under it. Under SQLite BINARY collation <c>0</c> follows <c>/</c>, so <c>[subtree/, subtree0)</c> holds exactly the paths starting <c>subtree/</c>; bounding the whole match by <c>[subtree, subtree0)</c> lets each subtree seek the <c>(SyncJobId, LocalPath)</c> index as one range. The subtrees are one JSON parameter, so any number fits.</summary>
+    /// <summary>The items of <paramref name="jobId"/> at any of <paramref name="subtrees"/> or below one; an empty subtree means every item of the job. A sibling that only shares the name prefix (<c>docs2</c> for <c>docs</c>) is not under it. Under SQLite BINARY collation <c>0</c> follows
+    /// <c>/</c>, so <c>[subtree/, subtree0)</c> holds exactly the paths starting <c>subtree/</c>; bounding the whole match by <c>[subtree, subtree0)</c> lets each subtree seek the <c>(SyncJobId, LocalPath)</c> index as one range. The subtrees are one JSON parameter, so any number fits.</summary>
     internal static IQueryable<ItemEntity> ItemsUnder(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyCollection<RelativePath> subtrees)
     {
         if (subtrees.Any(subtree => string.IsNullOrEmpty(subtree.Value))) return context.Items.Where(row => row.SyncJobId == jobId);
 
         var wanted = JsonSerializer.Serialize(subtrees.Select(subtree => subtree.Value));
 
-        return context.Items.FromSql($"SELECT * FROM Items WHERE Id IN (SELECT item.Id FROM json_each({wanted}) AS wanted CROSS JOIN Items AS item ON item.SyncJobId = {jobId.Value} AND item.LocalPath >= wanted.value AND item.LocalPath < wanted.value || '0' WHERE item.LocalPath = wanted.value OR item.LocalPath >= wanted.value || '/')");
+        return context.Items.FromSql(FormattableStringFactory.Create(
+            "SELECT * FROM Items WHERE Id IN (SELECT item.Id FROM json_each({0}) AS wanted CROSS JOIN Items AS item ON item.SyncJobId = {1} "
+            + "AND item.LocalPath >= wanted.value AND item.LocalPath < wanted.value || '0' WHERE item.LocalPath = wanted.value OR item.LocalPath >= wanted.value || '/')",
+            wanted,
+            jobId.Value));
     }
 
     private static void AddPresent(IndexBatch<RelativePath> batch, LocalSnapshot snapshot)

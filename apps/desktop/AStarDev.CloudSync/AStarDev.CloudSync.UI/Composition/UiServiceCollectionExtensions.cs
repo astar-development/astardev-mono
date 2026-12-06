@@ -103,8 +103,19 @@ internal static class UiServiceCollectionExtensions
         return services.AddSingleton<INavigationService, NavigationService>()
             .AddSingleton<SettingsStartup>()
             .AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()))
-            .AddSingleton(provider => new OnboardingViewModel(provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>(), provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<Func<INavigationService>>(), provider.GetRequiredService<AccountSetupViewModels>()))
-            .AddSingleton(provider => new MainViewModel(provider.GetRequiredService<INavigationService>(), provider.GetServices<IScreen>(), provider.GetRequiredService<StatusBarViewModel>(), provider.GetRequiredService<OnboardingViewModel>(), provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<StartupMessagesViewModel>()))
+            .AddSingleton(provider => new OnboardingViewModel(
+                provider.GetRequiredService<ILocalisationService>(),
+                provider.GetRequiredService<ICultureService>(),
+                provider.GetRequiredService<Func<IIpcClient>>(),
+                provider.GetRequiredService<Func<INavigationService>>(),
+                provider.GetRequiredService<AccountSetupViewModels>()))
+            .AddSingleton(provider => new MainViewModel(
+                provider.GetRequiredService<INavigationService>(),
+                provider.GetServices<IScreen>(),
+                provider.GetRequiredService<StatusBarViewModel>(),
+                provider.GetRequiredService<OnboardingViewModel>(),
+                provider.GetRequiredService<ConnectionViewModel>(),
+                provider.GetRequiredService<StartupMessagesViewModel>()))
             .AddSingleton<LanguageRefresh>()
             .AddSingleton<TrayLifecycle>()
             .AddSingleton<InAppNotificationPresenter>();
@@ -112,7 +123,12 @@ internal static class UiServiceCollectionExtensions
 
     private static IServiceCollection RegisterNotificationServices(this IServiceCollection services) =>
         services.AddSingleton<IDesktopNotifier, NotifySendNotifier>()
-            .AddSingleton<INotificationPresenter>(provider => new DesktopNotificationPresenter(provider.GetRequiredService<InAppNotificationPresenter>(), provider.GetRequiredService<IDesktopNotifier>(), provider.GetRequiredService<IHostApplicationLifetime>(), provider.GetRequiredService<Func<INotificationService>>(), action => Dispatcher.UIThread.Post(action)))
+            .AddSingleton<INotificationPresenter>(provider => new DesktopNotificationPresenter(
+                provider.GetRequiredService<InAppNotificationPresenter>(),
+                provider.GetRequiredService<IDesktopNotifier>(),
+                provider.GetRequiredService<IHostApplicationLifetime>(),
+                provider.GetRequiredService<Func<INotificationService>>(),
+                action => Dispatcher.UIThread.Post(action)))
             .AddSingleton<INotificationService>(provider => new NotificationService(provider.GetRequiredService<INotificationPresenter>(), provider.GetRequiredService<TrayLifecycle>(), provider.GetRequiredService<ILocalisationService>(), TimeProvider.System, notificationAggregationWindow))
             .AddSingleton<DaemonNotificationBridge>()
             .AddSingleton<TrayConflictBadge>()

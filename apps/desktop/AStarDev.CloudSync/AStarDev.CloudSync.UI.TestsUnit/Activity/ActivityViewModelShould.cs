@@ -98,7 +98,9 @@ public sealed class ActivityViewModelShould
 
         host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(1, 1, 0, 0, [older, newer], []);
 
-        activity.Rows.Select(row => row.Entry).ShouldBe([new OperationEntry(newer.OperationId.ToString(), "OneDrive", OperationType.Upload, OperationStatus.Pending, Queued, "Photos/a.jpg", 2048), new OperationEntry(older.OperationId.ToString(), "OneDrive", OperationType.Download, OperationStatus.Running, Queued.AddMinutes(-5), "Docs/report.docx", 2048)]);
+        activity.Rows.Select(row => row.Entry).ShouldBe([
+            new OperationEntry(newer.OperationId.ToString(), "OneDrive", OperationType.Upload, OperationStatus.Pending, Queued, "Photos/a.jpg", 2048),
+            new OperationEntry(older.OperationId.ToString(), "OneDrive", OperationType.Download, OperationStatus.Running, Queued.AddMinutes(-5), "Docs/report.docx", 2048)]);
         activity.Rows[0].Date.ShouldBe("20/11/2026");
         activity.Rows[0].Time.ShouldBe("12:00");
         activity.HasNoRows.ShouldBeFalse();

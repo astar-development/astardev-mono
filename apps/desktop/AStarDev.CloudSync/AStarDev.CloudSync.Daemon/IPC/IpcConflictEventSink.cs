@@ -12,7 +12,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class IpcConflictEventSink(IIpcServer server, ConflictViewFactory views, ILogger<IpcConflictEventSink> logger) : IConflictEventSink
 {
     /// <inheritdoc/>
-    /// <remarks>The event carries the same path and sides as <see cref="GetConflicts"/>. When they cannot be read the event carries the conflict alone, without path and sides. A failed publish is logged and dropped: the conflict is stored, so a UI that missed the event finds it with <see cref="GetConflicts"/>.</remarks>
+    /// <remarks>The event carries the same path and sides as <see cref="GetConflicts"/>. When they cannot be read the event carries the conflict alone, without path and sides. A failed publish is logged and dropped: the conflict is stored, so a UI that missed the event finds it with
+    /// <see cref="GetConflicts"/>.</remarks>
     public async Task DetectedAsync(Conflict conflict, CancellationToken cancellationToken)
     {
         var view = await views.CreateAsync(conflict.SyncJobId, [conflict], cancellationToken) switch

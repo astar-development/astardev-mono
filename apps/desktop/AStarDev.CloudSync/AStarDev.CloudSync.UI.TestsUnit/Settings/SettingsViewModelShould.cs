@@ -629,7 +629,13 @@ public sealed class SettingsViewModelShould
         var client = HeldSettings(answerDespiteCancellation: false);
         var released = false;
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null));
-        var settings = new SettingsViewModel(RealLocalisation(), () => new FakeNavigationService(), TestAccountSetup.For(() => client, selection, new AccountsViewModel(() => client)), () => client, new FakeThemeService(), () => released ? throw new ObjectDisposedException(nameof(IServiceProvider)) : new FakeNotificationService());
+        var settings = new SettingsViewModel(
+            RealLocalisation(),
+            () => new FakeNavigationService(),
+            TestAccountSetup.For(() => client, selection, new AccountsViewModel(() => client)),
+            () => client,
+            new FakeThemeService(),
+            () => released ? throw new ObjectDisposedException(nameof(IServiceProvider)) : new FakeNotificationService());
         var load = settings.LoadAsync(TestContext.Current.CancellationToken);
 
         released = true;

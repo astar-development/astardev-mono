@@ -12,7 +12,8 @@ using AStarDev.CloudSync.UI.Presentation;
 namespace AStarDev.CloudSync.UI.Classifications;
 
 /// <summary>
-/// The Classifications screen: the terms with their category, where they came from and how many files they have, filtered by text and ordered by term, category or file count. The daemon filters, orders and pages them, because the whole vocabulary is far larger than one message may be; the screen shows a page at a time.
+/// The Classifications screen: the terms with their category, where they came from and how many files they have, filtered by text and ordered by term, category or file count. The daemon filters, orders and pages them, because the whole vocabulary is far larger than one message may be; the screen
+/// shows a page at a time.
 /// Selecting a term lists its files a page at a time, each with the account that holds it. The daemon does the counting and the paging; the screen only shows what it is sent.
 /// Terms load each time the screen is opened and whenever <see cref="RefreshCommand"/> runs.
 /// Beside the terms it hosts the Suggestions tab, the forms that add, edit and remove categories and terms, the export and import buttons, and the reclassify control; a change any of them makes reads the terms again.
@@ -370,7 +371,13 @@ internal sealed class ClassificationsViewModel : ViewModelBase, IScreen
     private string CategoryOf(ClassificationTermView term) => categoryNames.GetValueOrDefault(term.CategoryId, string.Empty);
 
     private TermRowViewModel Row(ClassificationTermView term)
-        => new(term.Id, localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)), localisation.FormatCount(ClassificationsText.Term_Detail, term.FileCount, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)), term.Text, term.CategoryId, term.Ignored);
+        => new(
+            term.Id,
+            localisation.Format(term.Ignored ? ClassificationsText.Term_HeaderIgnored : ClassificationsText.Term_Header, ("text", term.Text)),
+            localisation.FormatCount(ClassificationsText.Term_Detail, term.FileCount, ("category", CategoryOf(term)), ("source", term.Source), ("count", term.FileCount)),
+            term.Text,
+            term.CategoryId,
+            term.Ignored);
 
     private void ClearFiles()
     {

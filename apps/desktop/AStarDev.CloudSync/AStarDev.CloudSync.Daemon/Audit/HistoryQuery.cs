@@ -14,7 +14,8 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 
     /// <summary>Lists the most recently finished operations that completed or failed, at most <see cref="ApplicationConstants.HistoryListLimit"/>, latest finish first, narrowed by every filter the query sets, so one answer always fits an IPC frame however long the history is.</summary>
     /// <returns>
-    /// The matching operations, empty when none match. Each is timed, ordered and date-filtered by when it finished, or by when it was queued if no finish time was recorded. An operation that gave up after its retries counts as failed. An operation whose item or account the daemon no longer knows keeps an empty path or provider and fails the path or provider filter when that filter is set.
+    /// The matching operations, empty when none match. Each is timed, ordered and date-filtered by when it finished, or by when it was queued if no finish time was recorded. An operation that gave up after its retries counts as failed. An operation whose item or account the daemon no longer knows
+    /// keeps an empty path or provider and fails the path or provider filter when that filter is set.
     /// <see cref="HandlerFailed"/> carries a store failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.
     /// </returns>
     public Task<Result<HistoryView, IpcError>> HandleAsync(GetHistory query, CancellationToken cancellationToken) => ListAsync(query, ApplicationConstants.HistoryListLimit, cancellationToken);

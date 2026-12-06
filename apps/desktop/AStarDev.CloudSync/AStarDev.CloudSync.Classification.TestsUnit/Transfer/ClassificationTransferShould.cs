@@ -95,7 +95,9 @@ public sealed class ClassificationTransferShould
         var category = await AddCategoryAsync(host, "Weather");
         await AddTermAsync(host, "storm", category, TermSource.Seed, TermStatus.Active);
         await AddTermAsync(host, "rain", category, TermSource.User, TermStatus.Active);
-        var file = Encoding.UTF8.GetBytes("""{"version":1,"categories":[{"name":"weather"},{"name":"Place"}],"terms":[{"text":"storm","category":"weather","source":"User","status":"Active"},{"text":"rain","category":"weather","source":"User","status":"Active"},{"text":"hill","category":"Place","source":"User","status":"Active"}]}""");
+        var file = Encoding.UTF8.GetBytes(
+            """{"version":1,"categories":[{"name":"weather"},{"name":"Place"}],"terms":[{"text":"storm","category":"weather","source":"User","status":"Active"},"""
+            + """{"text":"rain","category":"weather","source":"User","status":"Active"},{"text":"hill","category":"Place","source":"User","status":"Active"}]}""");
 
         (await ImportedAsync(host, file)).ShouldBe(new ClassificationImportSummary(1, 2));
         (await ImportedAsync(host, file)).ShouldBe(new ClassificationImportSummary(0, 0));

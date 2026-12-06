@@ -114,7 +114,8 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     private static IEnumerable<RemoteItemId> WithParents(IEnumerable<ProviderItem> items)
         => items.SelectMany(item => item.ParentRemoteItemId.Match(parent => new[] { item.RemoteItemId, parent }, () => [item.RemoteItemId]));
 
-    /// <summary>Points the item's row at the row of the folder the provider reports it in, or at none when that folder is not indexed for the job, so a stale link never makes a later folder delete remove a moved item. The id of a folder not indexed yet is kept for <see cref="LinkLateParentsAsync"/>.</summary>
+    /// <summary>Points the item's row at the row of the folder the provider reports it in, or at none when that folder is not indexed for the job, so a stale link never makes a later folder delete remove a moved item. The id of a folder not indexed yet is kept for
+    /// <see cref="LinkLateParentsAsync"/>.</summary>
     private static void Link(Dictionary<RemoteItemId, ItemEntity> known, ProviderItem item)
     {
         if (!known.TryGetValue(item.RemoteItemId, out var row)) return;
@@ -157,7 +158,8 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
         ItemSnapshotRows.Observe(context, snapshots, existing, SnapshotSource.Remote, new SnapshotObservation(item.Size, item.ModifiedUtc, Option.None<string>(), Option.None<string>(), observedUtc));
     }
 
-    /// <summary>Rewrites the paths of every renamed or moved folder, of the rows linked below it and of their baselines, records the local move still owed, and moves the paths of the job's selected and excluded folders at or below it along. Shallowest first, so a child renamed with its parent is moved from where the parent's move leaves it.</summary>
+    /// <summary>Rewrites the paths of every renamed or moved folder, of the rows linked below it and of their baselines, records the local move still owed, and moves the paths of the job's selected and excluded folders at or below it along. Shallowest first, so a child renamed with its parent is
+    /// moved from where the parent's move leaves it.</summary>
     /// <remarks>Only rows linked by parent id are rewritten here, never paths; <see cref="IFolderMoveStore.CompleteAsync"/> moves along what is on disk under the old folder once the disk has moved.</remarks>
     private static async Task MoveFoldersAsync(CloudSyncDbContext context, SyncJobId jobId, IReadOnlyList<ProviderChange> changes, CancellationToken cancellationToken)
     {
@@ -238,7 +240,9 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     }
 
     /// <summary>Forgets the remote side of the items a delta page reported as deleted, and of every row still linked below them, with set-based statements after the page's other writes.</summary>
-    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. A file whose <c>Local</c> snapshot says it is on disk stays as a local-only row (no remote id, parent link or <c>Remote</c> snapshot), because a remote delete raises no local event and nothing would observe the file again before planning; every other row is deleted, and the path of each deleted folder is recorded for <see cref="IRemovedFolderStore"/>. Baselines are not touched, so the planner still decides each file's local delete or conflict. Links inside the set are cleared first because the self-referencing restrict key is checked row by row.</remarks>
+    /// <remarks>Only rows linked by parent id are followed, never paths, which go stale when a folder is renamed; an unlinked row is kept. A file whose <c>Local</c> snapshot says it is on disk stays as a local-only row (no remote id, parent link or <c>Remote</c> snapshot), because a remote delete
+    /// raises no local event and nothing would observe the file again before planning; every other row is deleted, and the path of each deleted folder is recorded for <see cref="IRemovedFolderStore"/>. Baselines are not touched, so the planner still decides each file's local delete or conflict.
+    /// Links inside the set are cleared first because the self-referencing restrict key is checked row by row.</remarks>
     private static async Task DeleteItemsAsync(CloudSyncDbContext context, HashSet<ItemId> doomed, CancellationToken cancellationToken)
     {
         if (doomed.Count == 0) return;
@@ -260,7 +264,9 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
     private static async Task<List<ItemId>> UnlinkDescendantsAsync(CloudSyncDbContext context, HashSet<ItemId> roots, CancellationToken cancellationToken)
     {
         var ids = StoredIds(roots);
-        var unlinked = await context.Database.SqlQuery<string>($"WITH RECURSIVE subtree(Id) AS (SELECT value FROM json_each({ids}) UNION SELECT Items.Id FROM Items JOIN subtree ON Items.ParentItemId = subtree.Id) UPDATE Items SET ParentItemId = NULL WHERE ParentItemId IN (SELECT Id FROM subtree) RETURNING Id AS Value").ToListAsync(cancellationToken).ConfigureAwait(false);
+        var unlinked = await context.Database.SqlQuery<string>(
+            $"WITH RECURSIVE subtree(Id) AS (SELECT value FROM json_each({ids}) UNION SELECT Items.Id FROM Items JOIN subtree ON Items.ParentItemId = subtree.Id) UPDATE Items SET ParentItemId = NULL WHERE ParentItemId IN (SELECT Id FROM subtree) RETURNING Id AS Value")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return [.. unlinked.Select(text => new ItemId(Guid.Parse(text)))];
     }

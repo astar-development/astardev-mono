@@ -19,7 +19,13 @@ internal sealed class ClassificationTermEditor(ITermStore terms) : IClassificati
 
     private static Result<Term, ClassificationError> Edited(IReadOnlyList<Term> all, TermId id, string normalised, CategoryId categoryId, bool ignored)
         => Option.FromNullable(all.FirstOrDefault(term => term.Id == id)).Match(
-            Result<Term, ClassificationError> (existing) => new Ok<Term, ClassificationError>(existing with { Text = normalised, CategoryId = categoryId, Status = ignored ? TermStatus.Ignored : TermStatus.Active, Source = existing.Text == normalised && existing.CategoryId == categoryId ? existing.Source : TermSource.User }),
+            Result<Term, ClassificationError> (existing) => new Ok<Term, ClassificationError>(existing with
+            {
+                Text = normalised,
+                CategoryId = categoryId,
+                Status = ignored ? TermStatus.Ignored : TermStatus.Active,
+                Source = existing.Text == normalised && existing.CategoryId == categoryId ? existing.Source : TermSource.User
+            }),
             () => new Fail<Term, ClassificationError>(new TermNotFound(id)));
 
     private static ClassificationError Unreadable() => new StorageFailed("The terms could not be read");

@@ -81,7 +81,8 @@ internal sealed partial class AddProviderViewModel(ConnectViewModel connect, IPr
 
     /// <summary>
     /// Moves to the next step. At Authenticate it signs in first and stays there when that fails, leaving the reason on <see cref="ConnectViewModel.ErrorMessage"/>.
-    /// At the sync root step it creates the sync job when a local folder and folders are chosen, and stays there when that fails, leaving the reason on <see cref="ScopeSelectionViewModel.StatusMessage"/>; with nothing chosen it moves on. At Activate it closes the journey. Cancellation surfaces as <see cref="OperationCanceledException"/>. Also exposed to the view as <c>ContinueCommand</c>.
+    /// At the sync root step it creates the sync job when a local folder and folders are chosen, and stays there when that fails, leaving the reason on <see cref="ScopeSelectionViewModel.StatusMessage"/>; with nothing chosen it moves on. At Activate it closes the journey. Cancellation surfaces as
+    /// <see cref="OperationCanceledException"/>. Also exposed to the view as <c>ContinueCommand</c>.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanContinue))]
     public async Task ContinueAsync(CancellationToken cancellationToken)

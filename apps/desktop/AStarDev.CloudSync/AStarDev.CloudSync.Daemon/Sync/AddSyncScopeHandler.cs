@@ -12,7 +12,8 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
 {
     /// <summary>Stores the folder as a scope of the job.</summary>
     /// <returns>
-    /// <see cref="CommandOutcome.Accepted"/> once stored, recorded in the audit trail and handed to the running crawl, or <see cref="CommandOutcome.Rejected"/> with a message for the user when the folder cannot be found in the drive, the job is unknown, already holds the folder or the store fails. The folder's path from the drive root is looked up first and stored with the scope, because it decides which local paths the scope owns.
+    /// <see cref="CommandOutcome.Accepted"/> once stored, recorded in the audit trail and handed to the running crawl, or <see cref="CommandOutcome.Rejected"/> with a message for the user when the folder cannot be found in the drive, the job is unknown, already holds the folder or the store fails.
+    /// The folder's path from the drive root is looked up first and stored with the scope, because it decides which local paths the scope owns.
     /// Cancellation propagates as <see cref="OperationCanceledException"/>.
     /// </returns>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(AddSyncScope command, CancellationToken cancellationToken)

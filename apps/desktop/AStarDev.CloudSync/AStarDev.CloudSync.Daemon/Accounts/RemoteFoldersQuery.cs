@@ -9,7 +9,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class RemoteFoldersQuery(ICloudProvider provider, IAccountStore accounts)
 {
     /// <summary>Lists the requested folder and keeps the requested page of its subfolders. The provider cannot page by name, so every child is read and the page is cut here.</summary>
-    /// <returns>The page of subfolders sorted by name with how many there are in all; a negative <see cref="GetRemoteFolders.Skip"/> counts as zero and a <see cref="GetRemoteFolders.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that range. <see cref="HandlerFailed"/> carries the provider's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The page of subfolders sorted by name with how many there are in all; a negative <see cref="GetRemoteFolders.Skip"/> counts as zero and a <see cref="GetRemoteFolders.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that range.
+    /// <see cref="HandlerFailed"/> carries the provider's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<RemoteFoldersView, IpcError>> HandleAsync(GetRemoteFolders query, CancellationToken cancellationToken)
         => await AccountIdentifiers.FindAsync(accounts, query.AccountId, cancellationToken) switch
         {

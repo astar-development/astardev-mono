@@ -6,7 +6,8 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary><see cref="ILocalFileStore"/> over the real disk. Every exception the disk raises, such as access denied or a file locked by another process, becomes a <see cref="Permanent"/> failure, so the operation dead-letters and the queue goes on. A failure reading the incoming stream, such as a dropped connection, is <see cref="Transient"/> so the operation retries.</summary>
+/// <summary><see cref="ILocalFileStore"/> over the real disk. Every exception the disk raises, such as access denied or a file locked by another process, becomes a <see cref="Permanent"/> failure, so the operation dead-letters and the queue goes on. A failure reading the incoming stream, such as a
+/// dropped connection, is <see cref="Transient"/> so the operation retries.</summary>
 internal sealed class PhysicalLocalFileStore(ILocalIdentityReader identityReader) : ILocalFileStore
 {
     private const int BufferSize = 81920;

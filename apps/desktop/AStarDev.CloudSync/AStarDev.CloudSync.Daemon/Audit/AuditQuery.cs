@@ -8,7 +8,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class AuditQuery(IEventJournal journal, ISettingsStore settings, TimeProvider timeProvider)
 {
     /// <summary>Prunes entries older than <see cref="SettingNames.AuditRetentionDays"/>, then reads the requested page of the entries in the range, so one answer fits an IPC frame.</summary>
-    /// <returns>The page, newest first, with how many entries match; a negative <see cref="GetAudit.Skip"/> counts as zero and a <see cref="GetAudit.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that range. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The page, newest first, with how many entries match; a negative <see cref="GetAudit.Skip"/> counts as zero and a <see cref="GetAudit.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that range. <see cref="HandlerFailed"/> carries the store's failure
+    /// worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<AuditView, IpcError>> HandleAsync(GetAudit query, CancellationToken cancellationToken)
         => await PruneAsync(cancellationToken) switch
         {

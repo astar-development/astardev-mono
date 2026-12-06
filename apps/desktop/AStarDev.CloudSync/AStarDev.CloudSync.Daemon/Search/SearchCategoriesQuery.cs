@@ -9,7 +9,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class SearchCategoriesQuery(ICategoryStore categories, ITermStore terms, IFileClassificationStore links)
 {
     /// <summary>Reads the categories, the terms and how many files each term has.</summary>
-    /// <returns>The categories in name order, each with its active terms linked to at least one file in text order; a category with no such term is left out. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The categories in name order, each with its active terms linked to at least one file in text order; a category with no such term is left out. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as
+    /// <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<SearchCategoriesView, IpcError>> HandleAsync(GetSearchCategories query, CancellationToken cancellationToken)
         => Read(categories.ListAsync(cancellationToken))
             .BindAsync(categoryList => Read(terms.ListAsync(cancellationToken))

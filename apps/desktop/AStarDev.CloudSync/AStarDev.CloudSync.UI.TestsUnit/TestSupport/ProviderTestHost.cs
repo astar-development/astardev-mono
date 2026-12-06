@@ -27,7 +27,13 @@ internal sealed class ProviderTestHost : IDisposable
         Accounts = new AccountsViewModel(() => client);
         var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
         Folders = new FolderTreeViewModel(() => client, selection);
-        Providers = new ProvidersViewModel(localisation, new AccountSetupViewModels(Accounts, Connect, Folders, selection, host.Services.GetRequiredService<ConnectionViewModel>()), host.Services.GetRequiredService<Func<INavigationService>>(), catalogue ?? OneDrive, new IpcProviderInsightsSource(new IpcProvidersSource(() => client), localisation, host.Services.GetRequiredService<ICultureService>()), launcher);
+        Providers = new ProvidersViewModel(
+            localisation,
+            new AccountSetupViewModels(Accounts, Connect, Folders, selection, host.Services.GetRequiredService<ConnectionViewModel>()),
+            host.Services.GetRequiredService<Func<INavigationService>>(),
+            catalogue ?? OneDrive,
+            new IpcProviderInsightsSource(new IpcProvidersSource(() => client), localisation, host.Services.GetRequiredService<ICultureService>()),
+            launcher);
     }
 
     private static FakeProviderCatalogue OneDrive { get; } = new(new ProviderDescriptor("OneDrive", "OneDrive", [ProviderCapability.SelectiveSync, ProviderCapability.DeltaSync, ProviderCapability.Versioning, ProviderCapability.RecycleBin, ProviderCapability.SharedContent]));
