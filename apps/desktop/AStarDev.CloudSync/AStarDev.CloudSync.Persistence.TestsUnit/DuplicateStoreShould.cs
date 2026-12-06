@@ -175,25 +175,29 @@ public sealed class DuplicateStoreShould
     }
 
     [Fact]
-    public async Task FilterGroupsByCategory()
+    public async Task FilterGroupsByAnyChosenTermOfACategoryAndEveryCategory()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
         var colour = await AddCategoryAsync(host, "Colour", Token);
         var place = await AddCategoryAsync(host, "Place", Token);
         var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var blue = await AddTermAsync(host, colour.Id, "blue", Token);
         var paris = await AddTermAsync(host, place.Id, "paris", Token);
         var classification = host.Services.GetRequiredService<IFileClassificationStore>();
-        await classification.AssignUserLinkAsync(await AddAsync(host, job, "red-1", 100, "red"), red.Id, Token);
-        await AddAsync(host, job, "red-2", 100, "red");
-        await classification.AssignUserLinkAsync(await AddAsync(host, job, "paris-1", 50, "paris"), paris.Id, Token);
-        await AddAsync(host, job, "paris-2", 50, "paris");
+        foreach (var (hash, terms) in new[] { ("red-paris", new[] { red, paris }), ("blue-paris", [blue, paris]), ("red", [red]), ("paris", [paris]) })
+        {
+            var item = await AddAsync(host, job, hash + "-1", 100, hash);
+            foreach (var term in terms) await classification.AssignUserLinkAsync(item, term.Id, Token);
+            await AddAsync(host, job, hash + "-2", 100, hash);
+        }
+
         await AddAsync(host, job, "plain-1", 10, "plain");
         await AddAsync(host, job, "plain-2", 10, "plain");
 
-        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, CategoryIds: [colour.Id]));
-
-        page.Groups.ShouldHaveSingleItem().Key.Hash.ShouldBe("red");
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, TermIds: [red.Id, blue.Id, paris.Id]))).Groups.Select(group => group.Key.Hash).Order().ShouldBe(["blue-paris", "red-paris"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, TermIds: [red.Id]))).Groups.Select(group => group.Key.Hash).Order().ShouldBe(["red", "red-paris"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, TermIds: [new TermId(Guid.NewGuid())]))).Groups.ShouldBeEmpty();
     }
 
     [Fact]

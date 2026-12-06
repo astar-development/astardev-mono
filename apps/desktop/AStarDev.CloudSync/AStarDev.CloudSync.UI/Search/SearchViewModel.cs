@@ -12,7 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.CloudSync.UI.Search;
 
 /// <summary>
-/// The Search screen: files of every account filtered by category, name, term and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
+/// The Search screen: files of every account filtered by classification terms, name, term text and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
 /// With thumbnails on, a local image shows a small picture read off the UI thread; every other file shows its first term. The daemon remembers the toggle.
 /// </summary>
 internal sealed class SearchViewModel : ViewModelBase, IScreen
@@ -80,8 +80,8 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <summary>The units a size can be typed in.</summary>
     public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
 
-    /// <summary>The categories to filter by.</summary>
-    public ObservableCollection<SearchCategoryChoiceViewModel> Categories { get; } = [];
+    /// <summary>One dropdown of terms per category to filter by.</summary>
+    public ObservableCollection<SearchCategoryFilterViewModel> Categories { get; } = [];
 
     /// <summary>The files of the shown page.</summary>
     public ObservableCollection<SearchResultRowViewModel> Results { get; } = [];
@@ -154,6 +154,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <summary>Heading of the category filter.</summary>
     public string CategoriesLabel => localisation.Get(SearchText.Categories);
 
+    /// <summary>Says that only categories with linked files are shown.</summary>
+    public string CategoriesNote => localisation.Get(SearchText.Categories_Note);
+
     /// <summary>Label of the search button.</summary>
     public string SearchLabel => localisation.Get(SearchText.Run);
 
@@ -208,7 +211,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
             return Task.CompletedTask;
         }
 
-        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, CategoryIds = [.. Categories.Where(category => category.IsSelected).Select(category => category.Id)], Skip = 0 }, cancellationToken);
+        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 }, cancellationToken);
     }
 
     private Task SortAsync(FileSearchOrder order)
@@ -270,12 +273,19 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         StartThumbnails();
     }
 
+    // A term no longer listed is dropped from the ticked terms and from the search run again.
     private void ShowCategories(SearchCategoriesView view)
     {
-        var selected = Categories.Where(category => category.IsSelected).Select(category => category.Id).ToHashSet();
+        var selected = SearchCategoryFilterViewModel.SelectedTermIds(Categories).ToHashSet();
         Categories.Clear();
-        foreach (var category in view.Categories) Categories.Add(new SearchCategoryChoiceViewModel(category.Id, category.Name, selected.Contains(category.Id)));
+        foreach (var category in SearchCategoryFilterViewModel.From(view, selected, culture, DescribeCategory)) Categories.Add(category);
+
+        var listed = Categories.SelectMany(category => category.Terms).Select(term => term.Id).ToHashSet();
+        applied = applied with { TermIds = [.. applied.TermIds.Where(listed.Contains)] };
     }
+
+    private string DescribeCategory(string name, int selected)
+        => selected == 0 ? name : localisation.FormatCount(SearchText.Category_Selected, selected, ("name", name), ("count", culture.FormatNumber(selected)));
 
     private SearchResultRowViewModel Row(FileSearchResultView file)
     {

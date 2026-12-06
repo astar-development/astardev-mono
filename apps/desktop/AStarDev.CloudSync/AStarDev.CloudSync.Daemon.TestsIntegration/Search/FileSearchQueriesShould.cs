@@ -1,4 +1,6 @@
+using AStarDev.CloudSync.Domain;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Ports;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using static AStarDev.CloudSync.Daemon.TestsIntegration.ClassificationDaemonTestData;
@@ -28,16 +30,38 @@ public sealed class FileSearchQueriesShould
     }
 
     [Fact]
-    public async Task filter_by_a_category_the_daemon_lists()
+    public async Task list_only_the_categories_and_active_terms_linked_to_files_with_their_counts_in_name_order()
+    {
+        await using var host = await SeededHostAsync(Token);
+        await SaveFilesAsync(host, Token, "Pictures/beach.jpg", "Pictures/sea.jpg", "Docs/c.txt");
+        var all = Ok(await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token));
+
+        var categories = await CategoriesAsync(host);
+
+        categories.ShouldNotBeEmpty();
+        categories.Count.ShouldBeLessThan(all.Count);
+        categories.Select(category => category.Name).ShouldBe([.. categories.Select(category => category.Name).Order(StringComparer.OrdinalIgnoreCase)]);
+        categories.ShouldAllBe(category => category.Terms.Count > 0 && category.Terms.All(term => term.FileCount > 0));
+        categories.ShouldAllBe(category => category.Terms.Select(term => term.Text).SequenceEqual(category.Terms.Select(term => term.Text).Order(StringComparer.OrdinalIgnoreCase)));
+        categories.Single(category => category.Name == "Photo").Terms.Single(term => term.Text == "jpg").FileCount.ShouldBe(2);
+
+        var terms = host.Services.GetRequiredService<ITermStore>();
+        var jpg = Ok(await terms.ListAsync(Token)).Single(term => term.Text == "jpg");
+        Ok(await terms.UpdateAsync(jpg with { Status = TermStatus.Ignored }, Token));
+
+        (await CategoriesAsync(host)).SelectMany(category => category.Terms).ShouldNotContain(term => term.Id == jpg.Id.Value);
+    }
+
+    [Fact]
+    public async Task filter_by_a_term_the_daemon_lists()
     {
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Pictures/beach.jpg", "Docs/c.txt");
-        var categories = (await host.Services.GetRequiredService<SearchCategoriesQuery>().HandleAsync(new GetSearchCategories(), Token)).ShouldBeOfType<Ok<SearchCategoriesView, IpcError>>().Value.Categories;
+        var jpg = (await CategoriesAsync(host)).Single(category => category.Name == "Photo").Terms.Single(term => term.Text == "jpg");
 
-        var view = await SearchAsync(host, new SearchFiles("", null, null, [categories.Single(category => category.Name == "Photo").Id]));
+        var view = await SearchAsync(host, new SearchFiles("", null, null, [jpg.Id]));
 
         view.Files.Select(file => file.Path).ShouldBe(["Pictures/beach.jpg"]);
-        categories.Select(category => category.Name).ShouldBe([.. categories.Select(category => category.Name).Order(StringComparer.OrdinalIgnoreCase)]);
     }
 
     [Fact]
@@ -65,6 +89,11 @@ public sealed class FileSearchQueriesShould
         view.Files.Count.ShouldBe(100);
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view).Length.ShouldBeLessThan(1024 * 1024);
     }
+
+    private static async Task<IReadOnlyList<SearchCategoryView>> CategoriesAsync(DaemonTestHost host)
+        => (await host.Services.GetRequiredService<SearchCategoriesQuery>().HandleAsync(new GetSearchCategories(), Token)).ShouldBeOfType<Ok<SearchCategoriesView, IpcError>>().Value.Categories;
+
+    private static T Ok<T>(Result<T, ClassificationError> result) => result.ShouldBeOfType<Ok<T, ClassificationError>>().Value;
 
     private static async Task<FileSearchView> SearchAsync(DaemonTestHost host, SearchFiles query)
         => (await host.Services.GetRequiredService<FileSearchQuery>().HandleAsync(query, Token)).ShouldBeOfType<Ok<FileSearchView, IpcError>>().Value;

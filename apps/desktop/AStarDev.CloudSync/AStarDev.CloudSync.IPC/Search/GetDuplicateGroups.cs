@@ -10,13 +10,13 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="CopyTake">The most copies each group carries. At least one; the daemon returns at most 5. Read the rest with <see cref="GetDuplicateCopies"/>.</param>
 /// <param name="Name">A copy's file name must contain this, ignoring case. Empty matches every name; the daemon reads at most 255 characters.</param>
 /// <param name="MinimumSize">The size in bytes of each copy must be at least this; <see langword="null"/> for no lower bound.</param>
-/// <param name="CategoryIds">A copy must be in at least one of these categories, as in <see cref="ClassificationCategoryView.Id"/>. <see langword="null"/> or empty matches every file.</param>
+/// <param name="TermIds">A copy must be linked to at least one of these terms, as in <see cref="SearchTermView.Id"/>, in each category they belong to: any term within a category, every category. <see langword="null"/> or empty matches every file.</param>
 /// <example>
 /// <code>
 /// var page = await client.QueryAsync(new GetDuplicateGroups(0, 20, 5), cancellationToken);
 /// </code>
 /// </example>
-public sealed record GetDuplicateGroups(int Skip = 0, int Take = 20, int CopyTake = 5, string Name = "", long? MinimumSize = null, IReadOnlyList<Guid>? CategoryIds = null) : IQuery<DuplicateGroupsView>
+public sealed record GetDuplicateGroups(int Skip = 0, int Take = 20, int CopyTake = 5, string Name = "", long? MinimumSize = null, IReadOnlyList<Guid>? TermIds = null) : IQuery<DuplicateGroupsView>
 {
     /// <summary>Returns a redacted form, because the name comes from the user.</summary>
     public override string ToString() => "GetDuplicateGroups(redacted)";

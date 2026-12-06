@@ -28,7 +28,7 @@ public sealed class FileSearchQueryShould
 
         var asked = store.Asked.ShouldNotBeNull();
         (asked.Name.Length, asked.Term.Length, asked.Skip, asked.Take, asked.Sort, asked.Descending, asked.LargerThan, asked.SmallerThan).ShouldBe((255, 255, 0, 100, FileSearchSort.Category, true, 1L, 2L));
-        asked.CategoryIds.ShouldBe([new CategoryId(Guid.Empty)]);
+        asked.TermIds.ShouldBe([new TermId(Guid.Empty)]);
     }
 
     [Fact]

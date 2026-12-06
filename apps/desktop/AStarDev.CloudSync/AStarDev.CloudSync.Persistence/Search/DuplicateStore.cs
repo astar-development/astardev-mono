@@ -39,16 +39,17 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     /// <summary>Every duplicate group, unordered. Internal so a test can check its query plan.</summary>
     internal static IQueryable<DuplicateGroupRow> Groups(CloudSyncDbContext context) => context.Database.SqlQueryRaw<DuplicateGroupRow>(GroupsSql);
 
-    // The category ids travel as one JSON array, read back by json_each, so any number fits one parameter.
+    // The term ids travel as one JSON array, read back by json_each, so any number fits one parameter.
+    // A copy matches when no chosen term's category lacks a link to a chosen active term of that category: any term within a category, every category.
     private static IQueryable<DuplicateGroupRow> Groups(CloudSyncDbContext context, DuplicateCriteria criteria)
     {
-        if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.CategoryIds is not { Count: > 0 }) return Groups(context);
+        if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.TermIds is not { Count: > 0 }) return Groups(context);
 
         // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET, as on the Search screen.
         ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(FileNameContains, (string path, string part) => path[(path.LastIndexOf('/') + 1)..].Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
-        var categories = JsonSerializer.Serialize((criteria.CategoryIds ?? []).Select(id => id.Value.ToString().ToUpperInvariant()));
+        var terms = JsonSerializer.Serialize((criteria.TermIds ?? []).Select(id => id.Value.ToString().ToUpperInvariant()));
 
-        return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, categories);
+        return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, terms);
     }
 
     private const string GroupsSql = $"""
@@ -76,9 +77,12 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
             JOIN SyncJobs AS j ON j.Id = i.SyncJobId
             WHERE s.Size = g.Size AND s.Hash = g.Hash AND j.AccountId = g.AccountId AND {{OnDiskLocalFile}}
               AND ({1} = '' OR file_name_contains(i.LocalPath, {1}))
-              AND ({2} = '[]' OR EXISTS (
-                  SELECT 1 FROM FileLinks AS l JOIN Terms AS t ON t.Id = l.TermId
-                  WHERE l.ItemId = i.Id AND t.Status = 'Active' AND t.CategoryId IN (SELECT value FROM json_each({2})))))
+              AND ({2} = '[]' OR (EXISTS (SELECT 1 FROM Terms WHERE Id IN (SELECT value FROM json_each({2})))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM Terms AS chosen
+                      WHERE chosen.Id IN (SELECT value FROM json_each({2})) AND NOT EXISTS (
+                          SELECT 1 FROM FileLinks AS l JOIN Terms AS t ON t.Id = l.TermId
+                          WHERE l.ItemId = i.Id AND t.Status = 'Active' AND t.CategoryId = chosen.CategoryId AND t.Id IN (SELECT value FROM json_each({2})))))))
         """;
 
     private const string UnhashedSql = $"""

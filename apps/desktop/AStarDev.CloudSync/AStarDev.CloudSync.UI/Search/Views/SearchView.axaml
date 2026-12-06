@@ -36,15 +36,30 @@
         </WrapPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
             <TextBlock Text="{Binding CategoriesLabel}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+            <TextBlock Text="{Binding CategoriesNote}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Text.Secondary.Brush}" />
             <ItemsControl ItemsSource="{Binding Categories}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <WrapPanel ItemSpacing="8" LineSpacing="8" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SearchCategoryChoiceViewModel">
-                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,0,16,0" />
+                    <DataTemplate x:DataType="vm:SearchCategoryFilterViewModel">
+                        <DropDownButton Content="{Binding Header}" AutomationProperties.Name="{Binding Header}">
+                            <DropDownButton.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <ScrollViewer MaxHeight="320">
+                                        <ItemsControl ItemsSource="{Binding Terms}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SearchTermChoiceViewModel">
+                                                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

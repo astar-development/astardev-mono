@@ -514,6 +514,12 @@ public static class DuplicatesText
 {
     /// <summary>Localisation key for <c>Duplicates.Categories</c>.</summary>
     public static readonly LocalisationKey Categories = LocalisationKey.From("Duplicates.Categories");
+    /// <summary>Localisation key for <c>Duplicates.Categories.Note</c>.</summary>
+    public static readonly LocalisationKey Categories_Note = LocalisationKey.From("Duplicates.Categories.Note");
+    /// <summary>Localisation key for <c>Duplicates.Category.Selected</c>.</summary>
+    public static readonly LocalisationKey Category_Selected = LocalisationKey.From("Duplicates.Category.Selected");
+    /// <summary>Localisation key for <c>Duplicates.Category.Selected.One</c>.</summary>
+    public static readonly LocalisationKey Category_Selected_One = LocalisationKey.From("Duplicates.Category.Selected.One");
     /// <summary>Localisation key for <c>Duplicates.Empty</c>.</summary>
     public static readonly LocalisationKey Empty = LocalisationKey.From("Duplicates.Empty");
     /// <summary>Localisation key for <c>Duplicates.Filter</c>.</summary>
@@ -1106,6 +1112,12 @@ public static class SearchText
 {
     /// <summary>Localisation key for <c>Search.Categories</c>.</summary>
     public static readonly LocalisationKey Categories = LocalisationKey.From("Search.Categories");
+    /// <summary>Localisation key for <c>Search.Categories.Note</c>.</summary>
+    public static readonly LocalisationKey Categories_Note = LocalisationKey.From("Search.Categories.Note");
+    /// <summary>Localisation key for <c>Search.Category.Selected</c>.</summary>
+    public static readonly LocalisationKey Category_Selected = LocalisationKey.From("Search.Category.Selected");
+    /// <summary>Localisation key for <c>Search.Category.Selected.One</c>.</summary>
+    public static readonly LocalisationKey Category_Selected_One = LocalisationKey.From("Search.Category.Selected.One");
     /// <summary>Localisation key for <c>Search.Empty</c>.</summary>
     public static readonly LocalisationKey Empty = LocalisationKey.From("Search.Empty");
     /// <summary>Localisation key for <c>Search.Glyph</c>.</summary>

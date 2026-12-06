@@ -14,6 +14,9 @@ public sealed class SearchViewModelShould
 {
     private static readonly Guid Photo = Guid.NewGuid();
     private static readonly Guid Document = Guid.NewGuid();
+    private static readonly Guid Storm = Guid.NewGuid();
+    private static readonly Guid Lake = Guid.NewGuid();
+    private static readonly Guid Pdf = Guid.NewGuid();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -39,14 +42,68 @@ public sealed class SearchViewModelShould
         fixture.Screen.LargerThanUnit = SearchSizeUnit.KiB;
         fixture.Screen.SmallerThan = "2";
         fixture.Screen.SmallerThanUnit = SearchSizeUnit.GiB;
-        fixture.Screen.Categories.Single(category => category.Id == Photo).IsSelected = true;
+        Term(fixture.Screen, Storm).IsSelected = true;
 
         await fixture.Screen.SearchCommand.ExecuteAsync(null);
 
         var query = asked[^1];
         (query.Name, query.LargerThan, query.SmallerThan, query.Skip, query.Take).ShouldBe(("holiday", 1536L, 2147483648L, 0, 100));
-        query.CategoryIds.ShouldBe([Photo]);
+        query.TermIds.ShouldBe([Storm]);
         query.Term.ShouldBe("storm");
+    }
+
+    [Fact]
+    public async Task show_one_dropdown_per_category_with_each_term_and_its_file_count()
+    {
+        using var fixture = Create(Client([]));
+
+        await fixture.Screen.OpenAsync(Token);
+
+        fixture.Screen.Categories.Select(category => category.Header).ShouldBe(["Document", "Photo"]);
+        fixture.Screen.Categories[1].Terms.Select(term => term.Label).ShouldBe(["lake (1)", "storm (1,042)"]);
+        fixture.Screen.CategoriesNote.ShouldBe("Only categories with files linked to their terms are shown.");
+
+        Term(fixture.Screen, Storm).IsSelected = true;
+
+        fixture.Screen.Categories[1].Header.ShouldBe("Photo (1 selected)");
+
+        Term(fixture.Screen, Lake).IsSelected = true;
+
+        fixture.Screen.Categories[1].Header.ShouldBe("Photo (2 selected)");
+    }
+
+    [Fact]
+    public async Task match_any_chosen_term_of_a_category_and_every_category()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked));
+        await fixture.Screen.OpenAsync(Token);
+        Term(fixture.Screen, Storm).IsSelected = true;
+        Term(fixture.Screen, Lake).IsSelected = true;
+        Term(fixture.Screen, Pdf).IsSelected = true;
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        asked[^1].TermIds.ShouldBe([Pdf, Lake, Storm]);
+    }
+
+    [Fact]
+    public async Task keep_the_chosen_terms_across_a_refresh_and_drop_a_term_that_is_gone()
+    {
+        var asked = new List<SearchFiles>();
+        var client = Client(asked);
+        using var fixture = Create(client);
+        await fixture.Screen.OpenAsync(Token);
+        Term(fixture.Screen, Storm).IsSelected = true;
+        Term(fixture.Screen, Lake).IsSelected = true;
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        client.SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Photo, "Photo", [new SearchTermView(Storm, "storm", 3)])]));
+
+        await fixture.Screen.OpenAsync(Token);
+
+        Term(fixture.Screen, Storm).IsSelected.ShouldBeTrue();
+        fixture.Screen.Categories.ShouldHaveSingleItem().Header.ShouldBe("Photo (1 selected)");
+        asked[^1].TermIds.ShouldBe([Storm]);
     }
 
     [Theory]
@@ -189,12 +246,14 @@ public sealed class SearchViewModelShould
         fixture.Screen.Results.Count.ShouldBe(1);
     }
 
+    private static SearchTermChoiceViewModel Term(SearchViewModel screen, Guid id) => screen.Categories.SelectMany(category => category.Terms).Single(term => term.Id == id);
+
     private static FileSearchResultView File(string path, long size, string? localPath, string? term, params string[] categories)
         => new(Guid.NewGuid(), path, size, categories, "me@example.com", localPath, term);
 
     private static FakeIpcClient Client(List<SearchFiles> asked, int? total = null, FileSearchResultView[]? files = null) => new([], available: true)
     {
-        SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new ClassificationCategoryView(Document, "Document"), new ClassificationCategoryView(Photo, "Photo")])),
+        SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Document, "Document", [new SearchTermView(Pdf, "pdf", 3)]), new SearchCategoryView(Photo, "Photo", [new SearchTermView(Lake, "lake", 1), new SearchTermView(Storm, "storm", 1042)])])),
         SearchReply = query =>
         {
             asked.Add(query);

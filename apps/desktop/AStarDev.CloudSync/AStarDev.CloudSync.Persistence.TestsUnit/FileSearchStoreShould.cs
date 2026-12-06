@@ -84,29 +84,31 @@ public sealed class FileSearchStoreShould
     }
 
     [Fact]
-    public async Task match_any_of_the_categories_through_active_terms_only()
+    public async Task match_any_chosen_term_of_a_category_and_every_category_through_active_terms_only()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var job = await JobAsync(host);
         var colour = await AddCategoryAsync(host, "Colour", Token);
         var place = await AddCategoryAsync(host, "Place", Token);
-        var car = await AddCategoryAsync(host, "Car", Token);
         var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var blue = await AddTermAsync(host, colour.Id, "blue", Token);
         var york = await AddTermAsync(host, place.Id, "york", Token);
-        var ford = await AddTermAsync(host, car.Id, "ford", Token);
+        var paris = await AddTermAsync(host, place.Id, "paris", Token);
         await LinkAsync(host, await AddAsync(host, job, "a", local: 1), red.Id, york.Id);
-        await LinkAsync(host, await AddAsync(host, job, "b", local: 1), york.Id);
-        await LinkAsync(host, await AddAsync(host, job, "c", local: 1), ford.Id);
-        await AddAsync(host, job, "d", local: 1);
+        await LinkAsync(host, await AddAsync(host, job, "b", local: 1), blue.Id, paris.Id);
+        await LinkAsync(host, await AddAsync(host, job, "c", local: 1), blue.Id, york.Id);
+        await LinkAsync(host, await AddAsync(host, job, "d", local: 1), york.Id);
+        await AddAsync(host, job, "e", local: 1);
 
-        var page = await SearchAsync(host, categories: [colour.Id, place.Id]);
+        var page = await SearchAsync(host, terms: [red.Id, blue.Id, york.Id]);
 
-        Paths(page).ShouldBe(["a", "b"]);
+        Paths(page).ShouldBe(["a", "c"]);
         page.Files[0].Categories.ShouldBe(["Colour", "Place"]);
+        Paths(await SearchAsync(host, terms: [red.Id, blue.Id])).ShouldBe(["a", "b", "c"]);
 
-        await UpdateAsync(host, york with { Status = TermStatus.Ignored });
+        await UpdateAsync(host, blue with { Status = TermStatus.Ignored });
 
-        Paths(await SearchAsync(host, categories: [colour.Id, place.Id])).ShouldBe(["a"]);
+        Paths(await SearchAsync(host, terms: [red.Id, blue.Id, york.Id])).ShouldBe(["a"]);
     }
 
     [Fact]
@@ -145,7 +147,7 @@ public sealed class FileSearchStoreShould
         await AddAsync(host, job, "match-uncategorised.txt", local: 15);
         await LinkAsync(host, await AddAsync(host, job, "match-blue.txt", local: 15), (await AddTermAsync(host, colour.Id, "blue", Token)).Id);
 
-        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, categories: [colour.Id], term: "re");
+        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, terms: [red.Id], term: "re");
 
         Paths(page).ShouldBe(["match.txt"]);
     }
@@ -220,7 +222,7 @@ public sealed class FileSearchStoreShould
         found.Categories.ShouldBe(["Renamed"]);
 
         await host.Services.GetRequiredService<ITermStore>().RemoveAsync(red.Id, Token);
-        (await SearchAsync(host, categories: [other.Id])).Total.ShouldBe(0);
+        (await SearchAsync(host, terms: [red.Id])).Total.ShouldBe(0);
 
         await using (var context = await ContextAsync(host))
             await context.Items.Where(row => row.Id == item).ExecuteDeleteAsync(Token);
@@ -257,8 +259,8 @@ public sealed class FileSearchStoreShould
 
     private static IEnumerable<string> Paths(FileSearchPage page) => page.Files.Select(file => file.Path.Value);
 
-    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<CategoryId>? categories = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100, string term = "")
-        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, categories ?? [], sort, descending, skip, take, term), Token))
+    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<TermId>? terms = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100, string term = "")
+        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, terms ?? [], sort, descending, skip, take, term), Token))
             .ShouldBeOfType<Ok<FileSearchPage, StoreError>>().Value;
 
     private static Task<CloudSyncDbContext> ContextAsync(PersistenceTestHost host)

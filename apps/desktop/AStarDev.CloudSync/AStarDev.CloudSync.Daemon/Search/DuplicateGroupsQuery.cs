@@ -50,7 +50,7 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
         var name = query.Name ?? string.Empty;
 
         return new(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake), name.Length > MaxNameLength ? name[..MaxNameLength] : name,
-            query.MinimumSize, [.. (query.CategoryIds ?? []).Select(id => new CategoryId(id))]);
+            query.MinimumSize, [.. (query.TermIds ?? []).Select(id => new TermId(id))]);
     }
 
     private static DuplicateGroupView ToView(DuplicateGroup group)

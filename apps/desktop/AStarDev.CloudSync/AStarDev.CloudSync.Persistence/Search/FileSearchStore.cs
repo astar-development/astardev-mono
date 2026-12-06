@@ -21,7 +21,8 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var matches = await WithTermAsync(context, Filter(context, criteria), criteria.Term, cancellationToken).ConfigureAwait(false);
+        var filtered = await WithTermIdsAsync(context, Filter(context, criteria), criteria.TermIds, cancellationToken).ConfigureAwait(false);
+        var matches = await WithTermAsync(context, filtered, criteria.Term, cancellationToken).ConfigureAwait(false);
         var total = await matches.CountAsync(cancellationToken).ConfigureAwait(false);
         var ids = await Order(matches, criteria).Skip(criteria.Skip).Take(criteria.Take).Select(file => file.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -33,11 +34,25 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
         var files = NamedLike(context, criteria.Name).AsNoTracking().Where(file => file.Size >= 0);
         if (criteria.LargerThan is { } larger) files = files.Where(file => file.Size > larger);
         if (criteria.SmallerThan is { } smaller) files = files.Where(file => file.Size < smaller);
-        if (criteria.CategoryIds.Count == 0) return files;
 
-        var categories = criteria.CategoryIds;
+        return files;
+    }
 
-        return files.Where(file => context.FileLinks.Any(link => link.ItemId == file.ItemId && context.Terms.Any(term => term.Id == link.TermId && term.Status == TermStatus.Active && categories.Contains(term.CategoryId))));
+    // The chosen terms are few, so they are grouped by category in .NET: any term of a group matches, and every group must match.
+    private static async Task<IQueryable<FileSearchEntity>> WithTermIdsAsync(CloudSyncDbContext context, IQueryable<FileSearchEntity> files, IReadOnlyList<TermId> termIds, CancellationToken cancellationToken)
+    {
+        if (termIds.Count == 0) return files;
+
+        var chosen = await context.Terms.AsNoTracking().Where(term => termIds.Contains(term.Id)).Select(term => new { term.Id, term.CategoryId }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (chosen.Count == 0) return files.Where(_ => false);
+
+        foreach (var group in chosen.GroupBy(term => term.CategoryId))
+        {
+            var ids = group.Select(term => term.Id).ToList();
+            files = files.Where(file => context.FileLinks.Any(link => link.ItemId == file.ItemId && ids.Contains(link.TermId) && context.Terms.Any(term => term.Id == link.TermId && term.Status == TermStatus.Active)));
+        }
+
+        return files;
     }
 
     // Terms are few next to files, so matching text in .NET keeps the case folding the same as the name filter's.
