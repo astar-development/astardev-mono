@@ -18,7 +18,7 @@ internal interface IThumbnailLoader
 internal sealed class ThumbnailLoader : IThumbnailLoader
 {
     /// <summary>The thumbnail's width in pixels; the height keeps the aspect ratio.</summary>
-    public const int Width = 160;
+    public const int Width = 320;
 
     /// <inheritdoc/>
     public async Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken)
