@@ -37,4 +37,22 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
 
         SavedFiles.ShouldHaveSingleItem().ShouldBe(Path.Combine(Settings.BaseDirectory, "top-wallpapers", "top333.jpg"));
     }
+
+    [Fact]
+    public async Task ReportEachSavedFileWithTheRunningDownloadCount()
+    {
+        _ = Store.Downloaded.Add(new WallpaperId("known1"));
+        _ = Wallhaven.WithPage(1, total: 3, lastPage: 1, "hot111", "known1", "hot222")
+            .WithTags("hot111", (1, "beach", "Nature"))
+            .WithTags("hot222", (1, "beach", "Nature"));
+        var reports = new List<ScrapeProgress>();
+
+        _ = await HotAndTopScrape().RunAsync(new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names), ListMode.Hot, reports.Add, TestContext.Current.CancellationToken);
+
+        var folder = Path.Combine(Settings.BaseDirectory, "hot-wallpapers");
+        reports.ShouldBe([
+            new ScrapeProgress("Hot Wallpapers", 1, 1, 1, Path.Combine(folder, "hot111.jpg")),
+            new ScrapeProgress("Hot Wallpapers", 1, 1, 2, Path.Combine(folder, "hot222.jpg")),
+            new ScrapeProgress("Hot Wallpapers", 1, 1, 2)]);
+    }
 }

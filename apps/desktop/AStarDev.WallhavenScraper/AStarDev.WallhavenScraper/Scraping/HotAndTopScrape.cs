@@ -60,7 +60,8 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
 
             var page = ((Ok<SearchPage, ScraperError>)fetched).Value;
             // An incomplete page needs no special handling: nothing is saved, and its failed wallpapers are tried again next run.
-            var outcome = await ingestion.IngestPageAsync(target, page.Data, cancellationToken);
+            var savedOnPage = 0;
+            var outcome = await ingestion.IngestPageAsync(target, page.Data, path => report(new ScrapeProgress(name, number, page.Meta.LastPage, downloaded + ++savedOnPage, path)), cancellationToken);
             downloaded += outcome.Downloaded;
             ScrapeLog.ListPageDone(logger, name, number, page.Meta.LastPage, outcome.Downloaded);
             report(new ScrapeProgress(name, number, page.Meta.LastPage, downloaded));
