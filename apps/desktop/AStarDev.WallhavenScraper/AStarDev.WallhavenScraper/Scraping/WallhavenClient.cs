@@ -5,14 +5,14 @@ using AStarDev.WallhavenScraper.Configuration;
 namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>
-/// The typed Wallhaven client: search pages and wallpaper tags from the JSON API, and image downloads. Key, rate limit and 429 retries are the
-/// pipeline's handlers' job. A timeout becomes a failed result; only the caller's cancellation is thrown.
+/// The typed Wallhaven client: search pages and wallpaper tags from the JSON API, and image downloads. Key, rate limit, 429 retries and
+/// attempt timeouts are the pipeline's handlers' job. A timeout becomes a failed result; only the caller's cancellation is thrown.
 /// </summary>
 /// <param name="http">The client built by the HTTP client factory with the Wallhaven handlers.</param>
 internal sealed class WallhavenClient(HttpClient http)
 {
-    /// <summary>The whole-call timeout: a minute for the request plus the longest default wait of every 429 retry.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1) + (WallhavenRateLimitingHandler.DefaultRetryDelay * WallhavenRateLimitingHandler.MaximumRetries);
+    /// <summary>No whole-call timeout: a <c>Retry-After</c> wait may be long, so <see cref="WallhavenRateLimitingHandler"/> times each attempt instead.</summary>
+    public static readonly TimeSpan Timeout = System.Threading.Timeout.InfiniteTimeSpan;
 
     /// <summary>The time an image body may take once its headers arrived; <see cref="HttpClient.Timeout"/> does not cover a streamed body.</summary>
     public static readonly TimeSpan ImageBodyTimeout = TimeSpan.FromMinutes(5);

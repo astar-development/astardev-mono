@@ -5,16 +5,20 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>
-/// Keeps Wallhaven API calls within the API's limit: each <c>/api/</c> request first takes a permit from the shared limiter, and a
-/// <c>429 Too Many Requests</c> is retried up to <see cref="MaximumRetries"/> times after its <c>Retry-After</c> delay. Image downloads are not limited.
+/// Keeps Wallhaven calls within the site's limits: each <c>/api/</c> request first takes a permit from the shared limiter (image downloads do not),
+/// and a <c>429 Too Many Requests</c> on any request is retried up to <see cref="MaximumRetries"/> times after its <c>Retry-After</c> delay.
+/// Each attempt gets <see cref="AttemptTimeout"/> to its response headers; the limiter queue and the retry waits are not timed.
 /// </summary>
 /// <param name="limiter">The limiter every API request shares; see <see cref="CreateLimiter"/>.</param>
-/// <param name="timeProvider">Waits out the retry delay.</param>
+/// <param name="timeProvider">Waits out the retry delay and times each attempt.</param>
 /// <param name="logger">Records each back-off.</param>
 internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, TimeProvider timeProvider, ILogger<WallhavenRateLimitingHandler> logger) : DelegatingHandler
 {
     /// <summary>How often a 429 is retried before it is returned.</summary>
     public const int MaximumRetries = 3;
+
+    /// <summary>The time one attempt may take to its response headers.</summary>
+    public static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(1);
 
     /// <summary>The wait after a 429 without a usable <c>Retry-After</c>.</summary>
     public static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromMinutes(1);
@@ -32,26 +36,26 @@ internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, TimeProv
     /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (!WallhavenApiKeyHandler.IsApiRequest(request)) return await base.SendAsync(request, cancellationToken);
-
-        var response = await SendWithPermitAsync(request, cancellationToken);
+        var response = await SendAttemptAsync(request, cancellationToken);
         for (var retry = 1; retry <= MaximumRetries && response.StatusCode == HttpStatusCode.TooManyRequests; retry++)
         {
             var delay = RetryDelay(response);
             response.Dispose();
             ScrapeLog.RateLimited(logger, delay, retry);
             await Task.Delay(delay, timeProvider, cancellationToken);
-            response = await SendWithPermitAsync(request, cancellationToken);
+            response = await SendAttemptAsync(request, cancellationToken);
         }
 
         return response;
     }
 
-    private async Task<HttpResponseMessage> SendWithPermitAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAttemptAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var lease = await limiter.AcquireAsync(1, cancellationToken);
+        using var lease = WallhavenApiKeyHandler.IsApiRequest(request) ? await limiter.AcquireAsync(1, cancellationToken) : null;
+        using var timeout = new CancellationTokenSource(AttemptTimeout, timeProvider);
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
-        return await base.SendAsync(request, cancellationToken);
+        return await base.SendAsync(request, attempt.Token);
     }
 
     private TimeSpan RetryDelay(HttpResponseMessage response) => response.Headers.RetryAfter switch
