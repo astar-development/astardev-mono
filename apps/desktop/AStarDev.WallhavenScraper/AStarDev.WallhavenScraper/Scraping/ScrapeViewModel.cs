@@ -12,7 +12,8 @@ namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>
 /// Run and Cancel for a scrape run (the selected modes: Hot, Top, then Categories), with a status line. <see cref="RunCommand"/> cannot start while a run is going, so only one run happens at a time.
-/// A run reads the saved configuration; afterwards the settings editor reloads, so it shows the new progress and a later save does not overwrite it.
+/// A run reads the saved configuration with the modes ticked in the settings editor, saved or not, and saves those modes first; afterwards the settings
+/// editor reloads, so it shows the new progress and the modes used, and a later save does not overwrite them.
 /// </summary>
 internal sealed partial class ScrapeViewModel : ObservableObject
 {
@@ -50,15 +51,16 @@ internal sealed partial class ScrapeViewModel : ObservableObject
         settings.IsScrapeRunning = true;
         try
         {
-            var loaded = await store.LoadAsync(cancellationToken);
-            if (loaded is Fail<ScraperConfiguration, ScraperError> failure)
+            var loaded = (await store.LoadAsync(cancellationToken)).Map(WithTickedModes);
+            var ready = await loaded.BindAsync(SaveModesAsync);
+            if (ready is Fail<ScraperConfiguration, ScraperError> failure)
             {
                 ScrapeLog.StartFailed(logger, failure.Error.Reason);
                 Status = localisation.Format(ScrapeText.StartFailed, ("reason", failure.Error.Reason));
                 return;
             }
 
-            var summary = await scrape.RunAsync(((Ok<ScraperConfiguration, ScraperError>)loaded).Value, Report, cancellationToken);
+            var summary = await scrape.RunAsync(((Ok<ScraperConfiguration, ScraperError>)ready).Value, Report, cancellationToken);
             ScrapeLog.Finished(logger, summary.Downloaded, summary.FailedCategories);
             Status = localisation.Format(ScrapeText.Finished, ("downloaded", summary.Downloaded), ("failed", summary.FailedCategories));
         }
@@ -72,7 +74,13 @@ internal sealed partial class ScrapeViewModel : ObservableObject
             settings.IsScrapeRunning = false;
             await settings.LoadAsync(CancellationToken.None);
         }
+
+        async Task<Result<ScraperConfiguration, ScraperError>> SaveModesAsync(ScraperConfiguration configuration)
+            => (await store.SaveAsync(configuration, cancellationToken)).Map(_ => configuration);
     }
+
+    private ScraperConfiguration WithTickedModes(ScraperConfiguration configuration)
+        => configuration with { Settings = configuration.Settings with { RunHot = settings.RunHot, RunTop = settings.RunTop, RunCategories = settings.RunCategories } };
 
     private void Report(ScrapeProgress progress)
         => Status = localisation.Format(ScrapeText.Progress, ("category", progress.Category), ("page", progress.Page), ("pages", progress.LastPage), ("downloaded", progress.Downloaded));
