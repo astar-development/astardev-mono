@@ -1152,6 +1152,8 @@ public static class SearchText
     public static readonly LocalisationKey Thumbnails = LocalisationKey.From("Search.Thumbnails");
     /// <summary>Localisation key for <c>Search.Thumbnails.NotSaved</c>.</summary>
     public static readonly LocalisationKey Thumbnails_NotSaved = LocalisationKey.From("Search.Thumbnails.NotSaved");
+    /// <summary>Localisation key for <c>Search.ThumbnailSize</c>.</summary>
+    public static readonly LocalisationKey ThumbnailSize = LocalisationKey.From("Search.ThumbnailSize");
     /// <summary>Localisation key for <c>Search.Tile.Generic</c>.</summary>
     public static readonly LocalisationKey Tile_Generic = LocalisationKey.From("Search.Tile.Generic");
     /// <summary>Localisation key for <c>Search.Title</c>.</summary>

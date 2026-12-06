@@ -23,7 +23,11 @@
                 <TextBox Text="{Binding MinimumSize}" AutomationProperties.Name="{Binding MinimumSizeLabel}" MinWidth="80" />
                 <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding MinimumSizeUnit}" AutomationProperties.Name="{Binding MinimumSizeLabel}" Width="80" />
             </StackPanel>
-            <Button Content="{Binding FilterLabel}" Command="{Binding FilterCommand}" Margin="0,0,0,8" />
+            <Button Content="{Binding FilterLabel}" Command="{Binding FilterCommand}" Margin="0,0,16,8" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                <TextBlock Text="{Binding ThumbnailSizeLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                <Slider Value="{Binding ThumbnailSize.Value}" Minimum="48" Maximum="256" TickFrequency="16" SmallChange="16" LargeChange="16" IsSnapToTickEnabled="True" AutomationProperties.Name="{Binding ThumbnailSizeLabel}" Width="160" VerticalAlignment="Center" />
+            </StackPanel>
         </WrapPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="4">
             <TextBlock Text="{Binding CategoriesLabel}" Foreground="{DynamicResource Text.Secondary.Brush}" />
@@ -88,26 +92,33 @@
                                 <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding Copies}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="12" LineSpacing="12" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DuplicateCopyRowViewModel">
-                                        <DockPanel Margin="0,0,0,8">
-                                            <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0" />
-                                            <Border DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}">
+                                        <StackPanel Width="{Binding $parent[UserControl].((vm:DuplicatesViewModel)DataContext).ThumbnailSize.Value}" Spacing="4" Background="Transparent">
+                                            <ToolTip.Tip>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Path}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding SizeText}" />
+                                                    <TextBlock Text="{Binding CategoriesText}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding AccountName}" />
+                                                </StackPanel>
+                                            </ToolTip.Tip>
+                                            <Border Name="Tile" Height="{Binding $parent[UserControl].((vm:DuplicatesViewModel)DataContext).ThumbnailSize.Value}" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}">
                                                 <Panel>
                                                     <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
                                                     <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center" Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />
                                                 </Panel>
                                             </Border>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                                <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                                    <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                    <TextBlock Text="{Binding CategoriesText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                    <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </DockPanel>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Left" MinWidth="0" Padding="0" VerticalAlignment="Center" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Name}" Margin="0,0,4,0" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                            </DockPanel>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

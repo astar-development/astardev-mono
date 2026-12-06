@@ -39,6 +39,12 @@ public static class SettingNames
     /// <summary>Whether the Search screen shows thumbnails: <c>true</c> or <c>false</c>.</summary>
     public const string SearchThumbnails = "search.thumbnails";
 
+    /// <summary>The width and height of the Search screen's thumbnail tiles in pixels: a whole number from 48 to 256 in steps of 16. Defaults to <c>64</c>.</summary>
+    public const string SearchThumbnailSize = "search.thumbnail-size";
+
+    /// <summary>The width and height of the Duplicates screen's thumbnail tiles in pixels: a whole number from 48 to 256 in steps of 16. Defaults to <c>64</c>.</summary>
+    public const string DuplicatesThumbnailSize = "duplicates.thumbnail-size";
+
     /// <summary>The values <see cref="ExtraParallelOperations"/> accepts, smallest first.</summary>
     public static IReadOnlyList<int> ExtraParallelOperationsAllowedValues { get; } = [0, 1, 2, 4, 6, 8];
 }

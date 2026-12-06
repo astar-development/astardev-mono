@@ -7,7 +7,8 @@ namespace AStarDev.CloudSync.UI.Search;
 /// <summary>Decodes thumbnails from local files with Avalonia. It only ever reads the disk: a file the operating system marks as online-only is left alone, so nothing is downloaded.</summary>
 internal sealed class ThumbnailLoader : IThumbnailLoader
 {
-    private const int Width = 96;
+    // Decoded at the largest tile size, so resizing a tile never reads the image again.
+    private const int Width = 256;
 
     // shortcut: bigger images keep the placeholder so one page cannot exhaust memory; raise it if users have larger photos.
     private const long MaxBytes = 50 * 1024 * 1024;

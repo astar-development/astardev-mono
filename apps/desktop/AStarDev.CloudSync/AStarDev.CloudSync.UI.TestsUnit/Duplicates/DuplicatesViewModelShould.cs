@@ -3,6 +3,7 @@ using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Duplicates;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.TestsUnit.Connection;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Avalonia.Media;
@@ -195,18 +196,58 @@ public sealed class DuplicatesViewModelShould
         client.Sent.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task SizeTheTilesFromItsOwnSettingAndSaveANewSizeOnceTheSliderRests()
+    {
+        var client = new FakeIpcClient([], available: true)
+        {
+            SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { ["search.thumbnail-size"] = "128", ["duplicates.thumbnail-size"] = "96" })),
+            DuplicateGroupsReply = _ => Groups(Group(2, Copy("a/photo.jpg"), Copy("b/photo.jpg")))
+        };
+        var timers = new ManualTimerProvider();
+        using var host = Create(client, new FakeThumbnailLoader(), timers);
+        var screen = host.Screen<DuplicatesViewModel>();
+
+        await screen.OpenAsync(Token);
+
+        screen.ThumbnailSize.Value.ShouldBe(96);
+        screen.ThumbnailSizeLabel.ShouldBe("Thumbnail size");
+
+        screen.ThumbnailSize.Value = 256;
+        timers.FireDue();
+        await screen.ThumbnailSize.Saved.WaitAsync(Token);
+
+        client.Sent.ShouldHaveSingleItem().ShouldBe(new SetSetting("duplicates.thumbnail-size", "256"));
+    }
+
+    [Fact]
+    public async Task SizeTheTilesAt64WhenTheStoredSizeIsInvalid()
+    {
+        var client = new FakeIpcClient([], available: true)
+        {
+            SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { ["duplicates.thumbnail-size"] = "1000" }))
+        };
+        using var host = Create(client, new FakeThumbnailLoader());
+        var screen = host.Screen<DuplicatesViewModel>();
+
+        await screen.OpenAsync(Token);
+
+        screen.ThumbnailSize.Value.ShouldBe(64);
+    }
+
     private static Ok<DuplicateGroupsView, IpcError> Groups(params DuplicateGroupView[] groups) => new(new DuplicateGroupsView(groups.Length, 0, 0, groups));
 
     private static DuplicateGroupView Group(int copyCount, params DuplicateCopyView[] copies) => new(Guid.NewGuid(), "me@example.com", 1536, "hash", copyCount, 1536L * (copyCount - 1), copies);
 
     private static DuplicateCopyView Copy(string path) => new(Guid.NewGuid(), path, "/root/" + path, ["Photo"], null);
 
-    private static IHost Create(FakeIpcClient client, FakeThumbnailLoader loader)
+    private static IHost Create(FakeIpcClient client, FakeThumbnailLoader loader, TimeProvider? time = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddCloudSyncUi();
         builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
         builder.Services.AddSingleton<IThumbnailLoader>(loader);
+        if (time is not null) builder.Services.AddSingleton(time);
 
         return builder.Build();
     }

@@ -1,6 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.TestsUnit.Connection;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Avalonia.Media;
@@ -233,6 +234,53 @@ public sealed class SearchViewModelShould
     }
 
     [Fact]
+    public async Task size_the_tiles_from_the_daemon_and_save_a_new_size_once_the_slider_rests()
+    {
+        var client = Client([], files: [File("photo.jpg", 1, "/root/photo.jpg", null)]);
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string> { ["search.thumbnail-size"] = "128" }));
+        var timers = new ManualTimerProvider();
+        using var fixture = Create(client, timers);
+        await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
+
+        fixture.Screen.ThumbnailSize.Value.ShouldBe(128);
+
+        fixture.Screen.ThumbnailSize.Value = 144;
+        fixture.Screen.ThumbnailSize.Value = 160;
+
+        client.Sent.ShouldBeEmpty();
+
+        timers.FireDue();
+        await fixture.Screen.ThumbnailSize.Saved.WaitAsync(Token);
+
+        client.Sent.ShouldHaveSingleItem().ShouldBe(new SetSetting("search.thumbnail-size", "160"));
+        fixture.Loader.Asked.ShouldHaveSingleItem();
+        fixture.Screen.Results[0].HasThumbnail.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("big")]
+    [InlineData("32")]
+    [InlineData("272")]
+    [InlineData("70")]
+    public async Task size_the_tiles_at_64_when_the_stored_size_is_missing_or_invalid(string? stored)
+    {
+        var client = Client([]);
+        var settings = new Dictionary<string, string>();
+        if (stored is not null) settings["search.thumbnail-size"] = stored;
+        client.SettingsReply = new Ok<SettingsView, IpcError>(new SettingsView(settings));
+        using var fixture = Create(client);
+
+        await fixture.Screen.OpenAsync(Token);
+
+        fixture.Screen.ThumbnailSize.Value.ShouldBe(64);
+        (ThumbnailSizeViewModel.Minimum, ThumbnailSizeViewModel.Maximum, ThumbnailSizeViewModel.Step).ShouldBe((48, 256, 16));
+        fixture.Screen.ThumbnailSizeLabel.ShouldBe("Thumbnail size");
+    }
+
+    [Fact]
     public async Task keep_the_results_and_say_why_when_the_daemon_fails()
     {
         var client = Client([], files: [File("a.txt", 1, null, null)]);
@@ -262,13 +310,14 @@ public sealed class SearchViewModelShould
         }
     };
 
-    private static Fixture Create(FakeIpcClient client)
+    private static Fixture Create(FakeIpcClient client, TimeProvider? time = null)
     {
         var loader = new FakeThumbnailLoader();
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddCloudSyncUi();
         builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
         builder.Services.AddSingleton<IThumbnailLoader>(loader);
+        if (time is not null) builder.Services.AddSingleton(time);
         var host = builder.Build();
 
         return new Fixture(host, host.Screen<SearchViewModel>(), loader);
