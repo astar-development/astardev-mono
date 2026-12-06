@@ -28,6 +28,14 @@ public sealed class GraphErrorsShould
     }
 
     [Fact]
+    public async Task map_409_to_a_transient_error()
+    {
+        var error = await FailWith(FakeGraphHandler.Json("{}", HttpStatusCode.Conflict));
+
+        error.ShouldBeOfType<Transient>();
+    }
+
+    [Fact]
     public async Task map_401_to_an_authentication_failed_error()
     {
         var error = await FailWith(FakeGraphHandler.Json("{}", HttpStatusCode.Unauthorized));
