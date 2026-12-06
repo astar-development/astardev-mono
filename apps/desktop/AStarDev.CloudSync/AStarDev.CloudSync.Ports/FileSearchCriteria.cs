@@ -11,8 +11,9 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="Descending"><see langword="true"/> to reverse the order. Files with no category stay last when ordered by category.</param>
 /// <param name="Skip">How many matching files to skip, in the chosen order.</param>
 /// <param name="Take">The most files to return.</param>
-public sealed record FileSearchCriteria(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<CategoryId> CategoryIds, FileSearchSort Sort, bool Descending, int Skip, int Take)
+/// <param name="Term">The file must be linked to an active term whose text contains this, ignoring case. Empty matches every file.</param>
+public sealed record FileSearchCriteria(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<CategoryId> CategoryIds, FileSearchSort Sort, bool Descending, int Skip, int Take, string Term = "")
 {
-    /// <summary>Returns a redacted form, because the name comes from the user.</summary>
+    /// <summary>Returns a redacted form, because the name and term come from the user.</summary>
     public override string ToString() => "FileSearchCriteria(redacted)";
 }

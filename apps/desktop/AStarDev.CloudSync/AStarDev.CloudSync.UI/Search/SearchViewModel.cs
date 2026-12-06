@@ -12,7 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.CloudSync.UI.Search;
 
 /// <summary>
-/// The Search screen: files of every account filtered by category, name and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
+/// The Search screen: files of every account filtered by category, name, term and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
 /// With thumbnails on, a local image shows a small picture read off the UI thread; every other file shows its first term. The daemon remembers the toggle.
 /// </summary>
 internal sealed class SearchViewModel : ViewModelBase, IScreen
@@ -61,6 +61,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
 
     /// <summary>The file name must contain this.</summary>
     public string NameFilter { get; set; } = string.Empty;
+
+    /// <summary>The text of a term the file is classified by must contain this.</summary>
+    public string TermFilter { get; set; } = string.Empty;
 
     /// <summary>The size the files must exceed, as typed; empty for no lower bound.</summary>
     public string LargerThan { get; set; } = string.Empty;
@@ -139,6 +142,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <summary>Hint inside the name box.</summary>
     public string NameHint => localisation.Get(SearchText.Name_Hint);
 
+    /// <summary>Hint inside the term box.</summary>
+    public string TermHint => localisation.Get(SearchText.Term_Hint);
+
     /// <summary>Label of the lower size bound.</summary>
     public string LargerThanLabel => localisation.Get(SearchText.Size_LargerThan);
 
@@ -202,7 +208,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
             return Task.CompletedTask;
         }
 
-        return LoadAsync(applied with { Name = NameFilter.Trim(), LargerThan = larger, SmallerThan = smaller, CategoryIds = [.. Categories.Where(category => category.IsSelected).Select(category => category.Id)], Skip = 0 }, cancellationToken);
+        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, CategoryIds = [.. Categories.Where(category => category.IsSelected).Select(category => category.Id)], Skip = 0 }, cancellationToken);
     }
 
     private Task SortAsync(FileSearchOrder order)

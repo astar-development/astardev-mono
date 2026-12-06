@@ -11,6 +11,11 @@
                     <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
                 </TextBox.KeyBindings>
             </TextBox>
+            <TextBox Text="{Binding TermFilter}" PlaceholderText="{Binding TermHint}" AutomationProperties.Name="{Binding TermHint}" MinWidth="180" Margin="0,0,16,8">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
                 <TextBlock Text="{Binding LargerThanLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
                 <TextBox Text="{Binding LargerThan}" AutomationProperties.Name="{Binding LargerThanLabel}" MinWidth="80" />

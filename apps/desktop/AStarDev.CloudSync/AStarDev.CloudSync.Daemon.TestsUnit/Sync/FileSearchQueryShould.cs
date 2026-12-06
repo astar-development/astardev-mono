@@ -20,14 +20,14 @@ public sealed class FileSearchQueryShould
     }
 
     [Fact]
-    public async Task bring_the_paging_and_the_name_into_range()
+    public async Task bring_the_paging_the_name_and_the_term_into_range()
     {
         var store = new StubStore(new Ok<FileSearchPage, StoreError>(new FileSearchPage(0, [])));
 
-        await new FileSearchQuery(store).HandleAsync(new SearchFiles(new string('x', 300), 1, 2, [Guid.Empty], FileSearchOrder.Category, true, -1, 500), Token);
+        await new FileSearchQuery(store).HandleAsync(new SearchFiles(new string('x', 300), 1, 2, [Guid.Empty], FileSearchOrder.Category, true, -1, 500, new string('y', 300)), Token);
 
         var asked = store.Asked.ShouldNotBeNull();
-        (asked.Name.Length, asked.Skip, asked.Take, asked.Sort, asked.Descending, asked.LargerThan, asked.SmallerThan).ShouldBe((255, 0, 100, FileSearchSort.Category, true, 1L, 2L));
+        (asked.Name.Length, asked.Term.Length, asked.Skip, asked.Take, asked.Sort, asked.Descending, asked.LargerThan, asked.SmallerThan).ShouldBe((255, 255, 0, 100, FileSearchSort.Category, true, 1L, 2L));
         asked.CategoryIds.ShouldBe([new CategoryId(Guid.Empty)]);
     }
 

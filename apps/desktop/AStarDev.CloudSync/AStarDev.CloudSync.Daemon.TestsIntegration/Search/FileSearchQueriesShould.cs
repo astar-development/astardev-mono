@@ -41,6 +41,18 @@ public sealed class FileSearchQueriesShould
     }
 
     [Fact]
+    public async Task filter_by_the_text_of_a_term_the_file_is_classified_by()
+    {
+        await using var host = await SeededHostAsync(Token);
+        await SaveFilesAsync(host, Token, "Pictures/beach.jpg", "Docs/c.txt");
+        var term = (await SearchAsync(host, new SearchFiles("beach", null, null, []))).Files.ShouldHaveSingleItem().Term.ShouldNotBeNull();
+
+        var view = await SearchAsync(host, new SearchFiles("", null, null, [], Term: term.ToUpperInvariant()));
+
+        view.Files.Select(file => file.Path).ShouldBe(["Pictures/beach.jpg"]);
+    }
+
+    [Fact]
     public async Task answer_at_most_a_hundred_files_that_fit_one_ipc_message_and_accept_out_of_range_paging()
     {
         await using var host = await SeededHostAsync(Token);

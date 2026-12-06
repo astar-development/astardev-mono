@@ -1128,6 +1128,8 @@ public static class SearchText
     public static readonly LocalisationKey Summary = LocalisationKey.From("Search.Summary");
     /// <summary>Localisation key for <c>Search.Summary.One</c>.</summary>
     public static readonly LocalisationKey Summary_One = LocalisationKey.From("Search.Summary.One");
+    /// <summary>Localisation key for <c>Search.Term.Hint</c>.</summary>
+    public static readonly LocalisationKey Term_Hint = LocalisationKey.From("Search.Term.Hint");
     /// <summary>Localisation key for <c>Search.Thumbnails</c>.</summary>
     public static readonly LocalisationKey Thumbnails = LocalisationKey.From("Search.Thumbnails");
     /// <summary>Localisation key for <c>Search.Thumbnails.NotSaved</c>.</summary>

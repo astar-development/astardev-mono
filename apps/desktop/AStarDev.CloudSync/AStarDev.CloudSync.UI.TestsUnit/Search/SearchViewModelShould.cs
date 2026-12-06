@@ -34,6 +34,7 @@ public sealed class SearchViewModelShould
         using var fixture = Create(Client(asked));
         await fixture.Screen.OpenAsync(Token);
         fixture.Screen.NameFilter = " holiday ";
+        fixture.Screen.TermFilter = " storm ";
         fixture.Screen.LargerThan = "1.5";
         fixture.Screen.LargerThanUnit = SearchSizeUnit.KiB;
         fixture.Screen.SmallerThan = "2";
@@ -45,6 +46,7 @@ public sealed class SearchViewModelShould
         var query = asked[^1];
         (query.Name, query.LargerThan, query.SmallerThan, query.Skip, query.Take).ShouldBe(("holiday", 1536L, 2147483648L, 0, 100));
         query.CategoryIds.ShouldBe([Photo]);
+        query.Term.ShouldBe("storm");
     }
 
     [Theory]

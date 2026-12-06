@@ -68,11 +68,11 @@
                             <TextBlock Text="{Binding ProgressHeading}" FontSize="12" Foreground="{DynamicResource Text.Secondary.Brush}" />
                             <ProgressBar Value="{Binding ProgressPercent}" IsVisible="{Binding HasProgress}" Minimum="0" Maximum="100" Height="6" />
                             <TextBlock Text="{Binding ItemsAnalysedText}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            <StackPanel Orientation="Horizontal" Spacing="24">
+                            <WrapPanel ItemSpacing="24" LineSpacing="4">
                                 <TextBlock Text="{Binding PhaseText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
                                 <TextBlock Text="{Binding ThroughputText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
                                 <TextBlock Text="{Binding EstimatedRemainingText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            </StackPanel>
+                            </WrapPanel>
                             <ItemsControl ItemsSource="{Binding Stages}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PipelineStageRow">
