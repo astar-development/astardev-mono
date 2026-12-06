@@ -33,6 +33,7 @@
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.SyncEngine.TestsUnit/AStarDev.CloudSync.SyncEngine.TestsUnit.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.TestsIntegration/AStarDev.CloudSync.TestsIntegration.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/AStarDev.CloudSync.UI.csproj" />
+    <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI.Layout.TestsUnit/AStarDev.CloudSync.UI.Layout.TestsUnit.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI.TestsUnit/AStarDev.CloudSync.UI.TestsUnit.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.SingleInstance/AStarDev.SingleInstance.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.SingleInstance.TestsUnit/AStarDev.SingleInstance.TestsUnit.csproj" />
