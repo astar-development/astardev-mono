@@ -4,7 +4,11 @@ using AStarDev.CloudSync.UI.Search;
 using AStarDev.CloudSync.UI.Search.Views;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -46,10 +50,36 @@ public sealed class SearchViewShould
             window.Close();
         });
 
+    [Fact]
+    public Task open_a_category_dropdown_and_tick_a_term_from_the_keyboard()
+        => HeadlessUi.Run(async () =>
+        {
+            using var host = Create();
+            var screen = host.Services.Screen<SearchViewModel>();
+            var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
+            await screen.OpenAsync(TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            var dropdown = window.GetVisualDescendants().OfType<DropDownButton>().ShouldHaveSingleItem();
+            AutomationProperties.GetName(dropdown).ShouldBe("Weather");
+
+            dropdown.Focus(NavigationMethod.Tab);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            dropdown.Flyout.ShouldNotBeNull().IsOpen.ShouldBeTrue();
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            screen.Categories.ShouldHaveSingleItem().Terms.ShouldHaveSingleItem().IsSelected.ShouldBeTrue();
+            window.Close();
+        });
+
     private static IHost Create()
     {
         var client = new FakeIpcClient([], available: true)
         {
+            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Guid.NewGuid(), "Weather", [new SearchTermView(Guid.NewGuid(), "storm", 42)])])),
             SearchReply = _ => new Ok<FileSearchView, IpcError>(new FileSearchView(104_512, [.. Enumerable.Range(0, 100).Select(index => new FileSearchResultView(Guid.NewGuid(), $"/photos/{index}.jpg", 1024, [], "Personal", null, null))]))
         };
         var builder = Host.CreateApplicationBuilder();

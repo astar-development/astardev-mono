@@ -5,16 +5,26 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>Answers <see cref="GetSearchCategories"/> from the <see cref="ICategoryStore"/>.</summary>
-internal sealed class SearchCategoriesQuery(ICategoryStore categories)
+/// <summary>Answers <see cref="GetSearchCategories"/> from the category, term and link stores.</summary>
+internal sealed class SearchCategoriesQuery(ICategoryStore categories, ITermStore terms, IFileClassificationStore links)
 {
-    /// <summary>Reads every category in name order.</summary>
-    /// <returns>The categories. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
-    public async Task<Result<SearchCategoriesView, IpcError>> HandleAsync(GetSearchCategories query, CancellationToken cancellationToken)
-        => await categories.ListAsync(cancellationToken) switch
-        {
-            Ok<IReadOnlyList<Category>, ClassificationError> list => new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([.. list.Value.OrderBy(category => category.Name, StringComparer.OrdinalIgnoreCase).Select(category => new ClassificationCategoryView(category.Id.Value, category.Name))])),
-            Fail<IReadOnlyList<Category>, ClassificationError> fail => new Fail<SearchCategoriesView, IpcError>(new HandlerFailed(ClassificationErrorMessages.Describe(fail.Error, "read", "categories"))),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
+    /// <summary>Reads the categories, the terms and how many files each term has.</summary>
+    /// <returns>The categories in name order, each with its active terms linked to at least one file in text order; a category with no such term is left out. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<SearchCategoriesView, IpcError>> HandleAsync(GetSearchCategories query, CancellationToken cancellationToken)
+        => Read(categories.ListAsync(cancellationToken))
+            .BindAsync(categoryList => Read(terms.ListAsync(cancellationToken))
+                .BindAsync(async Task<Result<SearchCategoriesView, IpcError>> (termList) => (await Read(links.GetFileCountsAsync(cancellationToken)))
+                    .Map(counts => View(categoryList, termList, counts))));
+
+    private static Task<Result<T, IpcError>> Read<T>(Task<Result<T, ClassificationError>> read) => read.MapErrorAsync(Failed);
+
+    private static IpcError Failed(ClassificationError error) => new HandlerFailed(ClassificationErrorMessages.Describe(error, "read", "categories"));
+
+    private static SearchCategoriesView View(IReadOnlyList<Category> categories, IReadOnlyList<Term> terms, IReadOnlyDictionary<TermId, int> counts)
+    {
+        var linked = terms.Where(term => term.Status == TermStatus.Active && counts.GetValueOrDefault(term.Id) > 0).ToLookup(term => term.CategoryId);
+
+        return new SearchCategoriesView([.. categories.Where(category => linked.Contains(category.Id)).OrderBy(category => category.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(category => new SearchCategoryView(category.Id.Value, category.Name, [.. linked[category.Id].OrderBy(term => term.Text, StringComparer.OrdinalIgnoreCase).Select(term => new SearchTermView(term.Id.Value, term.Text, counts[term.Id]))]))]);
+    }
 }

@@ -8,8 +8,8 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="CopyTake">The most copies each group carries; the rest are read with <see cref="IDuplicateStore.ListCopiesAsync"/>.</param>
 /// <param name="Name">A copy's file name must contain this, ignoring case. Empty matches every name.</param>
 /// <param name="MinimumSize">The size in bytes of each copy must be at least this; <see langword="null"/> for no lower bound.</param>
-/// <param name="CategoryIds">A copy must be in at least one of these categories. <see langword="null"/> or empty matches every file.</param>
-public sealed record DuplicateCriteria(int Skip, int Take, int CopyTake, string Name = "", long? MinimumSize = null, IReadOnlyList<CategoryId>? CategoryIds = null)
+/// <param name="TermIds">A copy must be linked to at least one of these terms, among the active ones, in each category they belong to: any term within a category, every category. <see langword="null"/> or empty matches every file; a list naming no known term matches none.</param>
+public sealed record DuplicateCriteria(int Skip, int Take, int CopyTake, string Name = "", long? MinimumSize = null, IReadOnlyList<TermId>? TermIds = null)
 {
     /// <summary>Returns a redacted form, because the name comes from the user.</summary>
     public override string ToString() => "DuplicateCriteria(redacted)";

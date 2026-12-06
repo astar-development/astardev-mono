@@ -66,10 +66,11 @@ public sealed class DuplicatesViewModelShould
     public async Task SendFiltersToTheDaemon()
     {
         var photo = Guid.NewGuid();
+        var lake = Guid.NewGuid();
         var asked = new List<GetDuplicateGroups>();
         var client = new FakeIpcClient([], available: true)
         {
-            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new ClassificationCategoryView(photo, "Photo"), new ClassificationCategoryView(Guid.NewGuid(), "Music")])),
+            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Guid.NewGuid(), "Photo", [new SearchTermView(lake, "lake", 2), new SearchTermView(photo, "photo", 1)]), new SearchCategoryView(Guid.NewGuid(), "Music", [new SearchTermView(Guid.NewGuid(), "jazz", 1)])])),
             DuplicateGroupsReply = query =>
             {
                 asked.Add(query);
@@ -82,17 +83,19 @@ public sealed class DuplicatesViewModelShould
         await screen.OpenAsync(Token);
         await screen.NextPageCommand.ExecuteAsync(null);
 
-        screen.Categories.Select(category => category.Name).ShouldBe(["Photo", "Music"]);
+        screen.Categories.Select(category => category.Header).ShouldBe(["Photo", "Music"]);
+        screen.Categories[0].Terms.Select(term => term.Label).ShouldBe(["lake (2)", "photo (1)"]);
         screen.NameFilter = "  holiday ";
         screen.MinimumSize = "1.5";
         screen.MinimumSizeUnit = SearchSizeUnit.MiB;
-        screen.Categories[0].IsSelected = true;
+        screen.Categories[0].Terms[1].IsSelected = true;
         await screen.FilterCommand.ExecuteAsync(null);
 
         var sent = asked[^1];
         (sent.Name, sent.MinimumSize, sent.Skip).ShouldBe(("holiday", 1572864L, 0));
-        sent.CategoryIds.ShouldBe([photo]);
-        (screen.FilterLabel, screen.NameHint, screen.MinimumSizeLabel, screen.CategoriesLabel).ShouldBe(("Filter", "File name contains", "Minimum size", "Categories"));
+        sent.TermIds.ShouldBe([photo]);
+        screen.Categories[0].Header.ShouldBe("Photo (1 selected)");
+        (screen.FilterLabel, screen.NameHint, screen.MinimumSizeLabel, screen.CategoriesLabel, screen.CategoriesNote).ShouldBe(("Filter", "File name contains", "Minimum size", "Categories", "Only categories with files linked to their terms are shown."));
 
         screen.MinimumSize = "lots";
         await screen.FilterCommand.ExecuteAsync(null);

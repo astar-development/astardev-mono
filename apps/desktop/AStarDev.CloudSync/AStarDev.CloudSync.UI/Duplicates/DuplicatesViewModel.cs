@@ -74,8 +74,8 @@ internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
     /// <summary>The units a size can be typed in.</summary>
     public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
 
-    /// <summary>The categories to filter by.</summary>
-    public ObservableCollection<SearchCategoryChoiceViewModel> Categories { get; } = [];
+    /// <summary>One dropdown of terms per category to filter by.</summary>
+    public ObservableCollection<SearchCategoryFilterViewModel> Categories { get; } = [];
 
     /// <summary>Shows the groups matching the filters as typed, from the first page.</summary>
     public IAsyncRelayCommand FilterCommand { get; }
@@ -88,6 +88,9 @@ internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
 
     /// <summary>Heading of the category filter.</summary>
     public string CategoriesLabel => localisation.Get(DuplicatesText.Categories);
+
+    /// <summary>Says that only categories with linked files are shown.</summary>
+    public string CategoriesNote => localisation.Get(DuplicatesText.Categories_Note);
 
     /// <summary>Label of the filter button.</summary>
     public string FilterLabel => localisation.Get(DuplicatesText.Filter);
@@ -165,7 +168,7 @@ internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
             return Task.CompletedTask;
         }
 
-        return LoadAsync(applied with { Name = NameFilter.Trim(), MinimumSize = minimum, CategoryIds = [.. Categories.Where(category => category.IsSelected).Select(category => category.Id)], Skip = 0 }, CancellationToken.None);
+        return LoadAsync(applied with { Name = NameFilter.Trim(), MinimumSize = minimum, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 }, CancellationToken.None);
     }
 
     private bool TryReadSize(string text, SearchSizeUnit unit, out long? bytes)
@@ -182,12 +185,19 @@ internal sealed partial class DuplicatesViewModel : ViewModelBase, IScreen
         return true;
     }
 
+    // A term no longer listed is dropped from the ticked terms and from the search run again.
     private void ShowCategories(SearchCategoriesView view)
     {
-        var selected = Categories.Where(category => category.IsSelected).Select(category => category.Id).ToHashSet();
+        var selected = SearchCategoryFilterViewModel.SelectedTermIds(Categories).ToHashSet();
         Categories.Clear();
-        foreach (var category in view.Categories) Categories.Add(new SearchCategoryChoiceViewModel(category.Id, category.Name, selected.Contains(category.Id)));
+        foreach (var category in SearchCategoryFilterViewModel.From(view, selected, culture, DescribeCategory)) Categories.Add(category);
+
+        var listed = Categories.SelectMany(category => category.Terms).Select(term => term.Id).ToHashSet();
+        applied = applied with { TermIds = [.. (applied.TermIds ?? []).Where(listed.Contains)] };
     }
+
+    private string DescribeCategory(string name, int selected)
+        => selected == 0 ? name : localisation.FormatCount(DuplicatesText.Category_Selected, selected, ("name", name), ("count", culture.FormatNumber(selected)));
 
     private async Task<Result<TResult, ConnectFailure>> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken)
     {
