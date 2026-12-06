@@ -114,6 +114,7 @@ public sealed class DashboardViewModelShould
     [InlineData(nameof(SyncHealth.Critical), true)]
     [InlineData(nameof(SyncHealth.AttentionRequired), false)]
     [InlineData(nameof(SyncHealth.Healthy), false)]
+    [InlineData(nameof(SyncHealth.Unknown), false)]
     public void offer_the_activity_link_beside_the_summary_only_when_sync_has_stopped(string health, bool expected)
         => Create(Snapshot(Enum.Parse<SyncHealth>(health))).Dashboard.IsCritical.ShouldBe(expected);
 
@@ -389,11 +390,42 @@ public sealed class DashboardViewModelShould
         connection.State = ConnectionState.Disconnected;
 
         dashboard.IsDisconnected.ShouldBeTrue();
-        dashboard.Health.Headline.ShouldBe("SYNC HAS STOPPED");
-        dashboard.ItemsAnalysedText.ShouldBe("0 items synced");
+        dashboard.Health.Headline.ShouldBe("STATUS UNKNOWN");
+        dashboard.Health.Summary.ShouldBe("The background sync service is not connected, so the state of sync is not known.");
+        dashboard.Health.Indicator.Level.ShouldBe(TrustLevel.Unknown);
+        dashboard.IsCritical.ShouldBeFalse();
+        dashboard.ItemsAnalysedText.ShouldBe("unknown / unknown items synced");
         dashboard.HasProgress.ShouldBeFalse();
         dashboard.ThroughputText.ShouldBe("Checking speed: unknown");
+        dashboard.EstimatedRemainingText.ShouldBe("Estimated time remaining: unknown");
+        dashboard.LastReconciliationText.ShouldBe("Last successful sync check: none yet");
+        new[] { dashboard.PendingText, dashboard.RunningText, dashboard.CompletedText, dashboard.FailedText, dashboard.ConflictsText, dashboard.ErrorsText, dashboard.WarningsText }
+            .ShouldBe(["Pending: unknown", "Running: unknown", "Completed: unknown", "Failed: unknown", "Conflicts: unknown", "Errors: unknown", "Warnings: unknown"]);
+        dashboard.Providers.ShouldBeEmpty();
+        dashboard.Activities.ShouldBeEmpty();
+        dashboard.Events.ShouldBeEmpty();
+        dashboard.Stages.Select(stage => stage.State).ShouldAllBe(state => state == "Pending");
         dashboard.DisconnectedNotice.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void show_the_daemon_values_again_after_a_reconnect()
+    {
+        var culture = new CultureService("en-GB");
+        var connection = Connected();
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Critical, errors: 2)), connection);
+        connection.State = ConnectionState.Disconnected;
+
+        connection.State = ConnectionState.Connected;
+
+        dashboard.IsDisconnected.ShouldBeFalse();
+        dashboard.Health.Headline.ShouldBe("SYNC HAS STOPPED");
+        dashboard.IsCritical.ShouldBeTrue();
+        dashboard.ItemsAnalysedText.ShouldBe("183,442 / 702,144 items checked");
+        dashboard.PendingText.ShouldBe("Pending: 1,245");
+        dashboard.ErrorsText.ShouldBe("Errors: 2");
+        dashboard.ConflictsText.ShouldBe("Conflicts: 0");
+        dashboard.EstimatedRemainingText.ShouldBe("Estimated time remaining: 17 minutes");
     }
 
     [Fact]

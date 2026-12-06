@@ -37,6 +37,6 @@ public sealed class SyncHealthPresentationShould
     {
         var localisation = RealLocalisation();
 
-        Enum.GetValues<SyncHealth>().Select(health => SyncHealthPresentation.For(health, localisation).Indicator.IconKey).Distinct().Count().ShouldBe(5);
+        Enum.GetValues<SyncHealth>().Select(health => SyncHealthPresentation.For(health, localisation).Indicator.IconKey).Distinct().Count().ShouldBe(6);
     }
 }
