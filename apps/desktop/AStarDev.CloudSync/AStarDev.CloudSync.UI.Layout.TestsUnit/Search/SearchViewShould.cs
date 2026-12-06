@@ -4,6 +4,7 @@ using AStarDev.CloudSync.UI.Search;
 using AStarDev.CloudSync.UI.Search.Views;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -72,6 +73,39 @@ public sealed class SearchViewShould
             Dispatcher.UIThread.RunJobs();
 
             screen.Categories.ShouldHaveSingleItem().Terms.ShouldHaveSingleItem().IsSelected.ShouldBeTrue();
+            window.Close();
+        });
+
+    [Fact]
+    public Task wrap_the_tiles_to_the_window_and_resize_them_at_once_from_the_keyboard()
+        => HeadlessUi.Run(async () =>
+        {
+            using var host = Create();
+            var screen = host.Services.Screen<SearchViewModel>();
+            var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
+            await screen.OpenAsync(TestContext.Current.CancellationToken);
+
+            var first = HeadlessUi.Settled(window, "0.jpg").TranslatePoint(default, window).ShouldNotBeNull();
+            var second = HeadlessUi.Settled(window, "1.jpg").TranslatePoint(default, window).ShouldNotBeNull();
+            var last = HeadlessUi.Settled(window, "99.jpg").TranslatePoint(default, window).ShouldNotBeNull();
+            second.Y.ShouldBe(first.Y);
+            second.X.ShouldBeGreaterThan(first.X);
+            last.Y.ShouldBeGreaterThan(first.Y);
+            HeadlessUi.Tiles(window).ShouldAllBe(tile => tile.Bounds.Width == 64 && tile.Bounds.Height == 64);
+
+            var slider = window.GetVisualDescendants().OfType<Slider>().ShouldHaveSingleItem();
+            AutomationProperties.GetName(slider).ShouldBe("Thumbnail size");
+            slider.Focus(NavigationMethod.Tab);
+            window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            screen.ThumbnailSize.Value.ShouldBe(80);
+            HeadlessUi.Tiles(window).ShouldAllBe(tile => tile.Bounds.Width == 80 && tile.Bounds.Height == 80);
+
+            screen.ShowThumbnails = false;
+            Dispatcher.UIThread.RunJobs();
+            slider.IsEffectivelyVisible.ShouldBeFalse();
             window.Close();
         });
 

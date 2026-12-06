@@ -27,7 +27,9 @@ public sealed class SettingsStoreShould
             [SettingNames.TelemetryRetentionDays] = "7",
             [SettingNames.OperationRetentionDays] = "30",
             [SettingNames.ExtraParallelOperations] = "4",
-            [SettingNames.SearchThumbnails] = "true"
+            [SettingNames.SearchThumbnails] = "true",
+            [SettingNames.SearchThumbnailSize] = "64",
+            [SettingNames.DuplicatesThumbnailSize] = "64"
         }, ignoreOrder: true);
     }
 
@@ -101,6 +103,19 @@ public sealed class SettingsStoreShould
         result.ShouldBeOfType<Ok<Unit, StoreError>>();
     }
 
+    [Theory]
+    [InlineData(SettingNames.SearchThumbnailSize, "48")]
+    [InlineData(SettingNames.SearchThumbnailSize, "160")]
+    [InlineData(SettingNames.DuplicatesThumbnailSize, "256")]
+    public async Task accept_a_thumbnail_size_the_slider_offers(string name, string size)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+
+        var result = await host.Services.GetRequiredService<ISettingsStore>().SetAsync(name, size, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+    }
+
     [Fact]
     public async Task return_a_failure_for_an_unknown_setting()
     {
@@ -124,6 +139,10 @@ public sealed class SettingsStoreShould
     [InlineData(SettingNames.ExtraParallelOperations, "3")]
     [InlineData(SettingNames.ExtraParallelOperations, "-1")]
     [InlineData(SettingNames.ExtraParallelOperations, "16")]
+    [InlineData(SettingNames.SearchThumbnailSize, "32")]
+    [InlineData(SettingNames.SearchThumbnailSize, "70")]
+    [InlineData(SettingNames.DuplicatesThumbnailSize, "272")]
+    [InlineData(SettingNames.DuplicatesThumbnailSize, "big")]
     [InlineData(SettingNames.FolderScannedMutedAccounts, "not-an-id")]
     [InlineData(SettingNames.FolderScannedMutedAccounts, "0f8fad5b-d9cb-469f-a165-70867728950e,")]
     public async Task return_a_failure_for_a_value_the_setting_does_not_allow(string name, string value)

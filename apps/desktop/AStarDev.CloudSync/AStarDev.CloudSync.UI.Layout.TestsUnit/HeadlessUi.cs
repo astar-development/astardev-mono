@@ -42,6 +42,9 @@ internal static class HeadlessUi
         return window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
     }
 
+    /// <summary>The thumbnail tiles shown, in order: the borders named <c>Tile</c>.</summary>
+    public static IReadOnlyList<Border> Tiles(Window window) => [.. window.GetVisualDescendants().OfType<Border>().Where(border => border.Name == "Tile")];
+
     /// <summary>Resolves the registered screen of type <typeparamref name="T"/>.</summary>
     public static T Screen<T>(this IServiceProvider services) => services.GetServices<IScreen>().OfType<T>().Single();
 

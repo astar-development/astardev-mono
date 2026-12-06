@@ -22,7 +22,9 @@ internal static partial class SettingDefinitions
         [SettingNames.TelemetryRetentionDays] = ("7", IsPositiveWholeNumber),
         [SettingNames.OperationRetentionDays] = ("30", IsPositiveWholeNumber),
         [SettingNames.ExtraParallelOperations] = ("4", IsExtraParallelOperations),
-        [SettingNames.SearchThumbnails] = ("true", booleans.Contains)
+        [SettingNames.SearchThumbnails] = ("true", booleans.Contains),
+        [SettingNames.SearchThumbnailSize] = ("64", IsThumbnailSize),
+        [SettingNames.DuplicatesThumbnailSize] = ("64", IsThumbnailSize)
     };
 
     /// <summary>The default of every known setting, by name.</summary>
@@ -47,6 +49,8 @@ internal static partial class SettingDefinitions
     private static bool IsExtraParallelOperations(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var extra) && SettingNames.ExtraParallelOperationsAllowedValues.Contains(extra);
 
     private static bool IsAccountIdList(string value) => value.Length == 0 || value.Split(',').All(id => Guid.TryParse(id, out _));
+
+    private static bool IsThumbnailSize(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size) && size is >= 48 and <= 256 && size % 16 == 0;
 
     private static bool IsPositiveWholeNumber(string value) => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var days) && days >= 1;
 }

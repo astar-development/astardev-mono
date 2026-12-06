@@ -35,12 +35,14 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <param name="culture">Reads and formats the numbers.</param>
     /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
     /// <param name="loader">Reads the thumbnails.</param>
-    public SearchViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, IThumbnailLoader loader)
+    /// <param name="time">Times the save of a new thumbnail size.</param>
+    public SearchViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, IThumbnailLoader loader, TimeProvider time)
     {
         this.localisation = localisation;
         this.culture = culture;
         this.createClient = createClient;
         this.loader = loader;
+        ThumbnailSize = new ThumbnailSizeViewModel(SettingKeys.SearchThumbnailSize, createClient, time, localisation, message => ErrorMessage = message);
         OpenCommand = new AsyncRelayCommand(() => OpenAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         SearchCommand = new AsyncRelayCommand(() => SearchAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         NextPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
@@ -95,6 +97,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
             if (ApplyThumbnails(value)) _ = SaveThumbnailsAsync(value);
         }
     }
+
+    /// <summary>The size of the tiles, chosen with a slider and saved by the daemon.</summary>
+    public ThumbnailSizeViewModel ThumbnailSize { get; }
 
     /// <summary>Completes when the thumbnails of the shown page have been read or abandoned.</summary>
     public Task ThumbnailsLoaded { get; private set; } = Task.CompletedTask;
@@ -163,6 +168,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <summary>Label of the thumbnail toggle.</summary>
     public string ThumbnailsLabel => localisation.Get(SearchText.Thumbnails);
 
+    /// <summary>Label and accessible name of the thumbnail size slider.</summary>
+    public string ThumbnailSizeLabel => localisation.Get(SearchText.ThumbnailSize);
+
     /// <summary>Label of the sort by name button.</summary>
     public string SortNameLabel => localisation.Get(SearchText.Sort_Name);
 
@@ -184,7 +192,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => OpenCommand.Execute(null);
 
-    /// <summary>Reads the remembered toggle and the categories, then runs the last search again. A failure lands in <see cref="ErrorMessage"/>.</summary>
+    /// <summary>Reads the remembered toggle, tile size and the categories, then runs the last search again. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
@@ -192,6 +200,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         {
             case Ok<SettingsView, ConnectFailure> settings:
                 ApplyThumbnails(settings.Value.Values.GetValueOrDefault(SettingKeys.SearchThumbnails, "true") == "true");
+                ThumbnailSize.Apply(settings.Value.Values);
                 break;
         }
 

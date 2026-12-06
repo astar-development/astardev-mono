@@ -32,4 +32,10 @@ internal static class SettingKeys
 
     /// <summary>Whether the Search screen shows thumbnails: <c>true</c> or <c>false</c>.</summary>
     public const string SearchThumbnails = "search.thumbnails";
+
+    /// <summary>The size of the Search screen's thumbnail tiles in pixels, one of the sizes <c>ThumbnailSizeViewModel</c> offers.</summary>
+    public const string SearchThumbnailSize = "search.thumbnail-size";
+
+    /// <summary>The size of the Duplicates screen's thumbnail tiles in pixels, one of the sizes <c>ThumbnailSizeViewModel</c> offers.</summary>
+    public const string DuplicatesThumbnailSize = "duplicates.thumbnail-size";
 }
