@@ -17,7 +17,8 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
     private readonly Dictionary<SyncJobId, JobState> states = [];
 
     /// <summary>Records one progress report and returns the job's activity after it.</summary>
-    /// <param name="progress">The report. A report with <see cref="CrawlProgress.RetryIn"/> makes the job <see cref="ActivityState.Waiting"/>; one with <see cref="CrawlProgress.Failed"/> sets <see cref="ActivityView.ActionRequired"/>, and also <see cref="ActivityView.SignInRequired"/> when the job's account must sign in again.</param>
+    /// <param name="progress">The report. A report with <see cref="CrawlProgress.RetryIn"/> makes the job <see cref="ActivityState.Waiting"/>; one with <see cref="CrawlProgress.Failed"/> sets <see cref="ActivityView.ActionRequired"/>, and also <see cref="ActivityView.SignInRequired"/> when the
+    /// job's account must sign in again.</param>
     /// <param name="cancellationToken">Cancelling abandons the lookup of the job's name and account and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns>The activity of the job the report belongs to. The job's name is looked up once; if the job cannot be read the name is empty.</returns>
     public async Task<ActivityView> ApplyAsync(CrawlProgress progress, CancellationToken cancellationToken)
@@ -116,7 +117,20 @@ internal sealed class ActivityTracker(ISyncJobStore jobs, IAccountStore accounts
 
             var rate = state is ActivityState.InitialIndexing or ActivityState.Working ? ItemsPerSecond() : Option.None<double>();
 
-            return new ActivityView(id.Value, Name, state, done, total.ToNullable(), Percent(done, total).ToNullable(), EtaSeconds(done, total, rate).ToNullable(), started, updated ?? started, retryIn is { } wait ? (int)Math.Ceiling(wait.TotalSeconds) : null, AnyFailed, rate.ToNullable(), SignInRequired && AnyFailed);
+            return new ActivityView(
+                id.Value,
+                Name,
+                state,
+                done,
+                total.ToNullable(),
+                Percent(done, total).ToNullable(),
+                EtaSeconds(done, total, rate).ToNullable(),
+                started,
+                updated ?? started,
+                retryIn is { } wait ? (int)Math.Ceiling(wait.TotalSeconds) : null,
+                AnyFailed,
+                rate.ToNullable(),
+                SignInRequired && AnyFailed);
         }
 
         private void Sample(DateTimeOffset now)

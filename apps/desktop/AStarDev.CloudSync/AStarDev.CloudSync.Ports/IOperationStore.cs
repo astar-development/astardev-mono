@@ -132,7 +132,8 @@ public interface IOperationStore
     /// <returns>Success, <see cref="DeadLetterCountChanged"/> when the number differs, or <see cref="StorageFailed"/>. A failure changes nothing.</returns>
     Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken);
 
-    /// <summary>Puts every operation left <see cref="OperationStatus.Running"/> back to <see cref="OperationStatus.Pending"/> for the daemon to run again after a restart. The attempt already counted stays counted and the next attempt time is kept, which is already past because the operation was claimed.</summary>
+    /// <summary>Puts every operation left <see cref="OperationStatus.Running"/> back to <see cref="OperationStatus.Pending"/> for the daemon to run again after a restart. The attempt already counted stays counted and the next attempt time is kept, which is already past because the operation was
+    /// claimed.</summary>
     /// <param name="reason">Kept as <see cref="Operation.LastError"/> of each requeued operation.</param>
     /// <param name="cancellationToken">Cancelling before the write completes requeues nothing.</param>
     /// <returns>How many operations were requeued, zero when none was running, or <see cref="StorageFailed"/>.</returns>
@@ -148,7 +149,8 @@ public interface IOperationStore
     /// <returns>The counts per status for every job that has an operation; a job with none, or a status with none, is absent. <see cref="StorageFailed"/> on a database failure.</returns>
     Task<Result<IReadOnlyDictionary<SyncJobId, IReadOnlyDictionary<OperationStatus, int>>, StoreError>> CountByJobAndStatusAsync(CancellationToken cancellationToken);
 
-    /// <summary>Deletes the <see cref="OperationStatus.Completed"/> operations created before <paramref name="createdBeforeUtc"/>, so finished work does not pile up for ever. Pending, running, failed and dead-lettered operations are never deleted. Safe to call again; a second call deletes nothing new.</summary>
+    /// <summary>Deletes the <see cref="OperationStatus.Completed"/> operations created before <paramref name="createdBeforeUtc"/>, so finished work does not pile up for ever. Pending, running, failed and dead-lettered operations are never deleted. Safe to call again; a second call deletes nothing
+    /// new.</summary>
     /// <param name="createdBeforeUtc">Completed operations created strictly before this time are deleted.</param>
     /// <param name="cancellationToken">Cancelling before the write completes deletes nothing.</param>
     /// <returns>How many operations were deleted, zero when none was old enough, or <see cref="StorageFailed"/>.</returns>

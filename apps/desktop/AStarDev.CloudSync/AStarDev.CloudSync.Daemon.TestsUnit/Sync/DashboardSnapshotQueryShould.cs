@@ -23,7 +23,9 @@ public sealed class DashboardSnapshotQueryShould
 
     private static async Task<(DaemonTestHost Host, SyncJob Job)> HostWithJobAsync(RecordingIpcServer? server = null, TimeProvider? clock = null)
     {
-        var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider()).RemoveAll<IIpcServer>().AddSingleton<IIpcServer>(server ?? new RecordingIpcServer()).RemoveAll<TimeProvider>().AddSingleton(clock ?? TimeProvider.System));
+        var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider())
+            .RemoveAll<IIpcServer>().AddSingleton<IIpcServer>(server ?? new RecordingIpcServer())
+            .RemoveAll<TimeProvider>().AddSingleton(clock ?? TimeProvider.System));
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
 
         return (host, await host.AddJobAsync(account, "/tmp/cloudsync-dashboard", Token));

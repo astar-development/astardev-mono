@@ -44,7 +44,8 @@ public sealed partial class ConnectionViewModel(Func<IIpcClient> createClient, T
     [ObservableProperty]
     public partial DaemonStatusView? DaemonStatus { get; set; }
 
-    /// <summary>The values of the status bar: read once on each connect, then kept current by <see cref="SyncStatusChanged"/>, <see cref="SyncPaused"/> and <see cref="SyncResumed"/> events. Empty until the first read succeeds; not cleared when the link drops, so read it with <see cref="State"/>.</summary>
+    /// <summary>The values of the status bar: read once on each connect, then kept current by <see cref="SyncStatusChanged"/>, <see cref="SyncPaused"/> and <see cref="SyncResumed"/> events. Empty until the first read succeeds; not cleared when the link drops, so read it with
+    /// <see cref="State"/>.</summary>
     [ObservableProperty]
     public partial Option<SyncStatusView> SyncStatus { get; set; } = Option.None<SyncStatusView>();
 

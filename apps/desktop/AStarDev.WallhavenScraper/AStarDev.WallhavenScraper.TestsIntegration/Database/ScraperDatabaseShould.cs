@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AStarDev.FunctionalParadigm;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
@@ -59,7 +60,13 @@ public sealed class ScraperDatabaseShould : IDisposable
         {
             await context.GetService<IMigrator>().MigrateAsync("20261205215040_AddFamousPeople", cancellationToken);
             _ = await context.Database.ExecuteSqlAsync(
-                $"INSERT INTO Settings (Id, BaseUrl, SearchStringPrefix, SearchStringSuffix, TopWallpapers, RootDirectory, BaseSaveDirectory, BaseDirectory, BaseDirectoryFamous, ApiKey, RunCategories, RunHot, RunTop) VALUES ({ScraperDbContext.SettingsRow}, 'https://wallhaven.example.test', {stored}, '&page=', {stored + "&sorting=toplist&page="}, '', '', '', '', '', 1, 0, 0)",
+                FormattableStringFactory.Create(
+                    "INSERT INTO Settings (Id, BaseUrl, SearchStringPrefix, SearchStringSuffix, TopWallpapers, RootDirectory, BaseSaveDirectory, BaseDirectory, "
+                    + "BaseDirectoryFamous, ApiKey, RunCategories, RunHot, RunTop) "
+                    + "VALUES ({0}, 'https://wallhaven.example.test', {1}, '&page=', {2}, '', '', '', '', '', 1, 0, 0)",
+                    ScraperDbContext.SettingsRow,
+                    stored,
+                    stored + "&sorting=toplist&page="),
                 cancellationToken);
         }
 

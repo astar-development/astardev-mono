@@ -14,6 +14,9 @@ Before submitting a pull request, ensure your code meets these requirements:
 - [ ] All public members have XML documentation comments
 - [ ] No warnings (project has `TreatWarningsAsErrors = true`)
 - [ ] Code is properly formatted (use IDE formatter)
+- [ ] No line is longer than 300 characters: break it at the last space before column 300 (one parameter per line, XML doc comments on further `///` lines).
+  In Markdown, put one sentence per line.
+  Exempt: generated code, localisation JSON, lock files, test fixture data, SVG, and a line with no space before column 300, such as a long URL.
 
 ### Architecture & Design
 

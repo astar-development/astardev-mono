@@ -19,7 +19,28 @@ public sealed class MigrationsShould
 
         result.ShouldBeOfType<Ok<Unit, DatabaseError>>();
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
-        tables.ShouldBe(["Accounts", "Categories", "ClassificationState", "Conflicts", "CrawlCheckpoints", "DeltaStates", "EventJournal", "FileLinks", "FileSearch", "ItemSnapshots", "Items", "KnownSnapshots", "Operations", "PendingFolderMoves", "ProviderState", "RemovedFolders", "Settings", "StagedKnownSnapshots", "SyncJobs", "SyncScopes", "Terms"]);
+        tables.ShouldBe([
+            "Accounts",
+            "Categories",
+            "ClassificationState",
+            "Conflicts",
+            "CrawlCheckpoints",
+            "DeltaStates",
+            "EventJournal",
+            "FileLinks",
+            "FileSearch",
+            "ItemSnapshots",
+            "Items",
+            "KnownSnapshots",
+            "Operations",
+            "PendingFolderMoves",
+            "ProviderState",
+            "RemovedFolders",
+            "Settings",
+            "StagedKnownSnapshots",
+            "SyncJobs",
+            "SyncScopes",
+            "Terms"]);
     }
 
     [Fact]

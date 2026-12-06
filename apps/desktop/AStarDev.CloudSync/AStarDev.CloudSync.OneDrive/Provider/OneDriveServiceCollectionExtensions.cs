@@ -38,7 +38,10 @@ public static class OneDriveServiceCollectionExtensions
     }
 
     private static OneDriveAccounts CreateAccounts(OneDriveTelemetry telemetry, TimeSpan stallTimeout)
-        => new(holder => new AccountClients(holder, new RootEnumerator(CreateGraphClient(holder), telemetry), new ItemTransfer(CreateGraphClient(holder), new HttpClient(new SocketsHttpHandler()) { Timeout = Timeout.InfiniteTimeSpan }, stallTimeout, ItemTransfer.DefaultChunkSize, telemetry.Provider)));
+        => new(holder => new AccountClients(
+            holder,
+            new RootEnumerator(CreateGraphClient(holder), telemetry),
+            new ItemTransfer(CreateGraphClient(holder), new HttpClient(new SocketsHttpHandler()) { Timeout = Timeout.InfiniteTimeSpan }, stallTimeout, ItemTransfer.DefaultChunkSize, telemetry.Provider)));
 
     private static HttpClient CreateGraphClient(AccessTokenHolder holder)
         => new(new BearerTokenHandler(holder) { InnerHandler = new SocketsHttpHandler() }) { BaseAddress = new Uri(GraphBaseAddress) };

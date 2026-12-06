@@ -15,7 +15,8 @@ internal static partial class ClassificationTokeniser
 
     private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> stopWordLookup = stopWords.GetAlternateLookup<ReadOnlySpan<char>>();
 
-    /// <summary>Tokenises the text on separators and camelCase boundaries, dropping pure digit runs, stop words and one-letter words. A word keeps one or two digits next to its letters (mp3, 4k). Plural folding reduces a word and its plural to the same match key (movie and movies both give movy), so tokens are match keys, not words to show a user.</summary>
+    /// <summary>Tokenises the text on separators and camelCase boundaries, dropping pure digit runs, stop words and one-letter words. A word keeps one or two digits next to its letters (mp3, 4k). Plural folding reduces a word and its plural to the same match key (movie and movies both give movy),
+    /// so tokens are match keys, not words to show a user.</summary>
     /// <param name="text">The text to split.</param>
     /// <returns>The distinct tokens in order of first appearance.</returns>
     internal static IReadOnlyList<string> Tokenise(string text) => Tokenise(text.AsSpan());

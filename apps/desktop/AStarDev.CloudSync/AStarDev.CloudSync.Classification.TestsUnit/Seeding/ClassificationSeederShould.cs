@@ -26,7 +26,11 @@ public sealed class ClassificationSeederShould
     [Fact]
     public async Task store_the_categories_and_terms_of_the_seed()
     {
-        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(FixedSeedSource.Seed("1", new SeedTerm(" Red ", "Colour"), new SeedTerm("red", "colour"), new SeedTerm("   ", "Colour"))))));
+        await using var host = await ClassificationTestHost.CreateAsync(Token, services => services.AddSingleton<IClassificationSeedSource>(new FixedSeedSource(new Ok<ClassificationSeed, InvalidSeed>(FixedSeedSource.Seed(
+            "1",
+            new SeedTerm(" Red ", "Colour"),
+            new SeedTerm("red", "colour"),
+            new SeedTerm("   ", "Colour"))))));
 
         await host.Services.GetRequiredService<ClassificationSeeder>().SeedAsync(Token);
 

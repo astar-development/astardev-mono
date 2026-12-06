@@ -28,7 +28,8 @@ Wires up OpenTelemetry logging that:
 - exports over OTLP (gRPC) when `OpenTelemetry:OtlpEndpoint` (`OTelLoggingConfigurator.OtlpEndpointConfigurationKey`) holds an absolute `http`/`https` URI, e.g. `http://localhost:4317` for the Aspire dashboard
 - includes formatted messages, scopes, and structured state values
 - copies a failed operation's `ErrorType` or `ExceptionType` attribute to the semantic-convention key `error.type` (`ErrorTypeLogProcessor`, added before every exporter; a blank value becomes `_OTHER`, and records without either attribute get no `error.type`)
-- sets the OpenTelemetry resource: `service.name` (required; a blank value falls back to the entry assembly name), `service.version` (the entry assembly informational version without `+` build metadata), an auto-generated `service.instance.id`, and `deployment.environment.name` from `OpenTelemetry:DeploymentEnvironment` (`OTelLoggingConfigurator.DeploymentEnvironmentConfigurationKey`), else the `DOTNET_ENVIRONMENT` environment variable, else `production`, lower-cased
+- sets the OpenTelemetry resource: `service.name` (required; a blank value falls back to the entry assembly name), `service.version` (the entry assembly informational version without `+` build metadata), an auto-generated `service.instance.id`, and `deployment.environment.name` from
+  `OpenTelemetry:DeploymentEnvironment` (`OTelLoggingConfigurator.DeploymentEnvironmentConfigurationKey`), else the `DOTNET_ENVIRONMENT` environment variable, else `production`, lower-cased
 
 An overload additionally accepts an `InMemoryLogProcessor`, routing log records to it as well — used for the in-app log viewer feature (`AStarDev.LoggingOTel.LogViewer`).
 
@@ -77,4 +78,6 @@ Do **not** run `dotnet pack` or `dotnet nuget push` manually — releases are tr
 
 ## Metrics and traces
 
-`OTelTelemetryConfigurator.ConfigureOTelTelemetry(configuration, serviceName, meterName, activitySourceName)` starts exporting one meter and one activity source, for applications that are not hosted by the generic host. It exports to the OTLP endpoint (`OpenTelemetry:OtlpEndpoint`) and to Azure Monitor (`ApplicationInsights:ConnectionString`) when they are configured. Dispose the returned `TelemetryProviders` to flush.
+`OTelTelemetryConfigurator.ConfigureOTelTelemetry(configuration, serviceName, meterName, activitySourceName)` starts exporting one meter and one activity source, for applications that are not hosted by the generic host.
+It exports to the OTLP endpoint (`OpenTelemetry:OtlpEndpoint`) and to Azure Monitor (`ApplicationInsights:ConnectionString`) when they are configured.
+Dispose the returned `TelemetryProviders` to flush.

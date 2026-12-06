@@ -166,7 +166,8 @@ internal abstract class OperationListViewModel : ViewModelBase
 
     private static FilterChoice AllIn(ILocalisationService localisation) => new(localisation.Get(OperationsText.All), null);
 
-    private static List<FilterChoice> StatusChoicesIn(ILocalisationService localisation, FilterChoice all, IReadOnlyCollection<OperationStatus> statuses) => [all, .. statuses.Select(status => new FilterChoice(localisation.Get(LocalisationKey.From($"Operations.Status.{status}")), status.ToString()))];
+    private static List<FilterChoice> StatusChoicesIn(ILocalisationService localisation, FilterChoice all, IReadOnlyCollection<OperationStatus> statuses)
+        => [all, .. statuses.Select(status => new FilterChoice(localisation.Get(LocalisationKey.From($"Operations.Status.{status}")), status.ToString()))];
 
     /// <summary>Replaces every operation the list can show, keeping each filter that still has a matching choice and resetting the others to "All".</summary>
     /// <param name="entries">The operations in any order; they show newest first.</param>

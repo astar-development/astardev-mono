@@ -1,7 +1,9 @@
 # Common English words, one per line, lower case, stems only (plurals and inflections are folded at lookup).
 # Source: SCOWL (Spell Checker Oriented Word Lists) en_US Hunspell dictionary 2026.02.25, size 60 (https://wordlist.aspell.net).
 # Filtered to entries made only of the letters a-z (no proper nouns, acronyms, apostrophes or hyphens), affix flags removed.
-# Licence: Copyright 2000-2026 by Kevin Atkinson. Permission to use, copy, modify, distribute, and sell any part of SCOWLv2, or word lists created from it, is hereby granted without fee, provided that the above copyright notice appears in all copies and that both the above copyright notice and this notice appear in supporting documentation. Kevin Atkinson makes no representations about the suitability of this database for any purpose. It is provided "as is" without express or implied warranty.
+# Licence: Copyright 2000-2026 by Kevin Atkinson.
+# Permission to use, copy, modify, distribute, and sell any part of SCOWLv2, or word lists created from it, is hereby granted without fee, provided that the above copyright notice appears in all copies and that both the above copyright notice and this notice appear in supporting documentation.
+# Kevin Atkinson makes no representations about the suitability of this database for any purpose. It is provided "as is" without express or implied warranty.
 # SCOWL is derived from many sources, most in the Public Domain (12Dicts, ENABLE2K, Moby Words II).
 aah
 aardvark

@@ -130,10 +130,14 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         foreach (var rows in remove.Chunk(StatementRows))
-            await context.Database.ExecuteSqlAsync(FormattableStringFactory.Create("DELETE FROM FileLinks WHERE Origin = 'Auto' AND (ItemId, TermId) IN (VALUES " + BulkSql.Rows(rows.Length, 2) + ")", [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value) })]), cancellationToken).ConfigureAwait(false);
+            await context.Database.ExecuteSqlAsync(FormattableStringFactory.Create(
+                "DELETE FROM FileLinks WHERE Origin = 'Auto' AND (ItemId, TermId) IN (VALUES " + BulkSql.Rows(rows.Length, 2) + ")",
+                [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value) })]), cancellationToken).ConfigureAwait(false);
 
         foreach (var rows in add.Chunk(StatementRows))
-            await context.Database.ExecuteSqlAsync(FormattableStringFactory.Create("INSERT OR IGNORE INTO FileLinks (ItemId, TermId, Origin) VALUES " + BulkSql.Rows(rows.Length, 3), [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value), nameof(FileLinkOrigin.Auto) })]), cancellationToken).ConfigureAwait(false);
+            await context.Database.ExecuteSqlAsync(FormattableStringFactory.Create(
+                "INSERT OR IGNORE INTO FileLinks (ItemId, TermId, Origin) VALUES " + BulkSql.Rows(rows.Length, 3),
+                [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value), nameof(FileLinkOrigin.Auto) })]), cancellationToken).ConfigureAwait(false);
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

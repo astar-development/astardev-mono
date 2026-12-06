@@ -11,7 +11,8 @@ internal sealed class TermsQuery(ICategoryStore categories, ITermStore terms, IF
     private const int MaxTake = 500;
 
     /// <summary>Reads the categories, the terms and how many files each term has, and returns the requested page.</summary>
-    /// <returns>Every category and the requested page of the terms that match the filter, with how many match in all; a negative <see cref="GetClassificationTerms.Skip"/> counts as zero and a <see cref="GetClassificationTerms.Take"/> outside 1 to 500 is brought into that range. Or <see cref="HandlerFailed"/> carrying the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>Every category and the requested page of the terms that match the filter, with how many match in all; a negative <see cref="GetClassificationTerms.Skip"/> counts as zero and a <see cref="GetClassificationTerms.Take"/> outside 1 to 500 is brought into that range. Or
+    /// <see cref="HandlerFailed"/> carrying the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public Task<Result<ClassificationTermsView, IpcError>> HandleAsync(GetClassificationTerms query, CancellationToken cancellationToken)
         => Read(categories.ListAsync(cancellationToken))
             .BindAsync(categoryList => Read(terms.ListAsync(cancellationToken))

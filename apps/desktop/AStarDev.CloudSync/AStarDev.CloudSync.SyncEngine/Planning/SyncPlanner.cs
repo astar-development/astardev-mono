@@ -42,12 +42,16 @@ public sealed class SyncPlanner
     }
 
     /// <summary>
-    /// Plans the work for every item of the job. An item gone from both sides loses its baseline and leftover rows, unless it still has such an operation, so the baselines do not pile up and a later item at the same path is new. An item that already has a pending, running or dead-lettered operation is left alone, so planning again never queues the same work twice;
-    /// an item in conflict gets one open conflict per reason however often it is planned, and none while it has such work, which is how a resolved conflict is not raised again before its operations finish. A newly stored conflict is journaled as <c>ConflictDetected</c> and then announced to the <see cref="IConflictEventSink"/>.
+    /// Plans the work for every item of the job. An item gone from both sides loses its baseline and leftover rows, unless it still has such an operation, so the baselines do not pile up and a later item at the same path is new. An item that already has a pending, running or dead-lettered
+    /// operation is left alone, so planning again never queues the same work twice;
+    /// an item in conflict gets one open conflict per reason however often it is planned, and none while it has such work, which is how a resolved conflict is not raised again before its operations finish. A newly stored conflict is journaled as <c>ConflictDetected</c> and then announced to the
+    /// <see cref="IConflictEventSink"/>.
     /// Items are planned a page of up to 500 at a time: each page reads only its items, the rows and baselines that share their paths and the job's rename candidates, which are read, indexed and built once per plan, so a plan never holds the whole job.
     /// Each page is written through <see cref="IPlanStore"/> in one transaction, so a store error leaves the failing page unwritten and earlier pages queued; the open conflict gauge is refreshed once per plan.
     /// </summary>
-    /// <param name="jobId">The job to plan. Only items inside one of its scopes are planned: an item outside every scope is never uploaded and never deleted locally, so nothing happens without an explicit scope, and removing a scope leaves its local files alone. Its stored bootstrap mode governs only the first plan, while the job has no baseline and no operation: Download copies remote content over local, Upload copies local over remote, and neither deletes the other side's extra items. Merge, and every later plan, use the normal rules, so differing content on both sides is a conflict.</param>
+    /// <param name="jobId">The job to plan. Only items inside one of its scopes are planned: an item outside every scope is never uploaded and never deleted locally, so nothing happens without an explicit scope, and removing a scope leaves its local files alone. Its stored bootstrap mode governs
+    /// only the first plan, while the job has no baseline and no operation: Download copies remote content over local, Upload copies local over remote, and neither deletes the other side's extra items. Merge, and every later plan, use the normal rules, so differing content on both sides is a
+    /// conflict.</param>
     /// <param name="cancellationToken">Cancelling stops planning and surfaces as <see cref="OperationCanceledException"/>; batches already written stay queued and the batch being planned is not written.</param>
     /// <returns>How many operations were queued and conflicts stored, or the <see cref="StoreError"/> that stopped planning, including <see cref="SyncJobNotFound"/> when the job does not exist.</returns>
     public async Task<Result<PlanSummary, StoreError>> PlanAsync(SyncJobId jobId, CancellationToken cancellationToken)
@@ -61,7 +65,11 @@ public sealed class SyncPlanner
                     inputs.Known.ListIdsAsync(jobId, cancellationToken).BindAsync(knownIds =>
                         inputs.Operations.HasAnyAsync(jobId, cancellationToken).BindAsync(hasOperations =>
                             inputs.Operations.ListItemIdsAsync(jobId, busyStatuses, cancellationToken).BindAsync(busy =>
-                                ItemNeighbourhood.ReadCandidatesAsync(inputs.Items, inputs.Known, jobId, cancellationToken).BindAsync(candidates => PlanAllAsync(new PlanContext(jobId, BootstrapModeFor(job, knownIds, hasOperations), ItemNeighbourhood.Index(candidates), scopes, [.. busy]), [.. rowIds.Union(knownIds)], cancellationToken))))))));
+                                ItemNeighbourhood.ReadCandidatesAsync(inputs.Items, inputs.Known, jobId, cancellationToken)
+                                    .BindAsync(candidates => PlanAllAsync(
+                                        new PlanContext(jobId, BootstrapModeFor(job, knownIds, hasOperations), ItemNeighbourhood.Index(candidates), scopes, [.. busy]),
+                                        [.. rowIds.Union(knownIds)],
+                                        cancellationToken))))))));
         PerformanceMetrics.Shared.RecordReconciliation(timeProvider.GetElapsedTime(reconcileStarted));
 
         return outcome

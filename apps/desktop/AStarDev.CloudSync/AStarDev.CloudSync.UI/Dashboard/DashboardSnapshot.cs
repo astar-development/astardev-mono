@@ -42,7 +42,8 @@ internal sealed record DashboardSnapshot(
 
     /// <summary>Shows what the daemon reported, as reported.</summary>
     /// <param name="view">The daemon's dashboard. A total, throughput or estimate it does not know stays unknown; an event or operation name this version does not know is left out.</param>
-    /// <returns>The snapshot. Health is setup required while no account or no folder is selected, otherwise critical when the provider is unhealthy, attention required when a conflict or an error waits, degraded when the provider needs the user, active while work is queued, running, unfinished or no reconciliation has completed yet, otherwise healthy.</returns>
+    /// <returns>The snapshot. Health is setup required while no account or no folder is selected, otherwise critical when the provider is unhealthy, attention required when a conflict or an error waits, degraded when the provider needs the user, active while work is queued, running, unfinished or
+    /// no reconciliation has completed yet, otherwise healthy.</returns>
     public static DashboardSnapshot From(DashboardView view)
         => new(
             HealthOf(view),

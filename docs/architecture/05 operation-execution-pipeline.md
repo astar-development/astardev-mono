@@ -388,9 +388,14 @@ DeleteLocalOperation
 
 Executors only perform work against their environment.
 
-`DownloadFileOperation` also records the file it wrote as a local observation, with the hash taken while writing, so the watcher's scan does not read it again. The record shows only what the disk holds: a file changed since the write is read, and one changed while being recorded is scanned again. A failure to record does not fail the operation. A baseline is still committed only by the sync engine.
+`DownloadFileOperation` also records the file it wrote as a local observation, with the hash taken while writing, so the watcher's scan does not read it again.
+The record shows only what the disk holds: a file changed since the write is read, and one changed while being recorded is scanned again.
+A failure to record does not fail the operation.
+A baseline is still committed only by the sync engine.
 
-`DeleteLocalOperation` removes a file only while it still holds the content the delete was decided on: its fingerprint when one is known, otherwise its size and modified time. A planned delete compares with the baseline; a delete the user chose in a conflict compares with the local observation they resolved. A file that differs, or that is a symbolic link or reached through one, is kept and the operation dead-letters.
+`DeleteLocalOperation` removes a file only while it still holds the content the delete was decided on: its fingerprint when one is known, otherwise its size and modified time.
+A planned delete compares with the baseline; a delete the user chose in a conflict compares with the local observation they resolved.
+A file that differs, or that is a symbolic link or reached through one, is kept and the operation dead-letters.
 
 ---
 
@@ -497,19 +502,23 @@ The same logical item may not.
 
 Providers throttle per account (OneDrive answers HTTP 429 per account), so each account has its own limit on running operations: 1, 2, 4, 6 or 8, default 4. The user sets it on Settings > Synchronisation; it is stored on the account and applies from the next claim, with no restart.
 
-The limit is enforced inside the single claim statement, like the per-item lock, so concurrent workers cannot both take an account's last slot. The claim looks for each job's best candidate through the `(SyncJobId, Status, Priority, CreatedUtc)` index and skips accounts already at their limit, so an account at its limit costs no scan of its backlog.
+The limit is enforced inside the single claim statement, like the per-item lock, so concurrent workers cannot both take an account's last slot.
+The claim looks for each job's best candidate through the `(SyncJobId, Status, Priority, CreatedUtc)` index and skips accounts already at their limit, so an account at its limit costs no scan of its backlog.
 
 ### Fair Share Between Accounts
 
 Every account with work makes visible progress at the same time; user trust beats raw throughput.
 
 - **Floor:** every account with pending or running operations gets at least one worker.
-- **Extra budget:** a shared pool of extra workers, the `scheduler.extra-operations` setting: 0, 1, 2, 4, 6 or 8, default 4. 0 means strictly one operation per account, so per-account limits above 1 have no effect. The user sets it on Settings > Synchronisation; while it is 0 that section says per-account limits above 1 have no effect. The UI cannot reference Ports, so the allowed values are copied to `SetSetting.ExtraParallelOperationsAllowedValues` in IPC, and a test keeps the two lists equal.
+- **Extra budget:** a shared pool of extra workers, the `scheduler.extra-operations` setting: 0, 1, 2, 4, 6 or 8, default 4. 0 means strictly one operation per account, so per-account limits above 1 have no effect.
+  The user sets it on Settings > Synchronisation; while it is 0 that section says per-account limits above 1 have no effect.
+  The UI cannot reference Ports, so the allowed values are copied to `SetSetting.ExtraParallelOperationsAllowedValues` in IPC, and a test keeps the two lists equal.
 - **Per-account limit is the maximum:** an account never runs more than its own limit, whatever the budget.
 
 The scheduler runs `accounts with work + extra budget` workers. It recomputes that number every poll interval from the queue and the setting, starting workers when accounts gain work or the budget rises; a worker no longer needed stops once its current operation ends. Nothing needs a restart.
 
-The claim hands out the workers fairly: among accounts below their limit it picks the one with the fewest running operations, then priority, then age. Extra workers therefore go to accounts in turn instead of one account taking them all; an account at its limit is skipped and the worker serves the next account.
+The claim hands out the workers fairly: among accounts below their limit it picks the one with the fewest running operations, then priority, then age.
+Extra workers therefore go to accounts in turn instead of one account taking them all; an account at its limit is skipped and the worker serves the next account.
 
 ---
 

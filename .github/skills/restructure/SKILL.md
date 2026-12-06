@@ -13,10 +13,16 @@ Group implementation by cohesive responsibility while preserving runtime behavio
 
 ## Workflow
 
-1. **Resolve scope once.** Identify the requested project/module and whether the user authorized changes visible outside it. If the request is clear, proceed with a bounded grouping proposal; do not ask again about decisions the user has already made. Ask only when plausible choices would change the public contract or materially different module boundaries.
+1. **Resolve scope once.** Identify the requested project/module and whether the user authorized changes visible outside it.
+   If the request is clear, proceed with a bounded grouping proposal; do not ask again about decisions the user has already made.
+   Ask only when plausible choices would change the public contract or materially different module boundaries.
 2. **Inspect boundaries.** Read the project and its callers/tests. Check public/protected types and signatures, public API checks, `InternalsVisibleTo` friends, target frameworks and conditional branches, partial/generated code, and reflection, serialization, configuration, or DI name usage.
-3. **Map responsibilities.** Identify a small number of cohesive groups from the code's actual responsibilities and dependencies. Keep a stable public facade at its current namespace when external compatibility is required. Avoid namespaces for isolated types, generic buckets such as `Common` or `Helpers`, and splits that merely mirror filenames.
-4. **Preserve visibility.** By default, keep public/protected fully qualified names, signatures, nullability, and behavior unchanged. Move internal implementation types only when every friend assembly that binds to them can be updated. If a friend is outside the workspace or a public identity must change, stop and follow the compatibility workflow instead of claiming the move is invisible.
+3. **Map responsibilities.** Identify a small number of cohesive groups from the code's actual responsibilities and dependencies.
+   Keep a stable public facade at its current namespace when external compatibility is required.
+   Avoid namespaces for isolated types, generic buckets such as `Common` or `Helpers`, and splits that merely mirror filenames.
+4. **Preserve visibility.** By default, keep public/protected fully qualified names, signatures, nullability, and behavior unchanged.
+   Move internal implementation types only when every friend assembly that binds to them can be updated.
+   If a friend is outside the workspace or a public identity must change, stop and follow the compatibility workflow instead of claiming the move is invisible.
 5. **Move semantically.** Use IDE/Roslyn or language-server refactorings when available. Otherwise, make the smallest compiler-checked namespace and path edits, update imports and in-workspace friend references, and never edit generated output.
    - Include every associated unit, integration, architecture, and public-surface test project in scope.
    - For a type moved into a subnamespace, move its associated test source and namespace to the matching responsibility folder and namespace.

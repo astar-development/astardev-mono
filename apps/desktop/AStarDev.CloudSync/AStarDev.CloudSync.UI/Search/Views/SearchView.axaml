@@ -95,7 +95,9 @@
                                     <TextBlock Text="{Binding AccountName}" />
                                 </StackPanel>
                             </ToolTip.Tip>
-                            <Border Name="Tile" Height="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ThumbnailSize.Value}" BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}">
+                            <Border Name="Tile" Height="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ThumbnailSize.Value}"
+                                BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}"
+                                IsVisible="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}">
                                 <Panel>
                                     <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
                                     <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center" Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />

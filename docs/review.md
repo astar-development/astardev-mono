@@ -2,7 +2,11 @@
 
 Date: 2026-11-28. Scope: `apps/desktop/AStarDev.CloudSync/` at `c823ad9`.
 
-Four read-only reviews (Haiku subagents), collated here. No code was changed. File/line references come from the reviewers. Spot-checked: `ItemStateStore.ListAsync` loads full snapshot history; 30 production files assign with `this.`; 6 `readonly object` locks. Everything else is unverified, so treat "not found" as "not located".
+Four read-only reviews (Haiku subagents), collated here.
+No code was changed.
+File/line references come from the reviewers.
+Spot-checked: `ItemStateStore.ListAsync` loads full snapshot history; 30 production files assign with `this.`; 6 `readonly object` locks.
+Everything else is unverified, so treat "not found" as "not located".
 
 ## Summary
 
@@ -19,20 +23,28 @@ Paths relative to `apps/desktop/AStarDev.CloudSync/`. Ranked by expected impact.
 
 | # | Location | Problem | Fix | Confidence |
 |---|---|---|---|---|
-| 1 | `Persistence/ItemStateStore.cs:17-23` | `ListAsync` loads every File item of a job plus all `ItemSnapshots` history, groups in memory. Called via `OperationLookup.ItemsAsync`, `QueueQuery.DescribeAsync`, `DashboardSnapshotQuery.RunningAsync` from `QueuePublisher` every 2 s (`QueuePollInterval`). O(items x snapshot history) per job per tick. | SQL-side latest-per-(ItemId, Source) projection, or cached state updated on write. | high |
+| 1 | `Persistence/ItemStateStore.cs:17-23` | See the notes below the table. | SQL-side latest-per-(ItemId, Source) projection, or cached state updated on write. | high |
 | 2 | `Persistence/ItemIndexStore.cs:126` | `ItemSnapshotEntity` added for every provider item on every crawl/delta page, changed or not. No retention for `ItemSnapshots`. Root cause of most read cost in 1, 3, 4. | Write only when size/mtime/etag/hash differ; prune superseded rows. | high |
 | 3 | `Persistence/LocalObservationStore.cs:18-27` | `ListPresentAsync` pulls every Local snapshot for subtree, `GroupBy`/`MaxBy` in memory. Every local scan. | SQL `GROUP BY ItemId` with `MAX(ObservedUtc)`, or latest row/column. | high |
 | 4 | `Persistence/LocalObservationStore.cs:47` | `RecordAsync` loads all Local snapshots of known items, tracked (no `AsNoTracking()`), to find max per item. | As 3. | high |
 | 5 | `Persistence/OperationStore.cs:177-184` | `ListAsync` reads every operation row, maps in memory; called every 2 s (`QueueQuery`, `ProvidersQuery`, `HistoryQuery`). Completed rows never deleted. | SQL filter `Status in (Pending, Running)` + `Take`; retention prune for completed rows. | high |
 | 6 | `Daemon/QueuePublisher.cs:27` | Queue, sync-status, dashboard, providers reads recompute from full tables each tick; change detection only after read. | Store-write version counter checked cheaply, or event-driven invalidation. | medium-high |
-| 7 | `SyncEngine/SyncPlanner.cs:101-118,157,191` | Per item `KnownSnapshotStore.StageAsync` own DbContext + `ExecuteDelete` + `SaveChanges`; per op `EnqueueAsync` new context; per conflict journal append + `RefreshOpenConflictsAsync`. ~3-4 SQLite commits per item. | One context/transaction per plan batch; refresh conflict count once per plan. | medium-high |
-| 8 | `Persistence/ItemIndexStore.cs:157-176` | Tree delete: one query per depth per deleted root, tracked loads, `ChangeTracker.Entries<ItemSnapshotEntity>()` scan per root, inside loop over changes. Quadratic-ish on many folder deletes. | Collect doomed roots first; recursive CTE or batched frontier; skip snapshots for doomed items. | medium |
+| 7 | `SyncEngine/SyncPlanner.cs:101-118,157,191` | See the notes below the table. | One context/transaction per plan batch; refresh conflict count once per plan. | medium-high |
+| 8 | `Persistence/ItemIndexStore.cs:157-176` | See the notes below the table. | Collect doomed roots first; recursive CTE or batched frontier; skip snapshots for doomed items. | medium |
 | 9 | `Persistence/CloudSyncDbContext.cs:162-175` | Missing indexes: `Items(SyncJobId, LocalPath)`, `ItemSnapshots(ItemId, SnapshotSource, ObservedUtc)`. Not checked against model snapshot. | Add indexes (migration). | medium-high |
 | 10 | `Persistence/LocalObservationStore.cs:72` | `substr(LocalPath, 1, n)` in `FromSql`: non-sargable. | Range predicate (`LocalPath >= prefix AND < prefix_next`) or parent column. | medium |
 | 11 | `Persistence/FileClassificationStore.cs:76` | Offset paging `Skip/Take` ordered by unindexed `LocalPath`. | Keyset paging on `(LocalPath, Id)`. | medium |
 | 12 | `OneDrive/RootEnumerator.cs:50-51` | `children` call without `$top`; default 200/page, max 1000. ~5x requests on large folders, more 429 exposure. | Append `?$top=1000`. | medium |
 | 13 | `OneDrive/ItemTransfer.cs:132` | `new byte[chunkSize]` (10 MiB) per upload, LOH. | `ArrayPool<byte>.Shared.Rent`. | medium |
 | 14 | `IPC/Envelopes.cs:65,75` | Serialize to `JsonElement`, then again to bytes, every frame. | Serialize once. | medium |
+
+Notes:
+
+- Row 1: `ListAsync` loads every File item of a job plus all `ItemSnapshots` history, groups in memory.
+  Called via `OperationLookup.ItemsAsync`, `QueueQuery.DescribeAsync`, `DashboardSnapshotQuery.RunningAsync` from `QueuePublisher` every 2 s (`QueuePollInterval`).
+  O(items x snapshot history) per job per tick.
+- Row 7: Per item `KnownSnapshotStore.StageAsync` own DbContext + `ExecuteDelete` + `SaveChanges`; per op `EnqueueAsync` new context; per conflict journal append + `RefreshOpenConflictsAsync`. ~3-4 SQLite commits per item.
+- Row 8: Tree delete: one query per depth per deleted root, tracked loads, `ChangeTracker.Entries<ItemSnapshotEntity>()` scan per root, inside loop over changes. Quadratic-ish on many folder deletes.
 
 Speculative (low confidence):
 - `SyncEngine/LocalObserver.cs:115-130`: sequential hashing; bounded parallelism 2-4 may help on SSD, hurt on HDD.
@@ -112,20 +124,33 @@ About 1090 .cs files (obj/bin/Migrations excluded). Grep-based; paths relative t
 
 ### Details
 
-**`this.` and primary constructors.** Pure-capture examples: `SyncEngine/ConflictResolver.cs:34-45` (12 deps), `SyncEngine/SyncPlanner.cs:40-49`, `SyncEngine/SyncRunner.cs:28-34` (`options.Value` needs a field), `SyncEngine/LocalObservationRunner.cs:19-21`, `SyncEngine/CanonicalStateReader.cs:15-16`, `UI/ViewModels/Onboarding/OnboardingViewModel.cs:45-53`, `UI/ViewModels/StatusBarViewModel.cs:17-19`. Most UI view models (Providers, Dashboard, Conflicts, Audit, Traces, Queue, Logs, Metrics, History, Diagnostics, Classification*), plus `TrayConflictBadge`, `DaemonNotificationBridge`, `MsalApplication`. Keep the ctor body (drop only `this.`) in `SingleInstance/PrimaryInstance.cs:25-28`, which starts a listener.
+**`this.` and primary constructors.** Pure-capture examples: `SyncEngine/ConflictResolver.cs:34-45` (12 deps), `SyncEngine/SyncPlanner.cs:40-49`, `SyncEngine/SyncRunner.cs:28-34` (`options.Value` needs a field), `SyncEngine/LocalObservationRunner.cs:19-21`,
+`SyncEngine/CanonicalStateReader.cs:15-16`, `UI/ViewModels/Onboarding/OnboardingViewModel.cs:45-53`, `UI/ViewModels/StatusBarViewModel.cs:17-19`.
+Most UI view models (Providers, Dashboard, Conflicts, Audit, Traces, Queue, Logs, Metrics, History, Diagnostics, Classification*), plus `TrayConflictBadge`, `DaemonNotificationBridge`, `MsalApplication`.
+Keep the ctor body (drop only `this.`) in `SingleInstance/PrimaryInstance.cs:25-28`, which starts a listener.
 
-**`object` locks.** `Daemon/TransferRate.cs:8`, `Daemon/SyncStatusQuery.cs:12`, `Daemon/QueueQuery.cs:11`, `Daemon/DashboardSnapshotQuery.cs:19`, `SyncEngine/LocalObserver.cs:154`, `SyncEngine/OperationScheduler.cs:14`. Already `Lock`: `Daemon/ReclassifyTracker.cs:19`, `Daemon/TelemetryMetricSampler.cs:71`, `Classification/ClassificationVocabularyProvider.cs:12`.
+**`object` locks.** `Daemon/TransferRate.cs:8`, `Daemon/SyncStatusQuery.cs:12`, `Daemon/QueueQuery.cs:11`, `Daemon/DashboardSnapshotQuery.cs:19`, `SyncEngine/LocalObserver.cs:154`, `SyncEngine/OperationScheduler.cs:14`.
+Already `Lock`: `Daemon/ReclassifyTracker.cs:19`, `Daemon/TelemetryMetricSampler.cs:71`, `Classification/ClassificationVocabularyProvider.cs:12`.
 
-**Nulls inside the app.** Examples: `SyncEngine/OperationPlanner.cs:48,50,58,63` (`return null`), `OneDrive/PathResolver.cs:49,88,106,144,150,154`, `Classification/ClassificationSuggestions.cs:53,60`, `Daemon/ConflictViewFactory.cs:49,52`, `Persistence/ItemStateStore.cs:34-43`, `SyncEngine/UnixLocalIdentityReader.cs:16,27,30`, `SyncEngine/ItemPlan.cs:10`, `UI/ViewModels/Screens/SettingsViewModel.cs:266,294,374,393`, `SyncEngine/DeltaProcessingService.cs:95`. Nullable value types (`long?`, `TimeSpan?`) are a grey area. Public-boundary nulls (`UI/ViewLocator.cs:23`, pickers, `ConflictViewFactory.cs:29`) are allowed.
+**Nulls inside the app.** Examples: `SyncEngine/OperationPlanner.cs:48,50,58,63` (`return null`), `OneDrive/PathResolver.cs:49,88,106,144,150,154`, `Classification/ClassificationSuggestions.cs:53,60`, `Daemon/ConflictViewFactory.cs:49,52`, `Persistence/ItemStateStore.cs:34-43`,
+`SyncEngine/UnixLocalIdentityReader.cs:16,27,30`, `SyncEngine/ItemPlan.cs:10`, `UI/ViewModels/Screens/SettingsViewModel.cs:266,294,374,393`, `SyncEngine/DeltaProcessingService.cs:95`.
+Nullable value types (`long?`, `TimeSpan?`) are a grey area.
+Public-boundary nulls (`UI/ViewLocator.cs:23`, pickers, `ConflictViewFactory.cs:29`) are allowed.
 
-**`//` comments.** `Daemon/Program.cs:5`, `Daemon/DaemonServiceCollectionExtensions.cs:34`, `UI/Program.cs:8,9,10,15`, `Daemon/Startup/StartupHostedService.cs:15`, `IPC/FrameCodec.cs:33,67`. `shortcut:` comments at `Daemon/IpcOptions.cs:9` and `IPC/IIpcClient.cs:22,37` follow the ponytail convention but break the CLAUDE.md rule, so they need a decision.
+**`//` comments.** `Daemon/Program.cs:5`, `Daemon/DaemonServiceCollectionExtensions.cs:34`, `UI/Program.cs:8,9,10,15`, `Daemon/Startup/StartupHostedService.cs:15`, `IPC/FrameCodec.cs:33,67`.
+`shortcut:` comments at `Daemon/IpcOptions.cs:9` and `IPC/IIpcClient.cs:22,37` follow the ponytail convention but break the CLAUDE.md rule, so they need a decision.
 
-**Throws.** `SyncEngine/PhysicalLocalFileStore.cs:49` (`UnauthorizedAccessException`, should return `Result`/`Option`), `UI/Notifications/NotifySendNotifier.cs:53` (`Process.Start(...) ?? throw`), `Classification/EmbeddedWordLists.cs:29`, `Classification/EmbeddedClassificationSeedSource.cs:25,36` (missing resources), `UI/UiServiceCollectionExtensions.cs:97`. Allowed: `IHostedService` boundaries, `IPC/Envelopes.cs:70,80` inside `Try.Run`.
+**Throws.** `SyncEngine/PhysicalLocalFileStore.cs:49` (`UnauthorizedAccessException`, should return `Result`/`Option`), `UI/Notifications/NotifySendNotifier.cs:53` (`Process.Start(...) ?? throw`), `Classification/EmbeddedWordLists.cs:29`, `Classification/EmbeddedClassificationSeedSource.cs:25,36`
+(missing resources), `UI/UiServiceCollectionExtensions.cs:97`.
+Allowed: `IHostedService` boundaries, `IPC/Envelopes.cs:70,80` inside `Try.Run`.
 
-**Braces.** `UI/ViewLocator.cs:29`, `Persistence/CloudSyncDbContext.cs:212`, `SyncEngine/LocalObserver.cs:106,140,145`, `SyncEngine/DeltaProcessingService.cs:86`, `SyncEngine/InitialCrawler.cs:40`, `UI/ViewModels/ConnectionViewModel.cs:105,170`, `UI/ViewModels/ScopeSelectionViewModel.cs:318`, `IPC/FrameCodec.cs:29`, `IPC/UnixSocketIpcClient.cs:37,109`, `IPC/UnixSocketIpcServer.cs:97,125,134,189`, `OneDrive/SecretToolTokenCacheStore.cs:98`, `Daemon/Startup/StateRecoveryStage.cs:42`. Tests: mostly `TestsArchitecture/*ShouldEnsure.cs`.
+**Braces.** `UI/ViewLocator.cs:29`, `Persistence/CloudSyncDbContext.cs:212`, `SyncEngine/LocalObserver.cs:106,140,145`, `SyncEngine/DeltaProcessingService.cs:86`, `SyncEngine/InitialCrawler.cs:40`, `UI/ViewModels/ConnectionViewModel.cs:105,170`, `UI/ViewModels/ScopeSelectionViewModel.cs:318`,
+`IPC/FrameCodec.cs:29`, `IPC/UnixSocketIpcClient.cs:37,109`, `IPC/UnixSocketIpcServer.cs:97,125,134,189`, `OneDrive/SecretToolTokenCacheStore.cs:98`, `Daemon/Startup/StateRecoveryStage.cs:42`.
+Tests: mostly `TestsArchitecture/*ShouldEnsure.cs`.
 
 **Small items.**
-- String concat: `UI/ViewLocator.cs:33`, `Daemon/CsvRows.cs:17`, `SingleInstance/SingleInstanceGuard.cs:28,29`, `SingleInstance/HandOffProtocol.cs:42`, `Persistence/LocalObservationStore.cs:70`, `Classification/EmbeddedWordLists.cs:11,12`. Keep the SQL builders (`FileClassificationStore.cs:120,123`, `TermStore.cs:83`, `BulkSql.cs:10`).
+- String concat: `UI/ViewLocator.cs:33`, `Daemon/CsvRows.cs:17`, `SingleInstance/SingleInstanceGuard.cs:28,29`, `SingleInstance/HandOffProtocol.cs:42`, `Persistence/LocalObservationStore.cs:70`, `Classification/EmbeddedWordLists.cs:11,12`.
+  Keep the SQL builders (`FileClassificationStore.cs:120,123`, `TermStore.cs:83`, `BulkSql.cs:10`).
 - Null compare: `UI/ViewLocator.cs:28`, `Persistence/KnownSnapshotStore.cs:90`.
 - `params`: `FakeProvider/FakeCloudProvider.cs:78,88` could be `params ReadOnlySpan<T>`.
 - `UI/ViewLocator.cs:16` `public class ViewLocator` could be sealed (check Avalonia needs).
@@ -143,15 +168,25 @@ Labels: `enhancement` is the only feature-type label (open: #1416, #1415, #1033)
 | Issue # | Title | Labels | Status | How it applies to CloudSync (modification needed) | Effort |
 |---|---|---|---|---|---|
 | 1416 | CloudSync: MVP feature roadmap (tracking) | enhancement, cloudsync, mvp | looks done-but-open | All children #1392-#1414 closed; only #1415 (post-MVP, now #364) open. Close once #364 re-tracked. | S |
-| #364 (was 1415) | Google Drive and Dropbox providers | enhancement, cloudsync, post-mvp | not started | Port seams exist (`Ports/ProviderAccount.cs`, `ProviderDeltaPage.cs`); only OneDrive wired. Hard-coded OneDrive leaks: `Daemon/ConnectAccountHandler.cs:43,51`, `ProvidersQuery.cs:39` (`ApplicationConstants.OneDriveProviderType`). Needs provider-keyed registration. Split per provider. | L per provider |
+| #364 (was 1415) | Google Drive and Dropbox providers | enhancement, cloudsync, post-mvp | not started | See the notes below the table. | L per provider |
 | 1033 | Update Source Generators to add XML docs to registration methods | enhancement | looks stale | No source-generator csproj found. Verify, close as not applicable. | S |
-| 1749 | Configurable throttling suggestion threshold (post-MVP) | cloudsync | not started, blocked | Depends on #1463 suggestion logic (10 throttle events / 10 min); that logic not located. Check #1463 shipped. Then add bounded options under Settings concurrency (`UI/ViewModels/Screens/SettingsViewModel.cs`). | S |
+| 1749 | Configurable throttling suggestion threshold (post-MVP) | cloudsync | not started, blocked | See the notes below the table. | S |
 | #365 (was 1549) | Detect local folder renames, send one move | cloudsync | not started | File-level rename detection exists (`SyncEngine/CanonicalStateBuilder.cs:51-62`, `RenameDetector.DetectLocal`). Folder move-by-hash and single remote move plan absent. Mass-deletion guard still applies. | M |
-| #366 (was 1518) | Workflow telemetry and log-level routing | cloudsync | partial | OTLP export exists (`Observability/TelemetryServiceCollectionExtensions.cs`). Missing: Azure Monitor / `APPLICATIONINSIGHTS_CONNECTION_STRING`, Debug vs Release routing, low-cardinality workflow metrics (startup, sign-in, folder browse, overview refresh). | M |
+| #366 (was 1518) | Workflow telemetry and log-level routing | cloudsync | partial | See the notes below the table. | M |
 | #367 (was 1466) | macOS support | cloudsync | not started | No macOS/LaunchAgent code. Needs notifications, LaunchAgent autostart, log paths. | M-L |
-| #368 (was 1465) | Per-folder sync status badge on folder tree | cloudsync | not started (tray badge partial) | Tray conflict badge exists (`UI/Tray/TrayIconPixels.cs`). `UI/ViewModels/FolderRowKind.cs` has only Folder/Loading/Error/More. Needs sync-state on folder node (`FolderTreeViewModel.cs`) plus badge. | M |
+| #368 (was 1465) | Per-folder sync status badge on folder tree | cloudsync | not started (tray badge partial) | See the notes below the table. | M |
 | #369 (was 1464) | Rebuild index and baseline after failed integrity check | cloudsync | partial | Integrity check + recovery mode exist (`TestsIntegration/IntegrityCheckShould.cs`). No rebuild from fresh delta enumeration. | M-L |
 | #370 (was 1552) | Download pass loads whole remote index and baseline into memory | cloudsync | not started (unverified) | `Daemon/Paging.cs` used by query handlers; download-plan loader not located by name. Measure on large account (#1414). | M |
+
+Notes:
+
+- #364 (was 1415): Port seams exist (`Ports/ProviderAccount.cs`, `ProviderDeltaPage.cs`); only OneDrive wired.
+  Hard-coded OneDrive leaks: `Daemon/ConnectAccountHandler.cs:43,51`, `ProvidersQuery.cs:39` (`ApplicationConstants.OneDriveProviderType`).
+  Needs provider-keyed registration.
+  Split per provider.
+- 1749: Depends on #1463 suggestion logic (10 throttle events / 10 min); that logic not located. Check #1463 shipped. Then add bounded options under Settings concurrency (`UI/ViewModels/Screens/SettingsViewModel.cs`).
+- #366 (was 1518): OTLP export exists (`Observability/TelemetryServiceCollectionExtensions.cs`). Missing: Azure Monitor / `APPLICATIONINSIGHTS_CONNECTION_STRING`, Debug vs Release routing, low-cardinality workflow metrics (startup, sign-in, folder browse, overview refresh).
+- #368 (was 1465): Tray conflict badge exists (`UI/Tray/TrayIconPixels.cs`). `UI/ViewModels/FolderRowKind.cs` has only Folder/Loading/Error/More. Needs sync-state on folder node (`FolderTreeViewModel.cs`) plus badge.
 
 Could close: #1416 (after #364 re-tracked), #1033 (verify no generator). Check #1463: throttle suggestion logic not found in source.
 

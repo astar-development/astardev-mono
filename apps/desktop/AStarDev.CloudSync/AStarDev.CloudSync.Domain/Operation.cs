@@ -13,4 +13,16 @@ namespace AStarDev.CloudSync.Domain;
 /// <param name="CreatedUtc">When the operation was enqueued. Older operations are claimed first within a priority.</param>
 /// <param name="TraceParent">The W3C <c>traceparent</c> of the span that planned the operation, kept so the executor continues the same trace even after a restart; <see langword="null"/> when nothing was tracing at planning time.</param>
 /// <param name="FinishedUtc">When the operation completed or was dead-lettered; <see langword="null"/> while it is not finished, and for operations that finished before the time was recorded.</param>
-public sealed record Operation(OperationId Id, SyncJobId SyncJobId, ItemId ItemId, OperationType Type, OperationPriority Priority, OperationStatus Status, int Attempts, DateTimeOffset NextAttemptUtc, string? LastError, DateTimeOffset CreatedUtc, string? TraceParent = null, DateTimeOffset? FinishedUtc = null);
+public sealed record Operation(
+    OperationId Id,
+    SyncJobId SyncJobId,
+    ItemId ItemId,
+    OperationType Type,
+    OperationPriority Priority,
+    OperationStatus Status,
+    int Attempts,
+    DateTimeOffset NextAttemptUtc,
+    string? LastError,
+    DateTimeOffset CreatedUtc,
+    string? TraceParent = null,
+    DateTimeOffset? FinishedUtc = null);

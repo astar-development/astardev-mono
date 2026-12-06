@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.CloudSync.Persistence;
 
-/// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its own index range, so an account at its limit costs no scan of its backlog. The queue is counted once per write version and every count is answered from that read.</summary>
+/// <summary>SQLite implementation of <see cref="IOperationStore"/>. Each call uses its own short-lived context. A claim is one SQL statement, so SQLite serialises concurrent claims and neither the per-item lock nor the per-account limit can be raced. Each job's best candidate is found through its
+/// own index range, so an account at its limit costs no scan of its backlog. The queue is counted once per write version and every count is answered from that read.</summary>
 internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> contextFactory, TimeProvider timeProvider, IDatabaseWrites writes) : IOperationStore, IOperationQueuePruner
 {
     private const string PathContains = "path_contains";
@@ -132,7 +133,10 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
             var held = await context.Operations.Where(row => row.Status == OperationStatus.Pending && row.NextAttemptUtc < retryAt && accountJobs.Contains(row.SyncJobId))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
             var changed = await running
-                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, row => Math.Max(row.Attempts - 1, 0)).SetProperty(row => row.LastError, error).SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending)
+                    .SetProperty(row => row.Attempts, row => Math.Max(row.Attempts - 1, 0))
+                    .SetProperty(row => row.LastError, error)
+                    .SetProperty(row => row.NextAttemptUtc, retryAt), token).ConfigureAwait(false);
             if (changed == 0) return new Fail<Unit, StoreError>(new OperationNotRunning(id));
 
             await transaction.CommitAsync(token).ConfigureAwait(false);
@@ -182,7 +186,8 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
-        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0).SetProperty(row => row.FinishedUtc, (DateTimeOffset?)null), token), cancellationToken);
+        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) =>
+            deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0).SetProperty(row => row.FinishedUtc, (DateTimeOffset?)null), token), cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)

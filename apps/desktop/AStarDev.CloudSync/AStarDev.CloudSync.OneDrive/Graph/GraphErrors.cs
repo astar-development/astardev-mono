@@ -11,7 +11,8 @@ internal static class GraphErrors
 
     /// <summary>
     /// 429 is <see cref="RateLimited"/> carrying the Retry-After delay (or <see cref="DefaultRetryAfter"/> when absent),
-    /// 5xx, 408 and 409 are <see cref="Transient"/> (409 is Graph refusing concurrent writes to one path, for example parallel uploads creating the same new parent folder), 401 is <see cref="AuthenticationFailed"/>, 410 is <see cref="InvalidDeltaToken"/> (Graph's answer to a spent delta link), everything else including 403 and 404 is <see cref="Permanent"/>.
+    /// 5xx, 408 and 409 are <see cref="Transient"/> (409 is Graph refusing concurrent writes to one path, for example parallel uploads creating the same new parent folder), 401 is <see cref="AuthenticationFailed"/>, 410 is <see cref="InvalidDeltaToken"/> (Graph's answer to a spent delta link),
+    /// everything else including 403 and 404 is <see cref="Permanent"/>.
     /// </summary>
     public static ProviderError From(HttpResponseMessage response)
     {

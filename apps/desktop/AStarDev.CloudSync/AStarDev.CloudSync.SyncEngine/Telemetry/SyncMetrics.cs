@@ -5,7 +5,8 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary>The sync metrics of doc 12: active jobs, items synchronised, open conflicts and conflict resolutions. The open conflict gauge reports the count last read from the conflict store by <see cref="RefreshOpenConflictsAsync"/>, so it is correct after a restart once refreshed and reading it never touches the database.</summary>
+/// <summary>The sync metrics of doc 12: active jobs, items synchronised, open conflicts and conflict resolutions. The open conflict gauge reports the count last read from the conflict store by <see cref="RefreshOpenConflictsAsync"/>, so it is correct after a restart once refreshed and reading it
+/// never touches the database.</summary>
 internal sealed class SyncMetrics : IDisposable
 {
     private readonly Counter<long> itemsSynchronised;

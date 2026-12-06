@@ -21,7 +21,8 @@ public interface ILocalObservationStore
 
     /// <summary>Records what the local disk showed, all or nothing.</summary>
     /// <param name="jobId">The job the files belong to.</param>
-    /// <param name="present">Files seen. A path not stored for the job gets a new item with no remote id; a stored path, including one created by a remote crawl, gets a new <c>Local</c> snapshot. Recording the same snapshot twice adds two snapshots; the caller avoids that by comparing with <see cref="ListPresentAsync"/>.</param>
+    /// <param name="present">Files seen. A path not stored for the job gets a new item with no remote id; a stored path, including one created by a remote crawl, gets a new <c>Local</c> snapshot. Recording the same snapshot twice adds two snapshots; the caller avoids that by comparing with
+    /// <see cref="ListPresentAsync"/>.</param>
     /// <param name="deleted">Paths no longer on disk. A path with no stored item, or whose latest local observation is already a deletion, is ignored, so calling twice is safe.</param>
     /// <param name="observedUtc">When the disk was looked at. Snapshots of one item are kept in strictly increasing observation order even when this value repeats.</param>
     /// <param name="cancellationToken">Cancelling before the write completes records nothing.</param>

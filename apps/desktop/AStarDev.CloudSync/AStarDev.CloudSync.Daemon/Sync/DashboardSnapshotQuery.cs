@@ -22,7 +22,8 @@ internal sealed class DashboardSnapshotQuery(DashboardReader reader, ActivityTra
     public async Task<Result<DashboardView, IpcError>> HandleAsync(GetDashboardSnapshot query, CancellationToken cancellationToken)
         => ViewOf(await reader.ReadAsync(await reader.CountAsync(cancellationToken), cancellationToken));
 
-    /// <summary>Publishes <see cref="DashboardChanged"/> when the dashboard differs from the one published last. The first call always publishes. Skips the database reads while no write was committed since the last one; the <see cref="ActivityTracker"/> and the <see cref="TransferRate"/> are read every call, so progress, throughput and time left keep moving.</summary>
+    /// <summary>Publishes <see cref="DashboardChanged"/> when the dashboard differs from the one published last. The first call always publishes. Skips the database reads while no write was committed since the last one; the <see cref="ActivityTracker"/> and the <see cref="TransferRate"/> are read
+    /// every call, so progress, throughput and time left keep moving.</summary>
     /// <returns>Success when nothing needed publishing or the event went out; otherwise the read or publish failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<Unit, IpcError>> PublishIfChangedAsync(CancellationToken cancellationToken)
         => await PublishIfChangedAsync(await reader.CountAsync(cancellationToken), cancellationToken);

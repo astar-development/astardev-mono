@@ -27,7 +27,9 @@ OneDrive
 
 Only selected content becomes part of the sync scope.
 
-An unchecked child of a selected folder is stored as an exclusion, so its subtree is left alone while the rest of the parent continues to sync. If scopes overlap, the most-specific path wins; a more-specific include can re-enable content inside an exclusion. Excluding or removing a scope does not delete already-synced local files.
+An unchecked child of a selected folder is stored as an exclusion, so its subtree is left alone while the rest of the parent continues to sync.
+If scopes overlap, the most-specific path wins; a more-specific include can re-enable content inside an exclusion.
+Excluding or removing a scope does not delete already-synced local files.
 
 Pending sync operations within an excluded or removed subtree are discarded, so work queued before the selection change does not continue afterward.
 
@@ -277,7 +279,9 @@ Store New Delta Token
 
 ---
 
-Planning follows each round of delta processing, but a job whose last plan succeeded is planned again only after a write that can change the plan: anything this process commits to the state database except a delta page without changes, which only moves bookmarks. The first round after a job starts, and every round after a failed plan, plans. The removed folder cleanup below runs every round.
+Planning follows each round of delta processing, but a job whose last plan succeeded is planned again only after a write that can change the plan: anything this process commits to the state database except a delta page without changes, which only moves bookmarks.
+The first round after a job starts, and every round after a failed plan, plans.
+The removed folder cleanup below runs every round.
 
 ### Remote Deletes
 
@@ -293,9 +297,13 @@ File With A Local Snapshot On Disk?
     └─ No  → Remove Item And Snapshots
 ```
 
-Baselines are untouched. Planning follows delta processing directly, and a remote delete raises no local event, so the kept `Local` snapshot is what lets the planner decide without a rescan: an unchanged file is deleted locally (`DeleteLocal`), a changed file raises a KeepDelete conflict. Dropping the row instead would make the item look gone on both sides, forget its baseline and later upload the file again.
+Baselines are untouched.
+Planning follows delta processing directly, and a remote delete raises no local event, so the kept `Local` snapshot is what lets the planner decide without a rescan: an unchanged file is deleted locally (`DeleteLocal`), a changed file raises a KeepDelete conflict.
+Dropping the row instead would make the item look gone on both sides, forget its baseline and later upload the file again.
 
-The path of every removed folder row, the deleted folder and its id-linked subfolders, is recorded in the same transaction that removes the rows, so the record survives a restart. Once the planned work under a recorded folder has finished, the local folder is removed if it is empty (doc 05). Folders emptied by local actions or by file-only deletes are left alone.
+The path of every removed folder row, the deleted folder and its id-linked subfolders, is recorded in the same transaction that removes the rows, so the record survives a restart.
+Once the planned work under a recorded folder has finished, the local folder is removed if it is empty (doc 05).
+Folders emptied by local actions or by file-only deletes are left alone.
 
 A file on disk that was never synchronised has no baseline, so it is treated as a new local file and uploaded; it is never deleted.
 

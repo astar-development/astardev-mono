@@ -25,7 +25,8 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
     /// <param name="root">The sync root. Only items below it are returned; the drive root alias <c>root</c> admits every item.</param>
     /// <param name="items">One page of items in the order Graph sent them. A child may precede its parent, on this page or one not yet seen.</param>
     /// <param name="cancellationToken">Cancelling abandons the fetches and propagates as <see cref="OperationCanceledException"/>.</param>
-    /// <returns>The path from the drive root by item id. An item is left out when it is deleted, is the sync root itself, lies outside the sync root, or has a parent Graph no longer knows. Otherwise the <see cref="ProviderError"/> of the first parent fetch that failed, in which case the remembered folders stay as they were.</returns>
+    /// <returns>The path from the drive root by item id. An item is left out when it is deleted, is the sync root itself, lies outside the sync root, or has a parent Graph no longer knows. Otherwise the <see cref="ProviderError"/> of the first parent fetch that failed, in which case the remembered
+    /// folders stay as they were.</returns>
     public async Task<Result<IReadOnlyDictionary<string, string>, ProviderError>> ResolveAsync(RemoteItemId root, IReadOnlyList<GraphDriveItem> items, CancellationToken cancellationToken)
     {
         var live = items.Where(item => item.Deleted is null).ToList();

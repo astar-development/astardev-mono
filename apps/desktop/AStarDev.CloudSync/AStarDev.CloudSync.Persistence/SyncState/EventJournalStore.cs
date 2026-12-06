@@ -94,7 +94,8 @@ internal sealed class EventJournalStore(IDbContextFactory<CloudSyncDbContext> co
         return outcome.ToResult(ToStorageFailure);
     }
 
-    /// <summary>The entries that occurred in <c>[fromUtc, toUtc]</c> and, unless <paramref name="eventTypes"/> is empty, have one of its types, filtered in SQL. Bounds in any offset compare by instant, because timestamps are stored as UTC ticks. The type filter is left out rather than made optional in SQL, so an <c>(EventType, OccurredUtc)</c> index can serve it.</summary>
+    /// <summary>The entries that occurred in <c>[fromUtc, toUtc]</c> and, unless <paramref name="eventTypes"/> is empty, have one of its types, filtered in SQL. Bounds in any offset compare by instant, because timestamps are stored as UTC ticks. The type filter is left out rather than made
+    /// optional in SQL, so an <c>(EventType, OccurredUtc)</c> index can serve it.</summary>
     internal static IQueryable<JournalEntryEntity> Matching(CloudSyncDbContext context, DateTimeOffset fromUtc, DateTimeOffset toUtc, IReadOnlyList<string> eventTypes)
     {
         var inRange = context.EventJournal.AsNoTracking().Where(row => row.OccurredUtc >= fromUtc && row.OccurredUtc <= toUtc);

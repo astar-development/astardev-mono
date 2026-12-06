@@ -9,7 +9,8 @@ internal static class CanonicalStateBuilder
 {
     /// <summary>
     /// Merges the rows into logical items. A local-only row joins the remote row at its path, or at the baseline path of a remotely renamed row, so one item never yields both an upload and a download.
-    /// A baseline whose row was removed by a remote delete joins the local-only row at its path. A known item missing locally and a new local file that rename detection proves the same item become one renamed item; the missing item's last filesystem identity comes from the rows stored at its baseline path.
+    /// A baseline whose row was removed by a remote delete joins the local-only row at its path. A known item missing locally and a new local file that rename detection proves the same item become one renamed item; the missing item's last filesystem identity comes from the rows stored at its
+    /// baseline path.
     /// </summary>
     /// <param name="items">Every stored file row of the job.</param>
     /// <param name="known">The baselines of the job.</param>

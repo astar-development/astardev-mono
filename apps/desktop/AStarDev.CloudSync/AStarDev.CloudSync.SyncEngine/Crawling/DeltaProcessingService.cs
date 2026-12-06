@@ -28,7 +28,8 @@ internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawle
     /// <summary>Applies every pending delta page of one scope.</summary>
     /// <param name="scope">The scope to bring up to date. Its crawl must have completed and the provider must have given a delta token.</param>
     /// <param name="cancellationToken">Cancelling stops after the current page is stored and surfaces as <see cref="OperationCanceledException"/>.</param>
-    /// <returns>How many changes were applied, <see cref="ScopeNotReady"/> before the crawl completed, <see cref="DeltaProviderFailed"/>, <see cref="DeltaStoreFailed"/> or <see cref="ReindexFailed"/>. An invalid token lists this scope again through the crawler, once, and applies the deltas from the new token. Safe to call again after a failure.</returns>
+    /// <returns>How many changes were applied, <see cref="ScopeNotReady"/> before the crawl completed, <see cref="DeltaProviderFailed"/>, <see cref="DeltaStoreFailed"/> or <see cref="ReindexFailed"/>. An invalid token lists this scope again through the crawler, once, and applies the deltas from
+    /// the new token. Safe to call again after a failure.</returns>
     public async Task<Result<int, DeltaError>> ProcessScopeAsync(SyncScope scope, CancellationToken cancellationToken)
         => await context.Index.GetCheckpointAsync(scope, cancellationToken) switch
         {

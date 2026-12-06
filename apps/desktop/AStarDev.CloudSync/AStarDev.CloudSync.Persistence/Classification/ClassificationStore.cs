@@ -14,7 +14,11 @@ internal static class ClassificationStore
     /// <param name="onException">Maps an exception that escapes <paramref name="work"/>; defaults to <see cref="StorageFailed"/>.</param>
     /// <param name="cancellationToken">Cancellation propagates as <see cref="OperationCanceledException"/>.</param>
     /// <returns>What <paramref name="work"/> returned, or the mapped exception.</returns>
-    public static async Task<Result<T, ClassificationError>> RunAsync<T>(IDbContextFactory<CloudSyncDbContext> contextFactory, Func<CloudSyncDbContext, CancellationToken, Task<Result<T, ClassificationError>>> work, Func<Exception, ClassificationError>? onException, CancellationToken cancellationToken)
+    public static async Task<Result<T, ClassificationError>> RunAsync<T>(
+        IDbContextFactory<CloudSyncDbContext> contextFactory,
+        Func<CloudSyncDbContext, CancellationToken, Task<Result<T, ClassificationError>>> work,
+        Func<Exception, ClassificationError>? onException,
+        CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync<Result<T, ClassificationError>>(async token =>
         {

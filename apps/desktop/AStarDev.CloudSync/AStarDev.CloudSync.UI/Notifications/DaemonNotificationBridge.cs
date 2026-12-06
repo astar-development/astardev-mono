@@ -9,7 +9,8 @@ namespace AStarDev.CloudSync.UI.Notifications;
 
 /// <summary>
 /// Turns what the daemon reports into the notifications doc 13 lists: conflict detected, authentication expired, initial crawl complete, sync scope complete and user action required.
-/// Only the first of every <see cref="ScopeCompletionsPerNotification"/> completed scopes is announced, naming its account and folder when the daemon sent them; a scope of an account in <see cref="NotificationPreferences.FolderScannedMuted"/> is neither announced nor counted. Conflicts and failures are always announced and are not counted.
+/// Only the first of every <see cref="ScopeCompletionsPerNotification"/> completed scopes is announced, naming its account and folder when the daemon sent them; a scope of an account in <see cref="NotificationPreferences.FolderScannedMuted"/> is neither announced nor counted. Conflicts and
+/// failures are always announced and are not counted.
 /// Every other event, and every report that repeats a state already announced, raises nothing. Constructing it starts the listening, so resolve it once at startup.
 /// </summary>
 internal sealed class DaemonNotificationBridge

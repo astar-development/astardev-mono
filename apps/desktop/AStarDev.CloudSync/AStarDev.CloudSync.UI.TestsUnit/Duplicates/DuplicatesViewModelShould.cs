@@ -71,7 +71,9 @@ public sealed class DuplicatesViewModelShould
         var asked = new List<GetDuplicateGroups>();
         var client = new FakeIpcClient([], available: true)
         {
-            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Guid.NewGuid(), "Photo", [new SearchTermView(lake, "lake", 2), new SearchTermView(photo, "photo", 1)]), new SearchCategoryView(Guid.NewGuid(), "Music", [new SearchTermView(Guid.NewGuid(), "jazz", 1)])])),
+            SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([
+                new SearchCategoryView(Guid.NewGuid(), "Photo", [new SearchTermView(lake, "lake", 2), new SearchTermView(photo, "photo", 1)]),
+                new SearchCategoryView(Guid.NewGuid(), "Music", [new SearchTermView(Guid.NewGuid(), "jazz", 1)])])),
             DuplicateGroupsReply = query =>
             {
                 asked.Add(query);

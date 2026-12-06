@@ -10,6 +10,7 @@ internal interface ISilentSignIn
     /// <param name="cache">The token cache as it was last saved.</param>
     /// <param name="accountIdentifier">The provider's id for the account to sign in.</param>
     /// <param name="cancellationToken">Cancelling abandons the request.</param>
-    /// <returns>The account, the token cache as MSAL left it, and the new access token; or <see cref="AuthenticationFailed"/> when the account is not in the cache or the user must sign in again, <see cref="Transient"/> when the provider cannot be reached. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The account, the token cache as MSAL left it, and the new access token; or <see cref="AuthenticationFailed"/> when the account is not in the cache or the user must sign in again, <see cref="Transient"/> when the provider cannot be reached. Cancellation propagates as
+    /// <see cref="OperationCanceledException"/>.</returns>
     Task<Result<SignInOutcome, ProviderError>> AcquireAsync(byte[] cache, string accountIdentifier, CancellationToken cancellationToken);
 }

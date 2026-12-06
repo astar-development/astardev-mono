@@ -29,7 +29,8 @@ internal sealed class PhysicalLocalFileSystem(ILocalIdentityReader identityReade
     }
 
     /// <inheritdoc/>
-    /// <remarks>Created, changed and deleted raise <see cref="Touched"/> for the path; renamed raises it for the old and the new path; a download's temporary file (<see cref="PhysicalLocalFileStore.TemporarySuffix"/>) raises nothing, so a finished download is reported once, at its final path; the watcher's error event, which is how a full buffer is reported, raises <see cref="Overflowed"/>.</remarks>
+    /// <remarks>Created, changed and deleted raise <see cref="Touched"/> for the path; renamed raises it for the old and the new path; a download's temporary file (<see cref="PhysicalLocalFileStore.TemporarySuffix"/>) raises nothing, so a finished download is reported once, at its final path; the
+    /// watcher's error event, which is how a full buffer is reported, raises <see cref="Overflowed"/>.</remarks>
     public Result<IDisposable, LocalObservationError> Watch(string root, Action<LocalFileEvent> onEvent)
         => Try.Run<IDisposable>(() => Start(root, onEvent)).ToResult(exception => ToFailure(root, exception));
 

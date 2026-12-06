@@ -9,7 +9,8 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class ConflictsQuery(IConflictStore store, ConflictViewFactory views)
 {
     /// <summary>Reads the requested page of the conflicts of one job that still wait for the user, deferred ones included, so one answer fits an IPC frame.</summary>
-    /// <returns>The page oldest first with their path and sides and how many the job has in all, empty for an unknown job; a negative <see cref="GetConflicts.Skip"/> counts as zero and a <see cref="GetConflicts.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that range. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The page oldest first with their path and sides and how many the job has in all, empty for an unknown job; a negative <see cref="GetConflicts.Skip"/> counts as zero and a <see cref="GetConflicts.Take"/> outside 1 to <see cref="ApplicationConstants.ListLimit"/> is brought into that
+    /// range. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<ConflictsView, IpcError>> HandleAsync(GetConflicts query, CancellationToken cancellationToken)
     {
         var jobId = new SyncJobId(query.SyncJobId);

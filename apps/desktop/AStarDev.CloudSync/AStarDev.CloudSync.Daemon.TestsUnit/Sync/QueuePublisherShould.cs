@@ -15,7 +15,10 @@ public sealed class QueuePublisherShould
     private static QueuePublisher PublisherOf(DaemonTestHost host) => host.Services.GetServices<IHostedService>().OfType<QueuePublisher>().Single();
 
     private static DaemonTestHost CountingHost(CommandCounter commands, RecordingIpcServer server, TimeProvider clock)
-        => DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider()).RemoveAll<IIpcServer>().AddSingleton<IIpcServer>(server).RemoveAll<TimeProvider>().AddSingleton(clock).ConfigureDbContext<CloudSyncDbContext>(options => options.AddInterceptors(commands)));
+        => DaemonTestHost.Create(configureServices: services => services.RemoveAll<ICloudProvider>().AddSingleton<ICloudProvider>(new StubCloudProvider())
+            .RemoveAll<IIpcServer>().AddSingleton<IIpcServer>(server)
+            .RemoveAll<TimeProvider>().AddSingleton(clock)
+            .ConfigureDbContext<CloudSyncDbContext>(options => options.AddInterceptors(commands)));
 
     [Fact]
     public async Task publish_the_queue_the_status_and_the_dashboard_when_operations_move_without_a_crawl()

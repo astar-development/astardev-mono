@@ -6,7 +6,8 @@ using AStarDev.CloudSync.UI.Errors;
 
 namespace AStarDev.CloudSync.UI.Notifications;
 
-/// <summary>Shows notifications on Linux desktops by running <c>notify-send</c>, which talks to the freedesktop notification service. Clicking a notification prints its default action, which the result reports as activated. A notification not clicked within ten seconds has its process killed, which reports as not activated and frees the bus connection it holds. Other platforms report <see cref="NotifierUnavailable"/>.</summary>
+/// <summary>Shows notifications on Linux desktops by running <c>notify-send</c>, which talks to the freedesktop notification service. Clicking a notification prints its default action, which the result reports as activated. A notification not clicked within ten seconds has its process killed,
+/// which reports as not activated and frees the bus connection it holds. Other platforms report <see cref="NotifierUnavailable"/>.</summary>
 /// <param name="localisation">Supplies the application name and body text of each notification.</param>
 internal sealed class NotifySendNotifier(ILocalisationService localisation) : IDesktopNotifier
 {

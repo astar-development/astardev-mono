@@ -19,7 +19,12 @@ public sealed class DuplicateGroupsQueryShould
         var root = Path.Combine(Path.GetTempPath(), $"cloudsync-missing-{Guid.NewGuid():N}");
         var job = await host.AddJobAsync(account, root, Token);
         var hash = new ContentFingerprint("stored-hash");
-        await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [new LocalSnapshot(new RelativePath("a.jpg"), 10, DateTimeOffset.UnixEpoch, null, hash), new LocalSnapshot(new RelativePath("b/a.jpg"), 10, DateTimeOffset.UnixEpoch, null, hash)], [], DateTimeOffset.UnixEpoch, Token);
+        await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(
+            job.Id,
+            [new LocalSnapshot(new RelativePath("a.jpg"), 10, DateTimeOffset.UnixEpoch, null, hash), new LocalSnapshot(new RelativePath("b/a.jpg"), 10, DateTimeOffset.UnixEpoch, null, hash)],
+            [],
+            DateTimeOffset.UnixEpoch,
+            Token);
 
         var view = (await host.Services.GetRequiredService<DuplicateGroupsQuery>().HandleAsync(new GetDuplicateGroups(), Token)).ShouldBeOfType<Ok<DuplicateGroupsView, IpcError>>().Value;
 

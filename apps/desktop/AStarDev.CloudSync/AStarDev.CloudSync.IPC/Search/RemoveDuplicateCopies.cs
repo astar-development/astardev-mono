@@ -1,7 +1,8 @@
 namespace AStarDev.CloudSync.IPC;
 
 /// <summary>
-/// Asks the daemon to move the chosen copies of duplicate groups to the desktop trash; the next sync then deletes them from the cloud. Just before, the daemon checks each group again: a group whose chosen copies would be every copy it holds, or whose chosen or kept copies no longer match its size and hash, loses nothing.
+/// Asks the daemon to move the chosen copies of duplicate groups to the desktop trash; the next sync then deletes them from the cloud. Just before, the daemon checks each group again: a group whose chosen copies would be every copy it holds, or whose chosen or kept copies no longer match its size
+/// and hash, loses nothing.
 /// A file that cannot be trashed stays in place; it is never deleted another way. One failure does not stop the others. Read what happened to each file with <see cref="GetDuplicateRemoval"/>.
 /// Answered with a <see cref="CommandResult"/>: <see cref="CommandOutcome.Accepted"/> once every group was tried; <see cref="CommandOutcome.Rejected"/> in recovery mode or when this machine cannot trash files; <see cref="CommandOutcome.ValidationError"/> when a group names no copy.
 /// </summary>
