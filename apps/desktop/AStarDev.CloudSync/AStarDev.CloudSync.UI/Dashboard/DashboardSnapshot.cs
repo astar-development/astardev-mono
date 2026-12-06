@@ -28,9 +28,9 @@ internal sealed record DashboardSnapshot(
     /// <summary>Whether anything is still to be done: operations pending or running, items analysed below the total, or no completed sync check yet.</summary>
     public bool IsWorkOutstanding => Queue.Pending > 0 || Queue.Running > 0 || (Sync.ItemsTotal is Option<long>.Some total && Sync.ItemsAnalysed < total.Value) || Timestamps.LastReconciliation is not Option<DateTimeOffset>.Some;
 
-    /// <summary>What the dashboard shows while the daemon link is down: nothing known, so critical health, no stage, zero counts and empty lists.</summary>
+    /// <summary>What the dashboard shows while the daemon link is down: nothing known, so unknown health, no stage, zero counts and empty lists. The view model shows those counts as unknown.</summary>
     public static DashboardSnapshot Disconnected { get; } = new(
-        SyncHealth.Critical,
+        SyncHealth.Unknown,
         new(Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()),
         new(0, Option.None<long>(), Option.None<ReconciliationStage>(), Option.None<double>(), Option.None<TimeSpan>()),
         [],
