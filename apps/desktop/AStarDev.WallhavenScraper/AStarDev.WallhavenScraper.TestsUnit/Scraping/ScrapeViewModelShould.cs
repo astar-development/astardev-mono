@@ -32,6 +32,27 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
     }
 
     [Fact]
+    public async Task NotMentionErrorsWhenNoSearchFailed()
+    {
+        _ = Wallhaven.WithPage(1, total: 0, lastPage: 1);
+        var (scrape, _) = await CreateAsync(HotOnly);
+
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        scrape.Status.ShouldBe("Finished: 0 downloaded.");
+    }
+
+    [Fact]
+    public async Task CountTheSearchesThatStoppedOnAnError()
+    {
+        var (scrape, _) = await CreateAsync(HotOnly);
+
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        scrape.Status.ShouldBe("Finished: 0 downloaded, 1 searches stopped on an error.");
+    }
+
+    [Fact]
     public async Task ShowTheLatestDownloadAsTheThumbnailAndDisposeTheOneItReplaces()
     {
         var (first, second) = (Image(), Image());

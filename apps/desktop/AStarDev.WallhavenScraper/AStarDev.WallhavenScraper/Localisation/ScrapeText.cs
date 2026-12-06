@@ -11,6 +11,9 @@ public static class ScrapeText
     public static readonly LocalisationKey Running = LocalisationKey.From("Scrape.Running");
     /// <summary>Localisation key for <c>Scrape.Progress</c>.</summary>
     public static readonly LocalisationKey Progress = LocalisationKey.From("Scrape.Progress");
+    /// <summary>Localisation key for <c>Scrape.FinishedNoErrors</c>.</summary>
+    public static readonly LocalisationKey FinishedNoErrors = LocalisationKey.From("Scrape.FinishedNoErrors");
+
     /// <summary>Localisation key for <c>Scrape.Finished</c>.</summary>
     public static readonly LocalisationKey Finished = LocalisationKey.From("Scrape.Finished");
     /// <summary>Localisation key for <c>Scrape.Cancelled</c>.</summary>

@@ -3,6 +3,7 @@
   "Scrape.Cancel": "Cancel",
   "Scrape.Running": "Scraping...",
   "Scrape.Progress": "{category}: page {page} of {pages}. {downloaded} downloaded this run.",
+  "Scrape.FinishedNoErrors": "Finished: {downloaded} downloaded.",
   "Scrape.Finished": "Finished: {downloaded} downloaded, {failed} searches stopped on an error.",
   "Scrape.Cancelled": "Scrape cancelled. Completed pages are saved.",
   "Scrape.StartFailed": "The scrape could not start: {reason}"

@@ -76,7 +76,9 @@ internal sealed partial class ScrapeViewModel : ObservableObject
 
             var summary = await scrape.RunAsync(((Ok<ScraperConfiguration, ScraperError>)ready).Value, Report, cancellationToken);
             ScrapeLog.Finished(logger, summary.Downloaded, summary.FailedCategories);
-            Status = localisation.Format(ScrapeText.Finished, ("downloaded", summary.Downloaded), ("failed", summary.FailedCategories));
+            Status = summary.FailedCategories == 0
+                ? localisation.Format(ScrapeText.FinishedNoErrors, ("downloaded", summary.Downloaded))
+                : localisation.Format(ScrapeText.Finished, ("downloaded", summary.Downloaded), ("failed", summary.FailedCategories));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
