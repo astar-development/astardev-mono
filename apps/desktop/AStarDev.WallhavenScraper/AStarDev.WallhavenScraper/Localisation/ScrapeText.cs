@@ -20,4 +20,6 @@ public static class ScrapeText
     public static readonly LocalisationKey Cancelled = LocalisationKey.From("Scrape.Cancelled");
     /// <summary>Localisation key for <c>Scrape.StartFailed</c>.</summary>
     public static readonly LocalisationKey StartFailed = LocalisationKey.From("Scrape.StartFailed");
+    /// <summary>Localisation key for <c>Scrape.ShowThumbnail</c>.</summary>
+    public static readonly LocalisationKey ShowThumbnail = LocalisationKey.From("Scrape.ShowThumbnail");
 }
