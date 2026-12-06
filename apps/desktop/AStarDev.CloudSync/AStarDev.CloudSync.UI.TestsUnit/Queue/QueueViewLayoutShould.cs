@@ -62,6 +62,14 @@ public sealed class QueueViewLayoutShould
         => Scrolls(Bound(attribute, path)).ShouldBeFalse();
 
     [Fact]
+    public void show_the_active_transfers_above_the_dead_letters()
+    {
+        var transfers = View.Descendants().Single(element => element.Name.LocalName == "OperationListView");
+
+        transfers.IsBefore(Bound("IsVisible", "HasDeadLetters")).ShouldBeTrue();
+    }
+
+    [Fact]
     public void offer_retry_ignore_and_details_on_each_card_in_that_order()
         => Bound("Command", "DetailsCommand").Parent.ShouldNotBeNull().Elements().Select(button => button.Attribute("Command")?.Value)
             .ShouldBe(["{Binding RetryCommand}", "{Binding IgnoreCommand}", "{Binding DetailsCommand}"]);

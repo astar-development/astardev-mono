@@ -89,62 +89,65 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock DockPanel.Dock="Top" Text="{Binding ConflictsNote}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" Margin="0,8,0,0" />
-        <StackPanel DockPanel.Dock="Top" IsVisible="{Binding HasDeadLetters}" Spacing="8" Margin="0,8,0,0">
-            <TextBlock Text="{Binding DeadLettersHeading}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-            <WrapPanel>
-                <TextBlock Text="{Binding ResolveAllLabel}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Text.Primary.Brush}" />
-                <ComboBox ItemsSource="{Binding ResolutionChoices}" SelectedItem="{Binding SelectedResolution}" AutomationProperties.Name="{Binding ResolveAllLabel}" MinWidth="150" Margin="0,0,8,0">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ResolutionChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Content="{Binding ResolveAllText}" Command="{Binding RequestResolveAllCommand}" />
-            </WrapPanel>
-            <StackPanel IsVisible="{Binding IsConfirmingResolveAll}" Spacing="8">
-                <TextBlock Text="{Binding ResolveAllConfirmationText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="{Binding ConfirmText}" Command="{Binding ConfirmResolveAllCommand}" />
-                    <Button Content="{Binding CancelText}" Command="{Binding CancelResolveAllCommand}" />
-                </StackPanel>
-            </StackPanel>
-            <!-- shortcut: fixed cap fitting two cards in the default window of a 1080p screen, leaving the operation list room; size by window share if smaller screens need it -->
-            <ScrollViewer MaxHeight="360">
-                <StackPanel Spacing="8">
-                    <ItemsControl ItemsSource="{Binding DeadLetters}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:DeadLetterRowViewModel">
-                                <Border Classes="card" Padding="12,12,16,12" Margin="0,0,0,8">
-                                    <StackPanel Spacing="4">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
-                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).RetryText}" Command="{Binding RetryCommand}" />
-                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).IgnoreText}" Command="{Binding IgnoreCommand}" />
-                                                <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).DetailsText}" Command="{Binding DetailsCommand}" />
-                                            </StackPanel>
-                                            <WrapPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding TypeText}" FontWeight="SemiBold" Margin="0,0,16,0" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                                <TextBlock Text="{Binding AttemptsText}" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                <TextBlock Text="{Binding AccountText}" IsVisible="{Binding HasAccount}" TextWrapping="Wrap" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                <TextBlock Text="{Binding DateText}" Margin="0,0,8,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                                <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                            </WrapPanel>
-                                        </DockPanel>
-                                        <TextBlock Text="{Binding PathText}" IsVisible="{Binding HasPath}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                        <TextBlock Text="{Binding ItemText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                        <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" />
-                                        <HyperlinkButton Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" Padding="0" AutomationProperties.Name="{Binding LinkText}">
-                                            <TextBlock Text="{Binding LinkText}" TextWrapping="Wrap" TextDecorations="Underline" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                        </HyperlinkButton>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Content="{Binding MoreText}" Command="{Binding LoadMoreCommand}" IsVisible="{Binding CanLoadMore}" />
-                </StackPanel>
-            </ScrollViewer>
-        </StackPanel>
         <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" Margin="0,8,0,0" />
-        <views2:OperationListView />
+        <!-- active transfers first; failures below, capped so the list keeps most of the height -->
+        <Grid RowDefinitions="*,Auto">
+            <views2:OperationListView Grid.Row="0" />
+            <StackPanel Grid.Row="1" IsVisible="{Binding HasDeadLetters}" Spacing="8" Margin="0,8,0,0">
+                <TextBlock Text="{Binding DeadLettersHeading}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                <WrapPanel>
+                    <TextBlock Text="{Binding ResolveAllLabel}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <ComboBox ItemsSource="{Binding ResolutionChoices}" SelectedItem="{Binding SelectedResolution}" AutomationProperties.Name="{Binding ResolveAllLabel}" MinWidth="150" Margin="0,0,8,0">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ResolutionChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="{Binding ResolveAllText}" Command="{Binding RequestResolveAllCommand}" />
+                </WrapPanel>
+                <StackPanel IsVisible="{Binding IsConfirmingResolveAll}" Spacing="8">
+                    <TextBlock Text="{Binding ResolveAllConfirmationText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{Binding ConfirmText}" Command="{Binding ConfirmResolveAllCommand}" />
+                        <Button Content="{Binding CancelText}" Command="{Binding CancelResolveAllCommand}" />
+                    </StackPanel>
+                </StackPanel>
+                <!-- shortcut: fixed cap fitting two cards in the default window of a 1080p screen, leaving the operation list room; size by window share if smaller screens need it -->
+                <ScrollViewer MaxHeight="360">
+                    <StackPanel Spacing="8">
+                        <ItemsControl ItemsSource="{Binding DeadLetters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DeadLetterRowViewModel">
+                                    <Border Classes="card" Padding="12,12,16,12" Margin="0,0,0,8">
+                                        <StackPanel Spacing="4">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                                    <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).RetryText}" Command="{Binding RetryCommand}" />
+                                                    <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).IgnoreText}" Command="{Binding IgnoreCommand}" />
+                                                    <Button Content="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).DetailsText}" Command="{Binding DetailsCommand}" />
+                                                </StackPanel>
+                                                <WrapPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding TypeText}" FontWeight="SemiBold" Margin="0,0,16,0" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                                    <TextBlock Text="{Binding AttemptsText}" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                    <TextBlock Text="{Binding AccountText}" IsVisible="{Binding HasAccount}" TextWrapping="Wrap" Margin="0,0,16,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                    <TextBlock Text="{Binding DateText}" Margin="0,0,8,0" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                    <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                </WrapPanel>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding PathText}" IsVisible="{Binding HasPath}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                            <TextBlock Text="{Binding ItemText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                            <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource Trust.Degraded.Brush}" />
+                                            <HyperlinkButton Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" Padding="0" AutomationProperties.Name="{Binding LinkText}">
+                                                <TextBlock Text="{Binding LinkText}" TextWrapping="Wrap" TextDecorations="Underline" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                            </HyperlinkButton>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="{Binding MoreText}" Command="{Binding LoadMoreCommand}" IsVisible="{Binding CanLoadMore}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </StackPanel>
+        </Grid>
     </DockPanel>
 </UserControl>
