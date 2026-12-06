@@ -34,5 +34,20 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         summary.Downloaded.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task FailEachCategoryButRunTheNextWhenTheSearchPathIsWallhavensWebPage()
+    {
+        var configuration = new ScraperConfiguration(
+            Settings with { SearchStringPrefix = "search?q=id:" },
+            [new SearchCategory(tagId, "Test Landscapes", 0, 0, 0, true), new SearchCategory(new WallhavenTagId(202), "Test Cities", 0, 0, 0, true)],
+            PersonCategoryDefaults.Names,
+            FamousPeopleDefaults.Names);
+
+        var summary = await CategoryScrape().RunAsync(configuration, _ => { }, TestContext.Current.CancellationToken);
+
+        Wallhaven.Requests.Count(uri => uri.AbsolutePath == "/search").ShouldBe(2);
+        summary.FailedCategories.ShouldBe(2);
+    }
+
     private ScraperConfiguration Configuration(SearchCategory category) => new(Settings, [category], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names);
 }

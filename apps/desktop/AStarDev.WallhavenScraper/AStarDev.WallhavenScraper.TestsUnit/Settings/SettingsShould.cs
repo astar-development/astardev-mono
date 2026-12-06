@@ -90,6 +90,56 @@ public sealed class SettingsShould : IDisposable
         settings.Status.ShouldContain("skipped 1 with invalid tag IDs");
     }
 
+    [Theory]
+    [InlineData("/search?q=id:", "/api/v1/search?q=id:")]
+    [InlineData("search?q=id:", "api/v1/search?q=id:")]
+    [InlineData("/api/v1/search?q=id:", "/api/v1/search?q=id:")]
+    public async Task SaveSearchPathsThatUseTheApi(string entered, string expected)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(new Ok<Unit, ScraperError>(Unit.Instance));
+        var settings = new SettingsViewModel(store, LocalisationService.Load(typeof(SettingsViewModel).Assembly, "en-GB"), logger)
+        {
+            SearchStringPrefix = entered,
+            TopWallpapers = $"{entered}&sorting=toplist&page="
+        };
+
+        await settings.SaveAsync(cancellationToken);
+
+        await store.Received(1).SaveAsync(
+            Arg.Is<ScraperConfiguration>(saved => saved.Settings.SearchStringPrefix == expected && saved.Settings.TopWallpapers == $"{expected}&sorting=toplist&page="),
+            cancellationToken);
+        settings.SearchStringPrefix.ShouldBe(expected);
+        settings.TopWallpapers.ShouldBe($"{expected}&sorting=toplist&page=");
+    }
+
+    [Fact]
+    public async Task ImportSearchPathsThatUseTheApiAndLogTheRewrite()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        File.WriteAllText(exportPath, """
+            {
+              "scrapeConfiguration": {
+                "searchConfiguration": {
+                  "searchStringPrefix": "/search?q=id:",
+                  "topWallpapers": "/search?categories=001&sorting=toplist&topRange=1Y&page="
+                }
+              }
+            }
+            """);
+        store.SaveAsync(Arg.Any<ScraperConfiguration>(), Arg.Any<CancellationToken>()).Returns(new Ok<Unit, ScraperError>(Unit.Instance));
+        var settings = new SettingsViewModel(store, LocalisationService.Load(typeof(SettingsViewModel).Assembly, "en-GB"), logger);
+
+        await settings.ImportAsync(exportPath, cancellationToken);
+
+        await store.Received(1).SaveAsync(
+            Arg.Is<ScraperConfiguration>(saved => saved.Settings.SearchStringPrefix == "/api/v1/search?q=id:"
+                && saved.Settings.TopWallpapers == "/api/v1/search?categories=001&sorting=toplist&topRange=1Y&page="),
+            cancellationToken);
+        settings.SearchStringPrefix.ShouldBe("/api/v1/search?q=id:");
+        logger.Entries.Count(entry => entry.StartsWith("Search path", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
     [Fact]
     public async Task NotSaveOrImportWhileAScrapeRuns()
     {

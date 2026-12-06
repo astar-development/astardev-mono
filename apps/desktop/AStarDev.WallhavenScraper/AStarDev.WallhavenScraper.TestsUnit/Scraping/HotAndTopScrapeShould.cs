@@ -18,10 +18,10 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
         var hot = await HotAndTopScrape().RunAsync(configuration, ListMode.Hot, _ => { }, cancellationToken);
         var top = await HotAndTopScrape().RunAsync(configuration, ListMode.Top, _ => { }, cancellationToken);
 
-        // Hot and Top keep no progress: the second run starts at page 1 again, and its wallpapers are skipped only because they are known.
+        // Top runs the saved TopWallpapers search. Hot and Top keep no progress: the second run starts at page 1 again, and its wallpapers are skipped only because they are known.
         Wallhaven.SearchedPages.ShouldBe([1, 2, 1, 2]);
         Wallhaven.Requests.First().Query.ShouldContain("sorting=hot");
-        Wallhaven.Requests.Last(uri => uri.AbsolutePath == "/api/v1/search").Query.ShouldContain("sorting=toplist&topRange=1M");
+        Wallhaven.Requests.Last(uri => uri.AbsolutePath == "/api/v1/search").Query.ShouldContain("sorting=toplist&topRange=1Y");
         Store.SavedProgress.ShouldBeEmpty();
         hot.Downloaded.ShouldBe(2);
         top.Downloaded.ShouldBe(0);

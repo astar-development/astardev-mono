@@ -2,6 +2,9 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace AStarDev.WallhavenScraper.TestsIntegration.Database;
 
@@ -42,6 +45,30 @@ public sealed class ScraperDatabaseShould : IDisposable
         loaded.PersonCategories.ShouldBe(PersonCategoryDefaults.Names, ignoreOrder: true);
         loaded.FamousPeople.ShouldBe(FamousPeopleDefaults.Names, ignoreOrder: true);
         loaded.Settings.ShouldBe(ScraperConfiguration.Empty.Settings);
+    }
+
+    [Theory]
+    [InlineData("/search?q=id:", "/api/v1/search?q=id:")]
+    [InlineData("search?q=id:", "api/v1/search?q=id:")]
+    [InlineData("/api/v1/search?q=id:", "/api/v1/search?q=id:")]
+    public async Task RewriteStoredWebSearchPathsToTheApi(string stored, string expected)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = new ScraperDatabase(databasePath);
+        await using (var context = database.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261205215040_AddFamousPeople", cancellationToken);
+            _ = await context.Database.ExecuteSqlAsync(
+                $"INSERT INTO Settings (Id, BaseUrl, SearchStringPrefix, SearchStringSuffix, TopWallpapers, RootDirectory, BaseSaveDirectory, BaseDirectory, BaseDirectoryFamous, ApiKey, RunCategories, RunHot, RunTop) VALUES ({ScraperDbContext.SettingsRow}, 'https://wallhaven.example.test', {stored}, '&page=', {stored + "&sorting=toplist&page="}, '', '', '', '', '', 1, 0, 0)",
+                cancellationToken);
+        }
+
+        (await database.MigrateAsync(cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+
+        var settings = (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>().Value.Settings;
+        settings.SearchStringPrefix.ShouldBe(expected);
+        settings.TopWallpapers.ShouldBe($"{expected}&sorting=toplist&page=");
+        settings.SearchStringSuffix.ShouldBe("&page=");
     }
 
     public void Dispose()
