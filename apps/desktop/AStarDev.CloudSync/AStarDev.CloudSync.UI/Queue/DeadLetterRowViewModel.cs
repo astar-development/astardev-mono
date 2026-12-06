@@ -58,8 +58,8 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
     /// <summary>Whether the recorded text is a provider error, so <see cref="Message"/>, <see cref="Code"/> and <see cref="RecordedLink"/> have values.</summary>
     public bool IsRecordedError => recorded.Success;
 
-    /// <summary>The message of a recorded provider error; otherwise empty.</summary>
-    public string Message => recorded.Groups["message"].Value;
+    /// <summary>The message of a recorded provider error, with a Graph 409 explained as a refused write rather than a sync conflict; otherwise empty.</summary>
+    public string Message => IsGraphWriteRefused ? localisation.Get(QueueText.DeadLetters_GraphWriteRefused) : recorded.Groups["message"].Value;
 
     /// <summary>The error code of a recorded provider error; otherwise empty.</summary>
     public string Code => recorded.Groups["code"].Value;
@@ -73,7 +73,10 @@ internal sealed partial class DeadLetterRowViewModel(DeadLetterView view, ILocal
     /// <summary>Why the last attempt failed: the message and error code of a recorded provider error, followed by its link when that cannot be opened; any other text unchanged; or a note that no reason was recorded.</summary>
     public string ErrorText => !recorded.Success
         ? view.LastError ?? localisation.Get(QueueText.DeadLetters_NoError)
-        : localisation.Format(QueueText.DeadLetters_Error, ("message", recorded.Groups["message"].Value), ("code", recorded.Groups["code"].Value)) + (HasLink ? string.Empty : $" {recorded.Groups["link"].Value}");
+        : localisation.Format(QueueText.DeadLetters_Error, ("message", Message), ("code", recorded.Groups["code"].Value)) + (HasLink ? string.Empty : $" {recorded.Groups["link"].Value}");
+
+    // GraphErrors records Graph's 409 (concurrent writes to one path) as "Graph returned 409 ..."; it is not a sync conflict, so it gets plain words.
+    private bool IsGraphWriteRefused => recorded.Groups["message"].Value.StartsWith("Graph returned 409 ", StringComparison.Ordinal);
 
     /// <summary>The help page of the recorded error; empty unless it is an <c>https</c> address.</summary>
     public string LinkText => HelpPage?.AbsoluteUri ?? string.Empty;

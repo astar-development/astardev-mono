@@ -24,6 +24,7 @@
   "Queue.DeadLetters.Item": "Elemento: {id}",
   "Queue.DeadLetters.Path": "Ruta: {path}",
   "Queue.DeadLetters.Error": "{message} (código de error {code})",
+  "Queue.DeadLetters.GraphWriteRefused": "OneDrive rechazó una escritura porque había otro cambio en curso en esta ruta (HTTP 409). Reintente para volver a intentarlo.",
   "Queue.DeadLetters.Account": "Cuenta: {account}",
   "Queue.DeadLetters.Attempts": "Intentos: {count}",
   "Queue.DeadLetters.NoError": "No se registró ningún motivo.",

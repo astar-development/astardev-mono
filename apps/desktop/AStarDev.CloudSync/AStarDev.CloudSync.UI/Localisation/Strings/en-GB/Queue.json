@@ -24,6 +24,7 @@
   "Queue.DeadLetters.Item": "Item: {id}",
   "Queue.DeadLetters.Path": "Path: {path}",
   "Queue.DeadLetters.Error": "{message} (error code {code})",
+  "Queue.DeadLetters.GraphWriteRefused": "OneDrive refused a write because another change to this path was in progress (HTTP 409). Retry to try again.",
   "Queue.DeadLetters.Account": "Account: {account}",
   "Queue.DeadLetters.Attempts": "Attempts: {count}",
   "Queue.DeadLetters.NoError": "No reason was recorded.",
