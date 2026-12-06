@@ -9,10 +9,10 @@ namespace AStarDev.CloudSync.Daemon;
 internal sealed class FileSearchQuery(IFileSearchStore files)
 {
     private const int MaxTake = 100;
-    private const int MaxNameLength = 255;
+    private const int MaxTextLength = 255;
 
     /// <summary>Reads one page of the matching files.</summary>
-    /// <returns>The page; a negative <see cref="SearchFiles.Skip"/> counts as zero and a <see cref="SearchFiles.Take"/> outside 1 to 100 is brought into that range. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <returns>The page; a negative <see cref="SearchFiles.Skip"/> counts as zero and a <see cref="SearchFiles.Take"/> outside 1 to 100 is brought into that range, and the name and term are cut to 255 characters. <see cref="HandlerFailed"/> carries the store's failure worded for the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<FileSearchView, IpcError>> HandleAsync(SearchFiles query, CancellationToken cancellationToken)
         => await files.SearchAsync(Criteria(query), cancellationToken) switch
         {
@@ -22,7 +22,9 @@ internal sealed class FileSearchQuery(IFileSearchStore files)
         };
 
     private static FileSearchCriteria Criteria(SearchFiles query)
-        => new(query.Name.Length > MaxNameLength ? query.Name[..MaxNameLength] : query.Name, query.LargerThan, query.SmallerThan, [.. query.CategoryIds.Select(id => new CategoryId(id))], Order(query.Sort), query.Descending, Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxTake));
+        => new(Capped(query.Name), query.LargerThan, query.SmallerThan, [.. query.CategoryIds.Select(id => new CategoryId(id))], Order(query.Sort), query.Descending, Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxTake), Capped(query.Term));
+
+    private static string Capped(string text) => text.Length > MaxTextLength ? text[..MaxTextLength] : text;
 
     private static FileSearchSort Order(FileSearchOrder order) => order switch
     {

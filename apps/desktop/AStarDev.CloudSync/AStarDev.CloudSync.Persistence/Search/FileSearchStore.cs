@@ -21,7 +21,7 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var matches = Filter(context, criteria);
+        var matches = await WithTermAsync(context, Filter(context, criteria), criteria.Term, cancellationToken).ConfigureAwait(false);
         var total = await matches.CountAsync(cancellationToken).ConfigureAwait(false);
         var ids = await Order(matches, criteria).Skip(criteria.Skip).Take(criteria.Take).Select(file => file.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -38,6 +38,17 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
         var categories = criteria.CategoryIds;
 
         return files.Where(file => context.FileLinks.Any(link => link.ItemId == file.ItemId && context.Terms.Any(term => term.Id == link.TermId && term.Status == TermStatus.Active && categories.Contains(term.CategoryId))));
+    }
+
+    // Terms are few next to files, so matching text in .NET keeps the case folding the same as the name filter's.
+    private static async Task<IQueryable<FileSearchEntity>> WithTermAsync(CloudSyncDbContext context, IQueryable<FileSearchEntity> files, string term, CancellationToken cancellationToken)
+    {
+        if (term.Length == 0) return files;
+
+        var active = await context.Terms.AsNoTracking().Where(entry => entry.Status == TermStatus.Active).Select(entry => new { entry.Id, entry.Text }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var ids = active.Where(entry => entry.Text.Contains(term, StringComparison.OrdinalIgnoreCase)).Select(entry => entry.Id).ToList();
+
+        return files.Where(file => context.FileLinks.Any(link => link.ItemId == file.ItemId && ids.Contains(link.TermId)));
     }
 
     // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET.

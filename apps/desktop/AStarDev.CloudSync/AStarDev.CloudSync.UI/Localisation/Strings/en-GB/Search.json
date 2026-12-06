@@ -2,6 +2,7 @@
   "Search.Title": "Search",
   "Search.Glyph": "🔍",
   "Search.Name.Hint": "File name contains",
+  "Search.Term.Hint": "Term contains",
   "Search.Size.LargerThan": "Larger than",
   "Search.Size.SmallerThan": "Smaller than",
   "Search.Size.Invalid": "Enter each size as a number of zero or more.",

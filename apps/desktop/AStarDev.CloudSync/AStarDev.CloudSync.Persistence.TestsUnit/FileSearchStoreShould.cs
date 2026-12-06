@@ -110,6 +110,28 @@ public sealed class FileSearchStoreShould
     }
 
     [Fact]
+    public async Task match_the_text_of_an_active_term_ignoring_case()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var weather = await AddCategoryAsync(host, "Weather", Token);
+        var storm = await AddTermAsync(host, weather.Id, "Storm", Token);
+        var été = await AddTermAsync(host, weather.Id, "été", Token);
+        var rain = await AddTermAsync(host, weather.Id, "rain", Token);
+        await LinkAsync(host, await AddAsync(host, job, "a", local: 1), storm.Id);
+        await LinkAsync(host, await AddAsync(host, job, "b", local: 1), été.Id);
+        await LinkAsync(host, await AddAsync(host, job, "c", local: 1), rain.Id);
+        await AddAsync(host, job, "storm.txt", local: 1);
+
+        Paths(await SearchAsync(host, term: "STOR")).ShouldBe(["a"]);
+        Paths(await SearchAsync(host, term: "ÉTÉ")).ShouldBe(["b"]);
+
+        await UpdateAsync(host, storm with { Status = TermStatus.Ignored });
+
+        Paths(await SearchAsync(host, term: "storm")).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task combine_every_filter_with_and()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -121,8 +143,9 @@ public sealed class FileSearchStoreShould
         await LinkAsync(host, await AddAsync(host, job, "match-big.txt", local: 99), red.Id);
         await LinkAsync(host, await AddAsync(host, job, "other.txt", local: 15), red.Id);
         await AddAsync(host, job, "match-uncategorised.txt", local: 15);
+        await LinkAsync(host, await AddAsync(host, job, "match-blue.txt", local: 15), (await AddTermAsync(host, colour.Id, "blue", Token)).Id);
 
-        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, categories: [colour.Id]);
+        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, categories: [colour.Id], term: "re");
 
         Paths(page).ShouldBe(["match.txt"]);
     }
@@ -234,8 +257,8 @@ public sealed class FileSearchStoreShould
 
     private static IEnumerable<string> Paths(FileSearchPage page) => page.Files.Select(file => file.Path.Value);
 
-    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<CategoryId>? categories = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100)
-        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, categories ?? [], sort, descending, skip, take), Token))
+    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<CategoryId>? categories = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100, string term = "")
+        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, categories ?? [], sort, descending, skip, take, term), Token))
             .ShouldBeOfType<Ok<FileSearchPage, StoreError>>().Value;
 
     private static Task<CloudSyncDbContext> ContextAsync(PersistenceTestHost host)
