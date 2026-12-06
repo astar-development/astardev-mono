@@ -24,6 +24,7 @@ internal sealed record SyncHealthPresentation(string Headline, string Summary, S
         SyncHealth.Active => TrustLevel.Active,
         SyncHealth.Degraded => TrustLevel.Degraded,
         SyncHealth.AttentionRequired or SyncHealth.SetupRequired => TrustLevel.Attention,
+        SyncHealth.Unknown => TrustLevel.Unknown,
         _ => TrustLevel.Critical
     };
 }

@@ -1,6 +1,6 @@
 namespace AStarDev.CloudSync.UI.Dashboard;
 
-/// <summary>The overall health the Trust Status card reports, from best to worst, with the not-yet-set-up state last.</summary>
+/// <summary>The overall health the Trust Status card reports, from best to worst, then the not-yet-set-up state, then the not-known state.</summary>
 internal enum SyncHealth
 {
     /// <summary>All selected scopes are synchronised and nothing needs doing.</summary>
@@ -19,5 +19,8 @@ internal enum SyncHealth
     Critical,
 
     /// <summary>No account is connected or no folder is selected, so nothing is syncing yet.</summary>
-    SetupRequired
+    SetupRequired,
+
+    /// <summary>The daemon link is down or its first snapshot has not arrived, so the state of sync is not known.</summary>
+    Unknown
 }

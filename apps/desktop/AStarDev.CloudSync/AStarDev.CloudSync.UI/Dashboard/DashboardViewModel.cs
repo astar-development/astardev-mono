@@ -101,8 +101,10 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Heading of the Sync Progress card.</summary>
     public string ProgressHeading => localisation.Get(DashboardText.Progress_Heading);
 
-    /// <summary>Items done out of the total: "183,442 / 702,144 items checked" while indexing, "70 / 607 items synced" afterwards. Without the total while it is unknown.</summary>
-    public string ItemsAnalysedText => snapshot.Sync.ItemsTotal is Option<long>.Some total
+    /// <summary>Items done out of the total: "183,442 / 702,144 items checked" while indexing, "70 / 607 items synced" afterwards. Without the total while it is unknown; both read unknown while <see cref="IsDisconnected"/>.</summary>
+    public string ItemsAnalysedText => IsDisconnected
+        ? localisation.Format(DashboardText.Progress_ItemsSynced, ("done", UnknownText), ("total", UnknownText))
+        : snapshot.Sync.ItemsTotal is Option<long>.Some total
         ? localisation.FormatCount(IsChecking ? DashboardText.Progress_ItemsAnalysed : DashboardText.Progress_ItemsSynced, total.Value, ("done", snapshot.Sync.ItemsAnalysed), ("total", total.Value))
         : localisation.FormatCount(IsChecking ? DashboardText.Progress_ItemsAnalysedNoTotal : DashboardText.Progress_ItemsSyncedNoTotal, snapshot.Sync.ItemsAnalysed, ("done", snapshot.Sync.ItemsAnalysed));
 
@@ -118,10 +120,11 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows; unknown while the daemon has no rate.</summary>
     public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", culture.FormatRate(snapshot.Sync.ItemsPerSecond is Option<double>.Some rate ? rate.Value : null, localisation)));
 
-    /// <summary>Estimated time left, as <see cref="ICultureService.FormatDuration"/> words it. While unknown it says it is being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
+    /// <summary>Estimated time left, as <see cref="ICultureService.FormatDuration"/> words it. While unknown it says unknown if <see cref="IsDisconnected"/>, being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
     public string EstimatedRemainingText => localisation.Format(CommonText.TimeRemaining, ("time", snapshot.Sync.EstimatedRemaining switch
     {
         Option<TimeSpan>.Some known => culture.FormatDuration(known.Value, localisation),
+        _ when IsDisconnected => UnknownText,
         _ when snapshot.Setup == IPC.DashboardSetup.Ready && snapshot.IsWorkOutstanding => localisation.Get(DashboardText.Progress_Calculating),
         _ => localisation.Format(CommonText.Duration_Minutes, ("count", 0))
     }));
@@ -235,7 +238,9 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
 
     private string Time(LocalisationKey key, Option<DateTimeOffset> value) => localisation.Format(key, ("time", value is Option<DateTimeOffset>.Some at ? culture.FormatMoment(at.Value) : localisation.Get(CommonText.NoneYet)));
 
-    private string Count(LocalisationKey key, long value) => localisation.Format(key, ("count", value));
+    private string Count(LocalisationKey key, long value) => localisation.Format(key, ("count", IsDisconnected ? UnknownText : value));
+
+    private string UnknownText => localisation.Get(CommonText.Unknown);
 
     private string AccountRunningText(IPC.AccountRunningView account)
         => localisation.Format(CommonText.Named, ("name", account.DisplayName), ("value", localisation.Format(CommonText.Running, ("running", account.Running), ("limit", account.MaxConcurrentOperations))));

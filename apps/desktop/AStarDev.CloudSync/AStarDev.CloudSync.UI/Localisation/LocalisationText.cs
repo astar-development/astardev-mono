@@ -394,6 +394,10 @@ public static class DashboardText
     public static readonly LocalisationKey Health_SetupRequired_Headline = LocalisationKey.From("Dashboard.Health.SetupRequired.Headline");
     /// <summary>Localisation key for <c>Dashboard.Health.SetupRequired.Summary</c>.</summary>
     public static readonly LocalisationKey Health_SetupRequired_Summary = LocalisationKey.From("Dashboard.Health.SetupRequired.Summary");
+    /// <summary>Localisation key for <c>Dashboard.Health.Unknown.Headline</c>.</summary>
+    public static readonly LocalisationKey Health_Unknown_Headline = LocalisationKey.From("Dashboard.Health.Unknown.Headline");
+    /// <summary>Localisation key for <c>Dashboard.Health.Unknown.Summary</c>.</summary>
+    public static readonly LocalisationKey Health_Unknown_Summary = LocalisationKey.From("Dashboard.Health.Unknown.Summary");
     /// <summary>Localisation key for <c>Dashboard.Open.Activity</c>.</summary>
     public static readonly LocalisationKey Open_Activity = LocalisationKey.From("Dashboard.Open.Activity");
     /// <summary>Localisation key for <c>Dashboard.Open.Conflicts</c>.</summary>

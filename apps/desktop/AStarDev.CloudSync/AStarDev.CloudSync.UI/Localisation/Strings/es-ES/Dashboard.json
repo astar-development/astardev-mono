@@ -15,6 +15,8 @@
   "Dashboard.Health.Critical.Summary": "Your data may be at risk. Open the activity view to see what went wrong.",
   "Dashboard.Health.SetupRequired.Headline": "SET UP SYNC",
   "Dashboard.Health.SetupRequired.Summary": "Nothing is syncing yet. Connect an account and choose the folders to sync.",
+  "Dashboard.Health.Unknown.Headline": "ESTADO DESCONOCIDO",
+  "Dashboard.Health.Unknown.Summary": "El servicio de sincronización en segundo plano no está conectado, así que no se conoce el estado de la sincronización.",
   "Dashboard.Setup.NoAccount": "No account is connected. Connect a OneDrive account to start syncing.",
   "Dashboard.Setup.NoFolders": "No folders are selected. Choose the folders to sync.",
   "Dashboard.Setup.Action": "Abrir proveedores",
