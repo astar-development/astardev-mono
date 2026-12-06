@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Queue;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,30 @@ public sealed class DeadLetterRowViewModelShould
         row.ErrorText.ShouldBe("Graph returned 400 Bad Request (error code CS-PORTS-0004)");
         row.HasLink.ShouldBeTrue();
         row.LinkText.ShouldBe(Page);
+    }
+
+    [Fact]
+    public void explain_a_graph_409_as_a_refused_write_not_a_sync_conflict()
+    {
+        using var host = OperationScreensHost.Create();
+        const string explained = "OneDrive refused a write because another change to this path was in progress (HTTP 409). Retry to try again.";
+
+        var row = Row(host, Recorded("Graph returned 409 Conflict", type: "Transient"));
+
+        row.Message.ShouldBe(explained);
+        row.ErrorText.ShouldBe($"{explained} (error code CS-PORTS-0004)");
+        row.RecordedText.ShouldContain("Graph returned 409 Conflict");
+    }
+
+    [Fact]
+    public void explain_a_graph_409_in_spanish()
+    {
+        using var host = OperationScreensHost.Create();
+        var row = Row(host, Recorded("Graph returned 409 Conflict", type: "Transient"));
+
+        host.Services.GetRequiredService<ILocalisationService>().Use("es-ES");
+
+        row.Message.ShouldBe("OneDrive rechazó una escritura porque había otro cambio en curso en esta ruta (HTTP 409). Reintente para volver a intentarlo.");
     }
 
     [Fact]

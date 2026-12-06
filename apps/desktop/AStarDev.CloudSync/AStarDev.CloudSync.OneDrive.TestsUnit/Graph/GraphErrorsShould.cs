@@ -32,7 +32,8 @@ public sealed class GraphErrorsShould
     {
         var error = await FailWith(FakeGraphHandler.Json("{}", HttpStatusCode.Conflict));
 
-        error.ShouldBeOfType<Transient>();
+        // The queue screen recognises this exact prefix to explain the failure in plain words.
+        error.ShouldBeOfType<Transient>().Message.ShouldStartWith("Graph returned 409 ");
     }
 
     [Fact]

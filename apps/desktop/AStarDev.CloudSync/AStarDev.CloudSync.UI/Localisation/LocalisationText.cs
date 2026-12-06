@@ -1046,6 +1046,8 @@ public static class QueueText
     public static readonly LocalisationKey DeadLetters_Details_Type = LocalisationKey.From("Queue.DeadLetters.Details.Type");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Error</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Error = LocalisationKey.From("Queue.DeadLetters.Error");
+    /// <summary>Localisation key for <c>Queue.DeadLetters.GraphWriteRefused</c>.</summary>
+    public static readonly LocalisationKey DeadLetters_GraphWriteRefused = LocalisationKey.From("Queue.DeadLetters.GraphWriteRefused");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Heading</c>.</summary>
     public static readonly LocalisationKey DeadLetters_Heading = LocalisationKey.From("Queue.DeadLetters.Heading");
     /// <summary>Localisation key for <c>Queue.DeadLetters.Ignore</c>.</summary>
