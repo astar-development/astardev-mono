@@ -31,4 +31,12 @@ public sealed class ScraperCompositionShould
 
         host.Services.GetRequiredService<CloudSyncViewModel>().ShouldNotBeNull();
     }
+
+    [Fact]
+    public void LeaveTheWallhavenClientWithoutAWholeCallTimeout()
+    {
+        using var host = App.CreateHost(Path.Combine(Path.GetTempPath(), $"wallhaven-scraper-{Guid.NewGuid():N}.db"));
+
+        host.Services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(WallhavenClient)).Timeout.ShouldBe(Timeout.InfiniteTimeSpan);
+    }
 }
