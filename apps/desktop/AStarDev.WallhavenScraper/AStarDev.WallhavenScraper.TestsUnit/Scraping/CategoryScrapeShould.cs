@@ -1,4 +1,5 @@
 using AStarDev.WallhavenScraper.Configuration;
+using AStarDev.WallhavenScraper.Scraping;
 
 namespace AStarDev.WallhavenScraper.TestsUnit.Scraping;
 
@@ -17,6 +18,25 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         Wallhaven.Requests.ShouldHaveSingleItem().AbsolutePath.ShouldBe("/api/v1/search");
         Store.SavedProgress.ShouldBeEmpty();
         summary.Downloaded.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReportEachSavedFileWithTheRunningDownloadCount()
+    {
+        _ = Wallhaven.WithPage(1, total: 2, lastPage: 2, "ccc111")
+            .WithPage(2, total: 2, lastPage: 2, "ccc222")
+            .WithTags("ccc111", (1, "beach", "Nature"))
+            .WithTags("ccc222", (1, "beach", "Nature"));
+        var reports = new List<ScrapeProgress>();
+
+        _ = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 0, 0, 0, true)), reports.Add, TestContext.Current.CancellationToken);
+
+        var folder = Path.Combine(Settings.BaseDirectory, "test-landscapes");
+        reports.ShouldBe([
+            new ScrapeProgress("Test Landscapes", 1, 2, 1, Path.Combine(folder, "ccc111.jpg")),
+            new ScrapeProgress("Test Landscapes", 1, 2, 1),
+            new ScrapeProgress("Test Landscapes", 2, 2, 2, Path.Combine(folder, "ccc222.jpg")),
+            new ScrapeProgress("Test Landscapes", 2, 2, 2)]);
     }
 
     [Fact]
