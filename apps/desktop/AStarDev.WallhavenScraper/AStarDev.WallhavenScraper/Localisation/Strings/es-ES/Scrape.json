@@ -3,6 +3,7 @@
   "Scrape.Cancel": "Cancelar",
   "Scrape.Running": "Descargando...",
   "Scrape.Progress": "{category}: página {page} de {pages}. {downloaded} descargados en esta ejecución.",
+  "Scrape.FinishedNoErrors": "Terminado: {downloaded} descargados.",
   "Scrape.Finished": "Terminado: {downloaded} descargados, {failed} búsquedas detenidas por un error.",
   "Scrape.Cancelled": "Descarga cancelada. Las páginas completadas se han guardado.",
   "Scrape.StartFailed": "No se pudo iniciar la descarga: {reason}"
