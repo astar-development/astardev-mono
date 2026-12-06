@@ -58,6 +58,9 @@ internal sealed class WallhavenClient(HttpClient http)
             request.Options.Set(WallhavenApiKeyHandler.ApiKeyOption, apiKey);
             using var response = await http.SendAsync(request, cancellationToken);
             _ = response.EnsureSuccessStatusCode();
+            // Wallhaven's web search answers 200 with HTML; say so instead of surfacing the JSON parser's "'<' is an invalid start of a value".
+            if (response.Content.Headers.ContentType?.MediaType is { } mediaType && !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Wallhaven sent {mediaType}, not JSON, for {url.AbsolutePath}; search paths must use the API (/api/v1/search).");
 
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken) ?? throw new InvalidOperationException($"Wallhaven sent an empty response for {url.AbsolutePath}.");
         }, cancellationToken);

@@ -17,6 +17,9 @@ internal static partial class SettingsLog
     [LoggerMessage(EventId = 103, Level = LogLevel.Information, Message = "Configuration exported; API key included: {ApiKeyIncluded}")]
     public static partial void Exported(ILogger logger, bool apiKeyIncluded);
 
+    [LoggerMessage(EventId = 105, Level = LogLevel.Information, Message = "Search path {Setting} rewritten from {Original} to {Rewritten}: Wallhaven's web search sends HTML, not JSON")]
+    public static partial void SearchPathRewritten(ILogger logger, string setting, string original, string rewritten);
+
     [LoggerMessage(EventId = 104, Level = LogLevel.Warning, Message = "Settings {Operation} failed: {Reason}")]
     public static partial void Failed(ILogger logger, string operation, string reason);
 }

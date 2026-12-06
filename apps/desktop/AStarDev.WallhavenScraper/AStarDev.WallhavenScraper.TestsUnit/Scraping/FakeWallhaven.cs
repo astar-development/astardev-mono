@@ -45,11 +45,19 @@ internal sealed class FakeWallhaven : HttpMessageHandler
         {
             "/api/v1/search" => pages.GetValueOrDefault(int.Parse(uri.Query.Split("page=")[1], System.Globalization.CultureInfo.InvariantCulture)),
             _ when path.StartsWith("/api/v1/w/", StringComparison.Ordinal) => tags.GetValueOrDefault(path["/api/v1/w/".Length..]),
+            "/search" => "<!DOCTYPE html><html><body>Wallhaven's web search page</body></html>",
             _ => "image-bytes"
+        };
+
+        static string MediaType(string path) => path switch
+        {
+            "/search" => "text/html",
+            _ when path.StartsWith("/api/", StringComparison.Ordinal) => "application/json",
+            _ => "image/jpeg"
         };
 
         return Task.FromResult(body is null
             ? new HttpResponseMessage(HttpStatusCode.NotFound)
-            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, path.StartsWith("/api/", StringComparison.Ordinal) ? "application/json" : "image/jpeg") });
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, MediaType(path)) });
     }
 }

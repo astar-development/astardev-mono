@@ -4,7 +4,7 @@ namespace AStarDev.WallhavenScraper.Configuration;
 /// <param name="BaseUrl">The Wallhaven site address, for example <c>https://wallhaven.cc/</c>.</param>
 /// <param name="SearchStringPrefix">Put before a category's tag id to make its search path.</param>
 /// <param name="SearchStringSuffix">Put after a category's tag id; ends with the page parameter.</param>
-/// <param name="TopWallpapers">The legacy Top wallpapers web path, kept for import and export; a Top run uses the API toplist search instead.</param>
+/// <param name="TopWallpapers">The Top list's API search path; ends with the page parameter.</param>
 /// <param name="RootDirectory">The legacy <c>rootDirectory</c>.</param>
 /// <param name="BaseSaveDirectory">The legacy <c>baseSaveDirectory</c>.</param>
 /// <param name="BaseDirectory">The folder wallpapers are saved under.</param>
@@ -44,11 +44,12 @@ public sealed record SearchCategory(WallhavenTagId TagId, string Name, int LastK
 public sealed record ScraperConfiguration(ScraperSettings Settings, IReadOnlyList<SearchCategory> SearchCategories, IReadOnlyList<string> PersonCategories, IReadOnlyList<string> FamousPeople)
 {
     /// <summary>
-    /// A new scraper's configuration: the Wallhaven address, the old scraper's Categories search (newest first, every purity, no AI art), no categories,
+    /// A new scraper's configuration: the Wallhaven address, the old scraper's Categories search (newest first, every purity, no AI art), a month's
+    /// toplist of people for Top, no categories,
     /// no key, the default person categories and the default famous people.
     /// </summary>
     public static ScraperConfiguration Empty { get; } = new(
-        new ScraperSettings("https://wallhaven.cc/", "api/v1/search?q=id:", "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
+        new ScraperSettings("https://wallhaven.cc/", "api/v1/search?q=id:", "&categories=001&purity=111&sorting=date_added&order=desc&ai_art_filter=0&page=", "api/v1/search?categories=001&purity=111&sorting=toplist&topRange=1M&ai_art_filter=0&page=", string.Empty, string.Empty, string.Empty, string.Empty, ApiKey.None),
         [],
         PersonCategoryDefaults.Names,
         FamousPeopleDefaults.Names);

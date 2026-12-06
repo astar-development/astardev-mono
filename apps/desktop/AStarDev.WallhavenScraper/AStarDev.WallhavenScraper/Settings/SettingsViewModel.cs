@@ -136,14 +136,19 @@ internal sealed partial class SettingsViewModel : ObservableObject
             return string.Empty;
         });
 
-    /// <summary>Saves the edited configuration to the database; does nothing while <see cref="IsScrapeRunning"/>.</summary>
+    /// <summary>
+    /// Saves the edited configuration to the database; does nothing while <see cref="IsScrapeRunning"/>. A web search path (<c>search?</c>) in the
+    /// search prefix or Top path is rewritten to the API search and logged.
+    /// </summary>
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         if (IsScrapeRunning) return;
 
-        var configuration = Current();
+        var configuration = WithApiSearchPaths(Current());
         Report(await store.SaveAsync(configuration, cancellationToken), "save", SettingsText.SaveFailed, _ =>
         {
+            SearchStringPrefix = configuration.Settings.SearchStringPrefix;
+            TopWallpapers = configuration.Settings.TopWallpapers;
             SettingsLog.Saved(logger, configuration.SearchCategories.Count, configuration.Settings.ApiKey.IsSet);
 
             return localisation.Get(SettingsText.Saved);
@@ -153,6 +158,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>
     /// Replaces the configuration with the one in <paramref name="path"/>, an old scraper file or an export, and saves it. Credentials in the file are
     /// never read. The current API key, person categories and famous people are kept when the file has none, and the current mode toggles are always kept.
+    /// Web search paths are rewritten to the API search, as on save.
     /// </summary>
     public async Task ImportAsync(string path, CancellationToken cancellationToken)
     {
@@ -170,7 +176,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
                     PersonCategories = found.Configuration.PersonCategories.Count > 0 ? found.Configuration.PersonCategories : current.PersonCategories,
                     FamousPeople = found.Configuration.FamousPeople.Count > 0 ? found.Configuration.FamousPeople : current.FamousPeople
                 }
-            });
+            })
+            .Map(found => found with { Configuration = WithApiSearchPaths(found.Configuration) });
         var saved = await imported.BindAsync(SaveImportedAsync);
         Report(saved, "import", SettingsText.ImportFailed, result =>
         {
@@ -209,6 +216,18 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
             return localisation.Format(failure, ("reason", error.Reason));
         });
+
+    private ScraperConfiguration WithApiSearchPaths(ScraperConfiguration configuration)
+    {
+        var settings = configuration.Settings;
+        var rewritten = settings with { SearchStringPrefix = SearchPaths.ToApi(settings.SearchStringPrefix), TopWallpapers = SearchPaths.ToApi(settings.TopWallpapers) };
+        if (rewritten.SearchStringPrefix != settings.SearchStringPrefix)
+            SettingsLog.SearchPathRewritten(logger, nameof(ScraperSettings.SearchStringPrefix), settings.SearchStringPrefix, rewritten.SearchStringPrefix);
+        if (rewritten.TopWallpapers != settings.TopWallpapers)
+            SettingsLog.SearchPathRewritten(logger, nameof(ScraperSettings.TopWallpapers), settings.TopWallpapers, rewritten.TopWallpapers);
+
+        return configuration with { Settings = rewritten };
+    }
 
     private void AddCategory()
     {

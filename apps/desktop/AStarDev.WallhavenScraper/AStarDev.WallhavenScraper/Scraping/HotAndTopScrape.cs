@@ -16,7 +16,7 @@ internal enum ListMode
 }
 
 /// <summary>
-/// Runs Hot or Top mode: the list always starts at page 1 and runs to the last page Wallhaven reports. No progress is kept; wallpapers seen before
+/// Runs Hot or Top mode. Hot is Wallhaven's hot list; Top is the saved <see cref="ScraperSettings.TopWallpapers"/> search. The list always starts at page 1 and runs to the last page Wallhaven reports. No progress is kept; wallpapers seen before
 /// are skipped because their ids are known. Each page goes through <see cref="WallpaperIngestion"/>, so the ignore, famous and naming rules are those of Categories.
 /// </summary>
 /// <param name="client">Reads list pages.</param>
@@ -27,9 +27,6 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
 {
     /// <summary>The Hot list of people at every purity without AI art, as the Categories search filters; ends with the page parameter.</summary>
     public const string HotSearch = "api/v1/search?categories=001&purity=111&sorting=hot&ai_art_filter=0&page=";
-
-    /// <summary>The old scraper's Top list, a month's toplist of people at every purity without AI art, through the API; ends with the page parameter.</summary>
-    public const string TopSearch = "api/v1/search?categories=001&purity=111&sorting=toplist&topRange=1M&ai_art_filter=0&page=";
 
     /// <summary>Scrapes <paramref name="mode"/> from page 1. A failed page fetch stops the list and counts as one failed search; a cancellation is thrown.</summary>
     public async Task<ScrapeSummary> RunAsync(ScraperConfiguration configuration, ListMode mode, Action<ScrapeProgress> report, CancellationToken cancellationToken)
@@ -42,7 +39,14 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
         }
 
         var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, configuration.FamousPeople, name);
-        var search = mode == ListMode.Hot ? HotSearch : TopSearch;
+        var search = mode == ListMode.Hot ? HotSearch : configuration.Settings.TopWallpapers;
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            ScrapeLog.ListFailed(logger, name, "No Top wallpapers search path is set.");
+            return new ScrapeSummary(0, 1);
+        }
+
+
         var downloaded = 0;
         for (var number = 1; ; number++)
         {

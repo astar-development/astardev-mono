@@ -18,6 +18,7 @@ public abstract class ScrapeFixture : IDisposable
         BaseUrl = FakeWallhaven.BaseUrl,
         SearchStringPrefix = "api/v1/search?q=id:",
         SearchStringSuffix = "&categories=001&page=",
+        TopWallpapers = "api/v1/search?categories=001&sorting=toplist&topRange=1Y&page=",
         BaseDirectory = Path.Combine(root, "base"),
         BaseDirectoryFamous = Path.Combine(root, "famous"),
         ApiKey = new ApiKey("made-up-key")
