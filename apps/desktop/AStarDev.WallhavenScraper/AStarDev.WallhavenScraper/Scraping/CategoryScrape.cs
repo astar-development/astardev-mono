@@ -8,10 +8,11 @@ namespace AStarDev.WallhavenScraper.Scraping;
 
 /// <summary>Where a run is.</summary>
 /// <param name="Category">The search category's name, or Hot Wallpapers or Top Wallpapers.</param>
-/// <param name="Page">The last page done, or the stored last page when the category was skipped.</param>
+/// <param name="Page">The last page done, the page in progress when <paramref name="SavedFile"/> is set, or the stored last page when the category was skipped.</param>
 /// <param name="LastPage">The category's page count.</param>
 /// <param name="Downloaded">Wallpapers downloaded so far this run.</param>
-internal sealed record ScrapeProgress(string Category, int Page, int LastPage, int Downloaded);
+/// <param name="SavedFile">The full path of the wallpaper just saved, on the report made for each download; <see langword="null"/> on the report made for each page.</param>
+internal sealed record ScrapeProgress(string Category, int Page, int LastPage, int Downloaded, string? SavedFile = null);
 
 /// <summary>How a run, or one of its modes, ended.</summary>
 /// <param name="Downloaded">Wallpapers downloaded.</param>
@@ -84,7 +85,8 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
         var progressHeld = false;
         for (var number = startPage; ; number++)
         {
-            var outcome = await ingestion.IngestPageAsync(target, page.Data, cancellationToken);
+            var savedOnPage = 0;
+            var outcome = await ingestion.IngestPageAsync(target, page.Data, path => report(new ScrapeProgress(category.Name, number, page.Meta.LastPage, downloaded + ++savedOnPage, path)), cancellationToken);
             downloaded += outcome.Downloaded;
             // Once a page is incomplete, later pages save nothing, so the next run resumes at the page that must be retried.
             progressHeld |= !outcome.Complete;

@@ -32,7 +32,11 @@ internal sealed record PageOutcome(bool Complete, int Downloaded);
 internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore store, ScrapePacing pacing, ILogger<WallpaperIngestion> logger)
 {
     /// <summary>Ingests <paramref name="wallpapers"/> one at a time. A wallpaper that fails is logged and makes the page incomplete; the rest still run.</summary>
-    public async Task<PageOutcome> IngestPageAsync(ScrapeTarget target, IReadOnlyList<SearchWallpaper> wallpapers, CancellationToken cancellationToken)
+    /// <param name="target">Where the wallpapers go.</param>
+    /// <param name="wallpapers">The page's wallpapers.</param>
+    /// <param name="saved">Called with the full path of each wallpaper as soon as it is saved and recorded; not for skipped or ignored ones.</param>
+    /// <param name="cancellationToken">Stops the page.</param>
+    public async Task<PageOutcome> IngestPageAsync(ScrapeTarget target, IReadOnlyList<SearchWallpaper> wallpapers, Action<string> saved, CancellationToken cancellationToken)
     {
         var known = await store.FindKnownAsync([.. wallpapers.Select(wallpaper => new WallpaperId(wallpaper.Id))], cancellationToken);
         if (known is Fail<IReadOnlySet<WallpaperId>, ScraperError> failure)
@@ -45,7 +49,7 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         var outcome = new PageOutcome(true, 0);
         foreach (var wallpaper in wallpapers.Where(wallpaper => !knownIds.Contains(new WallpaperId(wallpaper.Id))))
         {
-            var ingested = await IngestAsync(target, wallpaper, cancellationToken);
+            var ingested = await IngestAsync(target, wallpaper, saved, cancellationToken);
             outcome = ingested.Match(
                 downloaded => outcome with { Downloaded = outcome.Downloaded + (downloaded ? 1 : 0) },
                 error =>
@@ -59,13 +63,13 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
     }
 
     /// <returns>Whether the wallpaper was downloaded (false when ignored); or the failure.</returns>
-    private async Task<Result<bool, ScraperError>> IngestAsync(ScrapeTarget target, SearchWallpaper wallpaper, CancellationToken cancellationToken)
+    private async Task<Result<bool, ScraperError>> IngestAsync(ScrapeTarget target, SearchWallpaper wallpaper, Action<string> saved, CancellationToken cancellationToken)
     {
         var id = new WallpaperId(wallpaper.Id);
 
         return await (await client.GetTagsAsync(target.Site, id, target.Settings.ApiKey, cancellationToken))
             .BindAsync(tags => ResolveFlagsAsync(target, tags, cancellationToken))
-            .BindAsync(flags => flags.Any(flag => flag.Ignore) ? IgnoreAsync(id, cancellationToken) : DownloadAsync(target, wallpaper, flags, cancellationToken));
+            .BindAsync(flags => flags.Any(flag => flag.Ignore) ? IgnoreAsync(id, cancellationToken) : DownloadAsync(target, wallpaper, flags, saved, cancellationToken));
     }
 
     private async Task<Result<IReadOnlyList<TagFlag>, ScraperError>> ResolveFlagsAsync(ScrapeTarget target, IReadOnlyList<WallhavenTag> tags, CancellationToken cancellationToken)
@@ -86,7 +90,7 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         return (await store.RecordIgnoredAsync(id, cancellationToken)).Map(_ => false);
     }
 
-    private async Task<Result<bool, ScraperError>> DownloadAsync(ScrapeTarget target, SearchWallpaper wallpaper, IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken)
+    private async Task<Result<bool, ScraperError>> DownloadAsync(ScrapeTarget target, SearchWallpaper wallpaper, IReadOnlyList<TagFlag> flags, Action<string> saved, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(wallpaper.Path, UriKind.Absolute, out var imageUrl)) return new Fail<bool, ScraperError>(new ScraperError($"Wallhaven sent no usable image address for {wallpaper.Id}."));
 
@@ -101,6 +105,11 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         }
 
         async Task<Result<bool, ScraperError>> RecordAsync(string path)
-            => (await store.RecordDownloadedAsync(id, [.. flags.Where(flag => !flag.Ignore).Select(flag => new PendingTag(path, flag.Name, flag.Category))], cancellationToken)).Map(_ => true);
+            => (await store.RecordDownloadedAsync(id, [.. flags.Where(flag => !flag.Ignore).Select(flag => new PendingTag(path, flag.Name, flag.Category))], cancellationToken)).Map(_ =>
+            {
+                saved(path);
+
+                return true;
+            });
     }
 }

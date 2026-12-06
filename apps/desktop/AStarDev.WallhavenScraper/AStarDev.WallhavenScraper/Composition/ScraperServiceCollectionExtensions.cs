@@ -48,6 +48,7 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<CategoryScrape>()
             .AddSingleton<HotAndTopScrape>()
             .AddSingleton<SearchOrchestrator>()
+            .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton<ScrapeViewModel>()
             .AddSingleton<Func<IIpcClient>>(provider =>
             {

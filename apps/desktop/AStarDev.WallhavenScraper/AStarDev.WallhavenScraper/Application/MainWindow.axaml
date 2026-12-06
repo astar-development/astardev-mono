@@ -10,13 +10,18 @@
         Width="1000" Height="760"
         Title="{loc:Loc {x:Static loc:SettingsText.WindowTitle}}">
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="16,16,16,0"
-                    DataContext="{Binding Scrape}" x:DataType="scraping:ScrapeViewModel">
-            <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding RunCommand}" />
-            <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding CancelCommand}" />
-            <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Open}}" Click="EditTags" />
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        </StackPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="16,16,16,0"
+                   DataContext="{Binding Scrape}" x:DataType="scraping:ScrapeViewModel">
+            <Image DockPanel.Dock="Right" Width="160" Stretch="Uniform" VerticalAlignment="Top" Margin="8,0,0,0"
+                   Source="{Binding Thumbnail}" IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   ToolTip.Tip="{Binding ThumbnailName}" AutomationProperties.Name="{Binding ThumbnailName}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding RunCommand}" />
+                <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding CancelCommand}" />
+                <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Open}}" Click="EditTags" />
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </StackPanel>
+        </DockPanel>
         <TextBlock DockPanel.Dock="Top" Margin="16,8,16,0" TextWrapping="Wrap" Foreground="DarkOrange"
                    Text="{Binding CloudSync.SaveRootWarning}" IsVisible="{Binding CloudSync.SaveRootWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <views:SettingsView DataContext="{Binding Settings}" />
