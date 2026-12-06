@@ -64,6 +64,10 @@ Cross-module conventions:
 ## Code and test conventions
 
 - File-scoped namespaces, `using` outside namespace, no `this.` qualification (`.editorconfig`).
+- No line in a tracked file may be longer than 300 characters (`max_line_length = 300`).
+  Break a long line at the last space before column 300, keeping code idiomatic: one parameter per line, XML doc comments continued on further `///` lines.
+  Markdown: one sentence per line; wrap a sentence over 300 characters the same way.
+  `tests/AStarDev.Repository.TestsArchitecture` enforces it; generated code, localisation JSON, lock files, test fixture data, SVG and lines with no space before column 300 are exempt.
 - Public members need XML doc comments; async methods take `CancellationToken`; never use `.Result`/`.Wait()`.
 - Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
 - Do TDD (`.github/CONTRIBUTING.md`): write failing test first.
