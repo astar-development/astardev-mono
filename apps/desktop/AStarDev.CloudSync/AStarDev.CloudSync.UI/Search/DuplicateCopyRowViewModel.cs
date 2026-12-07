@@ -1,6 +1,4 @@
-using AStarDev.CloudSync.UI.Search;
-
-namespace AStarDev.CloudSync.UI.Duplicates;
+namespace AStarDev.CloudSync.UI.Search;
 
 /// <summary>One copy of a duplicate group, shown as a search row, that the user can choose for removal. The path comes from the user's files, so <see cref="ToString"/> is redacted.</summary>
 internal sealed class DuplicateCopyRowViewModel : SearchResultRowViewModel

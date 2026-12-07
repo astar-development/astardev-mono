@@ -1,8 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Duplicates;
-using AStarDev.CloudSync.UI.Duplicates.Views;
 using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.Search.Views;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Avalonia;
@@ -13,12 +12,12 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.Layout.TestsUnit.Duplicates;
+namespace AStarDev.CloudSync.UI.Layout.TestsUnit.Search;
 
-public sealed class DuplicatesViewShould
+public sealed class SearchViewDuplicatesShould
 {
     [Fact]
-    public Task show_the_whole_counter_when_the_first_page_arrives()
+    public Task show_the_whole_group_counter_when_the_first_page_arrives()
         => HeadlessUi.Run(async () =>
         {
             var client = new FakeIpcClient([], available: true)
@@ -30,10 +29,12 @@ public sealed class DuplicatesViewShould
             builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
             builder.Services.AddSingleton<IThumbnailLoader>(new HeadlessUi.NoThumbnails());
             using var host = builder.Build();
-            var screen = host.Services.Screen<DuplicatesViewModel>();
-            var window = HeadlessUi.Show(new DuplicatesView { DataContext = screen }, 1600);
+            var screen = host.Services.Screen<SearchViewModel>();
+            var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
 
             await screen.OpenAsync(TestContext.Current.CancellationToken);
+            screen.DuplicatesOnly = true;
+            await screen.SearchCommand.ExecutionTask.ShouldNotBeNull();
 
             var counter = HeadlessUi.Settled(window, screen.Summary);
             counter.Bounds.Width.ShouldBeGreaterThanOrEqualTo(counter.DesiredSize.Width);
@@ -41,7 +42,7 @@ public sealed class DuplicatesViewShould
         });
 
     [Fact]
-    public Task resize_the_tiles_at_once_from_the_slider()
+    public Task resize_the_copy_tiles_at_once_from_the_slider()
         => HeadlessUi.Run(async () =>
         {
             var client = new FakeIpcClient([], available: true)
@@ -53,9 +54,11 @@ public sealed class DuplicatesViewShould
             builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
             builder.Services.AddSingleton<IThumbnailLoader>(new HeadlessUi.NoThumbnails());
             using var host = builder.Build();
-            var screen = host.Services.Screen<DuplicatesViewModel>();
-            var window = HeadlessUi.Show(new DuplicatesView { DataContext = screen }, 1600);
+            var screen = host.Services.Screen<SearchViewModel>();
+            var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
             await screen.OpenAsync(TestContext.Current.CancellationToken);
+            screen.DuplicatesOnly = true;
+            await screen.SearchCommand.ExecutionTask.ShouldNotBeNull();
             Dispatcher.UIThread.RunJobs();
 
             var tiles = HeadlessUi.Tiles(window);

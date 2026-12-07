@@ -11,6 +11,7 @@
   "Search.Category.Selected": "{name} ({count} selected)",
   "Search.Category.Selected.One": "{name} ({count} selected)",
   "Search.Run": "Search",
+  "Search.DuplicatesOnly": "Duplicates only",
   "Search.Thumbnails": "Show thumbnails",
   "Search.Thumbnails.NotSaved": "The thumbnail choice could not be saved.",
   "Search.ThumbnailSize": "Thumbnail size",
