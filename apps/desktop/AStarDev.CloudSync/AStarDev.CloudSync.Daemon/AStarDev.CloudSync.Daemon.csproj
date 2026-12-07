@@ -37,10 +37,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Update="appsettings.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
+  <!-- A CopyToOutputDirectory item would also flow into every referencing project's output, so their test hosts would load the daemon's settings. -->
+  <Target Name="CopyDaemonSettingsToOutput" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="appsettings.json" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)appsettings.json" />
+    </ItemGroup>
+  </Target>
 
 </Project>
