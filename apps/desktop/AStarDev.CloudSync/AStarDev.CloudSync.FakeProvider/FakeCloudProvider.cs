@@ -215,14 +215,14 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         return Task.FromResult(result);
     }
 
-    public async Task<Result<Unit, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
+    public async Task<Result<ProviderItem, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var copy = new MemoryStream();
         await request.Content.CopyToAsync(copy, cancellationToken);
         Uploads.Add((request.Path, copy.ToArray(), request.ModifiedUtc));
 
-        return new Ok<Unit, ProviderError>(Unit.Instance);
+        return new Ok<ProviderItem, ProviderError>(new ProviderItem(new RemoteItemId($"uploaded-{request.Path.Value}"), request.Path, ItemType.File, copy.Length, request.ModifiedUtc));
     }
 
     /// <inheritdoc/>

@@ -19,8 +19,14 @@ public sealed class ItemTransferShould
 
     private static HttpClient Client(HttpMessageHandler handler, TimeSpan timeout) => new(handler) { BaseAddress = new Uri("https://graph.test/v1.0/"), Timeout = timeout };
 
+    private const string Uploaded = """{ "id": "new-1", "name": "big.bin", "size": 3, "lastModifiedDateTime": "2026-05-06T07:08:09Z" }""";
+
     private static HttpResponseMessage SessionOrAccepted(HttpRequestMessage request)
-        => request.RequestUri!.Host == "upload.test" ? FakeGraphHandler.Json("{}", HttpStatusCode.Accepted) : FakeGraphHandler.Json("""{ "uploadUrl": "https://upload.test/session-1" }""");
+        => request.RequestUri!.Host == "upload.test" ? ChunkAnswer(request) : FakeGraphHandler.Json("""{ "uploadUrl": "https://upload.test/session-1" }""");
+
+    // Graph answers 202 to every chunk but the last, and describes the finished item in its answer to the last.
+    private static HttpResponseMessage ChunkAnswer(HttpRequestMessage request)
+        => request.Content!.Headers.ContentRange is { To: { } to, Length: { } length } && to == length - 1 ? FakeGraphHandler.Json(Uploaded, HttpStatusCode.Created) : FakeGraphHandler.Json("{}", HttpStatusCode.Accepted);
 
     [Fact]
     public async Task download_the_content_of_an_item()
@@ -64,13 +70,13 @@ public sealed class ItemTransferShould
     {
         var handler = new FakeGraphHandler(request => request.Method == HttpMethod.Put
             ? FakeGraphHandler.Json("""{ "id": "new-1", "name": "b.txt", "size": 3, "lastModifiedDateTime": "2026-01-01T00:00:00Z" }""", HttpStatusCode.Created)
-            : FakeGraphHandler.Json("{}"));
+            : FakeGraphHandler.Json("""{ "id": "new-1", "name": "b c.txt", "size": 3, "lastModifiedDateTime": "2026-01-01T00:00:05Z" }"""));
         using var client = Client(handler);
         await using var content = new MemoryStream("abc"u8.ToArray());
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("Docs/b c.txt"), content, Modified), Token);
 
-        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        result.ShouldBeOfType<Ok<ProviderItem, ProviderError>>().Value.ShouldBe(new ProviderItem(new RemoteItemId("new-1"), new RelativePath("Docs/b c.txt"), ItemType.File, 3, new DateTimeOffset(2026, 1, 1, 0, 0, 5, TimeSpan.Zero)));
         handler.Calls[0].Method.ShouldBe(HttpMethod.Put);
         handler.Calls[0].Uri.AbsolutePath.ShouldEndWith("me/drive/root:/Docs/b%20c.txt:/content");
         handler.Calls[0].Body.ShouldBe("abc");
@@ -80,11 +86,25 @@ public sealed class ItemTransferShould
     }
 
     [Fact]
+    public async Task fail_an_upload_as_permanent_when_graph_does_not_describe_the_uploaded_item()
+    {
+        var handler = new FakeGraphHandler(request => request.Method == HttpMethod.Put
+            ? FakeGraphHandler.Json("""{ "id": "new-1", "name": "b.txt", "size": 3, "lastModifiedDateTime": "2026-01-01T00:00:00Z" }""", HttpStatusCode.Created)
+            : FakeGraphHandler.Json("{}"));
+        using var client = Client(handler);
+        await using var content = new MemoryStream("abc"u8.ToArray());
+
+        var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("b.txt"), content, Modified), Token);
+
+        result.ShouldBeOfType<Fail<ProviderItem, ProviderError>>().Error.Value.ShouldBeOfType<Permanent>();
+    }
+
+    [Fact]
     public async Task upload_a_large_file_in_chunks_of_one_upload_session()
     {
         var handler = new FakeGraphHandler(request => request.RequestUri!.Host switch
         {
-            "upload.test" => FakeGraphHandler.Json("{}", HttpStatusCode.Accepted),
+            "upload.test" => ChunkAnswer(request),
             _ => FakeGraphHandler.Json("""{ "uploadUrl": "https://upload.test/session-1" }""")
         });
         using var graph = Client(handler);
@@ -94,7 +114,9 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(graph, uploads, Stall, chunkSize: 3 * 1024 * 1024).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        var uploaded = result.ShouldBeOfType<Ok<ProviderItem, ProviderError>>().Value;
+        uploaded.RemoteItemId.ShouldBe(new RemoteItemId("new-1"));
+        uploaded.ModifiedUtc.ShouldBe(new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero));
         handler.Calls[0].Method.ShouldBe(HttpMethod.Post);
         handler.Calls[0].Uri.AbsolutePath.ShouldEndWith("me/drive/root:/big.bin:/createUploadSession");
         handler.Calls[0].Body.ShouldContain("2026-03-04T05:06:07");
@@ -104,16 +126,14 @@ public sealed class ItemTransferShould
     [Fact]
     public async Task send_every_chunk_but_the_last_at_exactly_the_chunk_size()
     {
-        var handler = new FakeGraphHandler(request => request.RequestUri!.Host == "upload.test"
-            ? FakeGraphHandler.Json("{}", HttpStatusCode.Accepted)
-            : FakeGraphHandler.Json("""{ "uploadUrl": "https://upload.test/session-1" }"""));
+        var handler = new FakeGraphHandler(SessionOrAccepted);
         using var client = Client(handler);
         const int chunkSize = 3 * 1024 * 1024;
         await using var content = new MemoryStream(new byte[chunkSize * 5 / 2]);
 
         var result = await new ItemTransfer(client, client, Stall, chunkSize).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        result.ShouldBeOfType<Ok<ProviderItem, ProviderError>>();
         handler.Calls.Skip(1).Select(call => call.ContentRange).ShouldBe(["bytes 0-3145727/7864320", "bytes 3145728-6291455/7864320", "bytes 6291456-7864319/7864320"]);
     }
 
@@ -148,7 +168,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderItem, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -318,7 +338,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(client, client, Stall).UploadAsync(new UploadRequest(new RelativePath("b.txt"), content, Modified), Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderItem, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]
@@ -351,7 +371,7 @@ public sealed class ItemTransferShould
 
         var result = await new ItemTransfer(graph, uploads, Short).UploadAsync(new UploadRequest(new RelativePath("big.bin"), content, Modified), Token);
 
-        result.ShouldBeOfType<Fail<Unit, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+        result.ShouldBeOfType<Fail<ProviderItem, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
     [Fact]

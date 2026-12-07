@@ -15,6 +15,8 @@ namespace AStarDev.CloudSync.TestsIntegration;
 public sealed class ExecutorsShould : IDisposable
 {
     private static readonly DateTimeOffset Stamp = new(2026, 11, 22, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset LocalStamp = Stamp.AddHours(3).AddTicks(1_234_567);
+    private static readonly DateTimeOffset OneDriveStamp = Stamp.AddDays(1).AddSeconds(42);
     private static readonly RemoteItemId Root = new("root");
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan TransferTimeout = TimeSpan.FromMilliseconds(200);
@@ -213,7 +215,7 @@ public sealed class ExecutorsShould : IDisposable
         var graph = new QueuedGraphHandler()
             .ThenHang()
             .Then(HttpStatusCode.OK, """{ "id": "r9", "name": "b.txt", "size": 7, "lastModifiedDateTime": "2026-11-22T03:00:00Z" }""")
-            .Then(HttpStatusCode.OK);
+            .Then(HttpStatusCode.OK, """{ "id": "r9", "name": "b.txt", "size": 7, "lastModifiedDateTime": "2026-11-22T03:00:01Z" }""");
         await using var host = CreateOneDriveHost(graph, time);
         var job = await SeedAsync(host);
         await WriteLocalAsync(host, job, "b.txt", "payload", Stamp.AddHours(3));
@@ -231,6 +233,66 @@ public sealed class ExecutorsShould : IDisposable
         afterTimeout.LastError.ShouldNotBeNull().ShouldContain("timed out");
         (await Operations(host)).ShouldHaveSingleItem().Status.ShouldBe(OperationStatus.Completed);
         (await KnownAsync(host, job)).ShouldHaveSingleItem().Snapshot.Path.ShouldBe(new RelativePath("b.txt"));
+    }
+
+    [Fact]
+    public async Task not_download_a_new_file_it_uploaded_when_the_next_delta_reports_the_modified_time_onedrive_gave_it()
+    {
+        var graph = new QueuedGraphHandler()
+            .Then(HttpStatusCode.Created, DriveItemJson("r9", "b.txt", 7, OneDriveStamp.AddSeconds(-1)))
+            .Then(HttpStatusCode.OK, DriveItemJson("r9", "b.txt", 7, OneDriveStamp));
+        await using var host = CreateOneDriveHost(graph, new ManualTimeProvider(Stamp.AddDays(1)));
+        var job = await SeedAsync(host);
+        await WriteLocalAsync(host, job, "b.txt", "payload", LocalStamp);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await ApplyDeltaAsync(host, job, new ProviderChange(ChangeKind.Created, new RemoteItemId("r9"), new ProviderItem(new RemoteItemId("r9"), new RelativePath("b.txt"), ItemType.File, 7, OneDriveStamp)));
+
+        (await PlanCountAsync(host, job)).ShouldBe(0);
+        (await Operations(host)).ShouldHaveSingleItem().Type.ShouldBe(OperationType.UploadFile);
+        (await File.ReadAllTextAsync(Path.Combine(localRoot, "b.txt"), Token)).ShouldBe("payload");
+    }
+
+    [Fact]
+    public async Task not_download_an_edited_file_it_uploaded_when_the_next_delta_reports_the_modified_time_onedrive_gave_it()
+    {
+        var graph = new QueuedGraphHandler()
+            .Then(HttpStatusCode.OK, DriveItemJson("r1", "a.txt", 6, OneDriveStamp.AddSeconds(-1)))
+            .Then(HttpStatusCode.OK, DriveItemJson("r1", "a.txt", 6, OneDriveStamp));
+        await using var host = CreateOneDriveHost(graph, new ManualTimeProvider(Stamp.AddDays(1)));
+        var job = await SeedAsync(host);
+        await AddRemoteAsync(host, job, "r1", "a.txt", 5);
+        await WriteLocalAsync(host, job, "a.txt", "hello", Stamp);
+        var item = (await Items(host, job)).Single(stored => stored.RemoteItemId == new RemoteItemId("r1")).ItemId;
+        await CommitKnownAsync(host, job, item, new KnownSnapshot(new RelativePath("a.txt"), 5, Stamp, null, new ContentFingerprint("fp5")));
+        await WriteLocalAsync(host, job, "a.txt", "edited", LocalStamp);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await ApplyDeltaAsync(host, job, new ProviderChange(ChangeKind.Modified, new RemoteItemId("r1"), new ProviderItem(new RemoteItemId("r1"), new RelativePath("a.txt"), ItemType.File, 6, OneDriveStamp)));
+
+        (await PlanCountAsync(host, job)).ShouldBe(0);
+        (await Operations(host)).ShouldHaveSingleItem().Type.ShouldBe(OperationType.UploadFile);
+        (await File.ReadAllTextAsync(Path.Combine(localRoot, "a.txt"), Token)).ShouldBe("edited");
+    }
+
+    [Fact]
+    public async Task still_download_a_file_changed_remotely_after_it_was_uploaded()
+    {
+        var graph = new QueuedGraphHandler()
+            .Then(HttpStatusCode.Created, DriveItemJson("r9", "b.txt", 7, OneDriveStamp.AddSeconds(-1)))
+            .Then(HttpStatusCode.OK, DriveItemJson("r9", "b.txt", 7, OneDriveStamp));
+        await using var host = CreateOneDriveHost(graph, new ManualTimeProvider(Stamp.AddDays(1)));
+        var job = await SeedAsync(host);
+        await WriteLocalAsync(host, job, "b.txt", "payload", LocalStamp);
+        await PlanAsync(host, job);
+        await RunAllAsync(host);
+
+        await ApplyDeltaAsync(host, job, new ProviderChange(ChangeKind.Modified, new RemoteItemId("r9"), new ProviderItem(new RemoteItemId("r9"), new RelativePath("b.txt"), ItemType.File, 7, OneDriveStamp.AddMinutes(5))));
+
+        (await PlanCountAsync(host, job)).ShouldBe(1);
+        (await Operations(host)).Select(operation => operation.Type).ShouldBe([OperationType.UploadFile, OperationType.DownloadFile], ignoreOrder: true);
     }
 
     [Fact]
@@ -545,6 +607,16 @@ public sealed class ExecutorsShould : IDisposable
         var planned = await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token);
         planned.ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.Queued.ShouldBeGreaterThan(0);
     }
+
+    private static async Task<int> PlanCountAsync(DatabaseTestHost host, SyncJobId job)
+        => (await host.Services.GetRequiredService<SyncPlanner>().PlanAsync(job, Token)).ShouldBeOfType<Ok<PlanSummary, StoreError>>().Value.Queued;
+
+    private static async Task ApplyDeltaAsync(DatabaseTestHost host, SyncJobId job, ProviderChange change)
+        => (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(new SyncScope(job, Root), [change], null, Stamp.AddDays(1), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+    // OneDrive keeps its own modified time for an uploaded item, with less precision than the local file's.
+    private static string DriveItemJson(string id, string name, long size, DateTimeOffset modified)
+        => $$"""{ "id": "{{id}}", "name": "{{name}}", "size": {{size}}, "lastModifiedDateTime": "{{modified:yyyy-MM-ddTHH:mm:ssZ}}" }""";
 
     private static async Task RunAllAsync(DatabaseTestHost host)
     {
