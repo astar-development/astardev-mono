@@ -33,6 +33,39 @@ public sealed class QueueViewModelShould
     }
 
     [Fact]
+    public void show_running_operations_above_pending_ones_each_newest_queued_first()
+    {
+        using var host = OperationScreensHost.Create();
+        var queue = host.Screen<QueueViewModel>();
+        var running = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Running", "running.txt", 1, Created);
+        var olderPending = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "older.txt", 1, Created.AddMinutes(1));
+        var newerPending = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "newer.txt", 1, Created.AddMinutes(2));
+
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(2, 1, 0, 0, [newerPending, running, olderPending], []);
+
+        queue.Rows.Select(row => row.Entry.Path).ShouldBe(["running.txt", "newer.txt", "older.txt"]);
+    }
+
+    [Fact]
+    public void keep_running_operations_on_top_when_filtered_by_provider_or_type()
+    {
+        using var host = OperationScreensHost.Create();
+        var queue = host.Screen<QueueViewModel>();
+        var running = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Running", "running.txt", 1, Created);
+        var pending = new QueuedOperationView(Guid.NewGuid(), "OneDrive", "UploadFile", "Pending", "pending.txt", 1, Created.AddMinutes(1));
+        var other = new QueuedOperationView(Guid.NewGuid(), "Fake", "DownloadFile", "Pending", "other.txt", 1, Created.AddMinutes(2));
+        host.Services.GetRequiredService<ConnectionViewModel>().Queue = new QueueView(2, 1, 0, 0, [pending, other, running], []);
+
+        queue.SelectedProvider = queue.ProviderChoices.Single(choice => choice.Value == "OneDrive");
+        var byProvider = queue.Rows.Select(row => row.Entry.Path).ToList();
+        queue.SelectedProvider = queue.ProviderChoices[0];
+        queue.SelectedType = queue.TypeChoices.Single(choice => choice.Value == nameof(OperationType.Upload));
+
+        byProvider.ShouldBe(["running.txt", "pending.txt"]);
+        queue.Rows.Select(row => row.Entry.Path).ShouldBe(["running.txt", "pending.txt"]);
+    }
+
+    [Fact]
     public void follow_the_queue_when_it_changes()
     {
         using var host = OperationScreensHost.Create();

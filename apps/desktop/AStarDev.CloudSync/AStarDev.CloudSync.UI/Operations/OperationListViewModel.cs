@@ -49,7 +49,7 @@ internal abstract class OperationListViewModel : ViewModelBase
         Load([]);
     }
 
-    /// <summary>The operations passing every filter, newest first. Updated in place when a filter changes.</summary>
+    /// <summary>The operations passing every filter, in the order <see cref="Order"/> gives (newest first unless a screen says otherwise). Updated in place when a filter changes.</summary>
     public ObservableCollection<OperationRowViewModel> Rows => rows;
 
     /// <summary>The panel showing one operation beside the list.</summary>
@@ -170,10 +170,10 @@ internal abstract class OperationListViewModel : ViewModelBase
         => [all, .. statuses.Select(status => new FilterChoice(localisation.Get(LocalisationKey.From($"Operations.Status.{status}")), status.ToString()))];
 
     /// <summary>Replaces every operation the list can show, keeping each filter that still has a matching choice and resetting the others to "All".</summary>
-    /// <param name="entries">The operations in any order; they show newest first.</param>
+    /// <param name="entries">The operations in any order; they show in the order <see cref="Order"/> gives.</param>
     protected void Load(IReadOnlyList<OperationEntry> entries)
     {
-        allRows = [.. entries.OrderByDescending(entry => entry.Timestamp).Select(entry => new OperationRowViewModel(entry, localisation, culture))];
+        allRows = [.. Order(entries).Select(entry => new OperationRowViewModel(entry, localisation, culture))];
         providerChoices = [all, .. allRows.Select(row => row.Entry.Provider).Distinct().Select(name => new FilterChoice(name, name))];
         typeChoices = [all, .. allRows.Select(row => row.Entry.Type).Distinct().Select(type => new FilterChoice(localisation.Get(LocalisationKey.From($"Operations.Type.{type}")), type.ToString()))];
         selectedProvider = Keep(providerChoices, selectedProvider);
@@ -185,6 +185,11 @@ internal abstract class OperationListViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedType));
         Refilter();
     }
+
+    /// <summary>Orders the operations the list shows. Called from the constructor, so an override must not read instance state.</summary>
+    /// <param name="entries">The operations in any order.</param>
+    /// <returns>The operations newest first.</returns>
+    protected virtual IEnumerable<OperationEntry> Order(IEnumerable<OperationEntry> entries) => entries.OrderByDescending(entry => entry.Timestamp);
 
     /// <summary>Shows the pending and running operations the daemon reported, now and after every change of <see cref="ConnectionViewModel.Queue"/>. A hidden screen builds no rows until <see cref="OnShownChanged"/> shows it.</summary>
     /// <param name="connection">Holds the queue the daemon reported.</param>
