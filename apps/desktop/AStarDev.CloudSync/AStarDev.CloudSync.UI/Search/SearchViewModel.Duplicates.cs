@@ -58,9 +58,11 @@ internal sealed partial class SearchViewModel
         ("total", culture.FormatNumber(groupTotal)),
         ("wasted", culture.FormatBytes(wastedBytes)));
 
-    // Larger-than maps to the daemon's minimum size.
+    // The daemon's minimum size is inclusive, so one byte more keeps larger-than strict, as for files; the largest size cannot grow.
     private Task SearchGroupsAsync(long? larger, long? smaller, CancellationToken cancellationToken)
-        => LoadGroupsAsync(appliedGroups with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), MinimumSize = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 }, cancellationToken);
+        => LoadGroupsAsync(
+            appliedGroups with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), MinimumSize = larger < long.MaxValue ? larger + 1 : larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 },
+            cancellationToken);
 
     private Task PageGroupsAsync(int by) => LoadGroupsAsync(appliedGroups with { Skip = Math.Max(0, appliedGroups.Skip + by) }, CancellationToken.None);
 

@@ -93,7 +93,7 @@ public sealed class SearchViewModelDuplicatesShould
         await TurnOnAsync(screen);
 
         var sent = asked[^1];
-        (sent.Name, sent.Term, sent.MinimumSize, sent.SmallerThan, sent.Skip).ShouldBe(("holiday", "paris", 1572864L, 2147483648L, 0));
+        (sent.Name, sent.Term, sent.MinimumSize, sent.SmallerThan, sent.Skip).ShouldBe(("holiday", "paris", 1572865L, 2147483648L, 0));
         sent.TermIds.ShouldBe([photo]);
 
         await screen.NextPageCommand.ExecuteAsync(null);
@@ -106,6 +106,35 @@ public sealed class SearchViewModelDuplicatesShould
 
         asked[^1].Skip.ShouldBe(20);
         screen.ErrorMessage.ShouldBe("Enter each size as a number of zero or more.");
+    }
+
+    [Fact]
+    public async Task match_only_copies_strictly_larger_than_the_typed_size_as_files_do()
+    {
+        var asked = new List<GetDuplicateGroups>();
+        var client = new FakeIpcClient([], available: true)
+        {
+            DuplicateGroupsReply = query =>
+            {
+                asked.Add(query);
+
+                return new Ok<DuplicateGroupsView, IpcError>(new DuplicateGroupsView(0, 0, 0, []));
+            }
+        };
+        using var host = Create(client);
+        var screen = host.Screen<SearchViewModel>();
+        await screen.OpenAsync(Token);
+        screen.LargerThan = "1";
+        screen.LargerThanUnit = SearchSizeUnit.KiB;
+
+        await TurnOnAsync(screen);
+
+        asked[^1].MinimumSize.ShouldBe(1025L);
+
+        screen.LargerThan = string.Empty;
+        await screen.SearchCommand.ExecuteAsync(null);
+
+        asked[^1].MinimumSize.ShouldBeNull();
     }
 
     [Fact]
