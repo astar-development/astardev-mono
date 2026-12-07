@@ -272,7 +272,8 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   One absolute path reached through two sync jobs counts as one file.
   Groups are ordered by wasted space (size times the copies beyond the first), and the reply carries the total wasted space of every group.
   Each group carries its first copies (at most 5) in path order, each with its absolute local path for thumbnails, its categories and first term; `GetDuplicateCopies` pages the rest of one group (at most 100 per call) by account, size and hash, so no reply exceeds the 1 MiB frame.
-  `GetDuplicateGroups` optionally filters by file name (contains, ignoring case), minimum size, size strictly less than a number of bytes, term text and chosen terms, matched as in `SearchFiles`; the filters are combined with AND, and a group matches when any of its copies matches, then keeps every copy and its full wasted space.
+  `GetDuplicateGroups` optionally filters by file name (contains, ignoring case), minimum size, size strictly less than a number of bytes, term text and chosen terms, matched as in `SearchFiles`.
+  The filters are combined with AND, and a group matches when any of its copies matches, then keeps every copy and its full wasted space.
   The totals in the reply cover the matching groups only.
   Persistence groups local snapshots in SQL through a partial `Size, Hash` index on `ItemSnapshots`, so pairs that occur once are dropped before any item is joined; no file is read or hashed.
   Both queries fail with `HandlerFailed` while the database is in recovery mode.
