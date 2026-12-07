@@ -70,7 +70,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
         {
             if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection) return false;
             var selected = selection.IsSelected(Id) || selection.IsSelectedPath(Path);
-            
+
             return selection.HasPartialSelection(Path) ? null : selected;
         }
         set

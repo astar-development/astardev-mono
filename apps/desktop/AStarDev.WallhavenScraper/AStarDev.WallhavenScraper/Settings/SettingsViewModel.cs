@@ -172,7 +172,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 Configuration = found.Configuration with
                 {
                     Settings = (found.Configuration.Settings.ApiKey.IsSet ? found.Configuration.Settings : found.Configuration.Settings with { ApiKey = current.Settings.ApiKey })
-                        with { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
+                        with
+                    { RunHot = current.Settings.RunHot, RunTop = current.Settings.RunTop, RunCategories = current.Settings.RunCategories },
                     PersonCategories = found.Configuration.PersonCategories.Count > 0 ? found.Configuration.PersonCategories : current.PersonCategories,
                     FamousPeople = found.Configuration.FamousPeople.Count > 0 ? found.Configuration.FamousPeople : current.FamousPeople
                 }
