@@ -47,6 +47,9 @@ public static class SettingsText
     public static readonly LocalisationKey Categories_Include = LocalisationKey.From("Settings.Categories.Include");
     /// <summary>Localisation key for <c>Settings.Categories.Progress</c>.</summary>
     public static readonly LocalisationKey Categories_Progress = LocalisationKey.From("Settings.Categories.Progress");
+
+    /// <summary>Localisation key for <c>Settings.Categories.ProgressScraped</c>.</summary>
+    public static readonly LocalisationKey Categories_ProgressScraped = LocalisationKey.From("Settings.Categories.ProgressScraped");
     /// <summary>Localisation key for <c>Settings.Categories.NewTagId</c>.</summary>
     public static readonly LocalisationKey Categories_NewTagId = LocalisationKey.From("Settings.Categories.NewTagId");
     /// <summary>Localisation key for <c>Settings.Categories.NewName</c>.</summary>

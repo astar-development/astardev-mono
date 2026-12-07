@@ -270,5 +270,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     private SearchCategoryViewModel Row(SearchCategory category)
-        => new(category, localisation.Format(SettingsText.Categories_Progress, ("page", category.LastPageVisited), ("total", category.TotalPages), ("count", category.LastKnownImageCount)));
+        => new(category, category.LastScraped is { } scraped
+            ? localisation.Format(SettingsText.Categories_ProgressScraped, ("page", category.LastPageVisited), ("total", category.TotalPages), ("count", category.LastKnownImageCount), ("date", scraped))
+            : localisation.Format(SettingsText.Categories_Progress, ("page", category.LastPageVisited), ("total", category.TotalPages), ("count", category.LastKnownImageCount)));
 }

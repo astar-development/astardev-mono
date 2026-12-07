@@ -21,6 +21,7 @@
   "Settings.Categories.Heading": "Categorías de búsqueda",
   "Settings.Categories.Include": "Buscar",
   "Settings.Categories.Progress": "Página {page} de {total}, {count} imágenes",
+  "Settings.Categories.ProgressScraped": "Página {page} de {total}, {count} imágenes, último scrapeo {date}",
   "Settings.Categories.NewTagId": "Id de etiqueta",
   "Settings.Categories.NewName": "Nombre",
   "Settings.Categories.Add": "Añadir categoría",

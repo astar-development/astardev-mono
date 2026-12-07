@@ -21,6 +21,7 @@
   "Settings.Categories.Heading": "Search categories",
   "Settings.Categories.Include": "Search",
   "Settings.Categories.Progress": "Page {page} of {total}, {count} images",
+  "Settings.Categories.ProgressScraped": "Page {page} of {total}, {count} images, last scraped {date}",
   "Settings.Categories.NewTagId": "Tag id",
   "Settings.Categories.NewName": "Name",
   "Settings.Categories.Add": "Add category",
