@@ -1,6 +1,7 @@
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Scraping;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AStarDev.WallhavenScraper.TestsUnit.Scraping;
 
@@ -12,6 +13,11 @@ public abstract class ScrapeFixture : IDisposable
     internal FakeWallhaven Wallhaven { get; } = new();
 
     internal InMemoryScrapeStore Store { get; } = new();
+
+    /// <summary>The clock; local time is UTC, so <see cref="Today"/> is its date.</summary>
+    internal FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero));
+
+    internal DateOnly Today => DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
 
     internal ScraperSettings Settings => ScraperConfiguration.Empty.Settings with
     {
@@ -28,7 +34,7 @@ public abstract class ScrapeFixture : IDisposable
 
     internal WallpaperIngestion Ingestion() => new(Client(), Store, ScrapePacing.None, NullLogger<WallpaperIngestion>.Instance);
 
-    internal CategoryScrape CategoryScrape() => new(Client(), Ingestion(), Store, ScrapePacing.None, NullLogger<CategoryScrape>.Instance);
+    internal CategoryScrape CategoryScrape() => new(Client(), Ingestion(), Store, ScrapePacing.None, Time, NullLogger<CategoryScrape>.Instance);
 
     internal HotAndTopScrape HotAndTopScrape() => new(Client(), Ingestion(), ScrapePacing.None, NullLogger<HotAndTopScrape>.Instance);
 

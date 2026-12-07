@@ -17,6 +17,8 @@ internal sealed class InMemoryScrapeStore : IScrapeStore, IPendingTagStore
 
     public List<(WallhavenTagId Category, int ImageCount, int LastPage, int TotalPages)> SavedProgress { get; } = [];
 
+    public List<(WallhavenTagId Category, DateOnly Day)> Scraped { get; } = [];
+
     public Task<Result<IReadOnlySet<WallpaperId>, ScraperError>> FindKnownAsync(IReadOnlyCollection<WallpaperId> wallpaperIds, CancellationToken cancellationToken)
         => Ok<IReadOnlySet<WallpaperId>>(wallpaperIds.Where(id => Downloaded.Contains(id) || Ignored.Contains(id)).ToHashSet());
 
@@ -51,6 +53,13 @@ internal sealed class InMemoryScrapeStore : IScrapeStore, IPendingTagStore
     public Task<Result<Unit, ScraperError>> SaveProgressAsync(WallhavenTagId category, int imageCount, int lastPageVisited, int totalPages, CancellationToken cancellationToken)
     {
         SavedProgress.Add((category, imageCount, lastPageVisited, totalPages));
+
+        return Ok(Unit.Instance);
+    }
+
+    public Task<Result<Unit, ScraperError>> SaveScrapedOnAsync(WallhavenTagId category, DateOnly day, CancellationToken cancellationToken)
+    {
+        Scraped.Add((category, day));
 
         return Ok(Unit.Instance);
     }

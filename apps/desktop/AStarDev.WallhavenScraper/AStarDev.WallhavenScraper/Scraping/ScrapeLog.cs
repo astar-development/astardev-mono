@@ -8,6 +8,9 @@ internal static partial class ScrapeLog
     [LoggerMessage(EventId = 200, Level = LogLevel.Information, Message = "Search category {Category} skipped: complete and unchanged")]
     public static partial void CategorySkipped(ILogger logger, string category);
 
+    [LoggerMessage(EventId = 209, Level = LogLevel.Information, Message = "Search category {Category} skipped: already scraped today")]
+    public static partial void CategoryScrapedToday(ILogger logger, string category);
+
     [LoggerMessage(EventId = 201, Level = LogLevel.Information, Message = "Search category {Category} page {Page} of {LastPage} done; {Downloaded} downloaded")]
     public static partial void PageDone(ILogger logger, string category, int page, int lastPage, int downloaded);
 

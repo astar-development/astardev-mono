@@ -17,7 +17,34 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         // One search request is the only way to learn whether Wallhaven's total changed; nothing past it is fetched.
         Wallhaven.Requests.ShouldHaveSingleItem().AbsolutePath.ShouldBe("/api/v1/search");
         Store.SavedProgress.ShouldBeEmpty();
+        Store.Scraped.ShouldBe([(tagId, Today)]);
         summary.Downloaded.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task SkipACategoryScrapedTodayWithoutSearching()
+    {
+        var reports = new List<ScrapeProgress>();
+
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 5, 12, true, Today)), reports.Add, TestContext.Current.CancellationToken);
+
+        Wallhaven.Requests.ShouldBeEmpty();
+        Store.SavedProgress.ShouldBeEmpty();
+        Store.Scraped.ShouldBeEmpty();
+        reports.ShouldBe([new ScrapeProgress("Test Landscapes", 5, 12, 0)]);
+        summary.ShouldBe(new ScrapeSummary(0, 0));
+    }
+
+    [Fact]
+    public async Task RecordTodayOnlyWhenACategoryReachesItsLastPage()
+    {
+        _ = Wallhaven.WithPage(1, total: 2, lastPage: 2, "ddd111").WithTags("ddd111", (1, "beach", "Nature"));
+
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 0, 0, 0, true)), _ => { }, TestContext.Current.CancellationToken);
+
+        // Page 2 is not served, so the category stops on a failure and is searched again on the next run today.
+        summary.FailedCategories.ShouldBe(1);
+        Store.Scraped.ShouldBeEmpty();
     }
 
     [Fact]
@@ -47,10 +74,11 @@ public sealed class CategoryScrapeShould : ScrapeFixture
             .WithPage(2, total: 30, lastPage: 2)
             .WithTags("bbb222", (1, "beach", "Nature"));
 
-        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 480, 5, 20, true)), _ => { }, TestContext.Current.CancellationToken);
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 480, 5, 20, true, Today.AddDays(-1))), _ => { }, TestContext.Current.CancellationToken);
 
         Wallhaven.SearchedPages.ShouldBe([6, 1, 2]);
         Store.SavedProgress.ShouldBe([(tagId, 30, 1, 2), (tagId, 30, 2, 2)]);
+        Store.Scraped.ShouldBe([(tagId, Today)]);
         summary.Downloaded.ShouldBe(1);
     }
 

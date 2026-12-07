@@ -25,13 +25,14 @@ public sealed class ScrapeStoreShould : IDisposable
         (await store.SaveTagFlagsAsync([flag], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         (await store.SaveTagFlagsAsync([flag with { Name = "Jane Roe", Ignore = true }], cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
         (await store.SaveProgressAsync(category.TagId, 48, 2, 2, cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
+        (await store.SaveScrapedOnAsync(category.TagId, new DateOnly(2026, 12, 7), cancellationToken)).ShouldBeOfType<Ok<Unit, ScraperError>>();
 
         (await store.FindKnownAsync([new WallpaperId("down1"), new WallpaperId("ign1"), new WallpaperId("new1")], cancellationToken))
             .ShouldBeOfType<Ok<IReadOnlySet<WallpaperId>, ScraperError>>().Value.ShouldBe([new WallpaperId("down1"), new WallpaperId("ign1")], ignoreOrder: true);
         (await store.LoadTagFlagsAsync([new WallhavenTagId(7), new WallhavenTagId(8)], cancellationToken))
             .ShouldBeOfType<Ok<IReadOnlyDictionary<WallhavenTagId, TagFlag>, ScraperError>>().Value.Values.ShouldBe([flag with { Name = "Jane Roe", Ignore = true }]);
         (await new ScraperStore(database).LoadAsync(cancellationToken)).ShouldBeOfType<Ok<ScraperConfiguration, ScraperError>>()
-            .Value.SearchCategories.ShouldBe([category with { LastKnownImageCount = 48, LastPageVisited = 2, TotalPages = 2 }]);
+            .Value.SearchCategories.ShouldBe([category with { LastKnownImageCount = 48, LastPageVisited = 2, TotalPages = 2, LastScraped = new DateOnly(2026, 12, 7) }]);
     }
 
     [Fact]

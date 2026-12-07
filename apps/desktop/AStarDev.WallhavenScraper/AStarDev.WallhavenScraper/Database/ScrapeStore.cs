@@ -34,6 +34,10 @@ internal interface IScrapeStore
     /// <summary>Saves a search category's progress after a complete page.</summary>
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
     Task<Result<Unit, ScraperError>> SaveProgressAsync(WallhavenTagId category, int imageCount, int lastPageVisited, int totalPages, CancellationToken cancellationToken);
+
+    /// <summary>Records <paramref name="day"/> as the day a search category was last finished.</summary>
+    /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
+    Task<Result<Unit, ScraperError>> SaveScrapedOnAsync(WallhavenTagId category, DateOnly day, CancellationToken cancellationToken);
 }
 
 /// <summary>The tags queued for CloudSync, one row per tag of a downloaded file.</summary>
@@ -106,6 +110,15 @@ internal sealed class ScrapeStore(ScraperDatabase database) : IScrapeStore, IPen
                 .SetProperty(column => column.LastKnownImageCount, imageCount)
                 .SetProperty(column => column.LastPageVisited, lastPageVisited)
                 .SetProperty(column => column.TotalPages, totalPages), token);
+
+            return Unit.Instance;
+        }, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Result<Unit, ScraperError>> SaveScrapedOnAsync(WallhavenTagId category, DateOnly day, CancellationToken cancellationToken)
+        => RunAsync(async (context, token) =>
+        {
+            _ = await context.SearchCategories.Where(row => row.TagId == category).ExecuteUpdateAsync(row => row.SetProperty(column => column.LastScraped, day), token);
 
             return Unit.Instance;
         }, cancellationToken);

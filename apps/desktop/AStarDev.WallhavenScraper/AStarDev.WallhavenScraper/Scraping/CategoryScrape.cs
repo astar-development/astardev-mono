@@ -22,14 +22,16 @@ internal sealed record ScrapeSummary(int Downloaded, int FailedCategories);
 /// <summary>
 /// Runs Categories mode: each included search category is a Wallhaven search for its tag id. A category resumes at the page after its last complete page,
 /// restarts at page 1 when Wallhaven's total or page count changed, and is skipped when complete and unchanged. Progress is saved after each complete page,
-/// so a cancel or a failure keeps the pages done.
+/// so a cancel or a failure keeps the pages done. A category that reaches its last page, or is found complete and unchanged, is stamped with today's local date,
+/// and a later run on the same day skips it without a search.
 /// </summary>
 /// <param name="client">Reads search pages.</param>
 /// <param name="ingestion">Ingests each page.</param>
 /// <param name="store">Saves progress.</param>
 /// <param name="pacing">The pause between pages.</param>
+/// <param name="time">Gives today's local date.</param>
 /// <param name="logger">Records skips, pages and failures.</param>
-internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion ingestion, IScrapeStore store, ScrapePacing pacing, ILogger<CategoryScrape> logger)
+internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion ingestion, IScrapeStore store, ScrapePacing pacing, TimeProvider time, ILogger<CategoryScrape> logger)
 {
     /// <summary>Scrapes every included category, by name. A category that fails is logged and the next one runs; a cancellation is thrown.</summary>
     public async Task<ScrapeSummary> RunAsync(ScraperConfiguration configuration, Action<ScrapeProgress> report, CancellationToken cancellationToken)
@@ -60,6 +62,14 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
     /// <returns>The wallpapers downloaded; or the failure with the wallpapers downloaded before it.</returns>
     private async Task<Result<int, CategoryFailure>> ScrapeAsync(ScrapeTarget target, SearchCategory category, Action<ScrapeProgress> report, CancellationToken cancellationToken)
     {
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        if (category.LastScraped == today)
+        {
+            ScrapeLog.CategoryScrapedToday(logger, category.Name);
+            report(new ScrapeProgress(category.Name, category.LastPageVisited, category.TotalPages, 0));
+            return new Ok<int, CategoryFailure>(0);
+        }
+
         var complete = category.LastPageVisited >= category.TotalPages;
         var startPage = category.LastPageVisited > 0 && !complete ? category.LastPageVisited + 1 : 1;
         var first = await FetchAsync(target, category, startPage, cancellationToken);
@@ -70,7 +80,7 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
         {
             ScrapeLog.CategorySkipped(logger, category.Name);
             report(new ScrapeProgress(category.Name, category.LastPageVisited, category.TotalPages, 0));
-            return new Ok<int, CategoryFailure>(0);
+            return await MarkScrapedAsync(0);
         }
 
         if (startPage > 1 && !unchanged)
@@ -95,13 +105,16 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
 
             ScrapeLog.PageDone(logger, category.Name, number, page.Meta.LastPage, outcome.Downloaded);
             report(new ScrapeProgress(category.Name, number, page.Meta.LastPage, downloaded));
-            if (number >= page.Meta.LastPage) return new Ok<int, CategoryFailure>(downloaded);
+            if (number >= page.Meta.LastPage) return await MarkScrapedAsync(downloaded);
 
             await pacing.WaitAsync(cancellationToken);
             var next = await FetchAsync(target, category, number + 1, cancellationToken);
             if (next is not Ok<SearchPage, ScraperError> { Value: var nextPage }) return Failed(next, downloaded);
             page = nextPage;
         }
+
+        async Task<Result<int, CategoryFailure>> MarkScrapedAsync(int downloaded)
+            => await store.SaveScrapedOnAsync(category.TagId, today, cancellationToken) is Fail<Unit, ScraperError> notSaved ? Failed(notSaved, downloaded) : new Ok<int, CategoryFailure>(downloaded);
     }
 
     private Task<Result<SearchPage, ScraperError>> FetchAsync(ScrapeTarget target, SearchCategory category, int page, CancellationToken cancellationToken)
