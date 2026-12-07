@@ -16,6 +16,7 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     private const string FullPath = "rtrim(j.LocalRootPath, '/') || '/' || i.LocalPath";
     private const string OnDiskLocalFile = "s.SnapshotSource = 'Local' AND s.Hash IS NOT NULL AND i.IsOnDisk AND i.ItemType = 'File'";
     private const string FileNameContains = "file_name_contains";
+    private const string TextContains = "text_contains";
 
     public async Task<Result<DuplicateGroupsPage, StoreError>> ListGroupsAsync(DuplicateCriteria criteria, CancellationToken cancellationToken)
     {
@@ -43,13 +44,15 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     // A copy matches when no chosen term's category lacks a link to a chosen active term of that category: any term within a category, every category.
     private static IQueryable<DuplicateGroupRow> Groups(CloudSyncDbContext context, DuplicateCriteria criteria)
     {
-        if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.TermIds is not { Count: > 0 }) return Groups(context);
+        if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.SmallerThan is null && criteria.Term.Length == 0 && criteria.TermIds is not { Count: > 0 }) return Groups(context);
 
         // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET, as on the Search screen.
-        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(FileNameContains, (string path, string part) => path[(path.LastIndexOf('/') + 1)..].Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        connection.CreateFunction(FileNameContains, (string path, string part) => path[(path.LastIndexOf('/') + 1)..].Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        connection.CreateFunction(TextContains, (string text, string part) => text.Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
         var terms = JsonSerializer.Serialize((criteria.TermIds ?? []).Select(id => id.Value.ToString().ToUpperInvariant()));
 
-        return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, terms);
+        return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, terms, criteria.SmallerThan ?? long.MaxValue, criteria.Term);
     }
 
     private const string GroupsSql = $"""
@@ -70,13 +73,16 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     private const string FilteredGroupsSql = $$"""
         SELECT g.AccountId, g.AccountName, g.Size, g.Hash, g.Copies
         FROM ({{GroupsSql}}) AS g
-        WHERE g.Size >= {0} AND EXISTS (
+        WHERE g.Size >= {0} AND g.Size < {3} AND EXISTS (
             SELECT 1
             FROM ItemSnapshots AS s
             JOIN Items AS i ON i.Id = s.ItemId
             JOIN SyncJobs AS j ON j.Id = i.SyncJobId
             WHERE s.Size = g.Size AND s.Hash = g.Hash AND j.AccountId = g.AccountId AND {{OnDiskLocalFile}}
               AND ({1} = '' OR file_name_contains(i.LocalPath, {1}))
+              AND ({4} = '' OR EXISTS (
+                  SELECT 1 FROM FileLinks AS l JOIN Terms AS t ON t.Id = l.TermId
+                  WHERE l.ItemId = i.Id AND t.Status = 'Active' AND text_contains(t.Text, {4})))
               AND ({2} = '[]' OR (EXISTS (SELECT 1 FROM Terms WHERE Id IN (SELECT value FROM json_each({2})))
                   AND NOT EXISTS (
                       SELECT 1 FROM Terms AS chosen
