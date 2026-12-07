@@ -113,11 +113,11 @@ internal sealed class StubCloudProvider : ICloudProvider
         return Task.FromResult<Result<Stream, ProviderError>>(new Ok<Stream, ProviderError>(new MemoryStream()));
     }
 
-    public Task<Result<Unit, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
+    public Task<Result<ProviderItem, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
+        return Task.FromResult<Result<ProviderItem, ProviderError>>(new Ok<ProviderItem, ProviderError>(new ProviderItem(new RemoteItemId(request.Path.Value), request.Path, ItemType.File, request.Content.Length, request.ModifiedUtc)));
     }
 
     public Task<Result<RemoteItemId, ProviderError>> CreateFolderAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)

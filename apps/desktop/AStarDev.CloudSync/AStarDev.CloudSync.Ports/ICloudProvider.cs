@@ -80,8 +80,9 @@ public interface ICloudProvider
     /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
     /// <param name="request">What to send and where.</param>
     /// <param name="cancellationToken">Cancelling abandons the upload and surfaces as <see cref="OperationCanceledException"/>, never as a <see cref="ProviderError"/>.</param>
-    /// <returns>Success, or the reason the upload failed. Small files go in one request, larger ones in chunks of one upload session. A failed upload leaves the earlier remote content in place; repeating the call starts the upload again from the beginning.</returns>
-    Task<Result<Unit, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken);
+    /// <returns>The uploaded item as the provider now reports it, with the size and modified time its next listing or delta will carry, or the reason the upload failed.
+    /// Small files go in one request, larger ones in chunks of one upload session. A failed upload leaves the earlier remote content in place; repeating the call starts the upload again from the beginning.</returns>
+    Task<Result<ProviderItem, ProviderError>> UploadAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken);
 
     /// <summary>Creates a remote folder at a path, so a local folder can become a scope before anything in it is uploaded; uploads are path-based and leave no folder id to select.</summary>
     /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>

@@ -24,6 +24,7 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
     private const string RootParent = "/drive/root";
     private const string ReplaceExisting = "replace";
     private const string FailOnExisting = "fail";
+    private const string UndescribedUpload = "Graph did not describe the uploaded item.";
     private const string TimedOutMessage = "The request timed out or stopped moving data.";
 
     /// <summary>How long a chunk upload or a download read may go with no bytes moved; fixed for the life of this instance, as given when it was created.</summary>
@@ -36,8 +37,9 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         => GuardAsync(token => OpenAsync(itemId, token), cancellationToken);
 
     /// <summary>Uploads one file in a single request when it is small, otherwise through an upload session, then makes the remote modified time match.</summary>
-    /// <returns>Success, or the <see cref="ProviderError"/> met; a request timeout, or a chunk that moves no bytes within the stall timeout, is <see cref="Transient"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
-    public Task<Result<Unit, ProviderError>> UploadAsync(UploadRequest request, CancellationToken cancellationToken)
+    /// <returns>The uploaded item as Graph describes it after the last request, so its size and modified time are those the next delta reports, or the <see cref="ProviderError"/> met;
+    /// a request timeout, or a chunk that moves no bytes within the stall timeout, is <see cref="Transient"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<ProviderItem, ProviderError>> UploadAsync(UploadRequest request, CancellationToken cancellationToken)
         => GuardAsync(token => request.Content.Length <= SimpleUploadLimit ? PutAsync(request, token) : PutInChunksAsync(request, token), cancellationToken);
 
     /// <summary>Gives an item a new name and parent folder.</summary>
@@ -109,22 +111,43 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         using (response) return new Fail<Stream, ProviderError>(GraphErrors.From(response));
     }
 
-    private async Task<Result<Unit, ProviderError>> PutAsync(UploadRequest request, CancellationToken cancellationToken)
+    private async Task<Result<ProviderItem, ProviderError>> PutAsync(UploadRequest request, CancellationToken cancellationToken)
     {
         metrics?.CountUpload();
         using var content = new StreamContent(request.Content);
         using var response = await graph.PutAsync($"{PathUrl(request.Path)}:/content?@microsoft.graph.conflictBehavior={ReplaceExisting}", content, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<ProviderItem, ProviderError>(GraphErrors.From(response));
 
         var created = await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
         return created is null
-            ? new Fail<Unit, ProviderError>(new Permanent("Graph did not describe the uploaded item."))
-            : await PatchAsync(ItemUrl(new RemoteItemId(created.Id)), new { fileSystemInfo = new { lastModifiedDateTime = request.ModifiedUtc } }, cancellationToken).ConfigureAwait(false);
+            ? new Fail<ProviderItem, ProviderError>(new Permanent(UndescribedUpload))
+            : await StampAsync(new RemoteItemId(created.Id), request, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<Unit, ProviderError>> PutInChunksAsync(UploadRequest request, CancellationToken cancellationToken)
+    // Setting the modified time changes the item again, so only the answer to this request describes it as the next delta will.
+    private async Task<Result<ProviderItem, ProviderError>> StampAsync(RemoteItemId itemId, UploadRequest upload, CancellationToken cancellationToken)
+    {
+        var body = new { fileSystemInfo = new { lastModifiedDateTime = upload.ModifiedUtc } };
+        using var request = new HttpRequestMessage(HttpMethod.Patch, ItemUrl(itemId)) { Content = JsonContent.Create(body, options: GraphJson.Options) };
+        using var response = await graph.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        return await UploadedAsync(response, upload.Path, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<Result<ProviderItem, ProviderError>> UploadedAsync(HttpResponseMessage response, RelativePath path, CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode) return new Fail<ProviderItem, ProviderError>(GraphErrors.From(response));
+
+        var item = await response.Content.ReadFromJsonAsync<GraphDriveItem>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
+
+        return item?.Id is null
+            ? new Fail<ProviderItem, ProviderError>(new Permanent(UndescribedUpload))
+            : new Ok<ProviderItem, ProviderError>(DriveItemMapping.ToProviderItem(item, path.Value));
+    }
+
+    private async Task<Result<ProviderItem, ProviderError>> PutInChunksAsync(UploadRequest request, CancellationToken cancellationToken)
     {
         metrics?.CountUpload();
         var item = new Dictionary<string, object>
@@ -134,22 +157,22 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         };
         using var response = await graph.PostAsJsonAsync($"{PathUrl(request.Path)}:/createUploadSession", new { item }, GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
+        if (!response.IsSuccessStatusCode) return new Fail<ProviderItem, ProviderError>(GraphErrors.From(response));
 
         var session = await response.Content.ReadFromJsonAsync<GraphUploadSession>(GraphJson.Options, cancellationToken).ConfigureAwait(false);
 
         return session is null
-            ? new Fail<Unit, ProviderError>(new Permanent("Graph did not open an upload session."))
-            : await SendChunksAsync(session.UploadUrl, request.Content, cancellationToken).ConfigureAwait(false);
+            ? new Fail<ProviderItem, ProviderError>(new Permanent("Graph did not open an upload session."))
+            : await SendChunksAsync(session.UploadUrl, request, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<Unit, ProviderError>> SendChunksAsync(string uploadUrl, Stream content, CancellationToken cancellationToken)
+    private async Task<Result<ProviderItem, ProviderError>> SendChunksAsync(string uploadUrl, UploadRequest request, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(chunkSize);
 
         try
         {
-            return await SendChunksAsync(uploadUrl, content, buffer, cancellationToken).ConfigureAwait(false);
+            return await SendChunksAsync(uploadUrl, request, buffer, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -157,22 +180,23 @@ internal sealed class ItemTransfer(HttpClient graph, HttpClient uploads, TimeSpa
         }
     }
 
-    private async Task<Result<Unit, ProviderError>> SendChunksAsync(string uploadUrl, Stream content, byte[] buffer, CancellationToken cancellationToken)
+    // Only the response to the last chunk describes the finished item.
+    private async Task<Result<ProviderItem, ProviderError>> SendChunksAsync(string uploadUrl, UploadRequest request, byte[] buffer, CancellationToken cancellationToken)
     {
+        var content = request.Content;
         var total = content.Length;
 
         for (long offset = 0; offset < total;)
         {
             var read = await content.ReadAtLeastAsync(buffer.AsMemory(0, chunkSize), (int)Math.Min(chunkSize, total - offset), false, cancellationToken).ConfigureAwait(false);
-            if (read == 0) return new Fail<Unit, ProviderError>(new Permanent("The file ended before its announced length."));
+            if (read == 0) return new Fail<ProviderItem, ProviderError>(new Permanent("The file ended before its announced length."));
 
             using var response = await PutChunkAsync(uploadUrl, buffer.AsMemory(0, read), offset, total, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return new Fail<Unit, ProviderError>(GraphErrors.From(response));
-
             offset += read;
+            if (!response.IsSuccessStatusCode || offset >= total) return await UploadedAsync(response, request.Path, cancellationToken).ConfigureAwait(false);
         }
 
-        return Done();
+        return new Fail<ProviderItem, ProviderError>(new Permanent(UndescribedUpload));
     }
 
     private async Task<HttpResponseMessage> PutChunkAsync(string uploadUrl, ReadOnlyMemory<byte> bytes, long offset, long total, CancellationToken cancellationToken)

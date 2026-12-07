@@ -147,7 +147,7 @@ public interface ICloudProvider
         RemoteItemId itemId,
         CancellationToken cancellationToken);
 
-    Task<Result<Unit, ProviderError>> UploadAsync(
+    Task<Result<ProviderItem, ProviderError>> UploadAsync(
         UploadRequest request,
         CancellationToken cancellationToken);
 
@@ -161,6 +161,14 @@ public interface ICloudProvider
         CancellationToken cancellationToken);
 }
 ```
+
+---
+
+## Upload Result
+
+`UploadAsync` returns the uploaded item as the provider now reports it.
+OneDrive keeps its own modified time for a stored item, not the local file's, so the sync engine takes the baseline's size and modified time from this item.
+The next delta that reports the item unchanged then plans nothing, and a later remote change is still seen.
 
 ---
 

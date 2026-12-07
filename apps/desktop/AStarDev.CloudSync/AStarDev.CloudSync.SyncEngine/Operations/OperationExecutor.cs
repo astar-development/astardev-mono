@@ -16,6 +16,7 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
     /// A local file that is locked, access-denied or outside the root is <see cref="Permanent"/>, so the operation dead-letters at once.
     /// A download, upload or rename whose item has vanished is <see cref="Permanent"/>; a delete whose item has vanished is success, so every operation is safe to repeat.
     /// A finished upload or download stages the snapshot it actually transferred as the baseline, replacing the one planned, because the file may have changed since planning; a staging failure is <see cref="Transient"/>.
+    /// An upload's baseline takes the size and modified time the provider reports for the stored item, so the next delta that reports the item unchanged plans nothing.
     /// A finished download also records the downloaded file as seen on disk, with the hash taken while it was written, so no scan reads it again; a file changed since is read, and failing to record does not fail the operation.
     /// A local delete is refused as <see cref="Permanent"/>, keeping the file, when its content on disk no longer matches the baseline, or, for a delete the user chose in a conflict, the last local observation.
     /// A remote delete is refused as <see cref="Permanent"/>, so it dead-letters for the user to decide, when the file is on disk at its remote, baseline or local path: nothing is deleted from the provider while a local copy exists.
@@ -95,6 +96,9 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
     private static KnownSnapshot Uploaded(RelativePath path, LocalSnapshot local) => new(path, local.Size, local.ModifiedUtc, null, local.Fingerprint);
 
+    // The provider keeps its own size and modified time for what it stored, and the next delta compares against those; the local side is compared by fingerprint.
+    private static KnownSnapshot Uploaded(RelativePath path, LocalSnapshot local, ProviderItem stored) => new(path, stored.Size, stored.ModifiedUtc, null, local.Fingerprint);
+
     private async Task<Result<Unit, ProviderError>> RestageAsync(Operation operation, KnownSnapshot transferred, CancellationToken cancellationToken)
         => await knownStore.StageAsync(operation.SyncJobId, operation.Id, operation.ItemId, transferred, cancellationToken).ConfigureAwait(false) switch
         {
@@ -124,13 +128,14 @@ internal sealed class OperationExecutor(ISyncJobStore jobStore, IJobAccounts job
 
         return files.OpenRead(target.Root, source) switch
         {
-            Ok<Stream, ProviderError> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken).BindAsync(_ => RestageAsync(operation, Uploaded(request, local), cancellationToken)).ConfigureAwait(false),
+            Ok<Stream, ProviderError> content => await SendAsync(target.AccountIdentifier, new UploadRequest(request, content.Value, local.ModifiedUtc), cancellationToken)
+                .BindAsync(stored => RestageAsync(operation, Uploaded(request, local, stored), cancellationToken)).ConfigureAwait(false),
             Fail<Stream, ProviderError> fail => new Fail<Unit, ProviderError>(fail.Error),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private async Task<Result<Unit, ProviderError>> SendAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
+    private async Task<Result<ProviderItem, ProviderError>> SendAsync(string accountIdentifier, UploadRequest request, CancellationToken cancellationToken)
     {
         await using (request.Content.ConfigureAwait(false)) return await provider.UploadAsync(accountIdentifier, request, cancellationToken).ConfigureAwait(false);
     }
