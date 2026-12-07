@@ -12,13 +12,14 @@ public sealed class DuplicateMessagesShould
         var term = Guid.NewGuid();
         var copy = new DuplicateCopyView(item, "a/b.jpg", "/root/a/b.jpg", ["Photo"], "lake");
 
-        var query = Wire(new GetDuplicateGroups(20, 10, 5, TermIds: [term]));
+        var query = Wire(new GetDuplicateGroups(20, 10, 5, TermIds: [term], SmallerThan: 4096, Term: "paris"));
         var groups = Wire(new DuplicateGroupsView(3, 300, 7, [new DuplicateGroupView(account, "ada", 100, "hash", 3, 200, [copy])]));
         var copiesQuery = Wire(new GetDuplicateCopies(account, 100, "hash", 5, 50));
         var copies = Wire(new DuplicateCopiesView(3, [copy]));
 
         (query.Skip, query.Take, query.CopyTake).ShouldBe((20, 10, 5));
         query.TermIds.ShouldBe([term]);
+        (query.SmallerThan, query.Term).ShouldBe((4096L, "paris"));
         (groups.Total, groups.WastedBytes, groups.UnhashedFiles).ShouldBe((3, 300L, 7));
         var group = groups.Groups.ShouldHaveSingleItem();
         (group.AccountId, group.AccountName, group.Size, group.Hash, group.CopyCount, group.WastedBytes).ShouldBe((account, "ada", 100L, "hash", 3, 200L));

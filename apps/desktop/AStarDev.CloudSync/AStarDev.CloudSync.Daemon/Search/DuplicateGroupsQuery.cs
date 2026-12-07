@@ -44,13 +44,16 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
         };
     }
 
-    // A null name can arrive over the wire, so it counts as empty.
+    // A null name or term can arrive over the wire, so it counts as empty.
     private static DuplicateCriteria Criteria(GetDuplicateGroups query)
-    {
-        var name = query.Name ?? string.Empty;
+        => new(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake), Bounded(query.Name),
+            query.MinimumSize, [.. (query.TermIds ?? []).Select(id => new TermId(id))], query.SmallerThan, Bounded(query.Term));
 
-        return new(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake), name.Length > MaxNameLength ? name[..MaxNameLength] : name,
-            query.MinimumSize, [.. (query.TermIds ?? []).Select(id => new TermId(id))]);
+    private static string Bounded(string? text)
+    {
+        var value = text ?? string.Empty;
+
+        return value.Length > MaxNameLength ? value[..MaxNameLength] : value;
     }
 
     private static DuplicateGroupView ToView(DuplicateGroup group)

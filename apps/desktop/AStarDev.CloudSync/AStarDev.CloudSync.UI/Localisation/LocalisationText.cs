@@ -512,30 +512,12 @@ public static class DiagnosticsText
 
 public static class DuplicatesText
 {
-    /// <summary>Localisation key for <c>Duplicates.Categories</c>.</summary>
-    public static readonly LocalisationKey Categories = LocalisationKey.From("Duplicates.Categories");
-    /// <summary>Localisation key for <c>Duplicates.Categories.Note</c>.</summary>
-    public static readonly LocalisationKey Categories_Note = LocalisationKey.From("Duplicates.Categories.Note");
-    /// <summary>Localisation key for <c>Duplicates.Category.Selected</c>.</summary>
-    public static readonly LocalisationKey Category_Selected = LocalisationKey.From("Duplicates.Category.Selected");
-    /// <summary>Localisation key for <c>Duplicates.Category.Selected.One</c>.</summary>
-    public static readonly LocalisationKey Category_Selected_One = LocalisationKey.From("Duplicates.Category.Selected.One");
     /// <summary>Localisation key for <c>Duplicates.Empty</c>.</summary>
     public static readonly LocalisationKey Empty = LocalisationKey.From("Duplicates.Empty");
-    /// <summary>Localisation key for <c>Duplicates.Filter</c>.</summary>
-    public static readonly LocalisationKey Filter = LocalisationKey.From("Duplicates.Filter");
-    /// <summary>Localisation key for <c>Duplicates.Glyph</c>.</summary>
-    public static readonly LocalisationKey Glyph = LocalisationKey.From("Duplicates.Glyph");
     /// <summary>Localisation key for <c>Duplicates.Group</c>.</summary>
     public static readonly LocalisationKey Group = LocalisationKey.From("Duplicates.Group");
     /// <summary>Localisation key for <c>Duplicates.MoreCopies</c>.</summary>
     public static readonly LocalisationKey MoreCopies = LocalisationKey.From("Duplicates.MoreCopies");
-    /// <summary>Localisation key for <c>Duplicates.Name.Hint</c>.</summary>
-    public static readonly LocalisationKey Name_Hint = LocalisationKey.From("Duplicates.Name.Hint");
-    /// <summary>Localisation key for <c>Duplicates.Next</c>.</summary>
-    public static readonly LocalisationKey Next = LocalisationKey.From("Duplicates.Next");
-    /// <summary>Localisation key for <c>Duplicates.Previous</c>.</summary>
-    public static readonly LocalisationKey Previous = LocalisationKey.From("Duplicates.Previous");
     /// <summary>Localisation key for <c>Duplicates.Remove</c>.</summary>
     public static readonly LocalisationKey Remove = LocalisationKey.From("Duplicates.Remove");
     /// <summary>Localisation key for <c>Duplicates.Remove.Confirm</c>.</summary>
@@ -556,16 +538,10 @@ public static class DuplicatesText
     public static readonly LocalisationKey Result_Removed = LocalisationKey.From("Duplicates.Result.Removed");
     /// <summary>Localisation key for <c>Duplicates.Result.TrashFailed</c>.</summary>
     public static readonly LocalisationKey Result_TrashFailed = LocalisationKey.From("Duplicates.Result.TrashFailed");
-    /// <summary>Localisation key for <c>Duplicates.Size.Invalid</c>.</summary>
-    public static readonly LocalisationKey Size_Invalid = LocalisationKey.From("Duplicates.Size.Invalid");
-    /// <summary>Localisation key for <c>Duplicates.Size.Minimum</c>.</summary>
-    public static readonly LocalisationKey Size_Minimum = LocalisationKey.From("Duplicates.Size.Minimum");
     /// <summary>Localisation key for <c>Duplicates.Summary</c>.</summary>
     public static readonly LocalisationKey Summary = LocalisationKey.From("Duplicates.Summary");
     /// <summary>Localisation key for <c>Duplicates.Summary.One</c>.</summary>
     public static readonly LocalisationKey Summary_One = LocalisationKey.From("Duplicates.Summary.One");
-    /// <summary>Localisation key for <c>Duplicates.Title</c>.</summary>
-    public static readonly LocalisationKey Title = LocalisationKey.From("Duplicates.Title");
     /// <summary>Localisation key for <c>Duplicates.Unavailable.NotLinux</c>.</summary>
     public static readonly LocalisationKey Unavailable_NotLinux = LocalisationKey.From("Duplicates.Unavailable.NotLinux");
     /// <summary>Localisation key for <c>Duplicates.Unavailable.TrashToolMissing</c>.</summary>
@@ -1118,6 +1094,8 @@ public static class SearchText
     public static readonly LocalisationKey Category_Selected = LocalisationKey.From("Search.Category.Selected");
     /// <summary>Localisation key for <c>Search.Category.Selected.One</c>.</summary>
     public static readonly LocalisationKey Category_Selected_One = LocalisationKey.From("Search.Category.Selected.One");
+    /// <summary>Localisation key for <c>Search.DuplicatesOnly</c>.</summary>
+    public static readonly LocalisationKey DuplicatesOnly = LocalisationKey.From("Search.DuplicatesOnly");
     /// <summary>Localisation key for <c>Search.Empty</c>.</summary>
     public static readonly LocalisationKey Empty = LocalisationKey.From("Search.Empty");
     /// <summary>Localisation key for <c>Search.Glyph</c>.</summary>

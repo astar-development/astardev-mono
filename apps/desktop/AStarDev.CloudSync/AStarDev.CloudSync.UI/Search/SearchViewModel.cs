@@ -14,8 +14,9 @@ namespace AStarDev.CloudSync.UI.Search;
 /// <summary>
 /// The Search screen: files of every account filtered by classification terms, name, term text and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
 /// With thumbnails on, a local image shows a small picture read off the UI thread; every other file shows its first term. The daemon remembers the toggle.
+/// With <see cref="DuplicatesOnly"/> on, it shows groups of identical files instead, filtered the same way, and moves chosen copies to the trash.
 /// </summary>
-internal sealed class SearchViewModel : ViewModelBase, IScreen
+internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 {
     private const int PageSize = 100;
 
@@ -45,11 +46,14 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         ThumbnailSize = new ThumbnailSizeViewModel(SettingKeys.SearchThumbnailSize, createClient, time, localisation, message => ErrorMessage = message);
         OpenCommand = new AsyncRelayCommand(() => OpenAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         SearchCommand = new AsyncRelayCommand(() => SearchAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
-        NextPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
-        PreviousPageCommand = new AsyncRelayCommand(() => LoadAsync(applied with { Skip = Math.Max(0, applied.Skip - PageSize) }, CancellationToken.None));
-        SortByNameCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Name), AsyncRelayCommandOptions.AllowConcurrentExecutions);
-        SortBySizeCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Size), AsyncRelayCommandOptions.AllowConcurrentExecutions);
-        SortByCategoryCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Category), AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        NextPageCommand = new AsyncRelayCommand(() => duplicatesOnly ? PageGroupsAsync(GroupPageSize) : LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
+        PreviousPageCommand = new AsyncRelayCommand(() => duplicatesOnly ? PageGroupsAsync(-GroupPageSize) : LoadAsync(applied with { Skip = Math.Max(0, applied.Skip - PageSize) }, CancellationToken.None));
+        SortByNameCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Name), () => !duplicatesOnly, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        SortBySizeCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Size), () => !duplicatesOnly, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        SortByCategoryCommand = new AsyncRelayCommand(() => SortAsync(FileSearchOrder.Category), () => !duplicatesOnly, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        RequestRemovalCommand = new RelayCommand(RequestRemoval);
+        ConfirmRemovalCommand = new AsyncRelayCommand(ConfirmRemovalAsync);
+        CancelRemovalCommand = new RelayCommand(() => AskToRemove(null));
     }
 
     /// <inheritdoc/>
@@ -111,17 +115,17 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         private set => SetProperty(ref errorMessage, value);
     }
 
-    /// <summary>True when the last search matched no file.</summary>
-    public bool IsEmpty => total == 0;
+    /// <summary>True when the last search matched no file, or no group in duplicate mode.</summary>
+    public bool IsEmpty => (duplicatesOnly ? groupTotal : total) == 0;
 
-    /// <summary>Which of the matching files are shown.</summary>
-    public string Summary => localisation.FormatCount(SearchText.Summary, total, ("from", culture.FormatNumber(Results.Count == 0 ? 0 : applied.Skip + 1)), ("to", culture.FormatNumber(applied.Skip + Results.Count)), ("total", culture.FormatNumber(total)));
+    /// <summary>Which of the matching files are shown; in duplicate mode, which groups and the space every group wastes.</summary>
+    public string Summary => duplicatesOnly ? GroupSummary : localisation.FormatCount(SearchText.Summary, total, ("from", culture.FormatNumber(Results.Count == 0 ? 0 : applied.Skip + 1)), ("to", culture.FormatNumber(applied.Skip + Results.Count)), ("total", culture.FormatNumber(total)));
 
-    /// <summary>True when files follow the shown page.</summary>
-    public bool CanGoNext => applied.Skip + PageSize < total;
+    /// <summary>True when files, or groups in duplicate mode, follow the shown page.</summary>
+    public bool CanGoNext => duplicatesOnly ? appliedGroups.Skip + GroupPageSize < groupTotal : applied.Skip + PageSize < total;
 
-    /// <summary>True when files precede the shown page.</summary>
-    public bool CanGoPrevious => applied.Skip > 0;
+    /// <summary>True when files, or groups in duplicate mode, precede the shown page.</summary>
+    public bool CanGoPrevious => duplicatesOnly ? appliedGroups.Skip > 0 : applied.Skip > 0;
 
     /// <summary>Reads the remembered toggle and the categories, then runs the search again.</summary>
     public IAsyncRelayCommand OpenCommand { get; }
@@ -186,13 +190,13 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     /// <summary>Label of the previous page button.</summary>
     public string PreviousLabel => localisation.Get(SearchText.Previous);
 
-    /// <summary>Text shown when no file matches.</summary>
-    public string EmptyText => localisation.Get(SearchText.Empty);
+    /// <summary>Text shown when no file, or no group in duplicate mode, matches.</summary>
+    public string EmptyText => localisation.Get(duplicatesOnly ? DuplicatesText.Empty : SearchText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => OpenCommand.Execute(null);
 
-    /// <summary>Reads the remembered toggle, tile size and the categories, then runs the last search again. A failure lands in <see cref="ErrorMessage"/>.</summary>
+    /// <summary>Reads the remembered toggle, tile size, the categories and whether copies can be removed here, then runs the last search again. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
@@ -205,9 +209,10 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         }
 
         var categories = await QueryAsync(new GetSearchCategories(), cancellationToken);
+        await ReadRemovalSupportAsync(cancellationToken);
         if (categories is Ok<SearchCategoriesView, ConnectFailure> ok) ShowCategories(ok.Value);
 
-        await LoadAsync(applied, cancellationToken);
+        await (duplicatesOnly ? LoadGroupsAsync(appliedGroups, cancellationToken) : LoadAsync(applied, cancellationToken));
         if (categories is Fail<SearchCategoriesView, ConnectFailure> fail) ErrorMessage = fail.Error.Message;
     }
 
@@ -219,6 +224,8 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
 
             return Task.CompletedTask;
         }
+
+        if (duplicatesOnly) return SearchGroupsAsync(larger, smaller, cancellationToken);
 
         return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 }, cancellationToken);
     }
@@ -270,13 +277,20 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
     private void Show(FileSearchView view)
     {
         ClearThumbnails();
+        Groups.Clear();
         Results.Clear();
         foreach (var file in view.Files) Results.Add(Row(file));
 
         total = view.Total;
+        ShowPage();
+    }
+
+    private void ShowPage()
+    {
         ErrorMessage = null;
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(UnhashedText));
         OnPropertyChanged(nameof(CanGoNext));
         OnPropertyChanged(nameof(CanGoPrevious));
         StartThumbnails();
@@ -291,6 +305,7 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
 
         var listed = Categories.SelectMany(category => category.Terms).Select(term => term.Id).ToHashSet();
         applied = applied with { TermIds = [.. applied.TermIds.Where(listed.Contains)] };
+        appliedGroups = appliedGroups with { TermIds = [.. (appliedGroups.TermIds ?? []).Where(listed.Contains)] };
     }
 
     private string DescribeCategory(string name, int selected)
@@ -311,6 +326,9 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
             ImagePath = ThumbnailRows.ImagePath(name, file.LocalPath)
         };
     }
+
+    // Only one of the two is filled: showing one mode's page clears the other.
+    private IEnumerable<SearchResultRowViewModel> Rows => Results.Concat(Groups.SelectMany(group => group.Copies));
 
     private bool ApplyThumbnails(bool value)
     {
@@ -343,11 +361,11 @@ internal sealed class SearchViewModel : ViewModelBase, IScreen
         thumbnails.Cancel();
         thumbnails.Dispose();
         thumbnails = new CancellationTokenSource();
-        foreach (var row in Results) row.Thumbnail = null;
+        foreach (var row in Rows) row.Thumbnail = null;
     }
 
     private void StartThumbnails()
     {
-        if (showThumbnails) ThumbnailsLoaded = ThumbnailRows.LoadAsync(loader, [.. Results], thumbnails.Token);
+        if (showThumbnails) ThumbnailsLoaded = ThumbnailRows.LoadAsync(loader, [.. Rows], thumbnails.Token);
     }
 }

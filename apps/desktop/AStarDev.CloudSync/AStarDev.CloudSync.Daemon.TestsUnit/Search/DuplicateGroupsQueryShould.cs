@@ -48,6 +48,59 @@ public sealed class DuplicateGroupsQueryShould
         store.Asked.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task PassEveryFilterToTheStore()
+    {
+        var store = new StubStore();
+        var query = new DuplicateGroupsQuery(store, new StubDatabaseState(DatabaseMode.Normal));
+        var term = Guid.NewGuid();
+
+        await query.HandleAsync(new GetDuplicateGroups(0, 20, 5, "beach", 100, [term], 2000, "paris"), Token);
+
+        var criteria = store.Criteria.ShouldNotBeNull();
+        (criteria.Name, criteria.MinimumSize, criteria.SmallerThan, criteria.Term).ShouldBe(("beach", 100L, 2000L, "paris"));
+        criteria.TermIds.ShouldBe([new TermId(term)]);
+    }
+
+    [Fact]
+    public async Task ReadAMissingTermAsEmptyAndALongOneUpTo255Characters()
+    {
+        var store = new StubStore();
+        var query = new DuplicateGroupsQuery(store, new StubDatabaseState(DatabaseMode.Normal));
+
+        await query.HandleAsync(new GetDuplicateGroups(Term: null!), Token);
+        store.Criteria.ShouldNotBeNull().Term.ShouldBeEmpty();
+
+        await query.HandleAsync(new GetDuplicateGroups(Term: new string('t', 300)), Token);
+        store.Criteria.ShouldNotBeNull().Term.Length.ShouldBe(255);
+    }
+
+    [Fact]
+    public async Task FilterGroupsBySmallerThanAndTermTextEndToEnd()
+    {
+        await using var host = DaemonTestHost.Create();
+        var account = await host.AddAccountAsync("ada", AccountStatus.Connected, Token);
+        var job = await host.AddJobAsync(account, Path.Combine(Path.GetTempPath(), $"cloudsync-missing-{Guid.NewGuid():N}"), Token);
+        await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(
+            job.Id,
+            [
+                new LocalSnapshot(new RelativePath("small-1.jpg"), 10, DateTimeOffset.UnixEpoch, null, new ContentFingerprint("small")),
+                new LocalSnapshot(new RelativePath("small-2.jpg"), 10, DateTimeOffset.UnixEpoch, null, new ContentFingerprint("small")),
+                new LocalSnapshot(new RelativePath("large-1.jpg"), 1000, DateTimeOffset.UnixEpoch, null, new ContentFingerprint("large")),
+                new LocalSnapshot(new RelativePath("large-2.jpg"), 1000, DateTimeOffset.UnixEpoch, null, new ContentFingerprint("large"))
+            ],
+            [],
+            DateTimeOffset.UnixEpoch,
+            Token);
+        var query = host.Services.GetRequiredService<DuplicateGroupsQuery>();
+
+        var smaller = (await query.HandleAsync(new GetDuplicateGroups(SmallerThan: 100), Token)).ShouldBeOfType<Ok<DuplicateGroupsView, IpcError>>().Value;
+        var termed = (await query.HandleAsync(new GetDuplicateGroups(Term: "anything"), Token)).ShouldBeOfType<Ok<DuplicateGroupsView, IpcError>>().Value;
+
+        smaller.Groups.ShouldHaveSingleItem().Hash.ShouldBe("small");
+        termed.Groups.ShouldBeEmpty();
+    }
+
     private sealed class StubDatabaseState(DatabaseMode mode) : IDatabaseState
     {
         public DatabaseMode Mode => mode;
@@ -59,9 +112,12 @@ public sealed class DuplicateGroupsQueryShould
     {
         public bool Asked { get; private set; }
 
+        public DuplicateCriteria? Criteria { get; private set; }
+
         public Task<Result<DuplicateGroupsPage, StoreError>> ListGroupsAsync(DuplicateCriteria criteria, CancellationToken cancellationToken)
         {
             Asked = true;
+            Criteria = criteria;
 
             return Task.FromResult<Result<DuplicateGroupsPage, StoreError>>(new Ok<DuplicateGroupsPage, StoreError>(new DuplicateGroupsPage(0, 0, 0, [])));
         }

@@ -175,6 +175,42 @@ public sealed class DuplicateStoreShould
     }
 
     [Fact]
+    public async Task FilterGroupsBySmallerThan()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        foreach (var (hash, size) in new[] { ("small", 99L), ("edge", 100L), ("large", 200L) })
+            for (var copy = 0; copy < 2; copy++) await AddAsync(host, job, $"{hash}-{copy}", size, hash);
+
+        var page = await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, SmallerThan: 100));
+
+        page.Groups.Select(group => group.Key.Hash).ShouldBe(["small"]);
+        (page.Total, page.WastedBytes).ShouldBe((1, 99L));
+    }
+
+    [Fact]
+    public async Task FilterGroupsByActiveTermTextIgnoringCase()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var place = await AddCategoryAsync(host, "Place", Token);
+        var paris = await AddTermAsync(host, place.Id, "Paris", Token);
+        var rome = await AddTermAsync(host, place.Id, "Rome", Token);
+        var classification = host.Services.GetRequiredService<IFileClassificationStore>();
+        foreach (var (hash, term) in new[] { ("paris", paris), ("rome", rome) })
+        {
+            await classification.AssignUserLinkAsync(await AddAsync(host, job, hash + "-1", 100, hash), term.Id, Token);
+            await AddAsync(host, job, hash + "-2", 100, hash);
+        }
+
+        await AddAsync(host, job, "plain-1", 10, "plain");
+        await AddAsync(host, job, "plain-2", 10, "plain");
+
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "ARI"))).Groups.Select(group => group.Key.Hash).ShouldBe(["paris"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "nowhere"))).Groups.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task FilterGroupsByAnyChosenTermOfACategoryAndEveryCategory()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
