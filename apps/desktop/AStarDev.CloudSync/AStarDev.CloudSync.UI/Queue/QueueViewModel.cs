@@ -52,6 +52,11 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     }
 
     /// <inheritdoc/>
+    /// <remarks>Running operations show above pending ones, each group newest queued first.</remarks>
+    protected override IEnumerable<OperationEntry> Order(IEnumerable<OperationEntry> entries)
+        => entries.OrderByDescending(entry => entry.Status == OperationStatus.Running).ThenByDescending(entry => entry.Timestamp);
+
+    /// <inheritdoc/>
     public ScreenId Id => ScreenId.Queue;
 
     /// <inheritdoc/>
