@@ -40,6 +40,31 @@ OpenTelemetry__OtlpEndpoint=http://localhost:4317 dotnet run --project apps/desk
 Open `http://localhost:18888`. The resource is named `astardev-cloudsync-daemon` unless `OTEL_SERVICE_NAME` is set.
 The value must be an absolute http or https URI; anything else stops the daemon at start.
 
+## Log levels
+
+The `Logging:LogLevel` section of the daemon's `appsettings.json` sets which messages reach the console and the OTLP exporter.
+
+| Category | Level |
+| --- | --- |
+| `Default` (including `AStarDev.*`) | Information |
+| `Microsoft` | Warning |
+| `Microsoft.EntityFrameworkCore.Migrations` | Information, so the "Applying migration" messages still show |
+| `Microsoft.Hosting.Lifetime` | Information, so start and stop messages still show |
+| `System.Net.Http` | Warning |
+
+Framework warnings and errors always show; framework Information messages such as each EF Core command do not.
+The daemon loads `appsettings.json` from its output folder, so the levels apply whatever folder it is started from.
+
+To turn a category up while debugging, set an environment variable named `Logging__LogLevel__<category>`.
+The name contains dots, so set it with `env` rather than a plain shell assignment:
+
+```bash
+env Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information \
+  dotnet run --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon
+```
+
+Under AppHost, add the variable to the `CloudSyncDaemon` resource with `.WithEnvironment(...)`.
+
 ## Correlation identifiers
 
 Logs carry these as structured properties (scope or message state): `SyncJobId`, `OperationId`, `ItemId`, `AccountId`, `RemoteItemId`, `ConflictId`.
