@@ -1,0 +1,120 @@
+@page "/activity"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Activity
+@using AStarDev.CloudSync.Presentation.Operations
+@inject ActivityViewModel ViewModel
+@inject ILocalisationService Localisation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+@if (ViewModel.HasDaemonActivities)
+{
+    <section class="daemon-activities">
+        <h2>@ViewModel.DaemonActivitiesHeading</h2>
+        @foreach (var activity in ViewModel.DaemonActivities)
+        {
+            <div class="card daemon-activity">
+                <p class="activity-title">@activity.Title</p>
+                @if (activity.HasPercent)
+                {
+                    <progress max="100" value="@activity.Percent"></progress>
+                }
+                <p class="activity-progress">@activity.ProgressText</p>
+                @if (activity.EtaText is not null)
+                {
+                    <p>@activity.EtaText</p>
+                }
+                @if (activity.RetryText is not null)
+                {
+                    <p class="trust-degraded">@activity.RetryText</p>
+                }
+                @if (activity.ActionRequiredText is not null)
+                {
+                    <p class="trust-degraded">@activity.ActionRequiredText</p>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (ViewModel.ShowTools)
+{
+    <div class="operation-filters">
+        <label>@Localisation.Get(OperationsText.Filter_Provider) @Choices(ViewModel.ProviderChoices, ViewModel.SelectedProvider, choice => ViewModel.SelectedProvider = choice)</label>
+        <label>@Localisation.Get(OperationsText.Filter_Type) @Choices(ViewModel.TypeChoices, ViewModel.SelectedType, choice => ViewModel.SelectedType = choice)</label>
+        <label>@Localisation.Get(OperationsText.Filter_Status) @Choices(ViewModel.StatusChoices, ViewModel.SelectedStatus, choice => ViewModel.SelectedStatus = choice)</label>
+        <label>@Localisation.Get(OperationsText.Filter_From) <input type="date" @bind="ViewModel.DateFrom" /></label>
+        <label>@Localisation.Get(OperationsText.Filter_To) <input type="date" @bind="ViewModel.DateTo" /></label>
+        <label>@Localisation.Get(OperationsText.Filter_Path) <input class="filter-path" @bind="ViewModel.PathText" @bind:event="oninput" /></label>
+        <button type="button" @onclick="() => ViewModel.ClearFilters.Execute(null)">@Localisation.Get(OperationsText.Filter_Clear)</button>
+    </div>
+    <div class="operation-export">
+        <button type="button" disabled="@(!ViewModel.CanExport)" @onclick="() => ViewModel.Export.ExecuteAsync(null)">@ViewModel.ExportText</button>
+        @if (!ViewModel.CanExport)
+        {
+            <span class="muted">@ViewModel.ExportDisabledReason</span>
+        }
+    </div>
+}
+
+<div class="operations">
+    @if (ViewModel.HasNoRows)
+    {
+        <p class="operations-empty">@ViewModel.NoMatchesText</p>
+    }
+    else
+    {
+        <table class="operation-list">
+            <tbody>
+                @foreach (var row in ViewModel.Rows)
+                {
+                    <tr class="operation-row @(row == ViewModel.Details.Row ? "selected" : null)" @onclick="() => ViewModel.Details.Open(row)">
+                        <td>@row.Date</td>
+                        <td>@row.Time</td>
+                        <td>@row.TypeText</td>
+                        <td class="trust-@row.Status.Level.ToString().ToLowerInvariant()">@row.Status.Text</td>
+                        <td>@row.Entry.Path</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (ViewModel.Details.Row is { } open)
+    {
+        <aside class="card operation-details">
+            <h2>@Localisation.Get(OperationsText.Details_Title)</h2>
+            <dl>
+                <dt>@Localisation.Get(OperationsText.Details_Id)</dt><dd>@open.Entry.Id</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Provider)</dt><dd>@open.Entry.Provider</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Type)</dt><dd>@open.TypeText</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Status)</dt><dd class="trust-@open.Status.Level.ToString().ToLowerInvariant()">@open.Status.Text</dd>
+                <dt>@Localisation.Get(OperationsText.Details_When)</dt><dd>@open.Date @open.Time</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Path)</dt><dd>@open.Entry.Path</dd>
+                <dt>@Localisation.Get(OperationsText.Details_Size)</dt><dd>@open.SizeText</dd>
+            </dl>
+            <button type="button" @onclick="ViewModel.Details.Close">@Localisation.Get(OperationsText.Details_Close)</button>
+        </aside>
+    }
+</div>
+
+@code {
+    /// <summary>Follows the screen, its daemon activities, its rows and its details panel.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Details);
+        ObserveList(ViewModel.DaemonActivities);
+        ObserveList(ViewModel.Rows);
+    }
+
+    private RenderFragment Choices(IReadOnlyList<FilterChoice> choices, FilterChoice selected, Action<FilterChoice> choose) =>
+        @<select @onchange="change => choose(choices[int.Parse((string)change.Value!, System.Globalization.CultureInfo.InvariantCulture)])">
+            @for (var index = 0; index < choices.Count; index++)
+            {
+                <option value="@index" selected="@(choices[index] == selected)">@choices[index].Text</option>
+            }
+        </select>;
+}

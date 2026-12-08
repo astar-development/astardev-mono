@@ -1,11 +1,14 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Application;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Errors;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,13 +23,14 @@ internal static class PresentationServiceCollectionExtensions
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> texts = new(LoadTexts);
 
     /// <summary>
-    /// Registers the daemon connection, startup messages, status bar, localisation and export command with <paramref name="lifetime"/>.
+    /// Registers the daemon connection, startup messages, status bar, localisation, export command and the shared screens (Dashboard, Activity) with <paramref name="lifetime"/>.
     /// The client factory, <see cref="TimeProvider"/> and the embedded texts are process-wide singletons whatever the lifetime.
     /// </summary>
     /// <remarks>
     /// The Avalonia UI passes <see cref="ServiceLifetime.Singleton"/>: one process is one window.
     /// The web UI passes <see cref="ServiceLifetime.Scoped"/>: one scope is one browser tab, which then owns its own daemon connection.
-    /// The caller registers an <see cref="IExportSink"/>, because only it knows how to hand a file to the user.
+    /// The caller registers an <see cref="IExportSink"/>, because only it knows how to hand a file to the user, and a <c>Func&lt;INavigationService&gt;</c>, because only it knows how to move between screens.
+    /// Each shared screen is registered as itself and as an <see cref="IScreen"/>, the same instance within one lifetime.
     /// </remarks>
     /// <param name="services">The collection to add to.</param>
     /// <param name="lifetime">The lifetime of the stateful presentation services.</param>
@@ -48,8 +52,18 @@ internal static class PresentationServiceCollectionExtensions
         services.Add(new ServiceDescriptor(typeof(StartupMessagesViewModel), provider => new StartupMessagesViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<TimeProvider>(), post(provider)), lifetime));
         services.Add(new ServiceDescriptor(typeof(StatusBarViewModel), provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()), lifetime));
         services.Add(new ServiceDescriptor(typeof(ExportCommand), typeof(ExportCommand), lifetime));
+        services.Add(new ServiceDescriptor(typeof(IDashboardSource), provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()), lifetime));
+        AddScreen<DashboardViewModel>(services, lifetime);
+        AddScreen<ActivityViewModel>(services, lifetime);
 
         return services;
+    }
+
+    private static void AddScreen<TScreen>(IServiceCollection services, ServiceLifetime lifetime)
+        where TScreen : class, IScreen
+    {
+        services.Add(new ServiceDescriptor(typeof(TScreen), typeof(TScreen), lifetime));
+        services.Add(new ServiceDescriptor(typeof(IScreen), provider => provider.GetRequiredService<TScreen>(), lifetime));
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> LoadTexts() => LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).Match(

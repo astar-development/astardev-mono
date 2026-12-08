@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>Rows replaced as a whole: the list hears that it was emptied, which drops its selection, and then once that it was filled, however many rows arrive.</summary>
 internal sealed class ReplaceableRows : ObservableCollection<OperationRowViewModel>

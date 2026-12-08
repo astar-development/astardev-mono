@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Reads the dashboard from the daemon over IPC.</summary>
 /// <param name="createClient">Creates a fresh client per read; one client is one connection.</param>

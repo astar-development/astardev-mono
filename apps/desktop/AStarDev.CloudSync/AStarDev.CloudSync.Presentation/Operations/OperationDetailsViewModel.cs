@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>The details panel of a list: shows one operation beside the list, so the user inspects it without leaving the screen.</summary>
 internal sealed class OperationDetailsViewModel : ViewModelBase

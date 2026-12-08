@@ -2,7 +2,7 @@ using AStarDev.CloudSync.Presentation;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>One operation as a list row: localised type, status shown as colour, icon and text, and culture-formatted time.</summary>
 /// <remarks>Creates a row for <paramref name="entry"/>, formatting dates and numbers with the culture service and texts with localisation.</remarks>

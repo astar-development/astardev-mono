@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>Turns what the daemon reports as history into the operations the list shows.</summary>
 internal static class HistoryEntries

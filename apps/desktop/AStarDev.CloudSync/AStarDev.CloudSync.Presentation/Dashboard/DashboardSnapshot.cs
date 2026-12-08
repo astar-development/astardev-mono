@@ -2,7 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Everything the dashboard shows at one moment, as raw values; <c>DashboardViewModel</c> localises and formats them.</summary>
 /// <param name="Health">Overall health for the Trust Status card.</param>

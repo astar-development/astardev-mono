@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>The kind of operation the dashboard shows as current activity.</summary>
 internal enum DashboardOperation

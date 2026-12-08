@@ -1,6 +1,6 @@
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Recent dashboard activity times.</summary>
 /// <param name="LastReconciliation">When the last reconciliation succeeded; none before the first.</param>

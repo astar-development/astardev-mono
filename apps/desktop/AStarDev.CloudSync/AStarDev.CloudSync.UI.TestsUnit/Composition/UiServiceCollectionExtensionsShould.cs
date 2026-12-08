@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Providers;

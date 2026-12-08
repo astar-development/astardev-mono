@@ -2,7 +2,7 @@ using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>How one <see cref="SyncHealth"/> looks on the Trust Status card: a headline and summary in words, plus an indicator giving colour and icon.</summary>
 /// <param name="Headline">The card's main words, for example "YOUR DATA IS SAFE". Never blank.</param>

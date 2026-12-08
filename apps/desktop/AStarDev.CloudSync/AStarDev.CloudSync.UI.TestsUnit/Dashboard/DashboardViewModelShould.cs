@@ -5,7 +5,6 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;

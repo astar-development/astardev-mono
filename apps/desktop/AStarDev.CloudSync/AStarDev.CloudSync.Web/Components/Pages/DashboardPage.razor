@@ -1,0 +1,119 @@
+@page "/dashboard"
+@inherits ViewModelComponentBase
+@using System.Windows.Input
+@using AStarDev.CloudSync.Presentation.Dashboard
+@using AStarDev.CloudSync.Presentation.Navigation
+@inject DashboardViewModel ViewModel
+@inject IEnumerable<IScreen> Screens
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+@if (ViewModel.IsSyncPaused)
+{
+    <p class="card dashboard-paused">@ViewModel.PausedNotice</p>
+}
+
+@if (ViewModel.IsDisconnected)
+{
+    <p class="dashboard-disconnected">@ViewModel.DisconnectedNotice</p>
+}
+
+@if (ViewModel.IsSetupNeeded)
+{
+    <div class="card dashboard-setup">
+        <span>@ViewModel.SetupNotice</span>
+        @Open(ScreenId.Providers, "open-setup", ViewModel.SetupActionText, ViewModel.OpenSetupCommand)
+    </div>
+}
+
+<section class="card dashboard-trust">
+    <p class="trust-headline">@ViewModel.Health.Headline</p>
+    <p class="trust-@ViewModel.Health.Indicator.Level.ToString().ToLowerInvariant()">@ViewModel.Health.Indicator.Text</p>
+    <p class="trust-summary">@ViewModel.Health.Summary</p>
+    @Open(ScreenId.Queue, "open-queue", ViewModel.OpenQueueText, ViewModel.OpenQueueCommand)
+    @Open(ScreenId.Activity, "open-activity", ViewModel.OpenActivityText, ViewModel.OpenActivityCommand)
+</section>
+
+@if (ViewModel.IsSetupComplete)
+{
+    <section class="card dashboard-progress">
+        <h2>@ViewModel.ProgressHeading</h2>
+        @if (ViewModel.HasProgress)
+        {
+            <progress max="100" value="@ViewModel.ProgressPercent"></progress>
+        }
+        <p>@ViewModel.ItemsAnalysedText</p>
+        <p class="progress-facts"><span>@ViewModel.PhaseText</span> <span>@ViewModel.ThroughputText</span> <span>@ViewModel.EstimatedRemainingText</span></p>
+        <ol class="dashboard-stages">
+            @foreach (var stage in ViewModel.Stages)
+            {
+                <li class="@(stage.IsCurrent ? "stage-current" : null)"><span class="stage-state">@stage.State</span> @stage.Name</li>
+            }
+        </ol>
+        <p>@ViewModel.LastReconciliationText</p>
+        <p>@ViewModel.LastProviderPollText</p>
+        <p>@ViewModel.LastQueueActivityText</p>
+    </section>
+
+    <section class="card dashboard-activities">
+        <h2>@ViewModel.ActivityHeading</h2>
+        <ul>
+            @foreach (var activity in ViewModel.Activities)
+            {
+                <li>@activity</li>
+            }
+        </ul>
+        <h2>@ViewModel.EventsHeading</h2>
+        <ul class="dashboard-events">
+            @foreach (var item in ViewModel.Events)
+            {
+                <li>@item</li>
+            }
+        </ul>
+    </section>
+}
+
+<section class="card dashboard-queue">
+    <h2>@ViewModel.QueueHeading</h2>
+    <p class="queue-pending">@ViewModel.PendingText</p>
+    <p class="queue-running">@ViewModel.RunningText</p>
+    <p class="queue-completed">@ViewModel.CompletedText</p>
+    <p class="queue-failed">@ViewModel.FailedText</p>
+    <ul class="queue-accounts">
+        @foreach (var account in ViewModel.AccountsRunning)
+        {
+            <li>@account</li>
+        }
+    </ul>
+</section>
+
+<section class="card dashboard-attention">
+    <h2 class="attention-heading">@ViewModel.AttentionHeading</h2>
+    <p>@ViewModel.ConflictsText</p>
+    <p>@ViewModel.ErrorsText</p>
+    <p>@ViewModel.WarningsText</p>
+    @Open(ScreenId.Conflicts, "open-conflicts", ViewModel.OpenConflictsText, ViewModel.OpenConflictsCommand)
+</section>
+
+<section class="card dashboard-providers">
+    <h2>@ViewModel.ProvidersHeading</h2>
+    <ul>
+        @foreach (var provider in ViewModel.Providers)
+        {
+            <li class="trust-@provider.Level.ToString().ToLowerInvariant()">@provider.Text</li>
+        }
+    </ul>
+    @Open(ScreenId.Providers, "open-providers", ViewModel.OpenProvidersText, ViewModel.OpenProvidersCommand)
+</section>
+
+@code {
+    /// <summary>Follows the dashboard view model, which follows the circuit's daemon connection.</summary>
+    protected override void OnInitialized() => Observe(ViewModel);
+
+    // A link to a screen the web UI does not have yet would do nothing, so it is left out until that screen's page exists.
+    private RenderFragment? Open(ScreenId screen, string css, string text, ICommand command) => Screens.Any(registered => registered.Id == screen)
+        ? @<button type="button" class="action @css" @onclick="() => command.Execute(null)">@text</button>
+        : null;
+}

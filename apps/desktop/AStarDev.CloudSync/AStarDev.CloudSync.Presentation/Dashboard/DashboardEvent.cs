@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>A notable event the dashboard lists under Recent Events.</summary>
 internal enum DashboardEvent

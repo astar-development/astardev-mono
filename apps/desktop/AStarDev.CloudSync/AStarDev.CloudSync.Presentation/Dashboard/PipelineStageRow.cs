@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>One pipeline stage as the dashboard lists it.</summary>
 /// <param name="Name">Localised stage name.</param>
