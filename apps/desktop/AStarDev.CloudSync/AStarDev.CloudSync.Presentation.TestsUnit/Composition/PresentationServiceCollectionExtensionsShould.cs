@@ -2,6 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
@@ -57,16 +58,17 @@ public sealed class PresentationServiceCollectionExtensionsShould
     }
 
     [Fact]
-    public void register_the_dashboard_and_activity_as_screens_of_the_scope()
+    public void register_the_dashboard_activity_and_conflicts_as_screens_of_the_scope()
     {
         using var provider = Build(ServiceLifetime.Scoped);
         using var scope = provider.CreateScope();
 
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
-        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity], ignoreOrder: true);
+        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts], ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
+        screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
     }
 
     [Fact]
