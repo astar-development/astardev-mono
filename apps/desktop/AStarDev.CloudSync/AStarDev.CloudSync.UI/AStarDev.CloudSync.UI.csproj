@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AStarDev.CloudSync.Errors\AStarDev.CloudSync.Errors.csproj" />
     <ProjectReference Include="..\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
+    <ProjectReference Include="..\AStarDev.CloudSync.Presentation\AStarDev.CloudSync.Presentation.csproj" />
     <ProjectReference Include="..\AStarDev.CloudSync.Observability\AStarDev.CloudSync.Observability.csproj" />
     <ProjectReference Include="..\AStarDev.SingleInstance\AStarDev.SingleInstance.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
@@ -22,7 +23,6 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
-    <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

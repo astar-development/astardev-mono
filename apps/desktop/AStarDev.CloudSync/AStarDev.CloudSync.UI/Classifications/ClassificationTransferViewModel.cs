@@ -1,9 +1,9 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Exports;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Platform;
-using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Exports;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 

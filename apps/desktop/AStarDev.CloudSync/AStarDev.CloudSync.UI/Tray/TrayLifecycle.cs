@@ -1,6 +1,6 @@
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Dashboard;
 
 namespace AStarDev.CloudSync.UI.Tray;
 

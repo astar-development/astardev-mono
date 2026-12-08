@@ -1,4 +1,5 @@
-using AStarDev.CloudSync.UI.Platform;
+using AStarDev.CloudSync.Presentation.Platform;
+
 namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
 internal sealed class FakeUriLauncher : IUriLauncher

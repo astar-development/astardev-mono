@@ -1,6 +1,7 @@
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.UI.Tray;
 using Avalonia.Platform.Storage;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Platform;
 
@@ -14,7 +15,7 @@ internal sealed class AvaloniaFolderPicker(AvaloniaShell shell) : IFolderPicker
     {
         if (shell.Window is not { } owner) return null;
 
-        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = ApplicationConstants.PickFolderTitle, AllowMultiple = false }).WaitAsync(cancellationToken);
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = PresentationConstants.PickFolderTitle, AllowMultiple = false }).WaitAsync(cancellationToken);
 
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }

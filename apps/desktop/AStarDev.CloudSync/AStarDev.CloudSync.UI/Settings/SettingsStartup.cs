@@ -1,5 +1,5 @@
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Navigation;
 
 namespace AStarDev.CloudSync.UI.Settings;
 

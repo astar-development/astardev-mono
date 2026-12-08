@@ -17,6 +17,7 @@ public sealed class AppHostShould
         names.ShouldContain("CloudSyncDaemon");
         names.ShouldContain("CloudSync");
         names.ShouldContain("WallhavenScraper");
+        names.ShouldContain("CloudSyncWeb");
     }
 
     [Fact]
@@ -29,6 +30,22 @@ public sealed class AppHostShould
 
         var ui = builder.Resources.Single(resource => resource.Name == "CloudSync");
         ui.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+        builder.Resources.Single(resource => resource.Name == "CloudSyncWeb").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+    }
+
+    [Fact]
+    public async Task give_the_web_ui_an_http_endpoint_its_port_setting_names()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var web = builder.Resources.Single(resource => resource.Name == "CloudSyncWeb");
+        var endpoint = web.Annotations.OfType<EndpointAnnotation>().ShouldHaveSingleItem();
+        endpoint.UriScheme.ShouldBe("http");
+        endpoint.TargetPort.ShouldBeNull();
+        web.Annotations.OfType<EnvironmentCallbackAnnotation>().ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -56,7 +73,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "WallhavenScraper" })
+        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "CloudSyncWeb", "WallhavenScraper" })
         {
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "OpenTelemetry__OtlpEndpoint", cancellationToken)).ShouldBe("http://localhost:19213");

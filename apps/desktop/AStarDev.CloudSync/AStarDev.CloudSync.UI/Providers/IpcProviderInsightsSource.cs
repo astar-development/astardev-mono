@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Providers;

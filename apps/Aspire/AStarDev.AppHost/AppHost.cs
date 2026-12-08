@@ -22,6 +22,12 @@ builder.AddDotnetProject("CloudSync", Project("../../desktop/AStarDev.CloudSync/
     .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
     .WaitFor(daemon);
 
+builder.AddDotnetProject("CloudSyncWeb", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web/AStarDev.CloudSync.Web.csproj"))
+    .WithHttpEndpoint(env: "CloudSyncWeb__Port")
+    .WithEnvironment("Ipc__SocketPath", socketPath)
+    .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
+    .WaitFor(daemon);
+
 builder.AddDotnetProject("WallhavenScraper", Project("../../desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj"))
     .WithEnvironment("Ipc__SocketPath", socketPath)
     .WithEnvironment("ApplicationInsights__ConnectionString", "")

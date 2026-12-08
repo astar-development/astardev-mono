@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using AStarDev.CloudSync.Web.Hosting
+@using AStarDev.CloudSync.Web.Theming
+@inject CircuitDispatcher Dispatcher
+@inject CssThemeService Theme
+
+<div class="shell @Theme.CssClass">
+    <NavMenu />
+    <main class="content">
+        @Body
+    </main>
+    <NotificationArea />
+    <StatusBar />
+</div>
+
+@code {
+    /// <summary>Makes this circuit's renderer the target of posted presentation work, then follows theme changes.</summary>
+    protected override void OnInitialized()
+    {
+        Dispatcher.Attach(work => InvokeAsync(work));
+        Theme.Changed += OnThemeChanged;
+    }
+
+    /// <summary>Stops following theme changes.</summary>
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+
+    private void OnThemeChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+}

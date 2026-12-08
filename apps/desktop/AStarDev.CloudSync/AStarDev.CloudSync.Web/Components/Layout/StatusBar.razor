@@ -1,0 +1,20 @@
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Home
+@inject StatusBarViewModel ViewModel
+
+<footer class="status-bar" role="status">
+    <span class="status-connection">@ViewModel.ConnectionText</span>
+    <span class="status-indicator trust-@ViewModel.ProviderHealth.Level.ToString().ToLowerInvariant()">@ViewModel.ProviderHealth.Text</span>
+    <span class="status-queue">@ViewModel.QueueActivityText</span>
+    @if (!string.IsNullOrEmpty(ViewModel.SyncPausedText))
+    {
+        <span class="status-paused">@ViewModel.SyncPausedText</span>
+    }
+    <span class="status-errors">@ViewModel.ErrorStateText</span>
+    <span class="status-last-activity">@ViewModel.LastActivityText</span>
+</footer>
+
+@code {
+    /// <summary>Follows the status bar view model.</summary>
+    protected override void OnInitialized() => Observe(ViewModel);
+}

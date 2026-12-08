@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.Presentation;
 using Avalonia.Media;
 
 namespace AStarDev.CloudSync.UI.Search;

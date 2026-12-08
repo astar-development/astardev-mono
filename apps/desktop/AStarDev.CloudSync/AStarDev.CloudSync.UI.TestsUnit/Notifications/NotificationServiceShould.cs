@@ -1,9 +1,11 @@
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;
 
@@ -57,7 +59,8 @@ public sealed class NotificationServiceShould
         var navigation = new NavigationService(Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id)));
         var presenter = new RecordingPresenter();
         var clock = new FakeClock();
-        var service = new NotificationService(presenter, new TrayLifecycle(shell, navigation, shell), RealLocalisation(), clock, Window);
+        var tray = new TrayLifecycle(shell, navigation, shell);
+        var service = new NotificationService(presenter, target => tray.Open(target.Screen, target.TargetId), RealLocalisation(), clock, Window);
 
         return (service, presenter, clock, shell, navigation);
     }

@@ -1,9 +1,10 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Classifications;
-using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Classifications;
 

@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Tray;

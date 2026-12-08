@@ -1,8 +1,9 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Providers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Presentation;
 
 namespace AStarDev.CloudSync.UI.Providers;
 

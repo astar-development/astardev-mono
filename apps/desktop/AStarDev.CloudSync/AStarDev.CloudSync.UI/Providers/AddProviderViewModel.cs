@@ -1,8 +1,8 @@
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.UI.SyncScopes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.SyncScopes;
 
 namespace AStarDev.CloudSync.UI.Providers;
 

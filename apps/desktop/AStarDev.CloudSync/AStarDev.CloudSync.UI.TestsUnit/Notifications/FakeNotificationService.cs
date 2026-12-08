@@ -1,5 +1,5 @@
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;

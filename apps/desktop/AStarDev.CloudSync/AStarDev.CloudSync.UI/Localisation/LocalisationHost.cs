@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Localisation;
 namespace AStarDev.CloudSync.UI.Localisation;
 
 /// <summary>Hands the composed <see cref="ILocalisationService"/> to XAML, which cannot take constructor injection.</summary>

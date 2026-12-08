@@ -1,11 +1,12 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Tray;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Tray;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Tray;
 

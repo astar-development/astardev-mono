@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="..\AStarDev.CloudSync.UI.TestsUnit\TestSupport\FakeIpcClient.cs" Link="FakeIpcClient.cs" />
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FakeIpcClient.cs" Link="FakeIpcClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

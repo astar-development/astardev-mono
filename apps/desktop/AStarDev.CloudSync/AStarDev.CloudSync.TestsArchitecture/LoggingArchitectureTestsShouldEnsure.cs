@@ -17,8 +17,10 @@ public sealed class LoggingArchitectureTestsShouldEnsure
         "AStarDev.CloudSync.OneDrive",
         "AStarDev.CloudSync.Persistence",
         "AStarDev.CloudSync.Ports",
+        "AStarDev.CloudSync.Presentation",
         "AStarDev.CloudSync.SyncEngine",
         "AStarDev.CloudSync.UI",
+        "AStarDev.CloudSync.Web",
         "AStarDev.SingleInstance"
     ];
 

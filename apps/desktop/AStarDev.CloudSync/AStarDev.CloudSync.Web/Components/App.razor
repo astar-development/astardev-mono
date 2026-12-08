@@ -1,0 +1,27 @@
+@inject ILocalisationService Localisation
+
+<!DOCTYPE html>
+<html lang="@Localisation.Language">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>@Localisation.Get(WebText.Title)</title>
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveServerWithoutPrerendering" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServerWithoutPrerendering" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["app.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    // One circuit per tab, composed once: prerendering would compose a second, short-lived graph per request.
+    private static readonly IComponentRenderMode InteractiveServerWithoutPrerendering = new InteractiveServerRenderMode(prerender: false);
+}

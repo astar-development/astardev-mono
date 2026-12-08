@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.SyncScopes;
 
@@ -52,7 +52,7 @@ public sealed partial class FolderTreeViewModel : ViewModelBase
 
     internal async Task<IReadOnlyList<FolderNodeViewModel>> ListAsync(Option<string> parentId, int skip, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent, CancellationToken cancellationToken)
     {
-        if (selection?.AccountId is not { } accountId) return [FolderNodeViewModel.Failure(ApplicationConstants.ConnectAccountFirstText)];
+        if (selection?.AccountId is not { } accountId) return [FolderNodeViewModel.Failure(PresentationConstants.ConnectAccountFirstText)];
 
         await using var client = createClient();
 

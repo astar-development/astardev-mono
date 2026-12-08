@@ -1,6 +1,7 @@
+using AStarDev.CloudSync.Presentation.Theming;
+using AStarDev.FunctionalParadigm;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
-using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Theming;
 

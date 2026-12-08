@@ -1,12 +1,13 @@
 using System.Windows.Input;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Home;
-using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Dashboard;
 

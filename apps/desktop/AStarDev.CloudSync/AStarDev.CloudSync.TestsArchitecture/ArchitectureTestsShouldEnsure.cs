@@ -209,7 +209,9 @@ public sealed class ArchitectureTestsShouldEnsure
         typeof(Observability.TelemetryServiceCollectionExtensions).Assembly,
         typeof(OneDrive.OneDriveServiceCollectionExtensions).Assembly,
         typeof(Persistence.DatabaseOptions).Assembly,
-        typeof(SyncEngine.SyncRunner).Assembly
+        typeof(SyncEngine.SyncRunner).Assembly,
+        typeof(Presentation.Navigation.ScreenIds).Assembly,
+        typeof(Web.Components.ViewModelComponentBase).Assembly
     ];
 
     private static void ShouldNotDependOn(System.Reflection.Assembly assembly, params string[] forbidden) => Types

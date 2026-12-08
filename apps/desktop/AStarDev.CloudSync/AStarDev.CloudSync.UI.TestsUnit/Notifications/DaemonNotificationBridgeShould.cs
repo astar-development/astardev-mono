@@ -1,12 +1,15 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.CloudSync.UI.Tray;
-using AStarDev.CloudSync.UI.Connection;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Tray;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;
 
@@ -70,7 +73,8 @@ public sealed class DaemonNotificationBridgeShould
             var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
             var localisation = new LocalisationService(new CultureService("en-GB"), new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-GB"] = strings }, "en-GB");
             var presenter = new RecordingPresenter();
-            var service = new NotificationService(presenter, new TrayLifecycle(shell, navigation, shell), localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
+            var tray = new TrayLifecycle(shell, navigation, shell);
+            var service = new NotificationService(presenter, target => tray.Open(target.Screen, target.TargetId), localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
             var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
             var accounts = new AccountsViewModel(() => client);
             _ = new DaemonNotificationBridge(connection, accounts, service, localisation);

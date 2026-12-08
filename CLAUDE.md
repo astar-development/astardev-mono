@@ -48,9 +48,11 @@ Module boundaries defined in `docs/architecture/11 solution-structure-and-module
 - **Classification** — file classification (Domain, Ports, Errors).
 - **Persistence** — SQLite/EF Core state store implementing Ports interfaces.
 - **OneDrive** — Graph-based `ICloudProvider`; no sync decisions. **FakeProvider** = in-memory alternative for testing.
-- **IPC** — Daemon/UI contract; must not depend on UI, Daemon or Persistence.
+- **IPC** — Daemon/UI contract; must not depend on UI, Web, Presentation, Daemon or Persistence.
 - **Daemon** — runtime host; composes SyncEngine, Persistence, provider.
+- **Presentation** — view models, connection, localisation and platform contracts shared by UI and Web; no Avalonia or ASP.NET Core.
 - **UI** — Avalonia app; no database, sync or provider logic — talks to Daemon via IPC only.
+- **Web** — localhost Blazor Server UI over Presentation; no Avalonia.
 - **Errors** — single error-code + help-link contract. **Observability** — logging/metrics/tracing.
 
 Cross-module conventions:
@@ -59,7 +61,7 @@ Cross-module conventions:
 - I/O-crossing calls return FunctionalParadigm `Result`/`Option` types, not throw.
 - Logging must use source-generated `LoggerMessage` (`CA1848` is error); architecture tests check log event IDs.
 - Avoid module/folder names like `Common`, `Shared`, `Helpers`, `Utilities`, `Models` — name by responsibility.
-- Localise UI strings via `UI/Localisation/Strings/<culture>/` (`en-GB`, `es-ES`); add keys for every culture.
+- Localise UI strings via `Presentation/Localisation/Strings/<culture>/` (`en-GB`, `es-ES`); add keys for every culture.
 
 ## Code and test conventions
 

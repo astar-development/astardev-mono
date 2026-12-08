@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.UI.Queue;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using Microsoft.Extensions.DependencyInjection;

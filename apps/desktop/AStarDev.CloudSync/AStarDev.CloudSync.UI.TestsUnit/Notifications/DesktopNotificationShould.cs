@@ -1,16 +1,17 @@
 using System.Diagnostics;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
-using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Notifications;
 

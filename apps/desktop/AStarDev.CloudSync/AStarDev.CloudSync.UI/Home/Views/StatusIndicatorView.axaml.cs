@@ -1,8 +1,8 @@
+using AStarDev.CloudSync.Presentation.Home;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using AStarDev.CloudSync.UI.Presentation;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace AStarDev.CloudSync.UI.Home.Views;
 

@@ -1,13 +1,13 @@
 using System.ComponentModel;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.FunctionalParadigm;
-using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.SyncScopes;
+using AStarDev.FunctionalParadigm;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.UI.Onboarding;
 

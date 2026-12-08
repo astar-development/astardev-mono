@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Providers;
 
@@ -78,7 +78,7 @@ public sealed partial class AccountsViewModel(Func<IIpcClient> createClient) : V
     private static async Task<Result<AccountsView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, CancellationToken cancellationToken)
         => await client.SendAsync(command, cancellationToken)
             .MapErrorAsync(ConnectFailure.From)
-            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, cancellationToken) : Task.FromResult(Result.Failure<AccountsView, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.RequestRejectedText))));
+            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? ListAsync(client, cancellationToken) : Task.FromResult(Result.Failure<AccountsView, ConnectFailure>(ConnectFailure.Rejected(sent, PresentationConstants.RequestRejectedText))));
 
     private static async Task<Result<AccountsView, ConnectFailure>> ListAsync(IIpcClient client, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetAccounts(), cancellationToken).MapErrorAsync(ConnectFailure.From);

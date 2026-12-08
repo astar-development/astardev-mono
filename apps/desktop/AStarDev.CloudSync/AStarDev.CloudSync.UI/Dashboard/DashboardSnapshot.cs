@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Providers;
 
 namespace AStarDev.CloudSync.UI.Dashboard;
 

@@ -1,12 +1,12 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Localisation;
 
 namespace AStarDev.CloudSync.UI.Providers;
 
@@ -99,8 +99,8 @@ public sealed partial class ConnectViewModel : ViewModelBase
         => await client.SendAsync(new ConnectAccount(), cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => sent switch
         {
             { Outcome: CommandOutcome.Accepted, AccountId: { } accountId } => CountAsync(client, accountId, cancellationToken),
-            { Outcome: CommandOutcome.Accepted } => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText))),
-            _ => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(ConnectFailure.Rejected(sent, ApplicationConstants.ConnectRejectedText)))
+            { Outcome: CommandOutcome.Accepted } => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(new ConnectFailure(PresentationConstants.ConnectAccountFirstText))),
+            _ => Task.FromResult(Result.Failure<ConnectedAccount, ConnectFailure>(ConnectFailure.Rejected(sent, PresentationConstants.ConnectRejectedText)))
         });
 
     private static async Task<Result<ConnectedAccount, ConnectFailure>> CountAsync(IIpcClient client, Guid accountId, CancellationToken cancellationToken)

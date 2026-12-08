@@ -1,0 +1,38 @@
+/* Colours per theme; the same theme names as the Avalonia UI. Meaning never rests on colour alone: every state also has text. */
+.theme-dark { --surface: #1e1f22; --panel: #2b2d31; --text: #e6e6e6; --muted: #a0a3a8; --accent: #4f8cff; }
+.theme-light { --surface: #f7f7f8; --panel: #ffffff; --text: #1e1f22; --muted: #5c5f66; --accent: #2457c5; }
+.theme-hacker { --surface: #0a0f0a; --panel: #111a11; --text: #b6ffb6; --muted: #5fae5f; --accent: #39ff14; }
+.theme-purpleunicorn { --surface: #241634; --panel: #33204a; --text: #f4e9ff; --muted: #c6a8e6; --accent: #ff7ad9; }
+
+html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+
+.shell {
+    display: grid;
+    grid-template-columns: 14rem 1fr;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "rail content" "status status";
+    min-height: 100vh;
+    background: var(--surface);
+    color: var(--text);
+}
+
+.rail { grid-area: rail; background: var(--panel); padding: 1rem 0.5rem; }
+.rail ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.rail a { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem; color: var(--text); text-decoration: none; border-radius: 0.3rem; }
+.rail a.active { background: var(--accent); color: var(--panel); }
+.rail .brand { font-weight: 600; }
+
+.content { grid-area: content; padding: 1.5rem; }
+
+.status-bar { grid-area: status; display: flex; flex-wrap: wrap; gap: 1.5rem; padding: 0.4rem 1rem; background: var(--panel); color: var(--muted); font-size: 0.875rem; }
+
+.trust-healthy::before { content: "● "; color: #2e9d4f; }
+.trust-active::before { content: "● "; color: #2f7de1; }
+.trust-degraded::before, .trust-attention::before { content: "▲ "; color: #d89b00; }
+.trust-critical::before { content: "■ "; color: #d23c3c; }
+.trust-unknown::before { content: "○ "; color: var(--muted); }
+
+.notifications { position: fixed; right: 1rem; bottom: 3rem; display: grid; gap: 0.5rem; max-width: 24rem; }
+.notification { display: flex; gap: 0.5rem; padding: 0.6rem; background: var(--panel); border-left: 4px solid var(--accent); }
+.notification button { background: none; border: none; color: inherit; text-align: left; cursor: pointer; }
+.notification-open { display: grid; gap: 0.2rem; flex: 1; }

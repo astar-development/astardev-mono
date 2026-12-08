@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;

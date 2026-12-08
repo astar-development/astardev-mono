@@ -1,6 +1,7 @@
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Providers;
 
 namespace AStarDev.CloudSync.UI.Providers;
 
