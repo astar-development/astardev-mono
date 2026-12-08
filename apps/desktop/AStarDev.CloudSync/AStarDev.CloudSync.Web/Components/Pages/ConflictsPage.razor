@@ -1,0 +1,123 @@
+@page "/conflicts"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Conflicts
+@using AStarDev.CloudSync.Presentation.Localisation
+@inject ConflictsViewModel ViewModel
+@inject ILocalisationService Localisation
+@inject NavigationManager Navigation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="conflict-toolbar">
+    <button type="button" @onclick="ViewModel.SelectAll">@Localisation.Get(ConflictsText.SelectAll)</button>
+    <button type="button" @onclick="ViewModel.ClearSelection">@Localisation.Get(ConflictsText.ClearSelection)</button>
+    <span>@ViewModel.SelectedCountText</span>
+</div>
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="conflicts-empty">@Localisation.Get(ConflictsText.Empty)</p>
+}
+else
+{
+    <table class="conflict-list">
+        <tbody>
+            @foreach (var row in ViewModel.Rows)
+            {
+                <tr class="conflict-row @(row == ViewModel.SelectedConflict ? "selected" : null)" @onclick="() => ViewModel.SelectedConflict = row">
+                    <td><input type="checkbox" @bind="row.IsSelected" /></td>
+                    <td><span class="conflict-name">@row.Name</span><span class="conflict-path">@row.PathText</span></td>
+                    <td>@row.TypeText</td>
+                    <td>@row.AgeText</td>
+                    <td class="trust-@row.Status.Level.ToString().ToLowerInvariant()">@row.Status.Text</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (ViewModel.CanLoadMore)
+{
+    <button type="button" @onclick="() => ViewModel.LoadMoreCommand.ExecuteAsync(null)">@Localisation.Get(ConflictsText.More)</button>
+}
+
+<section class="card conflict-detail">
+    @if (ViewModel.SelectedConflict is { } selected)
+    {
+        <h2>@selected.Name</h2>
+        <p>@selected.TypeText</p>
+        <p>@selected.DetectedText</p>
+        <h3>@Localisation.Get(ConflictsText.DetailHeading)</h3>
+        <p>@selected.ReasonText</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>@Localisation.Get(ConflictsText.Compare_Property)</th>
+                    <th>@Localisation.Get(ConflictsText.Compare_Local)</th>
+                    <th>@Localisation.Get(ConflictsText.Compare_Remote)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><th>@Localisation.Get(ConflictsText.Compare_Path)</th><td>@selected.LocalPath</td><td>@selected.RemotePath</td></tr>
+                <tr><th>@Localisation.Get(ConflictsText.Compare_Modified)</th><td>@selected.LocalModifiedText</td><td>@selected.RemoteModifiedText</td></tr>
+                <tr><th>@Localisation.Get(ConflictsText.Compare_Size)</th><td>@selected.LocalSizeText</td><td>@selected.RemoteSizeText</td></tr>
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>@Localisation.Get(ConflictsText.NoDetail)</p>
+    }
+</section>
+
+<div class="conflict-actions">
+    @foreach (var action in ViewModel.Actions)
+    {
+        <button type="button"
+                disabled="@(!action.IsEnabled)"
+                @onclick="() => ViewModel.RequestResolution(action.Choice)">
+            @action.Label
+        </button>
+    }
+</div>
+
+@if (ViewModel.IsConfirming)
+{
+    <div class="conflict-confirmation">
+        <p>@ViewModel.ConfirmationText</p>
+        <button type="button" class="confirm-yes" @onclick="() => ViewModel.ConfirmCommand.ExecuteAsync(null)">@Localisation.Get(ConflictsText.ConfirmYes)</button>
+        <button type="button" class="confirm-no" @onclick="ViewModel.CancelResolution">@Localisation.Get(ConflictsText.ConfirmNo)</button>
+    </div>
+}
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="conflict-error trust-critical">@error</p>
+}
+
+<p class="conflict-recovery">@ViewModel.RecoveryText</p>
+
+@code {
+    /// <summary>Follows the shared conflict screen and its live rows.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Rows);
+        ViewModel.OnNavigatedTo(TargetId());
+    }
+
+    private string? TargetId()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?');
+        foreach (var parameter in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = parameter.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == "target")
+                return Uri.UnescapeDataString(pair[1]);
+        }
+
+        return null;
+    }
+}

@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Conflicts;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 

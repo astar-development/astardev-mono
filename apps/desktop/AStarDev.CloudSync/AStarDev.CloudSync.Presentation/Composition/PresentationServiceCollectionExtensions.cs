@@ -3,6 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Application;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Errors;
 using AStarDev.CloudSync.Presentation.Exports;
@@ -55,6 +56,7 @@ internal static class PresentationServiceCollectionExtensions
         services.Add(new ServiceDescriptor(typeof(IDashboardSource), provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()), lifetime));
         AddScreen<DashboardViewModel>(services, lifetime);
         AddScreen<ActivityViewModel>(services, lifetime);
+        AddScreen<ConflictsViewModel>(services, lifetime);
 
         return services;
     }
