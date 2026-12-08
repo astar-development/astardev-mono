@@ -6,8 +6,11 @@ using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Queue;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +22,7 @@ public sealed class PresentationServiceCollectionExtensionsShould
     private static ServiceProvider Build(ServiceLifetime lifetime) => new ServiceCollection()
         .AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: true))
         .AddSingleton<IExportSink>(new NoSink())
+        .AddSingleton<IUriLauncher>(new FakeUriLauncher())
         .AddSingleton<Func<INavigationService>>(() => throw new NotSupportedException())
         .AddCloudSyncPresentation(lifetime, _ => action => action())
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -58,17 +62,19 @@ public sealed class PresentationServiceCollectionExtensionsShould
     }
 
     [Fact]
-    public void register_the_dashboard_activity_and_conflicts_as_screens_of_the_scope()
+    public void register_the_dashboard_activity_conflicts_queue_and_history_as_screens_of_the_scope()
     {
         using var provider = Build(ServiceLifetime.Scoped);
         using var scope = provider.CreateScope();
 
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
-        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts], ignoreOrder: true);
+        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History], ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
         screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
+        screens.OfType<QueueViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<QueueViewModel>());
+        screens.OfType<HistoryViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<HistoryViewModel>());
     }
 
     [Fact]

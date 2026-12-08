@@ -1,11 +1,10 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.History;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.History;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.History;
 
 public sealed class HistoryViewModelShould
 {
@@ -95,7 +94,7 @@ public sealed class HistoryViewModelShould
 
             return new Fail<ExportView, IpcError>(new HandlerFailed("no"));
         };
-        using var host = OperationScreensHost.Create(client, new FixedZoneTime(Reference, TimeSpan.FromHours(10)), new FakeFilePicker("unused.csv"));
+        using var host = OperationScreensHost.Create(client, new FixedZoneTime(Reference, TimeSpan.FromHours(10)), new FakeExportSink());
         var history = host.Screen<HistoryViewModel>();
         await history.RefreshAsync(Token);
 

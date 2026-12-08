@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.History"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.History"
              xmlns:views="using:AStarDev.CloudSync.UI.Operations.Views"
              x:Class="AStarDev.CloudSync.UI.History.Views.HistoryView"
              x:DataType="vm:HistoryViewModel">

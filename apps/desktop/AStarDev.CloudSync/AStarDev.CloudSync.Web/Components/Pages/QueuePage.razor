@@ -1,0 +1,226 @@
+@page "/queue"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.IPC
+@using AStarDev.CloudSync.Presentation.Localisation
+@using AStarDev.CloudSync.Presentation.Operations
+@using AStarDev.CloudSync.Presentation.Queue
+@inject QueueViewModel ViewModel
+@inject ILocalisationService Localisation
+@inject NavigationManager Navigation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<section class="queue-status" aria-label="@ViewModel.Title">
+    @foreach (var count in ViewModel.StatusCounts)
+    {
+        <p>@count.Text</p>
+    }
+</section>
+
+@if (ViewModel.AccountsRunning.Count > 0)
+{
+    <ul class="queue-accounts">
+        @foreach (var account in ViewModel.AccountsRunning)
+        {
+            <li>@account</li>
+        }
+    </ul>
+}
+
+<p class="queue-conflicts-note">@ViewModel.ConflictsNote</p>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="queue-error trust-degraded">@error</p>
+}
+
+<div class="operation-filters">
+    <label>@Localisation.Get(OperationsText.Filter_Provider) @Choices(ViewModel.ProviderChoices, ViewModel.SelectedProvider, choice => ViewModel.SelectedProvider = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_Type) @Choices(ViewModel.TypeChoices, ViewModel.SelectedType, choice => ViewModel.SelectedType = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_Status) @Choices(ViewModel.StatusChoices, ViewModel.SelectedStatus, choice => ViewModel.SelectedStatus = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_From) <input type="date" @bind="ViewModel.DateFrom" /></label>
+    <label>@Localisation.Get(OperationsText.Filter_To) <input type="date" @bind="ViewModel.DateTo" /></label>
+    <label>@Localisation.Get(OperationsText.Filter_Path) <input class="filter-path" @bind="ViewModel.PathText" @bind:event="oninput" /></label>
+    <button type="button" @onclick="() => ViewModel.ClearFilters.Execute(null)">@Localisation.Get(OperationsText.Filter_Clear)</button>
+</div>
+
+<section class="operations">
+    @if (ViewModel.HasNoRows)
+    {
+        <p class="operations-empty">@ViewModel.NoMatchesText</p>
+    }
+    else
+    {
+        <table class="operation-list">
+            <tbody>
+                @foreach (var row in ViewModel.Rows)
+                {
+                    <tr class="operation-row @(row == ViewModel.Details.Row ? "selected" : null)" @onclick="() => ViewModel.Details.Open(row)">
+                        <td>@row.Date</td>
+                        <td>@row.Time</td>
+                        <td>@row.TypeText</td>
+                        <td class="trust-@row.Status.Level.ToString().ToLowerInvariant()">@row.Status.Text</td>
+                        <td>@row.Entry.Path</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (ViewModel.Details.Row is { } open)
+    {
+        <aside class="card operation-details">
+            <h2>@Localisation.Get(OperationsText.Details_Title)</h2>
+            <dl>
+                <dt>@Localisation.Get(OperationsText.Details_Id)</dt><dd>@open.Entry.Id</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Provider)</dt><dd>@open.Entry.Provider</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Type)</dt><dd>@open.TypeText</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Status)</dt><dd class="trust-@open.Status.Level.ToString().ToLowerInvariant()">@open.Status.Text</dd>
+                <dt>@Localisation.Get(OperationsText.Details_When)</dt><dd>@open.Date @open.Time</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Path)</dt><dd>@open.Entry.Path</dd>
+                <dt>@Localisation.Get(OperationsText.Details_Size)</dt><dd>@open.SizeText</dd>
+            </dl>
+            <button type="button" @onclick="ViewModel.Details.Close">@Localisation.Get(OperationsText.Details_Close)</button>
+        </aside>
+    }
+</section>
+
+@if (ViewModel.HasDeadLetters)
+{
+    <section class="dead-letters">
+        <h2>@ViewModel.DeadLettersHeading</h2>
+        <div class="resolve-all-controls">
+            <label>
+                @ViewModel.ResolveAllLabel
+                <select @bind="SelectedResolution">
+                    @foreach (var choice in ViewModel.ResolutionChoices)
+                    {
+                        <option value="@choice.Value">@choice.Text</option>
+                    }
+                </select>
+            </label>
+            <button type="button" class="resolve-all" @onclick="() => ViewModel.RequestResolveAllCommand.ExecuteAsync(null)">@ViewModel.ResolveAllText</button>
+        </div>
+
+        @if (ViewModel.IsConfirmingResolveAll)
+        {
+            <div class="resolve-all-confirmation">
+                <p>@ViewModel.ResolveAllConfirmationText</p>
+                <button type="button" class="resolve-all-confirm" @onclick="() => ViewModel.ConfirmResolveAllCommand.ExecuteAsync(null)">@ViewModel.ConfirmText</button>
+                <button type="button" @onclick="() => ViewModel.CancelResolveAllCommand.Execute(null)">@ViewModel.CancelText</button>
+            </div>
+        }
+
+        <div class="dead-letter-list">
+            @foreach (var row in ViewModel.DeadLetters)
+            {
+                <article class="card dead-letter">
+                    <div class="dead-letter-heading">
+                        <strong>@row.TypeText</strong>
+                        <span>@row.AttemptsText</span>
+                        @if (row.HasAccount)
+                        {
+                            <span>@row.AccountText</span>
+                        }
+                        <span>@row.DateText @row.TimeText</span>
+                    </div>
+                    @if (row.HasPath)
+                    {
+                        <p>@row.PathText</p>
+                    }
+                    <p>@row.ItemText</p>
+                    <p class="trust-degraded">@row.ErrorText</p>
+                    @if (row.HasLink)
+                    {
+                        <button type="button" class="dead-letter-help" @onclick="() => row.OpenLinkCommand.ExecuteAsync(null)">@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.OpenLink"))</button>
+                    }
+                    <div class="dead-letter-actions">
+                        <button type="button" class="dead-letter-retry" @onclick="() => row.RetryCommand.ExecuteAsync(null)">@ViewModel.RetryText</button>
+                        <button type="button" class="dead-letter-ignore" @onclick="() => row.IgnoreCommand.ExecuteAsync(null)">@ViewModel.IgnoreText</button>
+                        <button type="button" @onclick="() => row.DetailsCommand.Execute(null)">@ViewModel.DetailsText</button>
+                    </div>
+                </article>
+            }
+        </div>
+
+        @if (ViewModel.CanLoadMore)
+        {
+            <button type="button" class="dead-letters-more" @onclick="() => ViewModel.LoadMoreCommand.ExecuteAsync(null)">@ViewModel.MoreText</button>
+        }
+    </section>
+}
+
+@if (ViewModel.DeadLetterDetails is { } details)
+{
+    <aside class="card dead-letter-details">
+        <h2>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Title"))</h2>
+        <dl>
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Type"))</dt><dd>@details.TypeText</dd>
+            @if (details.HasPath)
+            {
+                <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Path"))</dt><dd>@details.FullPath</dd>
+            }
+            @if (details.HasAccount)
+            {
+                <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Account"))</dt><dd>@details.AccountName</dd>
+            }
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Attempts"))</dt><dd>@details.Attempts</dd>
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Queued"))</dt><dd>@details.DateText @details.TimeText</dd>
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.OperationId"))</dt><dd>@details.OperationId</dd>
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.ItemId"))</dt><dd>@details.ItemId</dd>
+            @if (details.IsRecordedError)
+            {
+                <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Message"))</dt><dd>@details.Message</dd>
+                <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Code"))</dt><dd>@details.Code</dd>
+                <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Link"))</dt><dd>@details.RecordedLink</dd>
+                @if (details.HasLink)
+                {
+                    <dt></dt><dd><button type="button" @onclick="() => details.OpenLinkCommand.ExecuteAsync(null)">@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.OpenLink"))</button></dd>
+                }
+            }
+            <dt>@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Recorded"))</dt><dd>@details.RecordedText</dd>
+        </dl>
+        <button type="button" @onclick="() => ViewModel.CloseDeadLetterDetailsCommand.Execute(null)">@Localisation.Get(LocalisationKey.From("Queue.DeadLetters.Details.Close"))</button>
+    </aside>
+}
+
+@code {
+    private string SelectedResolution
+    {
+        get => ViewModel.SelectedResolution.Value.ToString();
+        set => ViewModel.SelectedResolution = ViewModel.ResolutionChoices.Single(choice => choice.Value.ToString() == value);
+    }
+
+    /// <summary>Follows the queue screen and opens a deep-linked operation when it is available.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Details);
+        ObserveList(ViewModel.Rows);
+        ObserveList(ViewModel.DeadLetters);
+        ViewModel.OnNavigatedTo(TargetId());
+    }
+
+    private string? TargetId()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?');
+        foreach (var parameter in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = parameter.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == "target")
+                return Uri.UnescapeDataString(pair[1]);
+        }
+
+        return null;
+    }
+
+    private RenderFragment Choices(IReadOnlyList<FilterChoice> choices, FilterChoice selected, Action<FilterChoice> choose) =>
+        @<select @onchange="change => choose(choices[int.Parse((string)change.Value!, System.Globalization.CultureInfo.InvariantCulture)])">
+            @for (var index = 0; index < choices.Count; index++)
+            {
+                <option value="@index" selected="@(choices[index] == selected)">@choices[index].Text</option>
+            }
+        </select>;
+}

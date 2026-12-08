@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Queue"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Queue"
              xmlns:svm="using:AStarDev.CloudSync.Presentation.Home"
              xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
              xmlns:views="using:AStarDev.CloudSync.UI.Home.Views" xmlns:views2="using:AStarDev.CloudSync.UI.Operations.Views"

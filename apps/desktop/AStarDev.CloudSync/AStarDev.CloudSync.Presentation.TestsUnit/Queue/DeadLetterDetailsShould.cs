@@ -2,13 +2,12 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Queue;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.Presentation.Queue;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Queue;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Queue;
 
 public sealed class DeadLetterDetailsShould
 {
@@ -26,7 +25,7 @@ public sealed class DeadLetterDetailsShould
 
     private static (QueueViewModel Queue, ConnectionViewModel Connection) Open(IHost host, int total, params DeadLetterView[] views)
     {
-        var queue = host.Screen<QueueViewModel>();
+        var queue = host.Services.GetRequiredService<QueueViewModel>();
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
         connection.ReplaceDeadLetters(View(total, views));
         queue.DeadLetters[0].DetailsCommand.Execute(null);

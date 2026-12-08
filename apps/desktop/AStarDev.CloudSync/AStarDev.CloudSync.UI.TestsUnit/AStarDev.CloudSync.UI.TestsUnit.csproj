@@ -19,7 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\*.cs" Link="TestSupport\Presentation\%(Filename)%(Extension)" />
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FakeIpcClient.cs" Link="TestSupport\Presentation\FakeIpcClient.cs" />
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FixedZoneTime.cs" Link="TestSupport\Presentation\FixedZoneTime.cs" />
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\ManualTimerProvider.cs" Link="TestSupport\Presentation\ManualTimerProvider.cs" />
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\UtcZoneTime.cs" Link="TestSupport\Presentation\UtcZoneTime.cs" />
   </ItemGroup>
 
   <ItemGroup>

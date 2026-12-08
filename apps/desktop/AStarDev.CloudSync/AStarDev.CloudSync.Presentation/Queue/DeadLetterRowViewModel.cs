@@ -3,7 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Localisation;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Queue;
+namespace AStarDev.CloudSync.Presentation.Queue;
 
 /// <summary>One dead-lettered operation as text, with the Retry, Ignore and Details buttons. Every value comes from the daemon's <see cref="DeadLetterView"/>; the only work done here is wording and formatting.</summary>
 /// <remarks>Words the operation for display and wires its buttons to the screen.</remarks>

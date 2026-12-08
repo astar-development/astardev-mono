@@ -3,12 +3,11 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Queue;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.Presentation.Queue;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Queue;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Queue;
 
 public sealed class QueueViewModelShould
 {
