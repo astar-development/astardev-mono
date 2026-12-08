@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Conflicts"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Conflicts"
              xmlns:views="using:AStarDev.CloudSync.UI.Home.Views"
-             xmlns:screens="using:AStarDev.CloudSync.UI.Conflicts"
+             xmlns:screens="using:AStarDev.CloudSync.Presentation.Conflicts"
              xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
              x:Class="AStarDev.CloudSync.UI.Conflicts.Views.ConflictsView"
              x:DataType="screens:ConflictsViewModel">

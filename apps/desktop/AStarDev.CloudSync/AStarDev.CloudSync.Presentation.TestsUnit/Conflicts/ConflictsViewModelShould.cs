@@ -1,14 +1,14 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Conflicts;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Conflicts;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Conflicts;
 
 public sealed class ConflictsViewModelShould
 {
@@ -24,11 +24,11 @@ public sealed class ConflictsViewModelShould
     {
         var client = new FakeIpcClient([], available: true) { JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])) };
         client.ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(conflicts.Length, conflicts));
-        var host = OperationScreensHost.Create(client, new FixedZoneTime(Now, TimeSpan.Zero));
+        var host = CreateHost(client, new FixedZoneTime(Now, TimeSpan.Zero));
         var connection = host.Services.GetRequiredService<ConnectionViewModel>();
-        connection.ReplaceConflicts(ConflictPages.Of(conflicts));
+        connection.ReplaceConflicts(Of(conflicts));
 
-        return (host, host.Screen<ConflictsViewModel>(), connection, client);
+        return (host, host.Services.GetRequiredService<ConflictsViewModel>(), connection, client);
     }
 
     [Fact]
@@ -302,9 +302,9 @@ public sealed class ConflictsViewModelShould
     {
         var view = View();
         var unreachable = new FakeIpcClient([], available: false);
-        using var host = OperationScreensHost.Create(unreachable, new FixedZoneTime(Now, TimeSpan.Zero));
-        var screen = host.Screen<ConflictsViewModel>();
-        host.Services.GetRequiredService<ConnectionViewModel>().ReplaceConflicts(ConflictPages.Of(view));
+        using var host = CreateHost(unreachable, new FixedZoneTime(Now, TimeSpan.Zero));
+        var screen = host.Services.GetRequiredService<ConflictsViewModel>();
+        host.Services.GetRequiredService<ConnectionViewModel>().ReplaceConflicts(Of(view));
         screen.SelectedConflict = screen.Rows[0];
 
         screen.RequestResolution(ConflictChoice.KeepLocal);
@@ -350,7 +350,7 @@ public sealed class ConflictsViewModelShould
             JobsReply = new Ok<SyncJobsView, IpcError>(new SyncJobsView([new SyncJobView(Job, Guid.NewGuid(), "OneDrive", "/home/ada/OneDrive", SyncBootstrapMode.Merge)])),
             ConflictsReply = _ => new Ok<ConflictsView, IpcError>(new ConflictsView(1, [existing]))
         };
-        using var host = OperationScreensHost.Create(client, new FixedZoneTime(Now, TimeSpan.Zero));
+        using var host = CreateHost(client, new FixedZoneTime(Now, TimeSpan.Zero));
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
         var screen = new ConflictsViewModel(host.Services.GetRequiredService<ILocalisationService>(), host.Services.GetRequiredService<ICultureService>(), () => client, connection, new FixedZoneTime(Now, TimeSpan.Zero));
         using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -446,4 +446,19 @@ public sealed class ConflictsViewModelShould
 
         await Should.ThrowAsync<OperationCanceledException>(() => screen.LoadMoreAsync(cancelled.Token));
     }
+
+    private static IHost CreateHost(IIpcClient client, TimeProvider time)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
+        builder.Services.AddSingleton(time);
+        builder.Services.AddCloudSyncPresentation(ServiceLifetime.Singleton, _ => action => action());
+
+        return builder.Build();
+    }
+
+    private static IReadOnlyDictionary<Guid, ConflictsView> Of(params ConflictView[] conflicts)
+        => conflicts
+            .GroupBy(conflict => conflict.SyncJobId)
+            .ToDictionary(job => job.Key, job => new ConflictsView(job.Count(), [.. job]));
 }

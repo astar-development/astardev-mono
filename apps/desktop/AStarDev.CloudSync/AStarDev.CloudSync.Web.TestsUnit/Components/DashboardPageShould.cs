@@ -53,14 +53,14 @@ public sealed class DashboardPageShould : WebComponentContext
     }
 
     [Fact]
-    public void offer_no_link_to_a_screen_the_web_ui_does_not_have_yet()
+    public void offer_links_only_to_screens_the_web_ui_has()
     {
         var page = Render<DashboardPage>();
         page.InvokeAsync(() => Services.GetRequiredService<ConnectionViewModel>().State = ConnectionState.Connected);
         page.WaitForAssertion(() => page.Find(".trust-headline"));
 
         page.FindAll("button.open-queue").ShouldBeEmpty();
-        page.FindAll("button.open-conflicts").ShouldBeEmpty();
+        page.FindAll("button.open-conflicts").ShouldHaveSingleItem();
         page.FindAll("button.open-providers").ShouldBeEmpty();
     }
 

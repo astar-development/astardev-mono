@@ -2,7 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Conflicts;
+namespace AStarDev.CloudSync.Presentation.Conflicts;
 
 /// <summary>One resolution button of the Conflicts screen.</summary>
 internal sealed class ConflictActionViewModel(ConflictChoice choice, ILocalisationService localisation) : ViewModelBase

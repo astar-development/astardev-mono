@@ -9,7 +9,7 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Conflicts;
+namespace AStarDev.CloudSync.Presentation.Conflicts;
 
 /// <summary>
 /// The Conflict Centre of docs 08 and 21: the conflicts that wait for the user, a detail panel for the focused one, bulk selection and the four resolutions behind a confirmation step.

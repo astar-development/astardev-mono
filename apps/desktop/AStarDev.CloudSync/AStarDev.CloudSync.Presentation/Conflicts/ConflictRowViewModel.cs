@@ -4,7 +4,7 @@ using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Conflicts;
+namespace AStarDev.CloudSync.Presentation.Conflicts;
 
 /// <summary>A conflict prepared for display: list row and detail comparison share it. Every text is localised.</summary>
 internal sealed class ConflictRowViewModel : ViewModelBase
