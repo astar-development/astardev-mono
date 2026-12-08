@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>The unit a size filter is typed in. Each step is 1,024 times the one before.</summary>
 internal enum SearchSizeUnit

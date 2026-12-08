@@ -2,7 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>One category's dropdown of terms. A file matches any ticked term of one dropdown, and must match every dropdown with a ticked term.</summary>
 internal sealed class SearchCategoryFilterViewModel : ViewModelBase

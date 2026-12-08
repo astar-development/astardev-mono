@@ -12,6 +12,7 @@ using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Queue;
+using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,7 @@ internal static class PresentationServiceCollectionExtensions
         AddScreen<DashboardViewModel>(services, lifetime);
         AddScreen<ActivityViewModel>(services, lifetime);
         AddScreen<ConflictsViewModel>(services, lifetime);
+        AddScreen<SearchViewModel>(services, lifetime);
         AddScreen<QueueViewModel>(services, lifetime);
         AddScreen<HistoryViewModel>(services, lifetime);
 

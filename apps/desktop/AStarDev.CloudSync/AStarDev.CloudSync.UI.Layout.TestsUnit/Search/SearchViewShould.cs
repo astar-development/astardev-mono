@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Search;
 using AStarDev.CloudSync.UI.Search.Views;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
@@ -92,6 +92,7 @@ public sealed class SearchViewShould
             second.X.ShouldBeGreaterThan(first.X);
             last.Y.ShouldBeGreaterThan(first.Y);
             HeadlessUi.Tiles(window).ShouldAllBe(tile => tile.Bounds.Width == 64 && tile.Bounds.Height == 64);
+            window.GetVisualDescendants().OfType<TextBlock>().Count(block => block.Text == "File").ShouldBe(100);
 
             var slider = window.GetVisualDescendants().OfType<Slider>().ShouldHaveSingleItem();
             AutomationProperties.GetName(slider).ShouldBe("Thumbnail size");
@@ -106,6 +107,7 @@ public sealed class SearchViewShould
             screen.ShowThumbnails = false;
             Dispatcher.UIThread.RunJobs();
             slider.IsEffectivelyVisible.ShouldBeFalse();
+            HeadlessUi.Tiles(window).ShouldAllBe(tile => !tile.IsVisible);
             window.Close();
         });
 
@@ -119,8 +121,6 @@ public sealed class SearchViewShould
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddCloudSyncUi();
         builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-        builder.Services.AddSingleton<IThumbnailLoader>(new HeadlessUi.NoThumbnails());
-
         return builder.Build();
     }
 }

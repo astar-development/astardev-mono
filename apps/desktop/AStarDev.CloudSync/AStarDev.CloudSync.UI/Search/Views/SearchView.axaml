@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Search"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Search"
+             xmlns:views="using:AStarDev.CloudSync.UI.Search.Views"
              x:Class="AStarDev.CloudSync.UI.Search.Views.SearchView"
              x:DataType="vm:SearchViewModel">
     <DockPanel Margin="16">
@@ -122,8 +123,8 @@
                                     BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}"
                                     IsVisible="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}">
                                     <Panel>
-                                        <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
-                                        <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center" Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                        <views:SearchThumbnailView ImagePath="{Binding ImagePath}" FallbackText="{Binding TileText}" ImageName="{Binding Name}"
+                                                                   ShowThumbnail="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}" />
                                     </Panel>
                                 </Border>
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
@@ -160,10 +161,8 @@
                                                     BorderThickness="1" BorderBrush="{DynamicResource Text.Secondary.Brush}"
                                                     IsVisible="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}">
                                                     <Panel>
-                                                        <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
-                                                        <TextBlock Text="{Binding TileText}" IsVisible="{Binding HasNoThumbnail}"
-                                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3" TextAlignment="Center" VerticalAlignment="Center"
-                                                            Margin="2" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                        <views:SearchThumbnailView ImagePath="{Binding ImagePath}" FallbackText="{Binding TileText}" ImageName="{Binding Name}"
+                                                                                   ShowThumbnail="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).ShowThumbnails}" />
                                                     </Panel>
                                                 </Border>
                                                 <DockPanel>

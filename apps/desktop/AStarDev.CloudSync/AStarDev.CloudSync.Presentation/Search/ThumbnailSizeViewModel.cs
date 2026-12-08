@@ -5,7 +5,7 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>The size of one screen's thumbnail tiles, chosen with a slider. The daemon remembers it under the screen's own setting; a new size is saved once the slider has rested, so dragging sends one request.</summary>
 internal sealed class ThumbnailSizeViewModel : ViewModelBase

@@ -5,15 +5,14 @@ using AStarDev.CloudSync.Presentation;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Settings;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>
 /// The Search screen: files of every account filtered by classification terms, name, term text and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
-/// With thumbnails on, a local image shows a small picture read off the UI thread; every other file shows its first term. The daemon remembers the toggle.
+/// With thumbnails on, each UI renders a local image when available and otherwise shows its first term. The daemon remembers the toggle.
 /// With <see cref="DuplicatesOnly"/> on, it shows groups of identical files instead, filtered the same way, and moves chosen copies to the trash.
 /// </summary>
 internal sealed partial class SearchViewModel : ViewModelBase, IScreen
@@ -23,9 +22,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     private readonly ILocalisationService localisation;
     private readonly ICultureService culture;
     private readonly Func<IIpcClient> createClient;
-    private readonly IThumbnailLoader loader;
     private SearchFiles applied = new(string.Empty, null, null, []);
-    private CancellationTokenSource thumbnails = new();
     private int version;
     private int total;
     private bool showThumbnails = true;
@@ -35,15 +32,13 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     /// <param name="localisation">Supplies every text.</param>
     /// <param name="culture">Reads and formats the numbers.</param>
     /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
-    /// <param name="loader">Reads the thumbnails.</param>
     /// <param name="time">Times the save of a new thumbnail size.</param>
-    public SearchViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, IThumbnailLoader loader, TimeProvider time)
+    public SearchViewModel(ILocalisationService localisation, ICultureService culture, Func<IIpcClient> createClient, TimeProvider time)
     {
         this.localisation = localisation;
         this.culture = culture;
         this.createClient = createClient;
-        this.loader = loader;
-        ThumbnailSize = new ThumbnailSizeViewModel(SettingKeys.SearchThumbnailSize, createClient, time, localisation, message => ErrorMessage = message);
+        ThumbnailSize = new ThumbnailSizeViewModel(SearchSettingKeys.ThumbnailSize, createClient, time, localisation, message => ErrorMessage = message);
         OpenCommand = new AsyncRelayCommand(() => OpenAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         SearchCommand = new AsyncRelayCommand(() => SearchAsync(CancellationToken.None), AsyncRelayCommandOptions.AllowConcurrentExecutions);
         NextPageCommand = new AsyncRelayCommand(() => duplicatesOnly ? PageGroupsAsync(GroupPageSize) : LoadAsync(applied with { Skip = applied.Skip + PageSize }, CancellationToken.None));
@@ -104,9 +99,6 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 
     /// <summary>The size of the tiles, chosen with a slider and saved by the daemon.</summary>
     public ThumbnailSizeViewModel ThumbnailSize { get; }
-
-    /// <summary>Completes when the thumbnails of the shown page have been read or abandoned.</summary>
-    public Task ThumbnailsLoaded { get; private set; } = Task.CompletedTask;
 
     /// <summary>Why the last request failed, worded for the user. <see langword="null"/> after one that worked.</summary>
     public string? ErrorMessage
@@ -203,7 +195,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
         switch (await QueryAsync(new GetSettings(), cancellationToken))
         {
             case Ok<SettingsView, ConnectFailure> settings:
-                ApplyThumbnails(settings.Value.Values.GetValueOrDefault(SettingKeys.SearchThumbnails, "true") == "true");
+                ApplyThumbnails(settings.Value.Values.GetValueOrDefault(SearchSettingKeys.Thumbnails, "true") == "true");
                 ThumbnailSize.Apply(settings.Value.Values);
                 break;
         }
@@ -276,7 +268,6 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 
     private void Show(FileSearchView view)
     {
-        ClearThumbnails();
         Groups.Clear();
         Results.Clear();
         foreach (var file in view.Files) Results.Add(Row(file));
@@ -293,7 +284,6 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
         OnPropertyChanged(nameof(UnhashedText));
         OnPropertyChanged(nameof(CanGoNext));
         OnPropertyChanged(nameof(CanGoPrevious));
-        StartThumbnails();
     }
 
     // A term no longer listed is dropped from the ticked terms and from the search run again.
@@ -328,23 +318,14 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     }
 
     // Only one of the two is filled: showing one mode's page clears the other.
-    private IEnumerable<SearchResultRowViewModel> Rows => Results.Concat(Groups.SelectMany(group => group.Copies));
-
     private bool ApplyThumbnails(bool value)
-    {
-        if (!SetProperty(ref showThumbnails, value, nameof(ShowThumbnails))) return false;
-
-        ClearThumbnails();
-        StartThumbnails();
-
-        return true;
-    }
+        => SetProperty(ref showThumbnails, value, nameof(ShowThumbnails));
 
     private async Task SaveThumbnailsAsync(bool value)
     {
         await using var client = createClient();
         var saved = await client.ConnectAsync(CancellationToken.None).MapErrorAsync(ConnectFailure.From)
-            .BindAsync(async Task<Result<CommandResult, ConnectFailure>> (_) => await client.SendAsync(new SetSetting(SettingKeys.SearchThumbnails, value ? "true" : "false"), CancellationToken.None).MapErrorAsync(ConnectFailure.From));
+            .BindAsync(async Task<Result<CommandResult, ConnectFailure>> (_) => await client.SendAsync(new SetSetting(SearchSettingKeys.Thumbnails, value ? "true" : "false"), CancellationToken.None).MapErrorAsync(ConnectFailure.From));
         switch (saved)
         {
             case Ok<CommandResult, ConnectFailure> ok when ok.Value.Outcome != CommandOutcome.Accepted:
@@ -354,18 +335,5 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
                 ErrorMessage = fail.Error.Message;
                 break;
         }
-    }
-
-    private void ClearThumbnails()
-    {
-        thumbnails.Cancel();
-        thumbnails.Dispose();
-        thumbnails = new CancellationTokenSource();
-        foreach (var row in Rows) row.Thumbnail = null;
-    }
-
-    private void StartThumbnails()
-    {
-        if (showThumbnails) ThumbnailsLoaded = ThumbnailRows.LoadAsync(loader, [.. Rows], thumbnails.Token);
     }
 }

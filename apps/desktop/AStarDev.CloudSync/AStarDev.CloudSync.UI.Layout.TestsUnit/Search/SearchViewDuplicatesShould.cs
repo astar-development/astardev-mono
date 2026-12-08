@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Search;
 using AStarDev.CloudSync.UI.Search.Views;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
@@ -27,7 +27,6 @@ public sealed class SearchViewDuplicatesShould
             var builder = Host.CreateApplicationBuilder();
             builder.Services.AddCloudSyncUi();
             builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-            builder.Services.AddSingleton<IThumbnailLoader>(new HeadlessUi.NoThumbnails());
             using var host = builder.Build();
             var screen = host.Services.Screen<SearchViewModel>();
             var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
@@ -52,7 +51,6 @@ public sealed class SearchViewDuplicatesShould
             var builder = Host.CreateApplicationBuilder();
             builder.Services.AddCloudSyncUi();
             builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-            builder.Services.AddSingleton<IThumbnailLoader>(new HeadlessUi.NoThumbnails());
             using var host = builder.Build();
             var screen = host.Services.Screen<SearchViewModel>();
             var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);

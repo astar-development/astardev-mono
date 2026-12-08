@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AStarDev.CloudSync.UI.Search.Views.SearchThumbnailView">
+    <Grid>
+        <Image x:Name="ThumbnailImage" Stretch="Uniform" IsVisible="False" />
+        <TextBlock x:Name="Fallback" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3"
+                   TextAlignment="Center" VerticalAlignment="Center" Margin="2"
+                   Foreground="{DynamicResource Text.Secondary.Brush}" />
+    </Grid>
+</UserControl>

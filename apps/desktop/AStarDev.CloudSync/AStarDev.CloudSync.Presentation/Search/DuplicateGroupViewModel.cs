@@ -3,7 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>One group of byte-identical files, with the copies read so far. The copies come from the user's files, so <see cref="ToString"/> is redacted.</summary>
 internal sealed class DuplicateGroupViewModel : ViewModelBase

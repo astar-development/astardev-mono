@@ -1,15 +1,12 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Search;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
-using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Search;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Search;
 
 public sealed class SearchViewModelDuplicatesShould
 {
@@ -41,7 +38,6 @@ public sealed class SearchViewModelDuplicatesShould
         await screen.OpenAsync(Token);
 
         await TurnOnAsync(screen);
-        await screen.ThumbnailsLoaded.WaitAsync(Token);
 
         (screen.Id, screen.Title, screen.DuplicatesOnlyLabel).ShouldBe((ScreenId.Search, "Search", "Duplicates only"));
         Enum.GetNames<ScreenId>().ShouldNotContain("Duplicates");
@@ -50,7 +46,7 @@ public sealed class SearchViewModelDuplicatesShould
         var group = screen.Groups.ShouldHaveSingleItem();
         group.Heading.ShouldBe("3 copies of 1.5 KiB, 3.0 KiB wasted");
         group.AccountName.ShouldBe("me@example.com");
-        group.Copies.Select(copy => (copy.Name, copy.Path, copy.HasThumbnail)).ShouldBe([("photo.jpg", "a/photo.jpg", true), ("photo.jpg", "b/photo.jpg", true)]);
+        group.Copies.Select(copy => (copy.Name, copy.Path, copy.ImagePath)).ShouldBe([("photo.jpg", "a/photo.jpg", "/root/a/photo.jpg"), ("photo.jpg", "b/photo.jpg", "/root/b/photo.jpg")]);
         group.CanShowMoreCopies.ShouldBeTrue();
         screen.Summary.ShouldBe("1–1 of 1 group, 3.0 KiB wasted");
         screen.UnhashedText.ShouldBe("4 files on disk have no hash yet, so they are not checked.");
@@ -278,18 +274,5 @@ public sealed class SearchViewModelDuplicatesShould
 
     private static DuplicateCopyView Copy(string path) => new(Guid.NewGuid(), path, "/root/" + path, ["Photo"], null);
 
-    private static IHost Create(FakeIpcClient client)
-    {
-        var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddCloudSyncUi();
-        builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-        builder.Services.AddSingleton<IThumbnailLoader>(new FakeThumbnailLoader());
-
-        return builder.Build();
-    }
-
-    private sealed class FakeThumbnailLoader : IThumbnailLoader
-    {
-        public Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken) => Task.FromResult<IImage?>(new DrawingImage());
-    }
+    private static IHost Create(FakeIpcClient client) => OperationScreensHost.Create(client);
 }
