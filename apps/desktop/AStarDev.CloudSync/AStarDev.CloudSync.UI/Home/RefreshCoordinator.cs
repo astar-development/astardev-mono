@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.SyncScopes;
 

@@ -1,5 +1,5 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
 
 namespace AStarDev.CloudSync.UI.Activity;
 

@@ -1,18 +1,19 @@
 using System.ComponentModel;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.Theming;
+using AStarDev.CloudSync.UI.Diagnostics;
 using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.CloudSync.UI.Theming;
+using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Diagnostics;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.SyncScopes;
 
 namespace AStarDev.CloudSync.UI.Settings;
 

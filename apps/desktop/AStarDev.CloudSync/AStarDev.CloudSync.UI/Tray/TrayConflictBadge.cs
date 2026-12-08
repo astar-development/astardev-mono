@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
 
 namespace AStarDev.CloudSync.UI.Tray;
 

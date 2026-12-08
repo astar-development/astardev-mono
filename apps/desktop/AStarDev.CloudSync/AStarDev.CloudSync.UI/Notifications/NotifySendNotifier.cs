@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using AStarDev.CloudSync.Errors;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Errors;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Errors;
 
 namespace AStarDev.CloudSync.UI.Notifications;
 

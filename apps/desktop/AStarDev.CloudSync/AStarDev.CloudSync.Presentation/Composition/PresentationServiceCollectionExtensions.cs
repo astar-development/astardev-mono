@@ -1,0 +1,58 @@
+using AStarDev.CloudSync.Errors;
+using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Errors;
+using AStarDev.CloudSync.Presentation.Exports;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.FunctionalParadigm;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace AStarDev.CloudSync.Presentation.Composition;
+
+/// <summary>The services both user interfaces share, so the Avalonia UI and the web UI talk to the daemon and word their text the same way.</summary>
+internal static class PresentationServiceCollectionExtensions
+{
+    private static readonly TimeSpan initialRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan maxRetryDelay = TimeSpan.FromSeconds(30);
+    private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> texts = new(LoadTexts);
+
+    /// <summary>
+    /// Registers the daemon connection, startup messages, status bar, localisation and export command with <paramref name="lifetime"/>.
+    /// The client factory, <see cref="TimeProvider"/> and the embedded texts are process-wide singletons whatever the lifetime.
+    /// </summary>
+    /// <remarks>
+    /// The Avalonia UI passes <see cref="ServiceLifetime.Singleton"/>: one process is one window.
+    /// The web UI passes <see cref="ServiceLifetime.Scoped"/>: one scope is one browser tab, which then owns its own daemon connection.
+    /// The caller registers an <see cref="IExportSink"/>, because only it knows how to hand a file to the user.
+    /// </remarks>
+    /// <param name="services">The collection to add to.</param>
+    /// <param name="lifetime">The lifetime of the stateful presentation services.</param>
+    /// <param name="post">Runs an action on the thread that owns the presentation state. Resolved per lifetime, so a scope can post to its own renderer.</param>
+    /// <returns><paramref name="services"/>, for chaining.</returns>
+    public static IServiceCollection AddCloudSyncPresentation(this IServiceCollection services, ServiceLifetime lifetime, Func<IServiceProvider, Action<Action>> post)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<Func<IIpcClient>>(_ =>
+        {
+            var socketPath = DaemonSocketPath.Resolve(Environment.GetEnvironmentVariable(PresentationConstants.XdgRuntimeDirEnvironmentVariable));
+
+            return () => UnixSocketIpc.CreateClient(socketPath);
+        });
+
+        services.Add(new ServiceDescriptor(typeof(ICultureService), provider => new CultureService(LocalisationService.DefaultLanguage, provider.GetRequiredService<TimeProvider>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(ILocalisationService), provider => new LocalisationService(provider.GetRequiredService<ICultureService>(), texts.Value, LocalisationService.DefaultLanguage), lifetime));
+        services.Add(new ServiceDescriptor(typeof(ConnectionViewModel), provider => new ConnectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), initialRetryDelay, maxRetryDelay, post(provider)), lifetime));
+        services.Add(new ServiceDescriptor(typeof(StartupMessagesViewModel), provider => new StartupMessagesViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<TimeProvider>(), post(provider)), lifetime));
+        services.Add(new ServiceDescriptor(typeof(StatusBarViewModel), provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(ExportCommand), typeof(ExportCommand), lifetime));
+
+        return services;
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> LoadTexts() => LocalisationCatalogue.LoadAll(typeof(LocalisationCatalogue).Assembly).Match(
+        resources => resources,
+        error => throw new InvalidOperationException($"The embedded localisation resources are invalid: {error.Value}").WithHelpLink(UiErrorCodes.LocalisationResourcesInvalid));
+}

@@ -1,8 +1,9 @@
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Tray;
 

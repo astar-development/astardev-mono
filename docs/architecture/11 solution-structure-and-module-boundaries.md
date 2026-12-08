@@ -92,7 +92,11 @@ AStarDev.CloudSync.IPC
 
 AStarDev.CloudSync.Daemon
 
+AStarDev.CloudSync.Presentation
+
 AStarDev.CloudSync.UI
+
+AStarDev.CloudSync.Web
 
 AStarDev.CloudSync.Observability
 
@@ -414,6 +418,35 @@ Observability
 
 ---
 
+## AStarDev.CloudSync.Presentation
+
+Purpose:
+
+```text
+Presentation state and behaviour shared by both user interfaces
+```
+
+Contains:
+
+- View models that both user interfaces show, moved here screen by screen
+- The daemon connection, status bar and notification service
+- Navigation, platform, theming, notification and export contracts
+- Localisation and the `Localisation/Strings/<culture>/*.json` texts
+- `AddCloudSyncPresentation`, registered singleton by the Avalonia UI and scoped (one per browser tab) by the web UI
+
+Must Not Contain:
+
+```text
+Avalonia or ASP.NET Core types
+Database Access
+Sync Logic
+Provider Logic
+```
+
+See 26 Web UI and Shared Presentation.
+
+---
+
 ## AStarDev.CloudSync.UI
 
 Purpose:
@@ -425,8 +458,8 @@ User Experience
 Contains:
 
 - Avalonia Views
-- View Models
-- IPC Client
+- View Models not yet moved to Presentation, and the window shell
+- Avalonia platform adapters (pickers, launcher, file export sink, tray, desktop notifications)
 - User Interaction
 
 Must Not Contain:
@@ -436,6 +469,32 @@ Database Access
 Sync Logic
 Provider Logic
 ```
+
+---
+
+## AStarDev.CloudSync.Web
+
+Purpose:
+
+```text
+Localhost web user experience (Blazor Server)
+```
+
+Contains:
+
+- Razor pages and layout over the shared Presentation view models
+- Web platform adapters (circuit dispatcher, navigation over the browser address, download export sink, CSS themes, in-page notifications)
+
+Must Not Contain:
+
+```text
+Avalonia
+Database Access
+Sync Logic
+Provider Logic
+```
+
+Kestrel listens on `127.0.0.1` only and there is no sign-in.
 
 ---
 

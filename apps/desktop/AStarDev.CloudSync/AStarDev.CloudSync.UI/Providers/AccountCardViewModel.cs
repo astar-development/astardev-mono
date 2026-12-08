@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Providers;
 
@@ -17,7 +17,7 @@ public sealed partial class AccountCardViewModel(AccountView account, AccountsVi
     public string DisplayName => account.DisplayName;
 
     /// <summary>One line saying whether the account works or needs the user to sign in again.</summary>
-    public string StatusText => CanReconnect ? ApplicationConstants.ReauthenticationRequiredText : ApplicationConstants.AccountConnectedText;
+    public string StatusText => CanReconnect ? PresentationConstants.ReauthenticationRequiredText : PresentationConstants.AccountConnectedText;
 
     /// <summary>True when the provider refused the stored sign-in, so the card should offer Reconnect.</summary>
     public bool CanReconnect => account.State == AccountState.ReauthenticationRequired;

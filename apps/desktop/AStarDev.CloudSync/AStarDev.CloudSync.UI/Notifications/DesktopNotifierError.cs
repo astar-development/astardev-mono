@@ -1,5 +1,5 @@
 using AStarDev.CloudSync.Errors;
-using AStarDev.CloudSync.UI.Errors;
+using AStarDev.CloudSync.Presentation.Errors;
 
 namespace AStarDev.CloudSync.UI.Notifications;
 

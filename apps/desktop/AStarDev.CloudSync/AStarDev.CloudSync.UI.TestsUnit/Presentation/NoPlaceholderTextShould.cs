@@ -1,7 +1,6 @@
 using System.Xml.Linq;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Presentation;
 
@@ -17,7 +16,7 @@ public sealed class NoPlaceholderTextShould
     [Fact]
     public void not_appear_in_any_localisation_value()
     {
-        var catalogue = LocalisationCatalogue.Load(typeof(App).Assembly, LocalisationService.DefaultLanguage).ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+        var catalogue = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, LocalisationService.DefaultLanguage).ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         catalogue.Where(entry => IsPlaceholderText(entry.Value)).Select(entry => entry.Key).ShouldBeEmpty();
     }

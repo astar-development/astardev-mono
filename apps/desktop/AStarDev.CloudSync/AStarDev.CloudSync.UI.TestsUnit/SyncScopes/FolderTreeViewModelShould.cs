@@ -1,8 +1,9 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Application;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.SyncScopes;
 
@@ -259,7 +260,7 @@ public sealed class FolderTreeViewModelShould
 
         await tree.Roots[1].LoadMoreAsync(Token);
 
-        tree.Roots.Select(row => (row.Kind, row.Text)).ShouldBe([(FolderRowKind.Folder, "Alpha"), (FolderRowKind.Error, "drive offline"), (FolderRowKind.More, ApplicationConstants.MoreFoldersText)]);
+        tree.Roots.Select(row => (row.Kind, row.Text)).ShouldBe([(FolderRowKind.Folder, "Alpha"), (FolderRowKind.Error, "drive offline"), (FolderRowKind.More, PresentationConstants.MoreFoldersText)]);
     }
 
     [Fact]

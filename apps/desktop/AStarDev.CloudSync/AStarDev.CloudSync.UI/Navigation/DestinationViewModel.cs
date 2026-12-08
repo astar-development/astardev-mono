@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Navigation;
 namespace AStarDev.CloudSync.UI.Navigation;
 
 /// <summary>One navigation rail entry.</summary>

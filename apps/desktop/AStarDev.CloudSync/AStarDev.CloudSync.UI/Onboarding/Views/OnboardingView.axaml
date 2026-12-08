@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:AStarDev.CloudSync.UI.SyncScopes.Views"
              xmlns:onboarding="using:AStarDev.CloudSync.UI.Onboarding"
-             xmlns:loc="using:AStarDev.CloudSync.UI.Localisation"
+             xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
              x:Class="AStarDev.CloudSync.UI.Onboarding.Views.OnboardingView"
              x:DataType="onboarding:OnboardingViewModel">
     <Grid Background="{DynamicResource Onboarding.Overlay.Brush}">
@@ -11,77 +11,77 @@
                 <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
 
                 <StackPanel Spacing="8" IsVisible="{Binding IsWelcomeStep}">
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Welcome_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Welcome_Intro}}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Welcome_NothingYet}}" TextWrapping="Wrap" FontWeight="SemiBold" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Welcome_Steps}}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Welcome_Later}}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Welcome_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Welcome_Intro}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Welcome_NothingYet}}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Welcome_Steps}}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Welcome_Later}}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary.Brush}" />
                 </StackPanel>
 
                 <StackPanel Spacing="8" IsVisible="{Binding IsConnectStep}">
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Connect_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Connect_Intro}}" TextWrapping="Wrap" />
-                    <Button Content="{loc:Loc {x:Static loc:CommonText.Connect}}" Command="{Binding Connect.ConnectCommand}" HorizontalAlignment="Left" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Connect_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Connect_Intro}}" TextWrapping="Wrap" />
+                    <Button Content="{loc:Loc {x:Static text:CommonText.Connect}}" Command="{Binding Connect.ConnectCommand}" HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Connect.IsBusy}">
                         <ProgressBar IsIndeterminate="True" Width="120" />
-                        <TextBlock Text="{loc:Loc {x:Static loc:CommonText.WaitingForSignIn}}" />
+                        <TextBlock Text="{loc:Loc {x:Static text:CommonText.WaitingForSignIn}}" />
                     </StackPanel>
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Connect_Success}}" IsVisible="{Binding IsConnected}" Foreground="{DynamicResource Trust.Healthy.Brush}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Connect_Success}}" IsVisible="{Binding IsConnected}" Foreground="{DynamicResource Trust.Healthy.Brush}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Connect.ItemCountText}" />
                     <TextBlock Text="{Binding Connect.ErrorMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Connect_Retry}}" IsVisible="{Binding Connect.ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Connect_Retry}}" IsVisible="{Binding Connect.ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="8" IsVisible="{Binding IsScopesStep}">
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Scopes_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Scopes_Intro}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Scopes_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Scopes_Intro}}" TextWrapping="Wrap" />
                     <views:FolderTreeView DataContext="{Binding Folders}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:CommonText.LocalFolder}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:CommonText.LocalFolder}}" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox Text="{Binding Selection.LocalRoot, Mode=TwoWay}" Width="360" PlaceholderText="{loc:Loc {x:Static loc:CommonText.LocalFolderExample}}" />
-                        <Button Content="{loc:Loc {x:Static loc:CommonText.Browse}}" Command="{Binding Selection.BrowseCommand}" />
+                        <TextBox Text="{Binding Selection.LocalRoot, Mode=TwoWay}" Width="360" PlaceholderText="{loc:Loc {x:Static text:CommonText.LocalFolderExample}}" />
+                        <Button Content="{loc:Loc {x:Static text:CommonText.Browse}}" Command="{Binding Selection.BrowseCommand}" />
                     </StackPanel>
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Scopes_Requirement}}" IsVisible="{Binding !CanContinue}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Scopes_Requirement}}" IsVisible="{Binding !CanContinue}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="8" IsVisible="{Binding IsReviewStep}">
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_Intro}}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_Provider}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_Intro}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_Provider}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ReviewProvider}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:CommonText.LocalFolder}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:CommonText.LocalFolder}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ReviewLocalPath}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_Folders}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_Folders}}" FontWeight="SemiBold" />
                     <ItemsControl ItemsSource="{Binding ReviewScopes}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_EstimatedItems}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_EstimatedItems}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding EstimatedItemsText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_AvailableStorage}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_AvailableStorage}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding AvailableStorageText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Review_WhatHappensNext}}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_WhatHappensNext}}" TextWrapping="Wrap" FontWeight="SemiBold" />
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding Selection.IsBusy}" />
                     <TextBlock Text="{Binding Selection.StatusMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="8" IsVisible="{Binding IsInitialSyncStep}">
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Intro}}" TextWrapping="Wrap" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Phase}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Heading}}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Intro}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Phase}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding PhaseText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Items}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Items}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ItemCountsText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Throughput}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Throughput}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ThroughputText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                    <TextBlock Text="{loc:Loc {x:Static loc:OnboardingText.Sync_Remaining}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Sync_Remaining}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding RemainingText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{Binding Selection.StatusMessage}" Foreground="{DynamicResource Trust.Degraded.Brush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <Button Content="{loc:Loc {x:Static loc:OnboardingText.Skip}}" Command="{Binding SkipCommand}" IsVisible="{Binding !IsInitialSyncStep}" />
-                    <Button Content="{loc:Loc {x:Static loc:OnboardingText.Back}}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
-                    <Button Content="{loc:Loc {x:Static loc:OnboardingText.Next}}" Command="{Binding NextCommand}" IsEnabled="{Binding CanContinue}" IsVisible="{Binding !IsReviewStep}" />
-                    <Button Content="{loc:Loc {x:Static loc:OnboardingText.Confirm}}" Command="{Binding ConfirmCommand}" IsVisible="{Binding IsReviewStep}" />
-                    <Button Content="{loc:Loc {x:Static loc:OnboardingText.Finish}}" Command="{Binding FinishCommand}" IsVisible="{Binding IsInitialSyncStep}" />
+                    <Button Content="{loc:Loc {x:Static text:OnboardingText.Skip}}" Command="{Binding SkipCommand}" IsVisible="{Binding !IsInitialSyncStep}" />
+                    <Button Content="{loc:Loc {x:Static text:OnboardingText.Back}}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+                    <Button Content="{loc:Loc {x:Static text:OnboardingText.Next}}" Command="{Binding NextCommand}" IsEnabled="{Binding CanContinue}" IsVisible="{Binding !IsReviewStep}" />
+                    <Button Content="{loc:Loc {x:Static text:OnboardingText.Confirm}}" Command="{Binding ConfirmCommand}" IsVisible="{Binding IsReviewStep}" />
+                    <Button Content="{loc:Loc {x:Static text:OnboardingText.Finish}}" Command="{Binding FinishCommand}" IsVisible="{Binding IsInitialSyncStep}" />
                 </StackPanel>
             </StackPanel>
         </Border>

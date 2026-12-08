@@ -1,0 +1,69 @@
+using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Composition;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Exports;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
+using AStarDev.FunctionalParadigm;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Composition;
+
+public sealed class PresentationServiceCollectionExtensionsShould
+{
+    private static ServiceProvider Build(ServiceLifetime lifetime) => new ServiceCollection()
+        .AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: true))
+        .AddSingleton<IExportSink>(new NoSink())
+        .AddCloudSyncPresentation(lifetime, _ => action => action())
+        .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+
+    [Fact]
+    public void give_each_scope_its_own_connection_when_scoped()
+    {
+        using var provider = Build(ServiceLifetime.Scoped);
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+
+        var connection = first.ServiceProvider.GetRequiredService<ConnectionViewModel>();
+
+        connection.ShouldBeSameAs(first.ServiceProvider.GetRequiredService<ConnectionViewModel>());
+        connection.ShouldNotBeSameAs(second.ServiceProvider.GetRequiredService<ConnectionViewModel>());
+    }
+
+    [Fact]
+    public void share_one_connection_when_singleton()
+    {
+        using var provider = Build(ServiceLifetime.Singleton);
+        using var scope = provider.CreateScope();
+
+        provider.GetRequiredService<ConnectionViewModel>().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConnectionViewModel>());
+    }
+
+    [Fact]
+    public void resolve_the_shared_services_with_english_texts()
+    {
+        using var provider = Build(ServiceLifetime.Scoped);
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<StatusBarViewModel>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<StartupMessagesViewModel>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<ExportCommand>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<ILocalisationService>().Get(LocalisationKey.From("Common.Trust.Healthy")).ShouldNotBe("Common.Trust.Healthy");
+    }
+
+    [Fact]
+    public void keep_a_client_factory_the_caller_registered_first()
+    {
+        Func<IIpcClient> mine = () => new FakeIpcClient([], available: true);
+        using var provider = new ServiceCollection().AddSingleton(mine).AddCloudSyncPresentation(ServiceLifetime.Singleton, _ => action => action()).BuildServiceProvider();
+
+        provider.GetRequiredService<Func<IIpcClient>>().ShouldBeSameAs(mine);
+    }
+
+    private sealed class NoSink : IExportSink
+    {
+        public Task<Result<Unit, ConnectFailure>> DeliverAsync(string suggestedName, Func<CancellationToken, Task<Result<byte[], ConnectFailure>>> fetch, CancellationToken cancellationToken)
+            => Task.FromResult<Result<Unit, ConnectFailure>>(new Ok<Unit, ConnectFailure>(Unit.Instance));
+    }
+}

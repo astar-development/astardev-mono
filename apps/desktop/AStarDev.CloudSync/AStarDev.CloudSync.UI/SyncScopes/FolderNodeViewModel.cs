@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.SyncScopes;
 
@@ -82,11 +82,11 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
         }
     }
 
-    internal static FolderNodeViewModel Loading() => new(FolderRowKind.Loading, string.Empty, ApplicationConstants.LoadingFoldersText, null);
+    internal static FolderNodeViewModel Loading() => new(FolderRowKind.Loading, string.Empty, PresentationConstants.LoadingFoldersText, null);
 
     internal static FolderNodeViewModel Failure(string message) => new(FolderRowKind.Error, string.Empty, message, null);
 
-    internal static FolderNodeViewModel More(string parentId, FolderTreeViewModel owner, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent) => new(FolderRowKind.More, parentId, ApplicationConstants.MoreFoldersText, owner, level, parent);
+    internal static FolderNodeViewModel More(string parentId, FolderTreeViewModel owner, ObservableCollection<FolderNodeViewModel> level, FolderNodeViewModel? parent) => new(FolderRowKind.More, parentId, PresentationConstants.MoreFoldersText, owner, level, parent);
 
     /// <summary>
     /// Lists the folders inside this one and shows them as children, or shows an error row when listing fails. Does nothing for loading and error rows,

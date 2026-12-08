@@ -1,0 +1,22 @@
+@page "/"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Connection
+@inject ConnectionViewModel Connection
+@inject ILocalisationService Localisation
+
+<PageTitle>@Localisation.Get(WebText.Title)</PageTitle>
+
+<h1>@Localisation.Get(WebText.Connection_Heading)</h1>
+<p class="connection connection-@Connection.State.ToString().ToLowerInvariant()">@Localisation.Get(Message)</p>
+
+@code {
+    private LocalisationKey Message => Connection.State switch
+    {
+        ConnectionState.Connected => WebText.Connection_Reachable,
+        ConnectionState.Reconnecting => WebText.Connection_Reconnecting,
+        _ => WebText.Connection_Unreachable
+    };
+
+    /// <summary>Follows the circuit's daemon connection.</summary>
+    protected override void OnInitialized() => Observe(Connection);
+}

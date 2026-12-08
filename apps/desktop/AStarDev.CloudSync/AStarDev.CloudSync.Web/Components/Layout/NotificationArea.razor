@@ -1,0 +1,34 @@
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Notifications
+@using AStarDev.CloudSync.Web.Notifications
+@inject InPageNotificationPresenter Presenter
+@inject INotificationService Notifications
+@inject ILocalisationService Localisation
+
+@if (Presenter.Shown.Count > 0)
+{
+    <section class="notifications" aria-live="polite">
+        @foreach (var notification in Presenter.Shown)
+        {
+            <article class="notification notification-@notification.Category.ToString().ToLowerInvariant()">
+                <button class="notification-open" @onclick="() => Open(notification)">
+                    <strong>@notification.Title</strong>
+                    <span>@notification.Message</span>
+                    <span class="next-step">@notification.NextStep</span>
+                </button>
+                <button class="notification-dismiss" @onclick="() => Presenter.Dismiss(notification)">@Localisation.Get(WebText.Notifications_Dismiss)</button>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Follows the notifications on show.</summary>
+    protected override void OnInitialized() => ObserveList(Presenter.Shown);
+
+    private void Open(Notification notification)
+    {
+        Presenter.Dismiss(notification);
+        Notifications.Open(notification);
+    }
+}

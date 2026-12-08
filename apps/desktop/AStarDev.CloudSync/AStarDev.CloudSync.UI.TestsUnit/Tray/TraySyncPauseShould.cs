@@ -1,9 +1,11 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Home;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Tray;
@@ -56,7 +58,7 @@ public sealed class TraySyncPauseShould
         var connection = new ConnectionViewModel(() => client, Delay, Delay);
         var localisation = RealLocalisation();
         var presenter = new RecordingPresenter();
-        var notifications = new NotificationService(presenter, tray, localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
+        var notifications = new NotificationService(presenter, target => tray.Open(target.Screen, target.TargetId), localisation, TimeProvider.System, TimeSpan.FromMinutes(5));
 
         return new Fixture(connection, tray, new TraySyncPause(connection, tray, () => client, notifications, localisation), presenter, new StatusBarViewModel(connection, localisation, Culture));
     }

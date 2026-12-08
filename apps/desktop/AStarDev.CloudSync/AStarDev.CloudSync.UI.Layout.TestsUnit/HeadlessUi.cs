@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Search;
 using Avalonia;
 using Avalonia.Controls;

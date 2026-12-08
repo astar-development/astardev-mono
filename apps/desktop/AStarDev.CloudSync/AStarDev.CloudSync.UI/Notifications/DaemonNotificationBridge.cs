@@ -1,9 +1,10 @@
 using System.Collections.Specialized;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.UI.Providers;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Notifications;
 

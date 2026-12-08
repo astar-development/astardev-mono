@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Navigation;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Navigation;
 

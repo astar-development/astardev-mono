@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Home;
+using AStarDev.CloudSync.Presentation.Home;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 

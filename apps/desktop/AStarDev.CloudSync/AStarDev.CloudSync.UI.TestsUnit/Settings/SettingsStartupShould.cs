@@ -1,13 +1,14 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Connection;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.TestsUnit.Theming;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 

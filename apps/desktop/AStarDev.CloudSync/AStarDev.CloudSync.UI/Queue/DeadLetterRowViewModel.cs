@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Localisation;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.UI.Queue;

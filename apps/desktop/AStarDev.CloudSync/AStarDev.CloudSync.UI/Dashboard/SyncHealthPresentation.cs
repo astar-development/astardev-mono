@@ -1,5 +1,6 @@
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Home;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
 
 namespace AStarDev.CloudSync.UI.Dashboard;
 

@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.FunctionalParadigm;
-using AStarDev.CloudSync.UI.Connection;
 
 namespace AStarDev.CloudSync.UI.Classifications;
 

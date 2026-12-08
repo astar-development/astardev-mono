@@ -93,7 +93,8 @@ Reasons:
 `ConnectionViewModel.RunAsync(CancellationToken)` has no `Dispose`; the web app starts it per circuit with a token cancelled when the circuit closes (a `CircuitHandler` or the root layout's `DisposeAsync`).
 
 The shared module exposes one registration method that takes the lifetime, so both composition roots register the same types:
-`AddCloudSyncPresentation(this IServiceCollection services, ServiceLifetime lifetime, Action<Action> post)` is the shape to aim for; the slice that creates the module settles the exact signature.
+`AddCloudSyncPresentation(this IServiceCollection services, ServiceLifetime lifetime, Func<IServiceProvider, Action<Action>> post)`.
+`post` is resolved per lifetime, so the web app hands each circuit's view models that circuit's `CircuitDispatcher.Post`.
 
 ### Threading
 
@@ -130,7 +131,8 @@ These stay in `AStarDev.CloudSync.UI`:
 - Application shell and startup: `Application/*` (`App`, `Program`, `InstanceStartup`, `InstanceHold`) and the single-instance lock (`AStarDev.SingleInstance`).
 - Windows and the shell ViewModels: `Home/MainViewModel.cs`, `Navigation/NavigationService.cs`, `Navigation/DestinationViewModel.cs`, `Localisation/LanguageRefresh.cs`.
 - Tray: `Tray/*`.
-- Desktop notifications: `Notifications/NotifySendNotifier.cs`, `Notifications/DesktopNotificationPresenter.cs`, `Notifications/DaemonNotificationBridge.cs` and `NotificationService` (it needs `TrayLifecycle`). The `INotificationService` contract and its records move to Presentation.
+- Desktop notifications: `Notifications/NotifySendNotifier.cs`, `Notifications/DesktopNotificationPresenter.cs` and `Notifications/DaemonNotificationBridge.cs`.
+  The `INotificationService` contract, its records, `INotificationPresenter` and `NotificationService` moved to Presentation in #586: the service takes a delegate that opens a target instead of `TrayLifecycle`, so the web reuses it with an in-page presenter.
 - Onboarding (first-run OneDrive login), until a later epic shares it.
 - Theming implementation: `Theming/ThemeService.cs`, `Themes/`. `IThemeService` moves.
 - Platform adapters: `Platform/AvaloniaFilePicker.cs`, `Platform/AvaloniaFolderPicker.cs`, `Platform/AvaloniaUriLauncher.cs`, `Search/ThumbnailLoader.cs`. The interfaces move.

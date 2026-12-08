@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Home"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Home"
              x:Class="AStarDev.CloudSync.UI.Home.Views.StatusIndicatorView"
              x:DataType="vm:StatusIndicatorViewModel">
     <StackPanel Orientation="Horizontal" Spacing="6">

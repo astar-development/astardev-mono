@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

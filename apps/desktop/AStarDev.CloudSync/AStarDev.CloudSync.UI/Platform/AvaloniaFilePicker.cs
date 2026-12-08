@@ -1,6 +1,7 @@
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.UI.Tray;
 using Avalonia.Platform.Storage;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Platform;
 
@@ -14,7 +15,7 @@ internal sealed class AvaloniaFilePicker(AvaloniaShell shell) : IFilePicker
     {
         if (shell.Window is not { } owner) return null;
 
-        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = ApplicationConstants.SaveFileTitle, SuggestedFileName = suggestedName, DefaultExtension = Path.GetExtension(suggestedName).TrimStart('.') }).WaitAsync(cancellationToken);
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = PresentationConstants.SaveFileTitle, SuggestedFileName = suggestedName, DefaultExtension = Path.GetExtension(suggestedName).TrimStart('.') }).WaitAsync(cancellationToken);
 
         return file?.TryGetLocalPath();
     }

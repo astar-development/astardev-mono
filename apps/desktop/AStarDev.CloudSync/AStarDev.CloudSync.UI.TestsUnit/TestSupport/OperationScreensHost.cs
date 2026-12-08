@@ -1,9 +1,10 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Composition;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 

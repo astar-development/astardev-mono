@@ -1,6 +1,6 @@
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Dashboard;
 

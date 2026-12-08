@@ -1,11 +1,12 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Conflicts;
+using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using AStarDev.CloudSync.UI.Conflicts;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 

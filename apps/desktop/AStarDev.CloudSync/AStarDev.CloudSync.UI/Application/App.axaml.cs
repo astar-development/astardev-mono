@@ -1,23 +1,24 @@
+using AStarDev.CloudSync.Errors;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Theming;
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Diagnostics;
+using AStarDev.CloudSync.UI.Home;
+using AStarDev.CloudSync.UI.Home.Views;
+using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.Tray;
+using AStarDev.FunctionalParadigm;
+using AStarDev.SingleInstance;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using AStarDev.CloudSync.Errors;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.CloudSync.UI.Theming;
-using AStarDev.CloudSync.UI.Tray;
-using AStarDev.FunctionalParadigm;
-using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.Home;
-using AStarDev.CloudSync.UI.Home.Views;
-using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Diagnostics;
 
 namespace AStarDev.CloudSync.UI.Application;
 

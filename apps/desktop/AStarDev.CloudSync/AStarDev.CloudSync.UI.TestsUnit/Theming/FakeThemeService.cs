@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Theming;
+using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Theming;

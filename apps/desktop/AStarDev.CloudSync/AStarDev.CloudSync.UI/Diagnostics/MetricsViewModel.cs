@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
-using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.UI.Diagnostics;
 

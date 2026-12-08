@@ -1,9 +1,10 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.FunctionalParadigm;
-using Microsoft.Extensions.DependencyInjection;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.History;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.FunctionalParadigm;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Operations;
 

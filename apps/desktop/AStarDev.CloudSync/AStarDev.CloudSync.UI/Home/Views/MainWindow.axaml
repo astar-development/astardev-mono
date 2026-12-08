@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:AStarDev.CloudSync.UI.Home" xmlns:vm2="using:AStarDev.CloudSync.UI.Navigation"
         xmlns:views="using:AStarDev.CloudSync.UI.Home.Views"
-        xmlns:loc="using:AStarDev.CloudSync.UI.Localisation"
+        xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -10,7 +10,7 @@
         x:DataType="vm:MainViewModel"
         Icon="/Assets/astar-logo.ico"
         Background="{DynamicResource Surface.Brush}"
-        Title="{loc:Loc {x:Static loc:CommonText.AppTitle}}">
+        Title="{loc:Loc {x:Static text:CommonText.AppTitle}}">
 
     <Panel>
     <DockPanel>
@@ -23,17 +23,17 @@
             </ListBox.ItemTemplate>
         </ListBox>
         <DockPanel>
-            <Button DockPanel.Dock="Top" Content="{loc:Loc {x:Static loc:NavigationText.Back}}" Command="{Binding BackCommand}" IsVisible="{Binding IsAdvancedScreen}" HorizontalAlignment="Left" Margin="16,12,0,0" />
+            <Button DockPanel.Dock="Top" Content="{loc:Loc {x:Static text:NavigationText.Back}}" Command="{Binding BackCommand}" IsVisible="{Binding IsAdvancedScreen}" HorizontalAlignment="Left" Margin="16,12,0,0" />
             <ContentControl Content="{Binding Content}" />
         </DockPanel>
     </DockPanel>
     <ContentControl Content="{Binding Onboarding}" IsVisible="{Binding Onboarding.IsActive}" />
     <Border Background="{DynamicResource Surface.Brush}" IsVisible="{Binding IsStarting}">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-            <TextBlock Text="{loc:Loc {x:Static loc:StartupText.Title}}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupWaiting}" />
+            <TextBlock Text="{loc:Loc {x:Static text:StartupText.Title}}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupWaiting}" />
             <TextBlock Text="{Binding Startup.Message}" HorizontalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding IsStartupWaiting}" />
-            <TextBlock Text="{loc:Loc {x:Static loc:StartupText.Failed_Title}}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupFailed}" />
-            <TextBlock Text="{loc:Loc {x:Static loc:StartupText.Failed}}" HorizontalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding IsStartupFailed}" />
+            <TextBlock Text="{loc:Loc {x:Static text:StartupText.Failed_Title}}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" IsVisible="{Binding IsStartupFailed}" />
+            <TextBlock Text="{loc:Loc {x:Static text:StartupText.Failed}}" HorizontalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" IsVisible="{Binding IsStartupFailed}" />
         </StackPanel>
     </Border>
     </Panel>

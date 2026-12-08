@@ -1,14 +1,14 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.UI.Operations;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Operations;
-using AStarDev.CloudSync.UI.Home;
-using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.Queue;
 
@@ -187,7 +187,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
                 var remaining = await ListAsync(client, 0, cancellationToken);
                 Show(remaining);
                 if (sent.Value.Outcome != CommandOutcome.Accepted && remaining is Ok<DeadLettersView, ConnectFailure> list) ExplainRefusal(command, list.Value.Total, sent.Value.Message);
-                else if (sent.Value.Outcome != CommandOutcome.Accepted) ErrorMessage = sent.Value.Message ?? ApplicationConstants.RequestRejectedText;
+                else if (sent.Value.Outcome != CommandOutcome.Accepted) ErrorMessage = sent.Value.Message ?? PresentationConstants.RequestRejectedText;
                 break;
             case Fail<CommandResult, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;
@@ -198,7 +198,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private void ExplainRefusal(ResolveAllDeadLetters refused, int total, string? reason)
     {
         var askAgain = total > 0 && total != refused.ExpectedTotal;
-        ErrorMessage = askAgain ? localisation.Get(QueueText.DeadLetters_ResolveAll_Changed) : reason ?? ApplicationConstants.RequestRejectedText;
+        ErrorMessage = askAgain ? localisation.Get(QueueText.DeadLetters_ResolveAll_Changed) : reason ?? PresentationConstants.RequestRejectedText;
         if (askAgain) Ask(refused.Resolution, total);
     }
 
@@ -297,7 +297,7 @@ internal sealed class QueueViewModel : OperationListViewModel, IScreen
     private static async Task<Result<DeadLettersView, ConnectFailure>> SendAndListAsync(IIpcClient client, ICommand command, Action accepted, CancellationToken cancellationToken)
         => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent =>
         {
-            if (sent.Outcome != CommandOutcome.Accepted) return Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText)));
+            if (sent.Outcome != CommandOutcome.Accepted) return Task.FromResult(Result.Failure<DeadLettersView, ConnectFailure>(new ConnectFailure(sent.Message ?? PresentationConstants.RequestRejectedText)));
 
             accepted();
 

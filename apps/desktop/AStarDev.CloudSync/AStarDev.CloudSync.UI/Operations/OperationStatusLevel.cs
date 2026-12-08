@@ -1,4 +1,4 @@
-using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.Presentation.Dashboard;
 
 namespace AStarDev.CloudSync.UI.Operations;
 

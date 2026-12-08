@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Platform;
 
 namespace AStarDev.CloudSync.UI.SyncScopes;
 
@@ -100,7 +100,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
     }
 
     /// <summary>One line describing the stored job, empty while there is none.</summary>
-    public string JobSummary => job.Match(stored => string.Format(ApplicationConstants.JobSummaryFormat, stored.LocalRootPath, stored.BootstrapMode), () => string.Empty);
+    public string JobSummary => job.Match(stored => string.Format(PresentationConstants.JobSummaryFormat, stored.LocalRootPath, stored.BootstrapMode), () => string.Empty);
 
     /// <summary>True when no job exists yet, a local folder is given, at least one folder is ticked and no request is running.</summary>
     public bool CanCreateJob => !HasJob && !isBusy && !string.IsNullOrWhiteSpace(localRoot) && SelectedFolderIds.Count > 0;
@@ -323,18 +323,18 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         => await client.QueryAsync(new GetAccounts(), cancellationToken)
             .MapErrorAsync(ConnectFailure.From)
             .BindAsync(accounts => AccountOf(accounts).Match(account => SendCreateAsync(client, account, cancellationToken),
-                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.ConnectAccountFirstText)))));
+                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(PresentationConstants.ConnectAccountFirstText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> SendCreateAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
         => await client.SendAsync(new CreateSyncJob(account.Id, localRoot.Trim(), bootstrapMode), cancellationToken)
             .MapErrorAsync(ConnectFailure.From)
-            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? FindJobAsync(client, account, cancellationToken) : Task.FromResult(Result.Failure<CreatedJob, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText))));
+            .BindAsync(sent => sent.Outcome == CommandOutcome.Accepted ? FindJobAsync(client, account, cancellationToken) : Task.FromResult(Result.Failure<CreatedJob, ConnectFailure>(new ConnectFailure(sent.Message ?? PresentationConstants.RequestRejectedText))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> FindJobAsync(IIpcClient client, AccountView account, CancellationToken cancellationToken)
         => await client.QueryAsync(new GetSyncJobs(), cancellationToken)
             .MapErrorAsync(ConnectFailure.From)
             .BindAsync(jobs => Option.FromNullable(jobs.Jobs.FirstOrDefault(stored => stored.AccountId == account.Id)).Match(created => AddScopesAsync(client, created, cancellationToken),
-                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(ApplicationConstants.JobNotFoundText)))));
+                () => Task.FromResult<Result<CreatedJob, ConnectFailure>>(new Fail<CreatedJob, ConnectFailure>(new ConnectFailure(PresentationConstants.JobNotFoundText)))));
 
     private async Task<Result<CreatedJob, ConnectFailure>> AddScopesAsync(IIpcClient client, SyncJobView created, CancellationToken cancellationToken)
     {
@@ -351,7 +351,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         => AnswerOf(await client.SendAsync(new SetSyncScopeSelection(target.Id, change.FolderId, change.Selected), cancellationToken));
 
     private static Result<Unit, ConnectFailure> AnswerOf(Result<CommandResult, IpcError> reply)
-        => reply.MapError(ConnectFailure.From).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(new ConnectFailure(sent.Message ?? ApplicationConstants.RequestRejectedText)));
+        => reply.MapError(ConnectFailure.From).Bind(sent => sent.Outcome == CommandOutcome.Accepted ? Result.Success<Unit, ConnectFailure>(Unit.Instance) : Result.Failure<Unit, ConnectFailure>(new ConnectFailure(sent.Message ?? PresentationConstants.RequestRejectedText)));
 
     private void Show(StoredSelection stored)
     {

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AStarDev.CloudSync.Errors\AStarDev.CloudSync.Errors.csproj" />
+    <ProjectReference Include="..\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AStarDev.CloudSync.Presentation.TestsUnit" />
+    <InternalsVisibleTo Include="AStarDev.CloudSync.UI" />
+    <InternalsVisibleTo Include="AStarDev.CloudSync.UI.TestsUnit" />
+    <InternalsVisibleTo Include="AStarDev.CloudSync.UI.Layout.TestsUnit" />
+    <InternalsVisibleTo Include="AStarDev.CloudSync.Web" />
+    <InternalsVisibleTo Include="AStarDev.CloudSync.Web.TestsUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

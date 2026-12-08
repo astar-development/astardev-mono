@@ -1,12 +1,13 @@
 using System.Collections.ObjectModel;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Conflicts;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Presentation;
-using AStarDev.CloudSync.UI.Application;
 
 namespace AStarDev.CloudSync.UI.Conflicts;
 
@@ -206,7 +207,7 @@ internal sealed class ConflictsViewModel : ViewModelBase, IScreen
         => await client.SendAsync(command, cancellationToken).MapErrorAsync(ConnectFailure.From).BindAsync(sent => ListAsync(client, sent, cancellationToken));
 
     private static async Task<Result<Decision, ConnectFailure>> ListAsync(IIpcClient client, CommandResult sent, CancellationToken cancellationToken)
-        => (await ConflictListing.ListAsync(client, cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(conflicts => new Decision(conflicts, sent.Outcome == CommandOutcome.Accepted ? null : sent.Message ?? ApplicationConstants.RequestRejectedText));
+        => (await ConflictListing.ListAsync(client, cancellationToken).MapErrorAsync(ConnectFailure.From)).Map(conflicts => new Decision(conflicts, sent.Outcome == CommandOutcome.Accepted ? null : sent.Message ?? PresentationConstants.RequestRejectedText));
 
     private void Show(Result<Decision, ConnectFailure> result)
     {

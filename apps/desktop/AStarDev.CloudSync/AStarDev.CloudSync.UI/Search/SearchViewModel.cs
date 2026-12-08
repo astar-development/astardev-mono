@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;

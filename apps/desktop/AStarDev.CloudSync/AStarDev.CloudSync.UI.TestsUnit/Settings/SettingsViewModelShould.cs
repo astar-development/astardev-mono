@@ -1,15 +1,16 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Providers;
 using AStarDev.CloudSync.UI.Settings;
 using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.TestsUnit.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.TestsUnit.Theming;
-using AStarDev.CloudSync.UI.Application;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Settings;
 
@@ -271,7 +272,7 @@ public sealed class SettingsViewModelShould
 
         await settings.LoadAsync(TestContext.Current.CancellationToken);
 
-        settings.ErrorMessage.ShouldBe(ApplicationConstants.DaemonUnreachableText);
+        settings.ErrorMessage.ShouldBe(PresentationConstants.DaemonUnreachableText);
         settings.Theme.ShouldBe("Dark");
     }
 

@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Localisation;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
@@ -94,7 +94,7 @@ internal sealed partial class SearchViewModel
                 case Ok<CommandResult, ConnectFailure> { Value.Outcome: CommandOutcome.Accepted }:
                     break;
                 case Ok<CommandResult, ConnectFailure> refused:
-                    ErrorMessage = refused.Value.Message ?? ApplicationConstants.RequestRejectedText;
+                    ErrorMessage = refused.Value.Message ?? PresentationConstants.RequestRejectedText;
 
                     return;
                 case Fail<CommandResult, ConnectFailure> fail:

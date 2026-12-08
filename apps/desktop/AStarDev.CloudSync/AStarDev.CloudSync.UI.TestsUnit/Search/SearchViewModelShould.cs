@@ -1,13 +1,13 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Navigation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Search;
-using AStarDev.CloudSync.UI.TestsUnit.Connection;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using AStarDev.CloudSync.UI.Composition;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Search;
 

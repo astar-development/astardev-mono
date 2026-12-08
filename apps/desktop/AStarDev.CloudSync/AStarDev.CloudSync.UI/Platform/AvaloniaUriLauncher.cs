@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.UI.Tray;
 using Avalonia.Controls;
 

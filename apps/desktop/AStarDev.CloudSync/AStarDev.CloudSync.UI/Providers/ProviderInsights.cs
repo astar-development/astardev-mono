@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Providers;
 namespace AStarDev.CloudSync.UI.Providers;
 
 /// <summary>The figures of one account's card, as ready-made lines.</summary>

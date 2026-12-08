@@ -1,9 +1,29 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Observability;
+using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Composition;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Exports;
+using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Theming;
+using AStarDev.CloudSync.UI.Application;
+using AStarDev.CloudSync.UI.Dashboard;
+using AStarDev.CloudSync.UI.Exports;
+using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
+using AStarDev.CloudSync.UI.Onboarding;
+using AStarDev.CloudSync.UI.Platform;
+using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
@@ -11,26 +31,12 @@ using AStarDev.SingleInstance;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Exports;
-using AStarDev.CloudSync.UI.Onboarding;
-using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.Home;
-using AStarDev.CloudSync.UI.SyncScopes;
-using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Errors;
-using AStarDev.CloudSync.UI.Platform;
-using AStarDev.CloudSync.UI.Search;
 
 namespace AStarDev.CloudSync.UI.Composition;
 
 /// <summary>The UI's whole service graph in one place, so the application and the tests compose exactly the same services.</summary>
 internal static class UiServiceCollectionExtensions
 {
-    private static readonly TimeSpan initialRetryDelay = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan maxRetryDelay = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan notificationAggregationWindow = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -57,21 +63,11 @@ internal static class UiServiceCollectionExtensions
 
     private static IServiceCollection RegisterCoreServices(this IServiceCollection services) =>
         services.AddCloudSyncTelemetry(ApplicationConstants.ServiceName)
-            .AddSingleton(TimeProvider.System)
+            .AddCloudSyncPresentation(ServiceLifetime.Singleton, _ => action => Dispatcher.UIThread.Post(action))
             .AddSingleInstance()
-            .AddSingleton(_ => SingleInstanceOptionsFactory.Create(DaemonSocketPath.InstanceFolder(Environment.GetEnvironmentVariable(ApplicationConstants.XdgRuntimeDirEnvironmentVariable)), ApplicationConstants.InstanceName, null))
+            .AddSingleton(_ => SingleInstanceOptionsFactory.Create(DaemonSocketPath.InstanceFolder(Environment.GetEnvironmentVariable(PresentationConstants.XdgRuntimeDirEnvironmentVariable)), ApplicationConstants.InstanceName, null))
             .AddSingleton<InstanceHold>()
-            .AddSingleton<ICultureService>(provider => new CultureService(LocalisationService.DefaultLanguage, provider.GetRequiredService<TimeProvider>()))
-            .AddSingleton<ILocalisationService>(provider => CreateLocalisation(provider.GetRequiredService<ICultureService>()))
-            .AddSingleton<IThemeService, ThemeService>()
-            .AddSingleton<Func<IIpcClient>>(_ =>
-            {
-                var socketPath = DaemonSocketPath.Resolve(Environment.GetEnvironmentVariable(ApplicationConstants.XdgRuntimeDirEnvironmentVariable));
-
-                return () => UnixSocketIpc.CreateClient(socketPath);
-            })
-            .AddSingleton(provider => new ConnectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), initialRetryDelay, maxRetryDelay, action => Dispatcher.UIThread.Post(action)))
-            .AddSingleton(provider => new StartupMessagesViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<TimeProvider>(), action => Dispatcher.UIThread.Post(action)));
+            .AddSingleton<IThemeService, ThemeService>();
 
     private static IServiceCollection RegisterFeatureServices(this IServiceCollection services) =>
         services.AddSingleton<IDashboardSource>(provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()))
@@ -86,7 +82,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IFolderPicker, AvaloniaFolderPicker>()
             .AddSingleton<IFilePicker, AvaloniaFilePicker>()
             .AddSingleton<IUriLauncher, AvaloniaUriLauncher>()
-            .AddSingleton<ExportCommand>()
+            .AddSingleton<IExportSink, FileExportSink>()
             .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()))
             .AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
@@ -102,7 +98,6 @@ internal static class UiServiceCollectionExtensions
 
         return services.AddSingleton<INavigationService, NavigationService>()
             .AddSingleton<SettingsStartup>()
-            .AddSingleton(provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()))
             .AddSingleton(provider => new OnboardingViewModel(
                 provider.GetRequiredService<ILocalisationService>(),
                 provider.GetRequiredService<ICultureService>(),
@@ -129,12 +124,13 @@ internal static class UiServiceCollectionExtensions
                 provider.GetRequiredService<IHostApplicationLifetime>(),
                 provider.GetRequiredService<Func<INotificationService>>(),
                 action => Dispatcher.UIThread.Post(action)))
-            .AddSingleton<INotificationService>(provider => new NotificationService(provider.GetRequiredService<INotificationPresenter>(), provider.GetRequiredService<TrayLifecycle>(), provider.GetRequiredService<ILocalisationService>(), TimeProvider.System, notificationAggregationWindow))
+            .AddSingleton<INotificationService>(provider => new NotificationService(
+                provider.GetRequiredService<INotificationPresenter>(),
+                target => provider.GetRequiredService<TrayLifecycle>().Open(target.Screen, target.TargetId),
+                provider.GetRequiredService<ILocalisationService>(),
+                TimeProvider.System,
+                notificationAggregationWindow))
             .AddSingleton<DaemonNotificationBridge>()
             .AddSingleton<TrayConflictBadge>()
             .AddSingleton<TraySyncPause>();
-
-    private static LocalisationService CreateLocalisation(ICultureService culture) => LocalisationCatalogue.LoadAll(typeof(App).Assembly).Match(
-        resources => new LocalisationService(culture, resources, LocalisationService.DefaultLanguage),
-        error => throw new InvalidOperationException($"The embedded localisation resources are invalid: {error.Value}").WithHelpLink(UiErrorCodes.LocalisationResourcesInvalid));
 }

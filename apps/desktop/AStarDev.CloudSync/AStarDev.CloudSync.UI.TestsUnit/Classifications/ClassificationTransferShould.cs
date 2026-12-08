@@ -1,5 +1,6 @@
 using System.Text;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Classifications;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;

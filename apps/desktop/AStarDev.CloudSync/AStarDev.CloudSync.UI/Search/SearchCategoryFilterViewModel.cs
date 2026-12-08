@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Presentation;
+using AStarDev.CloudSync.Presentation;
+using AStarDev.CloudSync.Presentation.Localisation;
 
 namespace AStarDev.CloudSync.UI.Search;
 

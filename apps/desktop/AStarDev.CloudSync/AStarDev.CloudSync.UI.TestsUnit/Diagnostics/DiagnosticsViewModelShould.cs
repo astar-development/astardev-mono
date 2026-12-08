@@ -1,8 +1,9 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.FunctionalParadigm;
+using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Diagnostics;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Diagnostics;
 

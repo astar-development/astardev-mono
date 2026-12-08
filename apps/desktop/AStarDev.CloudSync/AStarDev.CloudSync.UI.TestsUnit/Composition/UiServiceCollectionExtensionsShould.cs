@@ -1,8 +1,15 @@
 using System.Diagnostics;
+using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Theming;
+using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Localisation;
-using AStarDev.CloudSync.UI.Navigation;
-using AStarDev.CloudSync.UI.Theming;
+using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.SingleInstance;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,12 +18,6 @@ using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Trace;
-using AStarDev.CloudSync.UI.Dashboard;
-using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Connection;
-using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.SyncScopes;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Composition;
 

@@ -1,0 +1,22 @@
+@using AStarDev.CloudSync.Presentation.Navigation
+@using AStarDev.CloudSync.Web.Navigation
+@inject ILocalisationService Localisation
+
+<nav class="rail" aria-label="@Localisation.Get(WebText.Navigation_Label)">
+    <NavLink class="brand" href="" Match="NavLinkMatch.All">@Localisation.Get(WebText.Title)</NavLink>
+    <ul>
+        @foreach (var screen in ScreenIds.Primary)
+        {
+            <li>
+                <NavLink class="rail-link" href="@ScreenRoutes.RouteOf(screen)[1..]" title="@Title(screen)">
+                    <span class="glyph" aria-hidden="true">@Localisation.Get(LocalisationKey.From($"{screen}.Glyph"))</span>
+                    <span class="label">@Title(screen)</span>
+                </NavLink>
+            </li>
+        }
+    </ul>
+</nav>
+
+@code {
+    private string Title(ScreenId screen) => Localisation.Get(LocalisationKey.From($"{screen}.Title"));
+}
