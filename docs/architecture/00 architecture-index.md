@@ -387,6 +387,22 @@ Key Decisions:
 
 ---
 
+#### 26. Web UI and Shared Presentation
+
+Purpose:
+
+```text
+Defines the localhost web UI and the presentation module it shares with the Avalonia UI.
+```
+
+Key Decisions:
+
+- The IPC client has no Avalonia or UI-thread dependency; both UIs use it unchanged.
+- ViewModels, connection, navigation contract and localisation move to `AStarDev.CloudSync.Presentation`.
+- Blazor Server composes the presentation graph once per circuit; daemon events reach it through the injected `post` action.
+
+---
+
 ## Architectural Invariants
 
 The following statements should always remain true.
