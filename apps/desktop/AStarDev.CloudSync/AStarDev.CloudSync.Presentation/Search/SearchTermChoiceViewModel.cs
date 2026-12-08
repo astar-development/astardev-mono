@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>One term the search can filter by, ticked or not.</summary>
 internal sealed class SearchTermChoiceViewModel(Guid id, string label, bool selected) : ViewModelBase

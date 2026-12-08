@@ -81,7 +81,6 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IFilePicker, AvaloniaFilePicker>()
             .AddSingleton<IUriLauncher, AvaloniaUriLauncher>()
             .AddSingleton<IExportSink, FileExportSink>()
-            .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()))
             .AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
             .AddSingleton<AccountSetupViewModels>()

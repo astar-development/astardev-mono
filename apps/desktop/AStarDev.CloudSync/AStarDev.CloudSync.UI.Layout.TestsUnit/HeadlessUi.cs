@@ -1,9 +1,7 @@
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Search;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -47,13 +45,6 @@ internal static class HeadlessUi
 
     /// <summary>Resolves the registered screen of type <typeparamref name="T"/>.</summary>
     public static T Screen<T>(this IServiceProvider services) => services.GetServices<IScreen>().OfType<T>().Single();
-
-    /// <summary>A thumbnail loader that never finds a thumbnail.</summary>
-    public sealed class NoThumbnails : IThumbnailLoader
-    {
-        /// <inheritdoc/>
-        public Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken) => Task.FromResult<IImage?>(null);
-    }
 
     private sealed class TestApp : Avalonia.Application
     {

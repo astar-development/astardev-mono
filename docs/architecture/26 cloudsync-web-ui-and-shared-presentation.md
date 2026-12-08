@@ -51,7 +51,7 @@ Per screen (paths under `apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/`
 | History | `History/HistoryViewModel.cs`, `Operations/*` | Small refactor | Export goes through `Exports/ExportCommand.cs`, see below. |
 | Audit | `Audit/AuditViewModel.cs` | Small refactor | Export, as History. |
 | Conflicts | `Conflicts/*` | As-is | |
-| Search | `Search/SearchViewModel*.cs`, row ViewModels, `Search/ThumbnailRows.cs` | Small refactor | `SearchResultRowViewModel.Thumbnail` is `Avalonia.Media.IImage?` and `IThumbnailLoader` returns it. |
+| Search | `Search/SearchViewModel*.cs`, row ViewModels, `Search/ThumbnailRows.cs` | Shared in #590 | The row holds a local image path; Avalonia decodes it in the UI and Web streams it through a bounded thumbnail endpoint. |
 | Classifications | `Classifications/*` | Small refactor | Export through `ExportCommand`; import through `IFilePicker.PickOpenFileAsync`, which a web picker can serve by uploading to a temporary file. |
 | Providers | `Providers/*` | As-is | Needs `IUriLauncher`. Connecting an account sends `ConnectAccount` to the Daemon, so the login itself runs in the Daemon, not in the UI. |
 | Settings | `Settings/*` | As-is | Needs `IThemeService` and `INotificationService` interfaces (both Avalonia-free); each UI supplies an implementation. |
@@ -63,10 +63,9 @@ Per screen (paths under `apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/`
 
 Refactors needed:
 
-- **Search thumbnails.** Make the shared row hold the file path and let each UI render the thumbnail.
-  Avalonia keeps `ThumbnailLoader` behind a value converter or an Avalonia-side row wrapper.
-  Web serves the image from a minimal-API endpoint that reads the local file.
-  Thumbnails must keep the current rule: never read a file the OS marks as online-only.
+- **Search thumbnails (implemented in #590).** The shared row holds the file path and each UI renders the thumbnail.
+  Avalonia keeps `ThumbnailLoader` in the UI; Web serves the image from a minimal-API endpoint.
+  Both implementations keep the current rule: never read a file the OS marks as online-only.
 - **Export.** `ExportCommand` asks for a save path first, then fetches and writes. Split it into a shared fetch (`IQuery<ExportView>` to bytes) and an `IExportSink` per UI: Avalonia picks a path and writes the file; web streams the bytes to the browser as a download.
 - **Visibility.** Most ViewModels are `internal`. Keep them `internal` and add `InternalsVisibleTo` for the UI, Web and their test projects, rather than widening the public surface (which would need XML docs on every member and changes `PublicSurfaceArchitectureTestsShouldEnsure`).
 - **Localisation catalogue.** `LocalisationCatalogue.LoadAll(typeof(App).Assembly)` reads the embedded strings from the UI assembly. It must read them from the Presentation assembly once the JSON moves there.

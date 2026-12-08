@@ -1,0 +1,40 @@
+<div class="search-thumbnail">
+    @if (ImagePath is not null && !imageFailed)
+    {
+        <img src="@ImageUrl" alt="@ImageName" loading="lazy" decoding="async" @onerror="HandleImageError" />
+    }
+    else
+    {
+        <span>@FallbackText</span>
+    }
+</div>
+
+@code {
+    private string? previousImagePath;
+    private bool imageFailed;
+
+    /// <summary>The absolute local path of the image, or <see langword="null"/> when the file has no local image.</summary>
+    [Parameter]
+    public string? ImagePath { get; set; }
+
+    /// <summary>The fallback text shown when no image can be loaded.</summary>
+    [Parameter]
+    public string FallbackText { get; set; } = string.Empty;
+
+    /// <summary>The image's accessible name.</summary>
+    [Parameter]
+    public string ImageName { get; set; } = string.Empty;
+
+    private string ImageUrl => $"/api/search/thumbnail?path={Uri.EscapeDataString(ImagePath!)}";
+
+    /// <summary>Resets the image failure state when the row points at a different file.</summary>
+    protected override void OnParametersSet()
+    {
+        if (string.Equals(previousImagePath, ImagePath, StringComparison.Ordinal)) return;
+
+        previousImagePath = ImagePath;
+        imageFailed = false;
+    }
+
+    private void HandleImageError() => imageFailed = true;
+}

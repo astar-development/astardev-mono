@@ -4,7 +4,7 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>
 /// Duplicate mode: groups of byte-identical files per account, most wasted space first, whose copies match every search filter. The daemon finds, filters and pages the groups, and pages the copies of a large group; the screen holds one page of groups.
@@ -87,7 +87,6 @@ internal sealed partial class SearchViewModel
 
     private void Show(DuplicateGroupsView view)
     {
-        ClearThumbnails();
         Results.Clear();
         Groups.Clear();
         foreach (var group in view.Groups) Groups.Add(new DuplicateGroupViewModel(group, Heading(group), group.Copies.Select(copy => Row(group, copy)), ShowMoreCopiesAsync));
@@ -106,7 +105,6 @@ internal sealed partial class SearchViewModel
             case Ok<DuplicateCopiesView, ConnectFailure> ok:
                 DuplicateCopyRowViewModel[] rows = [.. ok.Value.Copies.Select(copy => Row(key, copy))];
                 group.Add(rows, ok.Value.Total);
-                if (showThumbnails) ThumbnailsLoaded = Task.WhenAll(ThumbnailsLoaded, ThumbnailRows.LoadAsync(loader, rows, thumbnails.Token));
                 break;
             case Fail<DuplicateCopiesView, ConnectFailure> fail:
                 ErrorMessage = fail.Error.Message;

@@ -5,7 +5,7 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Search;
+namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>Removing the chosen copies: the user asks, confirms, and the daemon moves them to the trash and says what happened to each.</summary>
 internal sealed partial class SearchViewModel

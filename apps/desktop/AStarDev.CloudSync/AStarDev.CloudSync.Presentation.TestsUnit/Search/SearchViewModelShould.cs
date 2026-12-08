@@ -1,15 +1,11 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Composition;
-using AStarDev.CloudSync.UI.Search;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
-using Avalonia.Media;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Search;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Search;
 
 public sealed class SearchViewModelShould
 {
@@ -178,7 +174,7 @@ public sealed class SearchViewModelShould
     }
 
     [Fact]
-    public async Task load_a_thumbnail_only_for_a_local_image_and_otherwise_name_the_term()
+    public async Task give_each_ui_a_path_only_for_supported_local_images()
     {
         using var fixture = Create(Client([], files:
         [
@@ -189,23 +185,9 @@ public sealed class SearchViewModelShould
         ]));
 
         await fixture.Screen.SearchCommand.ExecuteAsync(null);
-        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
 
-        fixture.Loader.Asked.ShouldBe(["/root/a/photo.JPG"]);
-        fixture.Screen.Results.Select(row => row.HasThumbnail).ShouldBe([true, false, false, false]);
+        fixture.Screen.Results.Select(row => row.ImagePath).ShouldBe(["/root/a/photo.JPG", null, null, null]);
         fixture.Screen.Results.Select(row => row.TileText).ShouldBe(["beach", "lake", "File", "File"]);
-    }
-
-    [Fact]
-    public async Task keep_the_placeholder_when_the_image_cannot_be_read()
-    {
-        using var fixture = Create(Client([], files: [File("broken.png", 1, "/root/broken.png", "beach")]));
-        fixture.Loader.Reply = null;
-
-        await fixture.Screen.SearchCommand.ExecuteAsync(null);
-        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
-
-        fixture.Screen.Results[0].HasThumbnail.ShouldBeFalse();
     }
 
     [Fact]
@@ -216,21 +198,18 @@ public sealed class SearchViewModelShould
         using var fixture = Create(client);
 
         await fixture.Screen.OpenAsync(Token);
-        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
 
         fixture.Screen.ShowThumbnails.ShouldBeFalse();
-        fixture.Loader.Asked.ShouldBeEmpty();
         client.Sent.ShouldBeEmpty();
 
         fixture.Screen.ShowThumbnails = true;
-        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
 
         client.Sent.ShouldHaveSingleItem().ShouldBe(new SetSetting("search.thumbnails", "true"));
-        fixture.Screen.Results[0].HasThumbnail.ShouldBeTrue();
+        fixture.Screen.Results[0].ImagePath.ShouldBe("/root/photo.jpg");
 
         fixture.Screen.ShowThumbnails = false;
 
-        fixture.Screen.Results[0].HasThumbnail.ShouldBeFalse();
+        fixture.Screen.Results[0].ImagePath.ShouldBe("/root/photo.jpg");
     }
 
     [Fact]
@@ -241,7 +220,6 @@ public sealed class SearchViewModelShould
         var timers = new ManualTimerProvider();
         using var fixture = Create(client, timers);
         await fixture.Screen.OpenAsync(Token);
-        await fixture.Screen.ThumbnailsLoaded.WaitAsync(Token);
 
         fixture.Screen.ThumbnailSize.Value.ShouldBe(128);
 
@@ -254,8 +232,7 @@ public sealed class SearchViewModelShould
         await fixture.Screen.ThumbnailSize.Saved.WaitAsync(Token);
 
         client.Sent.ShouldHaveSingleItem().ShouldBe(new SetSetting("search.thumbnail-size", "160"));
-        fixture.Loader.Asked.ShouldHaveSingleItem();
-        fixture.Screen.Results[0].HasThumbnail.ShouldBeTrue();
+        fixture.Screen.Results[0].ImagePath.ShouldBe("/root/photo.jpg");
     }
 
     [Theory]
@@ -314,33 +291,13 @@ public sealed class SearchViewModelShould
 
     private static Fixture Create(FakeIpcClient client, TimeProvider? time = null)
     {
-        var loader = new FakeThumbnailLoader();
-        var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddCloudSyncUi();
-        builder.Services.AddSingleton<Func<IIpcClient>>(_ => () => client);
-        builder.Services.AddSingleton<IThumbnailLoader>(loader);
-        if (time is not null) builder.Services.AddSingleton(time);
-        var host = builder.Build();
+        var host = OperationScreensHost.Create(client, time);
 
-        return new Fixture(host, host.Screen<SearchViewModel>(), loader);
+        return new Fixture(host, host.Screen<SearchViewModel>());
     }
 
-    private sealed record Fixture(IHost Host, SearchViewModel Screen, FakeThumbnailLoader Loader) : IDisposable
+    private sealed record Fixture(IHost Host, SearchViewModel Screen) : IDisposable
     {
         public void Dispose() => Host.Dispose();
-    }
-
-    private sealed class FakeThumbnailLoader : IThumbnailLoader
-    {
-        public List<string> Asked { get; } = [];
-
-        public IImage? Reply { get; set; } = new DrawingImage();
-
-        public Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken)
-        {
-            Asked.Add(path);
-
-            return Task.FromResult(Reply);
-        }
     }
 }

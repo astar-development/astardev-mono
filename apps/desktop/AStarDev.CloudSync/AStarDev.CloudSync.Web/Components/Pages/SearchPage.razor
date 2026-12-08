@@ -1,0 +1,202 @@
+@page "/search"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Search
+@inject SearchViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="search-error trust-degraded">@error</p>
+}
+
+<form class="search-filters" @onsubmit="() => ViewModel.SearchCommand.ExecuteAsync(null)" @onsubmit:preventDefault>
+    <label>
+        <span>@ViewModel.NameHint</span>
+        <input @bind="ViewModel.NameFilter" @bind:event="oninput" />
+    </label>
+    <label>
+        <span>@ViewModel.TermHint</span>
+        <input @bind="ViewModel.TermFilter" @bind:event="oninput" />
+    </label>
+    <label>
+        <span>@ViewModel.LargerThanLabel</span>
+        <span class="search-size-filter">
+            <input type="number" min="0" step="any" @bind="ViewModel.LargerThan" />
+            <select @bind="ViewModel.LargerThanUnit">
+                @foreach (var unit in ViewModel.Units)
+                {
+                    <option value="@unit">@unit</option>
+                }
+            </select>
+        </span>
+    </label>
+    <label>
+        <span>@ViewModel.SmallerThanLabel</span>
+        <span class="search-size-filter">
+            <input type="number" min="0" step="any" @bind="ViewModel.SmallerThan" />
+            <select @bind="ViewModel.SmallerThanUnit">
+                @foreach (var unit in ViewModel.Units)
+                {
+                    <option value="@unit">@unit</option>
+                }
+            </select>
+        </span>
+    </label>
+    <button type="submit">@ViewModel.SearchLabel</button>
+</form>
+
+<section class="search-categories" aria-label="@ViewModel.CategoriesLabel">
+    <p class="muted">@ViewModel.CategoriesNote</p>
+    <div class="search-category-filters">
+        @foreach (var category in ViewModel.Categories)
+        {
+            <details class="search-category">
+                <summary>@category.Header</summary>
+                @foreach (var term in category.Terms)
+                {
+                    <label class="search-term">
+                        <input type="checkbox" @bind="term.IsSelected" />
+                        <span>@term.Label</span>
+                    </label>
+                }
+            </details>
+        }
+    </div>
+</section>
+
+<div class="search-toolbar">
+    <button type="button" disabled="@(!ViewModel.SortByNameCommand.CanExecute(null))" @onclick="() => ViewModel.SortByNameCommand.ExecuteAsync(null)">@ViewModel.SortNameLabel</button>
+    <button type="button" disabled="@(!ViewModel.SortBySizeCommand.CanExecute(null))" @onclick="() => ViewModel.SortBySizeCommand.ExecuteAsync(null)">@ViewModel.SortSizeLabel</button>
+    <button type="button" disabled="@(!ViewModel.SortByCategoryCommand.CanExecute(null))" @onclick="() => ViewModel.SortByCategoryCommand.ExecuteAsync(null)">@ViewModel.SortCategoryLabel</button>
+    <label class="search-toggle">
+        <input class="search-duplicates-toggle" type="checkbox" @bind="ViewModel.DuplicatesOnly" />
+        <span>@ViewModel.DuplicatesOnlyLabel</span>
+    </label>
+    <label class="search-toggle">
+        <input type="checkbox" @bind="ViewModel.ShowThumbnails" />
+        <span>@ViewModel.ThumbnailsLabel</span>
+    </label>
+    @if (ViewModel.ShowThumbnails)
+    {
+        <label class="search-thumbnail-size">
+            <span>@ViewModel.ThumbnailSizeLabel</span>
+            <input type="range" min="@ThumbnailSizeViewModel.Minimum" max="@ThumbnailSizeViewModel.Maximum" step="@ThumbnailSizeViewModel.Step" aria-label="@ViewModel.ThumbnailSizeLabel" @bind="ViewModel.ThumbnailSize.Value" />
+        </label>
+    }
+</div>
+
+@if (ViewModel.UnhashedText is { } unhashed)
+{
+    <p class="muted">@unhashed</p>
+}
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="search-empty">@ViewModel.EmptyText</p>
+}
+
+@if (ViewModel.DuplicatesOnly)
+{
+    <section class="search-removal">
+        <div class="search-removal-actions">
+            <button type="button" class="duplicate-remove" disabled="@(!ViewModel.CanRemove)" @onclick="() => ViewModel.RequestRemovalCommand.Execute(null)">@ViewModel.RemoveLabel</button>
+            @if (ViewModel.RemovalUnavailableText is { } unavailable)
+            {
+                <span class="muted">@unavailable</span>
+            }
+        </div>
+        @if (ViewModel.IsConfirmingRemoval)
+        {
+            <div class="duplicate-removal-confirmation">
+                <p>@ViewModel.RemovalConfirmationText</p>
+                <button type="button" @onclick="() => ViewModel.ConfirmRemovalCommand.ExecuteAsync(null)">@ViewModel.ConfirmRemovalLabel</button>
+                <button type="button" @onclick="() => ViewModel.CancelRemovalCommand.Execute(null)">@ViewModel.CancelRemovalLabel</button>
+            </div>
+        }
+        @foreach (var result in ViewModel.RemovalResults)
+        {
+            <p class="search-removal-result">@result</p>
+        }
+    </section>
+
+    <section class="duplicate-groups" style="@TileStyle">
+        @foreach (var group in ViewModel.Groups)
+        {
+            <article class="duplicate-group">
+                <header>
+                    <h2>@group.Heading</h2>
+                    <span class="muted">@group.AccountName</span>
+                </header>
+                <div class="search-results">
+                    @foreach (var copy in group.Copies)
+                    {
+                        <article class="duplicate-copy">
+                            @if (ViewModel.ShowThumbnails)
+                            {
+                                <SearchThumbnail ImagePath="@copy.ImagePath" FallbackText="@copy.TileText" ImageName="@copy.Name" />
+                            }
+                            <label class="duplicate-copy-choice">
+                                <input type="checkbox" @bind="copy.IsSelected" disabled="@(!copy.CanSelect)" aria-label="@copy.Name" />
+                                <span class="search-result-name">@copy.Name</span>
+                            </label>
+                            <details class="search-result-details">
+                                <summary>@copy.Path</summary>
+                                <span>@copy.SizeText</span>
+                                <span>@copy.CategoriesText</span>
+                            </details>
+                        </article>
+                    }
+                </div>
+                @if (group.CanShowMoreCopies)
+                {
+                    <button type="button" @onclick="() => group.ShowMoreCopiesCommand.ExecuteAsync(null)">@ViewModel.MoreCopiesLabel</button>
+                }
+            </article>
+        }
+    </section>
+}
+else
+{
+    <section class="search-results" style="@TileStyle" aria-label="@ViewModel.Title">
+        @foreach (var row in ViewModel.Results)
+        {
+            <article class="search-result">
+                @if (ViewModel.ShowThumbnails)
+                {
+                    <SearchThumbnail ImagePath="@row.ImagePath" FallbackText="@row.TileText" ImageName="@row.Name" />
+                }
+                <strong class="search-result-name" title="@row.Name">@row.Name</strong>
+                <details class="search-result-details">
+                    <summary>@row.Path</summary>
+                    <span>@row.SizeText</span>
+                    <span>@row.CategoriesText</span>
+                    <span>@row.AccountName</span>
+                </details>
+            </article>
+        }
+    </section>
+}
+
+<nav class="search-paging" aria-label="@ViewModel.Title">
+    <button type="button" disabled="@(!ViewModel.CanGoPrevious)" @onclick="() => ViewModel.PreviousPageCommand.ExecuteAsync(null)">@ViewModel.PreviousLabel</button>
+    <button type="button" disabled="@(!ViewModel.CanGoNext)" @onclick="() => ViewModel.NextPageCommand.ExecuteAsync(null)">@ViewModel.NextLabel</button>
+    <span>@ViewModel.Summary</span>
+</nav>
+
+@code {
+    private string TileStyle => $"--search-tile-size: {ViewModel.ThumbnailSize.Value}px";
+
+    /// <summary>Observes the shared Search state and loads the remembered filters and results.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.ThumbnailSize);
+        ObserveList(ViewModel.Categories);
+        ObserveList(ViewModel.Results);
+        ObserveList(ViewModel.Groups);
+        ViewModel.OnNavigatedTo(null);
+    }
+}
