@@ -10,7 +10,7 @@ using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Queue;
+namespace AStarDev.CloudSync.Presentation.Queue;
 
 /// <summary>The Queue screen: the daemon's dead-lettered operations with Retry and Ignore, one at a time or all at once, a details panel for one of them, and a pointer to the Conflicts screen. It never resolves conflicts.</summary>
 internal sealed class QueueViewModel : OperationListViewModel, IScreen

@@ -1,12 +1,12 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
-using AStarDev.CloudSync.UI.Queue;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.Presentation.Queue;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Queue;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Queue;
 
 public sealed class DeadLetterRowViewModelShould
 {
@@ -17,7 +17,7 @@ public sealed class DeadLetterRowViewModelShould
 
     private static DeadLetterRowViewModel Row(IHost host, string? error, string path = "Docs/a.txt", string account = "Ada")
     {
-        var queue = host.Screen<QueueViewModel>();
+        var queue = host.Services.GetRequiredService<QueueViewModel>();
         host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(1, [new DeadLetterView(Guid.NewGuid(), Guid.Parse("0b7f6e42-6d1d-4487-a0b7-bac62cc4c619"), path, "RenameRemote", 1, error, DateTimeOffset.UnixEpoch, account)]));
 
         return queue.DeadLetters.ShouldHaveSingleItem();
@@ -170,7 +170,7 @@ public sealed class DeadLetterRowViewModelShould
     public void name_each_cards_own_account()
     {
         using var host = OperationScreensHost.Create();
-        var queue = host.Screen<QueueViewModel>();
+        var queue = host.Services.GetRequiredService<QueueViewModel>();
         DeadLetterView Dead(string account) => new(Guid.NewGuid(), Guid.NewGuid(), "a.txt", "UploadFile", 1, null, DateTimeOffset.UnixEpoch, account);
 
         host.Services.GetRequiredService<ConnectionViewModel>().ReplaceDeadLetters(new DeadLettersView(2, [Dead("Ada"), Dead("Grace")]));

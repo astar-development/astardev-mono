@@ -1,0 +1,108 @@
+@page "/history"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.History
+@using AStarDev.CloudSync.Presentation.Localisation
+@using AStarDev.CloudSync.Presentation.Operations
+@inject HistoryViewModel ViewModel
+@inject ILocalisationService Localisation
+@inject NavigationManager Navigation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="history-error trust-degraded">@error</p>
+}
+
+<div class="operation-filters">
+    <label>@Localisation.Get(OperationsText.Filter_Provider) @Choices(ViewModel.ProviderChoices, ViewModel.SelectedProvider, choice => ViewModel.SelectedProvider = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_Type) @Choices(ViewModel.TypeChoices, ViewModel.SelectedType, choice => ViewModel.SelectedType = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_Status) @Choices(ViewModel.StatusChoices, ViewModel.SelectedStatus, choice => ViewModel.SelectedStatus = choice)</label>
+    <label>@Localisation.Get(OperationsText.Filter_From) <input type="date" @bind="ViewModel.DateFrom" /></label>
+    <label>@Localisation.Get(OperationsText.Filter_To) <input type="date" @bind="ViewModel.DateTo" /></label>
+    <label>@Localisation.Get(OperationsText.Filter_Path) <input class="filter-path" @bind="ViewModel.PathText" @bind:event="oninput" /></label>
+    <button type="button" @onclick="() => ViewModel.ClearFilters.Execute(null)">@Localisation.Get(OperationsText.Filter_Clear)</button>
+</div>
+
+<div class="operation-export">
+    <button type="button" disabled="@(!ViewModel.CanExport)" @onclick="() => ViewModel.Export.ExecuteAsync(null)">@ViewModel.ExportText</button>
+    @if (!ViewModel.CanExport)
+    {
+        <span class="muted">@ViewModel.ExportDisabledReason</span>
+    }
+</div>
+
+<div class="operations">
+    @if (ViewModel.HasNoRows)
+    {
+        <p class="operations-empty">@ViewModel.NoMatchesText</p>
+    }
+    else
+    {
+        <table class="operation-list">
+            <tbody>
+                @foreach (var row in ViewModel.Rows)
+                {
+                    <tr class="operation-row @(row == ViewModel.Details.Row ? "selected" : null)" @onclick="() => ViewModel.Details.Open(row)">
+                        <td>@row.Date</td>
+                        <td>@row.Time</td>
+                        <td>@row.TypeText</td>
+                        <td class="trust-@row.Status.Level.ToString().ToLowerInvariant()">@row.Status.Text</td>
+                        <td>@row.Entry.Path</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (ViewModel.Details.Row is { } open)
+    {
+        <aside class="card operation-details">
+            <h2>@Localisation.Get(OperationsText.Details_Title)</h2>
+            <dl>
+                <dt>@Localisation.Get(OperationsText.Details_Id)</dt><dd>@open.Entry.Id</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Provider)</dt><dd>@open.Entry.Provider</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Type)</dt><dd>@open.TypeText</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Status)</dt><dd class="trust-@open.Status.Level.ToString().ToLowerInvariant()">@open.Status.Text</dd>
+                <dt>@Localisation.Get(OperationsText.Details_When)</dt><dd>@open.Date @open.Time</dd>
+                <dt>@Localisation.Get(OperationsText.Filter_Path)</dt><dd>@open.Entry.Path</dd>
+                <dt>@Localisation.Get(OperationsText.Details_Size)</dt><dd>@open.SizeText</dd>
+            </dl>
+            <button type="button" @onclick="ViewModel.Details.Close">@Localisation.Get(OperationsText.Details_Close)</button>
+        </aside>
+    }
+</div>
+
+@code {
+    /// <summary>Follows the history screen and opens a deep-linked operation when it is available.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Details);
+        ObserveList(ViewModel.Rows);
+        ViewModel.OnNavigatedTo(TargetId());
+    }
+
+    private string? TargetId()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?');
+        foreach (var parameter in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = parameter.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == "target")
+                return Uri.UnescapeDataString(pair[1]);
+        }
+
+        return null;
+    }
+
+    private RenderFragment Choices(IReadOnlyList<FilterChoice> choices, FilterChoice selected, Action<FilterChoice> choose) =>
+        @<select @onchange="change => choose(choices[int.Parse((string)change.Value!, System.Globalization.CultureInfo.InvariantCulture)])">
+            @for (var index = 0; index < choices.Count; index++)
+            {
+                <option value="@index" selected="@(choices[index] == selected)">@choices[index].Text</option>
+            }
+        </select>;
+}

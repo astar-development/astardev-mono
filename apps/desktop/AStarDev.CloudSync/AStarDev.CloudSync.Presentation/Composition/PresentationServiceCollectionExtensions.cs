@@ -8,8 +8,11 @@ using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Errors;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
+using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Queue;
+using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -24,7 +27,7 @@ internal static class PresentationServiceCollectionExtensions
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> texts = new(LoadTexts);
 
     /// <summary>
-    /// Registers the daemon connection, startup messages, status bar, localisation, export command and the shared screens (Dashboard, Activity) with <paramref name="lifetime"/>.
+    /// Registers the daemon connection, startup messages, status bar, localisation, export command and the shared screens with <paramref name="lifetime"/>.
     /// The client factory, <see cref="TimeProvider"/> and the embedded texts are process-wide singletons whatever the lifetime.
     /// </summary>
     /// <remarks>
@@ -57,6 +60,8 @@ internal static class PresentationServiceCollectionExtensions
         AddScreen<DashboardViewModel>(services, lifetime);
         AddScreen<ActivityViewModel>(services, lifetime);
         AddScreen<ConflictsViewModel>(services, lifetime);
+        AddScreen<QueueViewModel>(services, lifetime);
+        AddScreen<HistoryViewModel>(services, lifetime);
 
         return services;
     }

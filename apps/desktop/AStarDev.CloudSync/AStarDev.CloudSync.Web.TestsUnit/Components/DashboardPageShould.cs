@@ -59,7 +59,7 @@ public sealed class DashboardPageShould : WebComponentContext
         page.InvokeAsync(() => Services.GetRequiredService<ConnectionViewModel>().State = ConnectionState.Connected);
         page.WaitForAssertion(() => page.Find(".trust-headline"));
 
-        page.FindAll("button.open-queue").ShouldBeEmpty();
+        page.FindAll("button.open-queue").ShouldHaveSingleItem();
         page.FindAll("button.open-conflicts").ShouldHaveSingleItem();
         page.FindAll("button.open-providers").ShouldBeEmpty();
     }

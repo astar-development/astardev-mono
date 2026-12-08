@@ -7,7 +7,7 @@ using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.History;
+namespace AStarDev.CloudSync.Presentation.History;
 
 /// <summary>The History screen: what happened. Lists the completed and failed operations the daemon reports, newest first.</summary>
 internal sealed class HistoryViewModel : OperationListViewModel, IScreen
