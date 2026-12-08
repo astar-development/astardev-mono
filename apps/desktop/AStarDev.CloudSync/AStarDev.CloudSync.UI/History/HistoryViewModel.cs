@@ -3,7 +3,7 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Operations;
+using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 

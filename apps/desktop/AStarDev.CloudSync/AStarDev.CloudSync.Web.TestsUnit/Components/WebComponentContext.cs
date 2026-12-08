@@ -2,8 +2,10 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.Web.Exports;
+using AStarDev.CloudSync.Web.Navigation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.CloudSync.Web.TestsUnit.Components;
@@ -17,6 +19,8 @@ public abstract class WebComponentContext : BunitContext
         Services.AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: false));
         Services.AddCloudSyncPresentation(ServiceLifetime.Scoped, _ => action => action());
         Services.AddScoped<IExportSink, BrowserDownloadExportSink>();
+        Services.AddScoped<INavigationService, WebNavigationService>();
+        Services.AddScoped<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>);
     }
 
     /// <summary>Switches the circuit's language.</summary>

@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>One entry of a filter drop-down.</summary>
 /// <param name="Text">Localised text shown to the user.</param>

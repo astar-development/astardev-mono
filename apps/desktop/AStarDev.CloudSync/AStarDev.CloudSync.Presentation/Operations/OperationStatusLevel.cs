@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation.Dashboard;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>Maps operation statuses to the trust levels that give them colour and icon.</summary>
 internal static class OperationStatusLevel

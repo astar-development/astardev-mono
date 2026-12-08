@@ -9,7 +9,7 @@ using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>
 /// The trust dashboard of doc 17: health, progress, providers, queue, attention, activity and events, in that order. Values come from an <see cref="IDashboardSource"/>: read when the daemon link comes up, then replaced by each <c>DashboardChanged</c> event.

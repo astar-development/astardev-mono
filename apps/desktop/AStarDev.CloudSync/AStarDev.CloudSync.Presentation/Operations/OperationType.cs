@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>What an operation did to a file or folder. Each value has a <c>Operations.Type.&lt;Value&gt;</c> text.</summary>
 internal enum OperationType

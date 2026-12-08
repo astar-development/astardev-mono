@@ -5,7 +5,7 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>
 /// The shared body of the Queue, Activity and History screens: a list of operations narrowed by provider, type, status, date range and path,

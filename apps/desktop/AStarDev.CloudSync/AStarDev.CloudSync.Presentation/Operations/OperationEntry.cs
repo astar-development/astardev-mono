@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>One recorded operation, as the daemon will eventually report it. Views never show the raw values; <see cref="OperationRowViewModel"/> formats them.</summary>
 /// <param name="Id">Stable identifier, usable as a navigation target.</param>

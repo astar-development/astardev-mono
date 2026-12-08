@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Localisation;
 
-namespace AStarDev.CloudSync.UI.Activity;
+namespace AStarDev.CloudSync.Presentation.Activity;
 
 /// <summary>One daemon activity as text. Every number comes from the daemon's <see cref="ActivityView"/>; the only work done here is wording and formatting.</summary>
 /// <remarks>Words the activity for display.</remarks>

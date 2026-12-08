@@ -1,6 +1,6 @@
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Progress and throughput for the current sync.</summary>
 /// <param name="ItemsAnalysed">Items analysed so far.</param>

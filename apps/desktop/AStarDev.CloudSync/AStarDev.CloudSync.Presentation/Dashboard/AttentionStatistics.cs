@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Counts of issues needing attention.</summary>
 /// <param name="Conflicts">Unresolved conflicts. Zero is still shown.</param>

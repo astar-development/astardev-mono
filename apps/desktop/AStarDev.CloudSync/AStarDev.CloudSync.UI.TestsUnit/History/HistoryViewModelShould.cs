@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.History;
-using AStarDev.CloudSync.UI.Operations;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 

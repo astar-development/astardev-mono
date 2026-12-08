@@ -12,7 +12,6 @@ using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.UI.Application;
-using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.CloudSync.UI.Exports;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Localisation;
@@ -70,8 +69,7 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IThemeService, ThemeService>();
 
     private static IServiceCollection RegisterFeatureServices(this IServiceCollection services) =>
-        services.AddSingleton<IDashboardSource>(provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()))
-            .AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()))
+        services.AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()))
             .AddSingleton<IProviderCatalogue, IpcProviderCatalogue>()
             .AddSingleton<IProviderInsightsSource, IpcProviderInsightsSource>()
             .AddSingleton(provider => new ConnectViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ILocalisationService>()))

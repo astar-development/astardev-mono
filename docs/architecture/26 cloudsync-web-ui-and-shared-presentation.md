@@ -115,6 +115,10 @@ Blazor components re-render on ViewModel changes through one base component that
 - Avalonia keeps `NavigationService`, which switches between singleton `IScreen` instances.
 - Web implements `INavigationService` over `NavigationManager`: `ScreenId` maps to the route `/{screen-id in kebab case}`, and `targetId` to a query string value. `Current` resolves the scoped `IScreen` for the current route.
 
+Screens whose ViewModels live in Presentation (Dashboard and Activity so far) are registered by `AddCloudSyncPresentation`, each as itself and as an `IScreen`, the same instance per lifetime.
+The Avalonia composition still discovers its own screens by scanning the UI assembly, and `ViewLocator` finds the view of a shared ViewModel under the same path in the UI assembly (`Presentation.Dashboard.DashboardViewModel` shows `UI.Dashboard.Views.DashboardView`).
+A web page offers a link to another screen only once that screen is registered, so a link never leads nowhere while the screen's page is still to come.
+
 `ScreenId` has no entries for Operations, Sync scopes, Errors or Exports: those are parts of other screens, not screens.
 
 ### Localisation

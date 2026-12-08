@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.IPC;
 
-namespace AStarDev.CloudSync.UI.Operations;
+namespace AStarDev.CloudSync.Presentation.Operations;
 
 /// <summary>Turns what the daemon reports as queued into the operations the list shows.</summary>
 internal static class QueueEntries

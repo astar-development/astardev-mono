@@ -1,9 +1,9 @@
 using System.Collections.Specialized;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Activity;
-using AStarDev.CloudSync.UI.Operations;
+using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 

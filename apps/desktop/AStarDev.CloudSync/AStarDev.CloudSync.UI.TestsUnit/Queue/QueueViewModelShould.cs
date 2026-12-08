@@ -1,8 +1,8 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Operations;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Operations;
 using AStarDev.CloudSync.UI.Queue;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;

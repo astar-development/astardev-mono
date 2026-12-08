@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Operation counts by status.</summary>
 /// <param name="Pending">Queued operations not yet started.</param>

@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Operations;
+using AStarDev.CloudSync.Presentation.Operations;
 
-namespace AStarDev.CloudSync.UI.Activity;
+namespace AStarDev.CloudSync.Presentation.Activity;
 
 /// <summary>The Activity screen: what is happening now. Shows what the daemon reports for each job, then the pending and running operations the daemon queued.</summary>
 internal sealed class ActivityViewModel : OperationListViewModel, IScreen

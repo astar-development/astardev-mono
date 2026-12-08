@@ -1,8 +1,8 @@
+using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Localisation;
-using AStarDev.CloudSync.UI.Dashboard;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Dashboard;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Dashboard;
 
 public sealed class SyncHealthPresentationShould
 {

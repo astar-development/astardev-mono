@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>The six reconciliation pipeline stages, in execution order.</summary>
 internal enum ReconciliationStage

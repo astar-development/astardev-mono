@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>The overall health the Trust Status card reports, from best to worst, then the not-yet-set-up state, then the not-known state.</summary>
 internal enum SyncHealth

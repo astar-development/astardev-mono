@@ -36,3 +36,22 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
 .notification { display: flex; gap: 0.5rem; padding: 0.6rem; background: var(--panel); border-left: 4px solid var(--accent); }
 .notification button { background: none; border: none; color: inherit; text-align: left; cursor: pointer; }
 .notification-open { display: grid; gap: 0.2rem; flex: 1; }
+
+.card { background: var(--panel); border-radius: 0.4rem; padding: 0.8rem 1rem; margin: 0 0 1rem; }
+.card h2 { margin: 0 0 0.5rem; font-size: 0.875rem; color: var(--muted); }
+.muted, .dashboard-disconnected { color: var(--muted); }
+.trust-headline { font-size: 1.25rem; font-weight: 600; color: var(--accent); margin: 0; }
+.action { margin-right: 0.5rem; }
+.progress-facts { display: flex; flex-wrap: wrap; gap: 1.5rem; font-weight: 600; }
+.dashboard-stages { list-style: none; padding: 0; }
+.dashboard-stages .stage-state { display: inline-block; width: 6rem; color: var(--muted); }
+.dashboard-stages .stage-current { font-weight: 600; }
+.operation-filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 0.5rem; }
+.operation-filters label { display: grid; gap: 0.2rem; color: var(--muted); }
+.operations { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: start; }
+.operation-list { width: 100%; border-collapse: collapse; }
+.operation-row { cursor: pointer; }
+.operation-row td { padding: 0.25rem 0.5rem; }
+.operation-row.selected { background: var(--panel); }
+.operation-details dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; }
+.operation-details dt { color: var(--muted); }

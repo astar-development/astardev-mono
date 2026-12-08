@@ -1,9 +1,12 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +18,7 @@ public sealed class PresentationServiceCollectionExtensionsShould
     private static ServiceProvider Build(ServiceLifetime lifetime) => new ServiceCollection()
         .AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: true))
         .AddSingleton<IExportSink>(new NoSink())
+        .AddSingleton<Func<INavigationService>>(() => throw new NotSupportedException())
         .AddCloudSyncPresentation(lifetime, _ => action => action())
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
@@ -50,6 +54,28 @@ public sealed class PresentationServiceCollectionExtensionsShould
         scope.ServiceProvider.GetRequiredService<StartupMessagesViewModel>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ExportCommand>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ILocalisationService>().Get(LocalisationKey.From("Common.Trust.Healthy")).ShouldNotBe("Common.Trust.Healthy");
+    }
+
+    [Fact]
+    public void register_the_dashboard_and_activity_as_screens_of_the_scope()
+    {
+        using var provider = Build(ServiceLifetime.Scoped);
+        using var scope = provider.CreateScope();
+
+        var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
+
+        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity], ignoreOrder: true);
+        screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
+        screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
+    }
+
+    [Fact]
+    public void read_the_dashboard_from_the_daemon()
+    {
+        using var provider = Build(ServiceLifetime.Scoped);
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IDashboardSource>().ShouldBeOfType<IpcDashboardSource>();
     }
 
     [Fact]

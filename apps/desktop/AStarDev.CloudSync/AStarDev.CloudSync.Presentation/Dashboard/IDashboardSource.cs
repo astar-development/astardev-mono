@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Dashboard;
+namespace AStarDev.CloudSync.Presentation.Dashboard;
 
 /// <summary>Where the dashboard gets its numbers.</summary>
 internal interface IDashboardSource
