@@ -2,22 +2,18 @@ using Microsoft.Playwright;
 
 namespace AStarDev.CloudSync.Web.TestsIntegration;
 
-public class WebsiteFixture : IAsyncDisposable
+public class WebsiteFixture : IAsyncLifetime
 {
-    private readonly IPlaywright playwright;
-    private readonly IBrowser browser;
-    private readonly IBrowserContext context;
-    internal readonly IPage Page;
+    private IPlaywright playwright = null!;
+    private IBrowser browser = null!;
+    internal IPage Page { get; private set; } = null!;
 
-    public WebsiteFixture()
+    public async ValueTask InitializeAsync()
     {
-        playwright = Playwright.CreateAsync().Result;
-        browser = playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
-        {
-            Headless = false
-        }).Result;
-        context = browser.NewContextAsync().Result;
-        Page = context.NewPageAsync().Result;
+        playwright = await Playwright.CreateAsync();
+        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        var context = await browser.NewContextAsync();
+        Page = await context.NewPageAsync();
     }
 
     public async ValueTask DisposeAsync()
