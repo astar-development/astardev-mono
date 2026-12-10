@@ -9,11 +9,11 @@
     <PackageReference Include="Blazored.LocalStorage" />
     <PackageReference Include="Markdig" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" />
-    <PackageReference Include="AStarDev.FunctionalParadigm" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../../../nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
   </ItemGroup>
 
 </Project>
