@@ -13,7 +13,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var names = builder.Resources.Select(resource => resource.Name).ToList();
+        var names = builder.Resources.Select(static resource => resource.Name).ToList();
         names.ShouldContain("CloudSyncDaemon");
         names.ShouldContain("CloudSync");
         names.ShouldContain("WallhavenScraper");
@@ -28,9 +28,9 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var ui = builder.Resources.Single(resource => resource.Name == "CloudSync");
-        ui.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
-        builder.Resources.Single(resource => resource.Name == "CloudSyncWeb").Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+        var ui = builder.Resources.Single(static resource => resource.Name == "CloudSync");
+        ui.Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+        builder.Resources.Single(static resource => resource.Name == "CloudSyncWeb").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var web = builder.Resources.Single(resource => resource.Name == "CloudSyncWeb");
+        var web = builder.Resources.Single(static resource => resource.Name == "CloudSyncWeb");
         var endpoint = web.Annotations.OfType<EndpointAnnotation>().ShouldHaveSingleItem();
         endpoint.UriScheme.ShouldBe("http");
         endpoint.TargetPort.ShouldBeNull();
@@ -56,13 +56,13 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var daemon = builder.Resources.Single(resource => resource.Name == "CloudSyncDaemon");
-        var ui = builder.Resources.Single(resource => resource.Name == "CloudSync");
+        var daemon = builder.Resources.Single(static resource => resource.Name == "CloudSyncDaemon");
+        var ui = builder.Resources.Single(static resource => resource.Name == "CloudSync");
         var daemonPath = await EnvironmentValue(builder.ExecutionContext, daemon, "Ipc__SocketPath", cancellationToken);
         var uiPath = await EnvironmentValue(builder.ExecutionContext, ui, "Ipc__SocketPath", cancellationToken);
         daemonPath.ShouldNotBeNullOrWhiteSpace();
         uiPath.ShouldBe(daemonPath);
-        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(resource => resource.Name == "WallhavenScraper"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
+        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "WallhavenScraper"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
     }
 
     [Fact]
