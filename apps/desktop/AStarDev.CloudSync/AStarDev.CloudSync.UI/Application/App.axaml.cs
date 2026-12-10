@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.Presentation.Connection;
+using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.UI.Composition;
@@ -8,7 +9,7 @@ using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Home.Views;
 using AStarDev.CloudSync.UI.Localisation;
 using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.CloudSync.UI.Settings;
+using AStarDev.CloudSync.Presentation.Settings;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;

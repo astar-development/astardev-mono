@@ -3,11 +3,16 @@ using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.Web.Platform;
 using AStarDev.CloudSync.Web.Exports;
 using AStarDev.CloudSync.Web.Navigation;
+using AStarDev.CloudSync.Web.Notifications;
+using AStarDev.CloudSync.Web.Theming;
+using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AStarDev.CloudSync.Web.TestsUnit.Components;
@@ -16,6 +21,7 @@ namespace AStarDev.CloudSync.Web.TestsUnit.Components;
 public abstract class WebComponentContext : BunitContext
 {
     private IIpcClient? client;
+    private string folderPickerStart = Path.GetTempPath();
 
     protected WebComponentContext(IIpcClient? client = null)
     {
@@ -29,7 +35,23 @@ public abstract class WebComponentContext : BunitContext
         Services.AddScoped<IFilePicker>(provider => provider.GetRequiredService<BrowserFilePicker>());
         Services.AddScoped<INavigationService, WebNavigationService>();
         Services.AddScoped<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>);
+        Services.AddScoped(_ => new ServerFolderPicker(folderPickerStart));
+        Services.AddScoped<IFolderPicker>(provider => provider.GetRequiredService<ServerFolderPicker>());
+        Services.AddScoped<CssThemeService>();
+        Services.AddScoped<IThemeService>(provider => provider.GetRequiredService<CssThemeService>());
+        Services.AddScoped<InPageNotificationPresenter>();
+        Services.AddScoped<INotificationService>(provider => new NotificationService(
+            provider.GetRequiredService<InPageNotificationPresenter>(),
+            _ => new Ok<Unit, NavigationError>(Unit.Instance),
+            provider.GetRequiredService<ILocalisationService>(),
+            provider.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromMinutes(5)));
+        Services.AddScoped<Func<INotificationService>>(provider => provider.GetRequiredService<INotificationService>);
     }
+
+    /// <summary>Starts the server folder picker in <paramref name="folder"/> instead of the temporary folder.</summary>
+    /// <param name="folder">An existing folder.</param>
+    protected void UseFolderPickerStart(string folder) => folderPickerStart = folder;
 
     /// <summary>Switches the circuit's language.</summary>
     /// <param name="language">A language with resource files, such as <c>es-ES</c>.</param>

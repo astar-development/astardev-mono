@@ -61,7 +61,7 @@ public sealed class DashboardPageShould : WebComponentContext
 
         page.FindAll("button.open-queue").ShouldHaveSingleItem();
         page.FindAll("button.open-conflicts").ShouldHaveSingleItem();
-        page.FindAll("button.open-providers").ShouldBeEmpty();
+        page.FindAll("button.open-providers").ShouldHaveSingleItem();
     }
 
     [Fact]

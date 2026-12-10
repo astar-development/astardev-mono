@@ -53,13 +53,13 @@ Per screen (paths under `apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/`
 | Conflicts | `Conflicts/*` | As-is | |
 | Search | `Search/SearchViewModel*.cs`, row ViewModels, `Search/ThumbnailRows.cs` | Shared in #590 | The row holds a local image path; Avalonia decodes it in the UI and Web streams it through a bounded thumbnail endpoint. |
 | Classifications | `Classifications/*` | Shared in #591 | Export through `ExportCommand`. Import through `IFilePicker.PickOpenFileAsync`; Web's `BrowserFilePicker` uploads the `InputFile` choice to a temporary copy, deleted after the import. |
-| Providers | `Providers/*` | As-is | Needs `IUriLauncher`. Connecting an account sends `ConnectAccount` to the Daemon, so the login itself runs in the Daemon, not in the UI. |
-| Settings | `Settings/*` | As-is | Needs `IThemeService` and `INotificationService` interfaces (both Avalonia-free); each UI supplies an implementation. |
-| Sync scopes | `SyncScopes/*` (inside Settings and Onboarding) | As-is | Needs `IFolderPicker`. Web supplies a server-side folder browser: the server runs on the same machine, so its paths are the user's paths. |
-| Metrics, Logs, Traces, Diagnostics | `Diagnostics/*` | Shared in #592 | Only `Func<IIpcClient>`, `TimeProvider`, localisation. `UiLog` stays in the UI. Web routes: `/metrics`, `/logs`, `/traces`, `/diagnostics`; off the rail, as in Avalonia, until Settings links them (#593). |
+| Providers | `Providers/*` | Shared in #593 | Needs `IUriLauncher`. Connecting sends `ConnectAccount`, so the login runs in the Daemon and works from the web page `/providers`. |
+| Settings | `Settings/*` | Shared in #593 | Needs `IThemeService` and `Func<INotificationService>` from each UI. Web page `/settings`; its Advanced section opens the four Diagnostics pages, as Avalonia does. |
+| Sync scopes | `SyncScopes/*` (in Settings, Providers, Onboarding) | Shared in #593 | Needs `IFolderPicker`. Web's `ServerFolderPicker` browses the server's folders, which are the user's: home first, folders only, no hidden folders or links. |
+| Metrics, Logs, Traces, Diagnostics | `Diagnostics/*` | Shared in #592 | Only `Func<IIpcClient>`, `TimeProvider`, localisation. `UiLog` stays in the UI. Web routes: `/metrics`, `/logs`, `/traces`, `/diagnostics`; off the rail, as in Avalonia; Settings > Advanced links them (#593). |
 | Connection and status bar | `Connection/*`, `Home/StatusBarViewModel.cs`, `Home/StatusIndicatorViewModel.cs` | As-is | Dispatch is injected as `Action<Action>` (see section 3). |
 | Onboarding | `Onboarding/*` | As-is, but not shared yet | Epic #585 keeps onboarding in the Avalonia UI for now. |
-| Shell | `Home/MainViewModel.cs`, `Home/RefreshCoordinator.cs`, `Localisation/LanguageRefresh.cs`, `Navigation/NavigationService.cs` | Avalonia-only | They compose the single-window shell; Blazor's router and layout replace them. `RefreshCoordinator` moves if a shared screen needs it. |
+| Shell | `Home/MainViewModel.cs`, `Localisation/LanguageRefresh.cs`, `Navigation/NavigationService.cs` | Avalonia-only | Blazor's router and layout replace them. #593 moved `RefreshCoordinator`, `SettingsStartup` (web `MainLayout` resolves both per circuit) and `DestinationViewModel`. |
 
 Refactors needed:
 
@@ -126,14 +126,14 @@ Unmatched web URLs return HTTP 404 and render the localised not-found page; API 
 `ILocalisationService`, `LocalisationService`, `ICultureService`, `CultureService`, `LocalisationCatalogue`, `LocalisationKey` and the `*Text` key classes are Avalonia-free and move to Presentation.
 `Localisation/Strings/<culture>/*.json` moves with them as embedded resources, so both UIs show the same text in `en-GB` and `es-ES`.
 `LocExtension` (XAML markup) stays in the Avalonia UI. Web uses a small helper or `@Localisation.Get(key)` in Razor.
-Strings only the web needs go in new JSON files in the same folders, with keys for every culture.
+Strings only the web needs go in new JSON files in the same folders (`Web.json`, `FolderPicker.json`), with keys for every culture.
 
 ## 4. Avalonia-only parts
 
 These stay in `AStarDev.CloudSync.UI`:
 
 - Application shell and startup: `Application/*` (`App`, `Program`, `InstanceStartup`, `InstanceHold`) and the single-instance lock (`AStarDev.SingleInstance`).
-- Windows and the shell ViewModels: `Home/MainViewModel.cs`, `Navigation/NavigationService.cs`, `Navigation/DestinationViewModel.cs`, `Localisation/LanguageRefresh.cs`.
+- Windows and the shell ViewModels: `Home/MainViewModel.cs`, `Navigation/NavigationService.cs`, `Localisation/LanguageRefresh.cs`.
 - Tray: `Tray/*`.
 - Desktop notifications: `Notifications/NotifySendNotifier.cs`, `Notifications/DesktopNotificationPresenter.cs` and `Notifications/DaemonNotificationBridge.cs`.
   The `INotificationService` contract, its records, `INotificationPresenter` and `NotificationService` moved to Presentation in #586: the service takes a delegate that opens a target instead of `TrayLifecycle`, so the web reuses it with an in-page presenter.
@@ -175,7 +175,7 @@ New and changed NetArchTest rules in `AStarDev.CloudSync.TestsArchitecture`:
 ## Web-specific parts
 
 - Blazor Server, interactive server render mode, Kestrel bound to `127.0.0.1` only, no authentication.
-- Platform adapters: `IUriLauncher` (opens a new tab via JS), `IFolderPicker` (server-side folder browser dialog), `IFilePicker` open (upload to a temporary file), `IExportSink` (browser download), `IThemeService` (CSS class on the root element), `INotificationService` (in-page notifications only).
+- Platform adapters: `IUriLauncher` (opens a new tab via JS), `IFolderPicker` (server-side folder browser), `IFilePicker` open (upload to a temporary file), `IExportSink` (browser download), `IThemeService` (CSS class on the root element), `INotificationService` (in-page notifications only).
 - `CircuitDispatcher`, the ViewModel base component, the `NavigationManager`-backed `INavigationService`, and a thumbnail endpoint.
 
 ## Slice plan

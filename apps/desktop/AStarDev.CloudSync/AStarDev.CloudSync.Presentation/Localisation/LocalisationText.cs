@@ -552,6 +552,22 @@ public static class DuplicatesText
     public static readonly LocalisationKey Unhashed_One = LocalisationKey.From("Duplicates.Unhashed.One");
 }
 
+public static class FolderPickerText
+{
+    /// <summary>Localisation key for <c>FolderPicker.Cancel</c>.</summary>
+    public static readonly LocalisationKey Cancel = LocalisationKey.From("FolderPicker.Cancel");
+    /// <summary>Localisation key for <c>FolderPicker.Choose</c>.</summary>
+    public static readonly LocalisationKey Choose = LocalisationKey.From("FolderPicker.Choose");
+    /// <summary>Localisation key for <c>FolderPicker.Empty</c>.</summary>
+    public static readonly LocalisationKey Empty = LocalisationKey.From("FolderPicker.Empty");
+    /// <summary>Localisation key for <c>FolderPicker.Title</c>.</summary>
+    public static readonly LocalisationKey Title = LocalisationKey.From("FolderPicker.Title");
+    /// <summary>Localisation key for <c>FolderPicker.Unreadable</c>.</summary>
+    public static readonly LocalisationKey Unreadable = LocalisationKey.From("FolderPicker.Unreadable");
+    /// <summary>Localisation key for <c>FolderPicker.Up</c>.</summary>
+    public static readonly LocalisationKey Up = LocalisationKey.From("FolderPicker.Up");
+}
+
 public static class HistoryText
 {
     /// <summary>Localisation key for <c>History.ExportFileName</c>.</summary>

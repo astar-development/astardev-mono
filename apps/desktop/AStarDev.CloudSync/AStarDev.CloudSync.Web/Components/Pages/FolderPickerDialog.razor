@@ -1,0 +1,40 @@
+@implements IDisposable
+@using AStarDev.CloudSync.Presentation.Localisation
+@using AStarDev.CloudSync.Web.Platform
+@inject ServerFolderPicker Picker
+@inject ILocalisationService Localisation
+
+@if (Picker.IsOpen)
+{
+    <div class="card folder-picker" role="dialog" aria-label="@Localisation.Get(FolderPickerText.Title)">
+        <h2>@Localisation.Get(FolderPickerText.Title)</h2>
+        <p class="folder-picker-current">@Picker.CurrentFolder</p>
+        <button type="button" class="folder-picker-up" @onclick="Picker.Up">@Localisation.Get(FolderPickerText.Up)</button>
+        @if (Picker.IsUnreadable)
+        {
+            <p class="trust-degraded">@Localisation.Get(FolderPickerText.Unreadable)</p>
+        }
+        else if (Picker.Folders.Count == 0)
+        {
+            <p>@Localisation.Get(FolderPickerText.Empty)</p>
+        }
+        <ul class="folder-picker-folders">
+            @foreach (var folder in Picker.Folders)
+            {
+                <li><button type="button" class="folder-picker-folder" @onclick="() => Picker.Open(folder)">@folder</button></li>
+            }
+        </ul>
+        <button type="button" class="folder-picker-choose" @onclick="Picker.Choose">@Localisation.Get(FolderPickerText.Choose)</button>
+        <button type="button" class="folder-picker-cancel" @onclick="Picker.Cancel">@Localisation.Get(FolderPickerText.Cancel)</button>
+    </div>
+}
+
+@code {
+    /// <summary>Re-renders whenever the dialog opens, moves or closes.</summary>
+    protected override void OnInitialized() => Picker.Changed += OnChanged;
+
+    /// <summary>Stops following the picker.</summary>
+    public void Dispose() => Picker.Changed -= OnChanged;
+
+    private void OnChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+}

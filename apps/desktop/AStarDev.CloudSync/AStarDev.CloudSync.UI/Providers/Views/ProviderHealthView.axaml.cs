@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Presentation.Providers;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Markup.Xaml.MarkupExtensions;

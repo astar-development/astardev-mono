@@ -84,3 +84,21 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
 .duplicate-removal-confirmation { margin-top: 0.5rem; padding: 0.6rem; background: var(--panel); }
 .search-removal-result, .search-empty, .search-error { overflow-wrap: anywhere; }
 .search-paging { margin-top: 1rem; }
+
+.settings { display: grid; grid-template-columns: 12rem 1fr; gap: 1rem; align-items: start; }
+.settings-categories { display: grid; gap: 0.25rem; }
+.settings-category { text-align: left; }
+.settings-category.selected { font-weight: 600; background: var(--panel); }
+.settings-section { display: grid; gap: 0.5rem; justify-items: start; }
+.settings-section label { display: flex; gap: 0.5rem; align-items: center; }
+.settings-advanced, .provider-health-summary { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.settings-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 1rem; }
+.local-folder input { width: 24rem; }
+.folder-tree, .folder-tree ul { list-style: none; padding-left: 1.25rem; margin: 0; }
+.folder-tree { padding-left: 0; max-height: 25rem; overflow: auto; }
+.folder-name.partial { font-style: italic; }
+.folder-picker { display: grid; gap: 0.5rem; justify-items: start; }
+.folder-picker-current { overflow-wrap: anywhere; color: var(--muted); }
+.folder-picker-folders { list-style: none; padding: 0; margin: 0; max-height: 20rem; overflow: auto; }
+.providers-heading, .provider-card-heading, .provider-card-actions, .providers-renewal { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+.provider-card p { margin: 0.2rem 0; }

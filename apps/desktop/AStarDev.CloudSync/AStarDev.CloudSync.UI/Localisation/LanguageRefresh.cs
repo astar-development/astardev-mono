@@ -3,7 +3,7 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Home;
 using AStarDev.CloudSync.UI.Onboarding;
-using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.Presentation.Providers;
 
 namespace AStarDev.CloudSync.UI.Localisation;
 

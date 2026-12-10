@@ -1,0 +1,46 @@
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.SyncScopes
+
+<li class="folder-node">
+    @if (Node.Kind == FolderRowKind.Folder)
+    {
+        <button type="button" class="folder-expand" aria-expanded="@(Node.IsExpanded ? "true" : "false")" aria-label="@Node.Text" @onclick="() => Node.IsExpanded = !Node.IsExpanded">@(Node.IsExpanded ? "▾" : "▸")</button>
+    }
+    @if (Node.CanSelect)
+    {
+        <input type="checkbox" class="folder-select" checked="@(Node.IsSelected == true)" aria-checked="@Checked" aria-label="@Node.Text"
+               disabled="@(!Node.CanChangeSelection)" @onchange="change => Node.IsSelected = (bool)change.Value!" />
+    }
+    @if (Node.IsMore)
+    {
+        <button type="button" class="folder-more" @onclick="() => Node.LoadMoreCommand.ExecuteAsync(null)">@Node.Text</button>
+    }
+    else
+    {
+        <span class="folder-name @(Node.IsSelected is null ? "partial" : null)">@Node.Text</span>
+    }
+    @if (Node.IsExpanded && Node.Children.Count > 0)
+    {
+        <ul>
+            @foreach (var child in Node.Children)
+            {
+                <FolderTreeNode Node="child" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    /// <summary>The folder, more, loading or error row to draw with its subfolders.</summary>
+    [Parameter, EditorRequired]
+    public FolderNodeViewModel Node { get; set; } = null!;
+
+    private string Checked => Node.IsSelected switch { null => "mixed", true => "true", false => "false" };
+
+    /// <summary>Follows the row and its subfolders.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(Node);
+        ObserveList(Node.Children);
+    }
+}

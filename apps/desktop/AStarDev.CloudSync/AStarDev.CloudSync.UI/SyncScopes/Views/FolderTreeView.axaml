@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.SyncScopes"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.SyncScopes"
              x:Class="AStarDev.CloudSync.UI.SyncScopes.Views.FolderTreeView"
              x:DataType="vm:FolderTreeViewModel">
     <TreeView ItemsSource="{Binding Roots}" MaxHeight="400">

@@ -17,6 +17,9 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Queue;
 using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Providers;
+using AStarDev.CloudSync.Presentation.Settings;
+using AStarDev.CloudSync.Presentation.SyncScopes;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,13 +34,15 @@ internal static class PresentationServiceCollectionExtensions
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> texts = new(LoadTexts);
 
     /// <summary>
-    /// Registers the daemon connection, startup messages, status bar, localisation, export command and the shared screens with <paramref name="lifetime"/>.
+    /// Registers the daemon connection, startup messages, status bar, localisation, export command, the account-setup view models, the refresh and settings listeners and the shared screens with <paramref name="lifetime"/>.
     /// The client factory, <see cref="TimeProvider"/> and the embedded texts are process-wide singletons whatever the lifetime.
     /// </summary>
     /// <remarks>
     /// The Avalonia UI passes <see cref="ServiceLifetime.Singleton"/>: one process is one window.
     /// The web UI passes <see cref="ServiceLifetime.Scoped"/>: one scope is one browser tab, which then owns its own daemon connection.
     /// The caller registers an <see cref="IExportSink"/> and an <see cref="IFilePicker"/>, because only it knows how to hand a file to the user or take one from them, and a <c>Func&lt;INavigationService&gt;</c>, because only it knows how to move between screens.
+    /// It also registers an <see cref="IFolderPicker"/>, an <c>IThemeService</c> and a <c>Func&lt;INotificationService&gt;</c> for the Settings and Providers screens.
+    /// <c>RefreshCoordinator</c> and <c>SettingsStartup</c> start listening when first resolved, so the caller resolves each once per lifetime.
     /// Each shared screen is registered as itself and as an <see cref="IScreen"/>, the same instance within one lifetime.
     /// </remarks>
     /// <param name="services">The collection to add to.</param>
@@ -73,8 +78,25 @@ internal static class PresentationServiceCollectionExtensions
         AddScreen<MetricsViewModel>(services, lifetime);
         AddScreen<LogsViewModel>(services, lifetime);
         AddScreen<TracesViewModel>(services, lifetime);
+        AddAccountSetup(services, lifetime);
+        AddScreen<ProvidersViewModel>(services, lifetime);
+        AddScreen<SettingsViewModel>(services, lifetime);
+        services.Add(new ServiceDescriptor(typeof(RefreshCoordinator), typeof(RefreshCoordinator), lifetime));
+        services.Add(new ServiceDescriptor(typeof(SettingsStartup), typeof(SettingsStartup), lifetime));
 
         return services;
+    }
+
+    private static void AddAccountSetup(IServiceCollection services, ServiceLifetime lifetime)
+    {
+        services.Add(new ServiceDescriptor(typeof(IpcProvidersSource), provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(IProviderCatalogue), typeof(IpcProviderCatalogue), lifetime));
+        services.Add(new ServiceDescriptor(typeof(IProviderInsightsSource), typeof(IpcProviderInsightsSource), lifetime));
+        services.Add(new ServiceDescriptor(typeof(ConnectViewModel), provider => new ConnectViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ILocalisationService>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(AccountsViewModel), provider => new AccountsViewModel(provider.GetRequiredService<Func<IIpcClient>>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(ScopeSelectionViewModel), provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(FolderTreeViewModel), provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()), lifetime));
+        services.Add(new ServiceDescriptor(typeof(AccountSetupViewModels), typeof(AccountSetupViewModels), lifetime));
     }
 
     private static void AddScreen<TScreen>(IServiceCollection services, ServiceLifetime lifetime)

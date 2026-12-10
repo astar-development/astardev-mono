@@ -1,0 +1,189 @@
+@page "/settings"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.IPC
+@using AStarDev.CloudSync.Presentation.Localisation
+@using AStarDev.CloudSync.Presentation.Settings
+@inject SettingsViewModel ViewModel
+@inject ILocalisationService Localisation
+@inject NavigationManager Navigation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="settings">
+    <nav class="settings-categories" aria-label="@ViewModel.Title">
+        @foreach (var category in ViewModel.Categories)
+        {
+            <button type="button" class="settings-category @(category == ViewModel.SelectedCategory ? "selected" : null)" aria-pressed="@(category == ViewModel.SelectedCategory ? "true" : "false")" @onclick="() => ViewModel.SelectedCategory = category">@category.Title</button>
+        }
+    </nav>
+
+    <section class="settings-section">
+        @if (ViewModel.IsGeneral)
+        {
+            <h2>@Localisation.Get(SettingsText.General_Heading)</h2>
+            <label>@Localisation.Get(SettingsText.General_Language)
+                <select class="settings-language" @bind="LanguageCode">
+                    @foreach (var language in ViewModel.Languages)
+                    {
+                        <option value="@language.Code">@language.Name</option>
+                    }
+                </select>
+            </label>
+            <h2>@Localisation.Get(SettingsText.Retention_Heading)</h2>
+            <label>@Localisation.Get(SettingsText.Retention_Audit) <input type="number" class="retention-audit" min="1" step="1" @bind="ViewModel.AuditRetentionDays" /></label>
+            <label>@Localisation.Get(SettingsText.Retention_Telemetry) <input type="number" class="retention-telemetry" min="1" step="1" @bind="ViewModel.TelemetryRetentionDays" /></label>
+        }
+        else if (ViewModel.IsProviders)
+        {
+            <h2>@Localisation.Get(SettingsText.Providers_Heading)</h2>
+            <p>@Localisation.Get(SettingsText.Providers_Description)</p>
+            <button type="button" class="settings-open-providers" @onclick="() => ViewModel.OpenProvidersCommand.Execute(null)">@Localisation.Get(SettingsText.Providers_Open)</button>
+        }
+        else if (ViewModel.IsSynchronisation)
+        {
+            <h2>@Localisation.Get(SettingsText.Synchronisation_Heading)</h2>
+            <p class="settings-account"><strong>@ViewModel.AccountName</strong></p>
+            <p>@Localisation.Get(SettingsText.Synchronisation_Description)</p>
+            <h3>@Localisation.Get(CommonText.RemoteFolders)</h3>
+            <ul class="folder-tree">
+                @foreach (var node in ViewModel.Folders.Roots)
+                {
+                    <FolderTreeNode Node="node" />
+                }
+            </ul>
+            @if (ViewModel.Selection.HasUnsyncedFolders)
+            {
+                <h3>@Localisation.Get(SettingsText.Synchronisation_NotSynced)</h3>
+                <ul class="unsynced-folders">
+                    @foreach (var folder in ViewModel.Selection.UnsyncedFolders)
+                    {
+                        <li>@folder <button type="button" @onclick="() => ViewModel.Selection.AddUnsyncedFolderCommand.ExecuteAsync(folder)">@Localisation.Get(SettingsText.Synchronisation_AddFolder)</button></li>
+                    }
+                </ul>
+            }
+            <h3>@Localisation.Get(CommonText.LocalFolder)</h3>
+            <div class="local-folder">
+                <input class="local-root" @bind="ViewModel.Selection.LocalRoot" @bind:event="oninput" readonly="@ViewModel.Selection.HasJob" placeholder="@Localisation.Get(CommonText.LocalFolderExample)" aria-label="@Localisation.Get(CommonText.LocalFolder)" />
+                <button type="button" class="browse" disabled="@ViewModel.Selection.HasJob" @onclick="() => ViewModel.Selection.BrowseCommand.ExecuteAsync(null)">@Localisation.Get(CommonText.Browse)</button>
+            </div>
+            <FolderPickerDialog />
+            <div class="first-sync">
+                <label>@Localisation.Get(CommonText.FirstSync)
+                    <select @bind="ViewModel.Selection.BootstrapMode" disabled="@ViewModel.Selection.HasJob">
+                        @foreach (var mode in ViewModel.Selection.BootstrapModes)
+                        {
+                            <option value="@mode">@mode</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="create-job" disabled="@(!ViewModel.Selection.CanCreateJob)" @onclick="() => ViewModel.Selection.CreateJobCommand.ExecuteAsync(null)">@Localisation.Get(CommonText.CreateSyncJob)</button>
+            </div>
+            <p class="job-summary">@ViewModel.Selection.JobSummary</p>
+            <h3>@Localisation.Get(SettingsText.Synchronisation_Concurrency)</h3>
+            <p class="note">@Localisation.Get(SettingsText.Synchronisation_ConcurrencyNote)</p>
+            <label><input type="range" class="concurrency" min="0" max="@(ViewModel.ConcurrencyChoices.Count - 1)" step="1"
+                      value="@ViewModel.ConcurrencyPosition" disabled="@(!ViewModel.HasAccount)" @onchange="change => ViewModel.ConcurrencyPosition = Position(change)" /> @ViewModel.ConcurrencyText</label>
+            <h3>@Localisation.Get(SettingsText.Synchronisation_ExtraOperations)</h3>
+            <p class="note">@Localisation.Get(SettingsText.Synchronisation_ExtraOperationsNote)</p>
+            <label><input type="range" class="extra-operations" min="0" max="@(ViewModel.ExtraOperationsChoices.Count - 1)" step="1" value="@ViewModel.ExtraOperationsPosition" @onchange="change => ViewModel.ExtraOperationsPosition = Position(change)" /> @ViewModel.ExtraOperationsText</label>
+            @if (ViewModel.AreAccountLimitsIgnored)
+            {
+                <p class="trust-attention">@ViewModel.AccountLimitsIgnoredText</p>
+            }
+            @if (ViewModel.Selection.StatusMessage is { } status)
+            {
+                <p class="trust-critical">@status</p>
+            }
+        }
+        else if (ViewModel.IsAppearance)
+        {
+            <h2>@Localisation.Get(SettingsText.Appearance_Heading)</h2>
+            <label>@Localisation.Get(SettingsText.Appearance_Theme)
+                <select class="settings-theme" @bind="ViewModel.Theme">
+                    @foreach (var theme in ViewModel.Themes)
+                    {
+                        <option value="@theme">@theme</option>
+                    }
+                </select>
+            </label>
+        }
+        else if (ViewModel.IsNotifications)
+        {
+            <h2>@Localisation.Get(SettingsText.Notifications_Heading)</h2>
+            <label><input type="checkbox" class="notify-conflicts" @bind="ViewModel.NotifyOnConflict" /> @Localisation.Get(SettingsText.Notifications_Conflicts)</label>
+            <label><input type="checkbox" class="notify-errors" @bind="ViewModel.NotifyOnError" /> @Localisation.Get(SettingsText.Notifications_Errors)</label>
+            <label><input type="checkbox" class="notify-completion" @bind="ViewModel.NotifyOnCompletion" /> @Localisation.Get(SettingsText.Notifications_Completion)</label>
+            <h3>@Localisation.Get(SettingsText.Notifications_FolderScanned)</h3>
+            @foreach (var account in ViewModel.FolderScannedAccounts)
+            {
+                <label><input type="checkbox" class="notify-folder-scanned" checked="@account.IsEnabled" @onchange="change => account.IsEnabled = (bool)change.Value!" /> @account.Name</label>
+            }
+        }
+        else if (ViewModel.IsAdvanced)
+        {
+            <h2>@ViewModel.AdvancedHeading</h2>
+            <p>@Localisation.Get(SettingsText.Advanced_Description)</p>
+            <ul class="settings-advanced">
+                @foreach (var screen in ViewModel.Advanced)
+                {
+                    <li><button type="button" class="settings-advanced-link" @onclick="() => ViewModel.OpenAdvancedCommand.Execute(screen.Id)">@screen.Title</button></li>
+                }
+            </ul>
+            <h2>@Localisation.Get(SettingsText.Daemon_Heading)</h2>
+            <p>@Localisation.Get(SettingsText.Daemon_Description)</p>
+            <button type="button" class="daemon-stop" @onclick="() => ViewModel.RequestStopDaemonCommand.Execute(null)">@Localisation.Get(SettingsText.Daemon_Stop)</button>
+            <button type="button" class="daemon-restart" @onclick="() => ViewModel.RequestRestartDaemonCommand.Execute(null)">@Localisation.Get(SettingsText.Daemon_Restart)</button>
+            @if (ViewModel.IsDaemonConfirmationShown)
+            {
+                <div class="daemon-confirmation">
+                    <p>@ViewModel.DaemonConfirmationText</p>
+                    <button type="button" class="daemon-confirm" @onclick="() => ViewModel.ConfirmDaemonRequestCommand.ExecuteAsync(null)">@Localisation.Get(SettingsText.Daemon_Confirm)</button>
+                    <button type="button" class="daemon-cancel" @onclick="() => ViewModel.CancelDaemonRequestCommand.Execute(null)">@Localisation.Get(SettingsText.Daemon_Cancel)</button>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+<div class="settings-actions">
+    <button type="button" class="settings-save" @onclick="() => ViewModel.SaveCommand.ExecuteAsync(null)">@Localisation.Get(SettingsText.Save)</button>
+    @if (ViewModel.ErrorMessage is { } error)
+    {
+        <p class="settings-error trust-critical">@error</p>
+    }
+</div>
+
+@code {
+    private string LanguageCode
+    {
+        get => ViewModel.Language.Code;
+        set => ViewModel.Language = ViewModel.Languages.Single(language => language.Code == value);
+    }
+
+    /// <summary>Follows the screen, its folder tree and scope selection, then opens it on the deep-linked account, if any.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Selection);
+        ObserveList(ViewModel.Folders.Roots);
+        ObserveList(ViewModel.Selection.UnsyncedFolders);
+        ViewModel.OnNavigatedTo(TargetId());
+    }
+
+    private static double Position(ChangeEventArgs change) => double.Parse((string)change.Value!, System.Globalization.CultureInfo.InvariantCulture);
+
+    private string? TargetId()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?');
+        foreach (var parameter in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = parameter.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == "target")
+                return Uri.UnescapeDataString(pair[1]);
+        }
+
+        return null;
+    }
+}
