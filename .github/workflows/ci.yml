@@ -80,7 +80,7 @@ jobs:
 
       - name: Install Playwright Chromium
         if: matrix.name == 'everything else'
-        run: ./apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/bin/Release/net11.0/playwright.sh install --with-deps chromium
+        run: pwsh apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Run integration tests
         run: dotnet test ${{ matrix.args }} --configuration Release
