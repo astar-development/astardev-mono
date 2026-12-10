@@ -254,6 +254,8 @@ Conflict Remains Open
 
 Synchronisation of unrelated items continues.
 
+If neither side of an item remains and no operation is pending, a user choice closes the stale conflict and records the decision without queueing file work. There is no remaining version to preserve.
+
 ---
 
 ## Bulk Resolution
