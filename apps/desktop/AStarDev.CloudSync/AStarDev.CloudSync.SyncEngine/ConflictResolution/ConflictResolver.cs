@@ -30,7 +30,8 @@ public sealed class ConflictResolver
     /// <summary>
     /// Applies one choice to each conflict, in order; one that cannot be resolved does not stop the rest. Keep local, keep remote and keep both queue operations at <see cref="OperationPriority.UserInitiated"/>, mark the conflict
     /// <see cref="ConflictStatus.Resolved"/>, journal <c>ConflictResolved</c> and announce it. Keep both first copies the local file to <c>&lt;name&gt; (Conflict - yyyy-MM-dd HHmmss)&lt;ext&gt;</c>, with a numeric suffix on a clash,
-    /// and records the copy as a new local item that the planner uploads. Defer marks the conflict <see cref="ConflictStatus.Deferred"/> and changes nothing about the item, journals <c>ConflictDeferred</c> and announces nothing, because the conflict stays listed and can still be resolved.
+    /// and records the copy as a new local item that the planner uploads. If the item's state has been forgotten and no operation is pending, the choice closes the stale conflict without queuing work, because neither side remains.
+    /// Defer marks the conflict <see cref="ConflictStatus.Deferred"/> and changes nothing about the item, journals <c>ConflictDeferred</c> and announces nothing, because the conflict stays listed and can still be resolved.
     /// </summary>
     /// <param name="conflictIds">The conflicts to resolve. Empty resolves nothing.</param>
     /// <param name="choice">The one choice applied to every conflict.</param>
@@ -83,9 +84,21 @@ public sealed class ConflictResolver
     }
 
     private async Task<Result<Unit, ResolutionError>> ApplyCoreAsync(Conflict conflict, ConflictResolution choice, CancellationToken cancellationToken)
-        => choice == ConflictResolution.Defer
-            ? await DeferAsync(conflict, cancellationToken)
-            : await LoadAsync(conflict, cancellationToken).BindAsync(context => ResolveLoadedAsync(conflict, choice, context, cancellationToken));
+    {
+        if (choice == ConflictResolution.Defer) return await DeferAsync(conflict, cancellationToken);
+
+        return await LoadAsync(conflict, cancellationToken) switch
+        {
+            Ok<Loaded, ResolutionError> loaded => await ResolveLoadedAsync(conflict, choice, loaded.Value, cancellationToken),
+            Fail<Loaded, ResolutionError> { Error.Value: ConflictItemGone } => await ResolveForgottenAsync(conflict, choice, cancellationToken),
+            Fail<Loaded, ResolutionError> fail => new Fail<Unit, ResolutionError>(fail.Error),
+            _ => throw new InvalidOperationException("Unexpected result type.")
+        };
+    }
+
+    private Task<Result<Unit, ResolutionError>> ResolveForgottenAsync(Conflict conflict, ConflictResolution choice, CancellationToken cancellationToken)
+        => Read(stores.Conflicts.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken))
+            .BindAsync(_ => FinishAsync(conflict, choice, Option.None<RelativePath>(), cancellationToken));
 
     private Task<Result<Unit, ResolutionError>> ResolveLoadedAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)
         => CopyIfNeededAsync(conflict, choice, context, cancellationToken)
@@ -120,9 +133,14 @@ public sealed class ConflictResolver
                         .BindAsync(operations => Task.FromResult(LoadedOf(conflict, job, items, known, operations))))));
 
     private static Result<Loaded, ResolutionError> LoadedOf(Conflict conflict, SyncJob job, IReadOnlyList<StoredItem> items, IReadOnlyList<KnownEntry> known, IReadOnlyList<Operation> operations)
-        => Option.FromNullable(CanonicalStateBuilder.Build(items, known).FirstOrDefault(candidate => candidate.ItemId == conflict.ItemId)).Match(
-            Result<Loaded, ResolutionError> (state) => IsBusy(conflict, operations) ? Refusal<Loaded>(new ConflictItemBusy(conflict.Id)) : new Ok<Loaded, ResolutionError>(new Loaded(job, state, items)),
-            () => Refusal<Loaded>(new ConflictItemGone(conflict.Id)));
+    {
+        if (IsBusy(conflict, operations)) return Refusal<Loaded>(new ConflictItemBusy(conflict.Id));
+
+        return Option.FromNullable(CanonicalStateBuilder.Build(items, known).FirstOrDefault(candidate => candidate.ItemId == conflict.ItemId))
+            .Match<Result<Loaded, ResolutionError>>(
+                state => new Ok<Loaded, ResolutionError>(new Loaded(job, state, items)),
+                () => Refusal<Loaded>(new ConflictItemGone(conflict.Id)));
+    }
 
     private static bool IsBusy(Conflict conflict, IReadOnlyList<Operation> operations) => SyncPlanner.BusyItems(operations).Contains(conflict.ItemId);
 
