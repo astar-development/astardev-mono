@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FakeFilePicker.cs" Link="TestSupport\Presentation\FakeFilePicker.cs" />
     <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FakeIpcClient.cs" Link="TestSupport\Presentation\FakeIpcClient.cs" />
     <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\FixedZoneTime.cs" Link="TestSupport\Presentation\FixedZoneTime.cs" />
     <Compile Include="..\AStarDev.CloudSync.Presentation.TestsUnit\TestSupport\ManualTimerProvider.cs" Link="TestSupport\Presentation\ManualTimerProvider.cs" />

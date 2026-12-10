@@ -2,7 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>Sends one command to the daemon on its own connection.</summary>
 internal static class ClassificationRequests

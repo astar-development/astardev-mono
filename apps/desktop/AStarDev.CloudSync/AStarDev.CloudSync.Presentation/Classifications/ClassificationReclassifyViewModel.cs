@@ -5,7 +5,7 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>
 /// The reclassify control of the Classifications screen: a button that asks the daemon to recompute every file's automatic links, and the progress the daemon publishes while it runs.

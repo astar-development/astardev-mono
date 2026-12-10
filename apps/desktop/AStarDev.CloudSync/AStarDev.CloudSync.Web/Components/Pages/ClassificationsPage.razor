@@ -1,0 +1,208 @@
+@page "/classifications"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Classifications
+@using AStarDev.CloudSync.Web.Platform
+@using Microsoft.AspNetCore.Components.Forms
+@inject ClassificationsViewModel ViewModel
+@inject BrowserFilePicker Picker
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="classification-reclassify">
+    <button type="button" disabled="@ViewModel.Reclassify.IsRunning" @onclick="() => ViewModel.Reclassify.StartCommand.ExecuteAsync(null)">@ViewModel.Reclassify.StartText</button>
+    <span class="muted">@ViewModel.Reclassify.StatusText</span>
+    @if (ViewModel.Reclassify.ErrorMessage is { } reclassifyError)
+    {
+        <span class="trust-degraded">@reclassifyError</span>
+    }
+</div>
+
+<div class="classification-transfer">
+    <button type="button" class="classification-tab-terms" @onclick="() => ViewModel.ShowTermsCommand.Execute(null)">@ViewModel.TermsTabText</button>
+    <button type="button" class="classification-tab-suggestions" @onclick="() => ViewModel.ShowSuggestionsCommand.Execute(null)">@ViewModel.SuggestionsTabText</button>
+    <button type="button" class="classification-export" @onclick="() => ViewModel.Transfer.ExportCommand.ExecuteAsync(null)">@ViewModel.Transfer.ExportText</button>
+    <label class="classification-import">@ViewModel.Transfer.ImportText <InputFile accept=".json,application/json" OnChange="ImportAsync" /></label>
+    @if (ViewModel.Transfer.SuccessMessage is { } imported)
+    {
+        <span class="muted">@imported</span>
+    }
+    @if (ViewModel.Transfer.ErrorMessage is { } transferError)
+    {
+        <span class="trust-degraded">@transferError</span>
+    }
+</div>
+
+@if (ViewModel.IsSuggestionsTab)
+{
+    var suggestions = ViewModel.Suggestions;
+    <section class="classification-suggestions">
+        <div class="classification-suggestion-category">
+            <label>@suggestions.CategoryText @CategoryChoice(suggestions.Category, category => suggestions.Category = category)</label>
+            <button type="button" @onclick="() => suggestions.RefreshCommand.ExecuteAsync(null)">@suggestions.RefreshText</button>
+        </div>
+        @if (suggestions.ErrorMessage is { } suggestionsError)
+        {
+            <p class="trust-degraded">@suggestionsError</p>
+        }
+        @if (suggestions.IsEmpty)
+        {
+            <p class="muted">@suggestions.EmptyText</p>
+        }
+        @if (suggestions.IsCut)
+        {
+            <p class="muted">@suggestions.SummaryText</p>
+        }
+        <ul class="classification-suggestion-list">
+            @foreach (var row in suggestions.Rows)
+            {
+                <li class="classification-suggestion">
+                    <div>
+                        <strong>@row.Word</strong>
+                        <span class="muted">@row.Detail</span>
+                    </div>
+                    <button type="button" class="classification-promote" @onclick="() => suggestions.PromoteCommand.ExecuteAsync(row)">@suggestions.PromoteText</button>
+                    <button type="button" class="classification-ignore" @onclick="() => suggestions.IgnoreCommand.ExecuteAsync(row)">@suggestions.IgnoreText</button>
+                </li>
+            }
+        </ul>
+        @if (suggestions.IsCut)
+        {
+            <button type="button" @onclick="() => suggestions.LoadMoreCommand.ExecuteAsync(null)">@suggestions.MoreText</button>
+        }
+    </section>
+}
+else
+{
+    var editor = ViewModel.Editor;
+    <section class="classification-terms-tab">
+        <div class="classification-filters">
+            <input @bind="ViewModel.Filter" placeholder="@ViewModel.FilterHint" />
+            <button type="button" @onclick="() => ViewModel.SortByTextCommand.Execute(null)">@ViewModel.SortTextLabel</button>
+            <button type="button" @onclick="() => ViewModel.SortByCategoryCommand.Execute(null)">@ViewModel.SortCategoryLabel</button>
+            <button type="button" @onclick="() => ViewModel.SortByFilesCommand.Execute(null)">@ViewModel.SortFilesLabel</button>
+            <button type="button" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+        </div>
+        @if (ViewModel.ErrorMessage is { } termsError)
+        {
+            <p class="trust-degraded">@termsError</p>
+        }
+
+        <div class="classification-lists">
+            <div class="classification-terms">
+                @if (ViewModel.IsEmpty)
+                {
+                    <p class="muted">@ViewModel.EmptyText</p>
+                }
+                <p class="muted">@ViewModel.TermsSummary</p>
+                <ul>
+                    @foreach (var term in ViewModel.Terms)
+                    {
+                        <li class="classification-term @(term == ViewModel.SelectedTerm ? "selected" : null)" @onclick="() => ViewModel.SelectedTerm = term">
+                            <strong>@term.Header</strong>
+                            <span class="muted">@term.Detail</span>
+                        </li>
+                    }
+                </ul>
+                @if (ViewModel.CanLoadMoreTerms)
+                {
+                    <button type="button" @onclick="() => ViewModel.LoadMoreTermsCommand.ExecuteAsync(null)">@ViewModel.MoreTermsText</button>
+                }
+            </div>
+
+            <div class="classification-files">
+                @if (!ViewModel.HasSelection)
+                {
+                    <p class="muted">@ViewModel.NoSelectionText</p>
+                }
+                else
+                {
+                    <h2>@ViewModel.FilesHeading</h2>
+                    <p class="muted">@ViewModel.FilesSummary</p>
+                    @if (ViewModel.HasNoFiles)
+                    {
+                        <p class="muted">@ViewModel.NoFilesText</p>
+                    }
+                    @if (ViewModel.FilesErrorMessage is { } filesError)
+                    {
+                        <p class="trust-degraded">@filesError</p>
+                    }
+                }
+                <ul>
+                    @foreach (var file in ViewModel.Files)
+                    {
+                        <li>
+                            <span>@file.Path</span>
+                            <span class="muted">@file.Account</span>
+                        </li>
+                    }
+                </ul>
+                @if (ViewModel.CanLoadMoreFiles)
+                {
+                    <button type="button" @onclick="() => ViewModel.LoadMoreFilesCommand.ExecuteAsync(null)">@ViewModel.MoreFilesText</button>
+                }
+            </div>
+        </div>
+
+        <div class="classification-editor">
+            @if (editor.ErrorMessage is { } editorError)
+            {
+                <p class="trust-degraded">@editorError</p>
+            }
+            <div class="classification-new-category">
+                <input @bind="editor.NewCategoryName" @bind:event="oninput" placeholder="@editor.NewCategoryHint" />
+                <button type="button" @onclick="() => editor.AddCategoryCommand.ExecuteAsync(null)">@editor.AddCategoryText</button>
+            </div>
+            <div class="classification-category">
+                @CategoryChoice(editor.SelectedCategory, category => editor.SelectedCategory = category)
+                <input @bind="editor.RenameText" @bind:event="oninput" disabled="@(!editor.HasSelectedCategory)" />
+                <button type="button" disabled="@(!editor.HasSelectedCategory)" @onclick="() => editor.RenameCategoryCommand.ExecuteAsync(null)">@editor.RenameCategoryText</button>
+                <button type="button" disabled="@(!editor.HasSelectedCategory)" @onclick="() => editor.DeleteCategoryCommand.ExecuteAsync(null)">@editor.DeleteCategoryText</button>
+            </div>
+            <div class="classification-new-term">
+                <input @bind="editor.NewTermText" @bind:event="oninput" placeholder="@editor.NewTermHint" />
+                @CategoryChoice(editor.NewTermCategory, category => editor.NewTermCategory = category)
+                <button type="button" @onclick="() => editor.AddTermCommand.ExecuteAsync(null)">@editor.AddTermText</button>
+            </div>
+            @if (editor.HasSelectedTerm)
+            {
+                <div class="classification-edit-term">
+                    <input @bind="editor.EditText" @bind:event="oninput" />
+                    @CategoryChoice(editor.EditCategory, category => editor.EditCategory = category)
+                    <label><input type="checkbox" @bind="editor.EditIgnored" /> @editor.IgnoredText</label>
+                    <button type="button" @onclick="() => editor.SaveTermCommand.ExecuteAsync(null)">@editor.SaveTermText</button>
+                    <button type="button" @onclick="() => editor.DeleteTermCommand.ExecuteAsync(null)">@editor.DeleteTermText</button>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Follows the screen and its parts, then reads the terms, the reclassify status and, on that tab, the suggestions.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Editor);
+        Observe(ViewModel.Suggestions);
+        Observe(ViewModel.Reclassify);
+        Observe(ViewModel.Transfer);
+        ObserveList(ViewModel.Terms);
+        ObserveList(ViewModel.Files);
+        ObserveList(ViewModel.Suggestions.Rows);
+        ObserveList(ViewModel.Editor.Categories);
+        ViewModel.OnNavigatedTo(null);
+    }
+
+    private Task ImportAsync(InputFileChangeEventArgs change) => Picker.OfferAsync(change.File, () => ViewModel.Transfer.ImportCommand.ExecuteAsync(null));
+
+    private RenderFragment CategoryChoice(CategoryRowViewModel? selected, Action<CategoryRowViewModel?> choose) =>
+        @<select @onchange="change => choose(ViewModel.Editor.Categories.FirstOrDefault(category => category.Id.ToString() == (string?)change.Value))">
+            <option value="" selected="@(selected is null)"></option>
+            @foreach (var category in ViewModel.Editor.Categories)
+            {
+                <option value="@category.Id" selected="@(category == selected)">@category.Name</option>
+            }
+        </select>;
+}

@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>One file linked to the selected term, as text. The path comes from the user's files, so <see cref="ToString"/> is redacted.</summary>
 /// <param name="Path">Where the file sits below the sync root.</param>

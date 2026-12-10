@@ -7,7 +7,7 @@ using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>
 /// The Export and Import buttons of the Classifications screen. Export saves the daemon's file where the user says; import sends the chosen file to the daemon, which checks all of it before changing anything. Neither starts a reclassify.

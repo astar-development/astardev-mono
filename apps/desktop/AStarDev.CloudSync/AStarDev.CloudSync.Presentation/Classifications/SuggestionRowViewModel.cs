@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>One suggested word as text, ready to show as it is. The word comes from the user's file names, so <see cref="ToString"/> is redacted.</summary>
 /// <param name="Word">The suggested word.</param>

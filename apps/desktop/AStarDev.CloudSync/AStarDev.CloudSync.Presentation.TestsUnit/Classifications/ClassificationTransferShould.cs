@@ -1,11 +1,10 @@
 using System.Text;
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Classifications;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Classifications;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Classifications;
 
 public sealed class ClassificationTransferShould : IDisposable
 {
@@ -16,28 +15,30 @@ public sealed class ClassificationTransferShould : IDisposable
     public void Dispose() => File.Delete(path);
 
     [Fact]
-    public async Task join_the_export_parts_into_the_chosen_file()
+    public async Task join_the_export_parts_into_the_delivered_file()
     {
         var client = new FakeIpcClient([], available: true) { ClassificationExportReply = query => new Ok<ClassificationExportPartView, IpcError>(new ClassificationExportPartView(Encoding.UTF8.GetBytes(query.Part == 0 ? "{\"a\":" : "1}"), 2)) };
-        using var host = OperationScreensHost.Create(client, filePicker: new FakeFilePicker(path));
+        var sink = new FakeExportSink();
+        using var host = OperationScreensHost.Create(client, exportSink: sink);
         var transfer = host.Screen<ClassificationsViewModel>().Transfer;
 
         await transfer.ExportCommand.ExecuteAsync(null);
 
-        (await File.ReadAllTextAsync(path, Token)).ShouldBe("{\"a\":1}");
+        Encoding.UTF8.GetString(sink.Delivered.ShouldNotBeNull()).ShouldBe("{\"a\":1}");
         transfer.ErrorMessage.ShouldBeNull();
     }
 
     [Fact]
-    public async Task write_no_file_and_show_why_when_the_export_fails()
+    public async Task deliver_nothing_and_show_why_when_the_export_fails()
     {
         var client = new FakeIpcClient([], available: true) { ClassificationExportReply = _ => new Fail<ClassificationExportPartView, IpcError>(new HandlerFailed("database broke")) };
-        using var host = OperationScreensHost.Create(client, filePicker: new FakeFilePicker(path));
+        var sink = new FakeExportSink();
+        using var host = OperationScreensHost.Create(client, exportSink: sink);
         var transfer = host.Screen<ClassificationsViewModel>().Transfer;
 
         await transfer.ExportCommand.ExecuteAsync(null);
 
-        File.Exists(path).ShouldBeFalse();
+        sink.Delivered.ShouldBeNull();
         transfer.ErrorMessage.ShouldNotBeNull().ShouldContain("database broke");
     }
 
@@ -106,14 +107,13 @@ public sealed class ClassificationTransferShould : IDisposable
     }
 
     [Fact]
-    public async Task do_nothing_when_the_dialog_is_dismissed()
+    public async Task do_nothing_when_the_import_dialog_is_dismissed()
     {
         List<string> calls = [];
         using var host = OperationScreensHost.Create(new FakeIpcClient(calls, available: true), filePicker: new FakeFilePicker(null));
         var transfer = host.Screen<ClassificationsViewModel>().Transfer;
 
         await transfer.ImportCommand.ExecuteAsync(null);
-        await transfer.ExportCommand.ExecuteAsync(null);
 
         calls.ShouldBeEmpty();
         transfer.ErrorMessage.ShouldBeNull();

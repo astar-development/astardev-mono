@@ -1,11 +1,10 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Classifications;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Classifications;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Classifications;
 
 public sealed class ClassificationsViewModelShould
 {
