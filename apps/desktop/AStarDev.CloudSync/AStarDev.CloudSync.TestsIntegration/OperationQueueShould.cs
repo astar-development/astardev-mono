@@ -654,10 +654,15 @@ public sealed class OperationQueueShould
         var store = host.Services.GetRequiredService<IOperationStore>();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        while ((await RunningByJobAsync(store, timeout.Token)).Values.Sum() != total) await Task.Delay(10, timeout.Token);
-        await Task.Delay(200, Token);
+        while (true)
+        {
+            while ((await RunningByJobAsync(store, timeout.Token)).Values.Sum() != total) await Task.Delay(10, timeout.Token);
+            await Task.Delay(200, timeout.Token);
 
-        return await RunningByJobAsync(store, Token);
+            // Finishing operations can pass through the total on the way to it, so only a total that holds after the pause counts as settled.
+            var settled = await RunningByJobAsync(store, timeout.Token);
+            if (settled.Values.Sum() == total) return settled;
+        }
     }
 
     private static async Task<IReadOnlyDictionary<SyncJobId, int>> RunningByJobAsync(IOperationStore store, CancellationToken cancellationToken)
