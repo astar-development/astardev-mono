@@ -2,10 +2,7 @@
 
   <!-- Lays views out on a headless Avalonia app. Kept apart from the UI unit tests: the app becomes Application.Current for the whole process. -->
   <PropertyGroup>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net11.0</TargetFramework>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <NoWarn>$(NoWarn);IDE1006;</NoWarn>
   </PropertyGroup>
