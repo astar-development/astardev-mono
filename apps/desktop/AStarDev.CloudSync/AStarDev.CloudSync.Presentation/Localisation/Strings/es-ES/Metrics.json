@@ -1,7 +1,7 @@
 {
-  "Metrics.Title": "Metrics",
+  "Metrics.Title": "Métricas",
   "Metrics.Glyph": "📊",
-  "Metrics.Refresh": "Refresh",
-  "Metrics.Empty": "No metrics have been recorded yet.",
+  "Metrics.Refresh": "Actualizar",
+  "Metrics.Empty": "Todavía no se ha registrado ninguna métrica.",
   "Metrics.Row.Current": "{value} {unit}"
 }

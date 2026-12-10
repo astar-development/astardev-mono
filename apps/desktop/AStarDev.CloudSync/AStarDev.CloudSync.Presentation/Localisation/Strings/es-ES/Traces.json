@@ -1,15 +1,15 @@
 {
-  "Traces.Title": "Traces",
+  "Traces.Title": "Trazas",
   "Traces.Glyph": "🧵",
-  "Traces.Window.Label": "Period",
-  "Traces.Window.All": "All time",
-  "Traces.Window.Hour": "Last hour",
-  "Traces.Window.Day": "Last 24 hours",
-  "Traces.TraceId.Label": "Trace id",
-  "Traces.Refresh": "Refresh",
-  "Traces.Empty": "No spans match.",
-  "Traces.Root": "none",
+  "Traces.Window.Label": "Periodo",
+  "Traces.Window.All": "Todo",
+  "Traces.Window.Hour": "Última hora",
+  "Traces.Window.Day": "Últimas 24 horas",
+  "Traces.TraceId.Label": "Id. de traza",
+  "Traces.Refresh": "Actualizar",
+  "Traces.Empty": "Ningún intervalo coincide.",
+  "Traces.Root": "ninguno",
   "Traces.Row": "{date} {time}  {name}  {duration} ms",
-  "Traces.Row.Failed": "{date} {time}  {name}  {duration} ms  failed",
-  "Traces.Row.Ids": "trace {trace}  span {span}  parent {parent}"
+  "Traces.Row.Failed": "{date} {time}  {name}  {duration} ms  fallido",
+  "Traces.Row.Ids": "traza {trace}  intervalo {span}  padre {parent}"
 }
