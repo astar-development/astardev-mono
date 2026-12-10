@@ -102,3 +102,8 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
 .folder-picker-folders { list-style: none; padding: 0; margin: 0; max-height: 20rem; overflow: auto; }
 .providers-heading, .provider-card-heading, .provider-card-actions, .providers-renewal { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
 .provider-card p { margin: 0.2rem 0; }
+
+/* Hidden until blazor.web.js shows it after an unhandled error; fixed colours so it reads the same in every theme. */
+#blazor-error-ui { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; padding: 0.6rem 1rem; background: #d23c3c; color: #ffffff; }
+#blazor-error-ui::before { content: "■ "; }
+#blazor-error-ui .reload { margin-left: 1rem; color: #ffffff; font-weight: 600; }

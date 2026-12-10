@@ -3,6 +3,8 @@
   "Web.Connection.Reachable": "The CloudSync daemon is reachable.",
   "Web.Connection.Reconnecting": "The link to the CloudSync daemon was lost. Reconnecting.",
   "Web.Connection.Unreachable": "The CloudSync daemon is not reachable. Start the daemon: this page reconnects by itself.",
+  "Web.Error.Message": "Something went wrong and this page stopped working.",
+  "Web.Error.Reload": "Reload",
   "Web.Navigation.Label": "Screens",
   "Web.NotFound": "Page not found",
   "Web.Notifications.Dismiss": "Dismiss",

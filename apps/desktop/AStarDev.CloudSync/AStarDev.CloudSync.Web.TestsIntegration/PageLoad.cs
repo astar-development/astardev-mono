@@ -45,6 +45,8 @@ internal static class PageLoad
     {
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1, Name = heading, Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page).ToHaveTitleAsync(title);
-        await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
+        var errorBar = page.Locator("#blazor-error-ui");
+        await Assertions.Expect(errorBar).ToHaveCountAsync(1);
+        await Assertions.Expect(errorBar).ToBeHiddenAsync();
     }
 }
