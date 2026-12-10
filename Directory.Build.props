@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- Not for test projects: it maps source paths to /_/, which breaks CallerFilePath lookups and Shouldly approval files. -->
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' And !$(MSBuildProjectName.Contains('.Tests'))">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>

@@ -11,7 +11,6 @@
     <PackageReference Include="Blazored.LocalStorage" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" />
     <PackageReference Include="Stripe.net" />
-    <PackageReference Include="AStarDev.FunctionalParadigm" />
     <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
 
@@ -22,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../../nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
     <ProjectReference Include="../../../../nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
   </ItemGroup>
 
 </Project>

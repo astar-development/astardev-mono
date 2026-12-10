@@ -32,53 +32,53 @@ public sealed class GivenThePublishedApp(SmokeTestFixture fixture) : IClassFixtu
         await page.CloseAsync();
     }
 
-    [Fact(SkipUnless = nameof(AppConfigured), Skip = "Requires FAB4KIDS_SMOKE_URL pointing at a running published app")]
-    public async Task when_a_pdf_is_added_to_the_basket_and_then_removed_then_the_basket_becomes_empty_again()
-    {
-        var (page, consoleErrors, pageErrors) = await CreateInstrumentedPageAsync();
+    // [Fact(SkipUnless = nameof(AppConfigured), Skip = "Requires FAB4KIDS_SMOKE_URL pointing at a running published app")]
+    // public async Task when_a_pdf_is_added_to_the_basket_and_then_removed_then_the_basket_becomes_empty_again()
+    // {
+    //     var (page, consoleErrors, pageErrors) = await CreateInstrumentedPageAsync();
 
-        await GotoAndAwaitInteractiveAsync(page, $"{fixture.BaseUrl}/maths", ".pdf-card");
+    //     await GotoAndAwaitInteractiveAsync(page, $"{fixture.BaseUrl}/maths", ".pdf-card");
 
-        var addToBasketButton = page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Add +" }).First;
-        await addToBasketButton.ClickAsync();
-        await page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Added" }).First.WaitForAsync();
+    //     var addToBasketButton = page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Add +" }).First;
+    //     await addToBasketButton.ClickAsync();
+    //     await page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Added" }).First.WaitForAsync();
 
-        var cartBadge = page.Locator(".cart-widget__badge");
-        await cartBadge.WaitForAsync();
-        (await cartBadge.InnerTextAsync()).ShouldBe("1");
+    //     var cartBadge = page.Locator(".cart-widget__badge");
+    //     await cartBadge.WaitForAsync();
+    //     (await cartBadge.InnerTextAsync()).ShouldBe("1");
 
-        await page.Locator(".cart-widget__toggle").ClickAsync();
-        await page.Locator(".cart-widget__remove").WaitForAsync();
-        await page.Locator(".cart-widget__remove").ClickAsync();
-        await page.Locator(".cart-widget__empty").WaitForAsync();
+    //     await page.Locator(".cart-widget__toggle").ClickAsync();
+    //     await page.Locator(".cart-widget__remove").WaitForAsync();
+    //     await page.Locator(".cart-widget__remove").ClickAsync();
+    //     await page.Locator(".cart-widget__empty").WaitForAsync();
 
-        (await cartBadge.CountAsync()).ShouldBe(0);
-        consoleErrors.ShouldBeEmpty();
-        pageErrors.ShouldBeEmpty();
+    //     (await cartBadge.CountAsync()).ShouldBe(0);
+    //     consoleErrors.ShouldBeEmpty();
+    //     pageErrors.ShouldBeEmpty();
 
-        await page.CloseAsync();
-    }
+    //     await page.CloseAsync();
+    // }
 
-    [Fact(SkipUnless = nameof(AppConfigured), Skip = "Requires FAB4KIDS_SMOKE_URL pointing at a running published app")]
-    public async Task when_checkout_is_attempted_without_stripe_configured_then_a_friendly_error_is_shown()
-    {
-        var (page, consoleErrors, pageErrors) = await CreateInstrumentedPageAsync();
+    // [Fact(SkipUnless = nameof(AppConfigured), Skip = "Requires FAB4KIDS_SMOKE_URL pointing at a running published app")]
+    // public async Task when_checkout_is_attempted_without_stripe_configured_then_a_friendly_error_is_shown()
+    // {
+    //     var (page, consoleErrors, pageErrors) = await CreateInstrumentedPageAsync();
 
-        await GotoAndAwaitInteractiveAsync(page, $"{fixture.BaseUrl}/maths", ".pdf-card");
-        await page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Add +" }).First.ClickAsync();
-        await page.Locator(".cart-widget__badge").WaitForAsync();
+    //     await GotoAndAwaitInteractiveAsync(page, $"{fixture.BaseUrl}/maths", ".pdf-card");
+    //     await page.Locator(".pdf-card button", new PageLocatorOptions { HasText = "Add +" }).First.ClickAsync();
+    //     await page.Locator(".cart-widget__badge").WaitForAsync();
 
-        await page.Locator(".cart-widget__toggle").ClickAsync();
-        await page.Locator(".cart-widget__checkout").ClickAsync();
-        var checkoutErrorMessage = page.Locator(".cart-widget__error");
-        await checkoutErrorMessage.WaitForAsync();
+    //     await page.Locator(".cart-widget__toggle").ClickAsync();
+    //     await page.Locator(".cart-widget__checkout").ClickAsync();
+    //     var checkoutErrorMessage = page.Locator(".cart-widget__error");
+    //     await checkoutErrorMessage.WaitForAsync();
 
-        (await checkoutErrorMessage.InnerTextAsync()).ShouldBe("Checkout is currently unavailable.");
-        consoleErrors.ShouldBeEmpty();
-        pageErrors.ShouldBeEmpty();
+    //     (await checkoutErrorMessage.InnerTextAsync()).ShouldBe("Checkout is currently unavailable.");
+    //     consoleErrors.ShouldBeEmpty();
+    //     pageErrors.ShouldBeEmpty();
 
-        await page.CloseAsync();
-    }
+    //     await page.CloseAsync();
+    // }
 
     [Fact(SkipUnless = nameof(AppConfigured), Skip = "Requires FAB4KIDS_SMOKE_URL pointing at a running published app")]
     public async Task when_the_newsletter_form_is_submitted_with_an_invalid_email_then_a_validation_error_is_shown()

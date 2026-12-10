@@ -1,7 +1,16 @@
+using System.Reflection;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
-static string Project(string relative, [System.Runtime.CompilerServices.CallerFilePath] string file = "") =>
-    Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, relative));
+static string Project(string relative)
+{
+    var appHostDirectory = typeof(Program).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(static attribute => attribute.Key == "AppHostProjectDirectory")
+        .Value ?? throw new InvalidOperationException("The AppHost project directory is not configured.");
+
+    return Path.GetFullPath(Path.Combine(appHostDirectory, relative));
+}
 
 var socketPath = Path.Combine(
     Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtimeDir
