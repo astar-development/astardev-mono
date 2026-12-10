@@ -1,0 +1,43 @@
+@page "/metrics"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Diagnostics
+@inject MetricsViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<button type="button" class="metrics-refresh" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="metrics-error trust-degraded">@error</p>
+}
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="metrics-empty muted">@ViewModel.EmptyText</p>
+}
+else
+{
+    <ul class="metrics">
+        @foreach (var row in ViewModel.Rows)
+        {
+            <li class="metric-row">
+                <span>@row.Name</span>
+                <strong>@row.Current</strong>
+                <span class="muted">@row.History</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>Follows the metrics screen and reads the recent samples.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Rows);
+        ViewModel.OnNavigatedTo(null);
+    }
+}

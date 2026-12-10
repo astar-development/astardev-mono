@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>One stored span as text, ready to show as it is.</summary>
 /// <param name="Header">Date, time, name and duration on one line, saying so when the span failed.</param>

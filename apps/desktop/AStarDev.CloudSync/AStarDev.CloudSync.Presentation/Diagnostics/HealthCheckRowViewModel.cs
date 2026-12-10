@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation.Home;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>One health check, ready to show as it is.</summary>
 /// <param name="Name">The name the check is registered under in the daemon.</param>

@@ -8,7 +8,7 @@ using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>
 /// The Metrics screen: for each instrument the daemon sampled in the last hour, its current value and its recent history. The daemon keeps the samples across restarts, so the history spans daemon runs.

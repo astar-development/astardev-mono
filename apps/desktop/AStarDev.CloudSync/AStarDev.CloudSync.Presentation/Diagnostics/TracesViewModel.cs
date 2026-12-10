@@ -7,7 +7,7 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>
 /// The Traces screen: the spans the daemon stored, newest first, each with the trace it belongs to, filtered by period and trace id. The daemon keeps them across restarts, so the screen shows spans recorded before the daemon last started.

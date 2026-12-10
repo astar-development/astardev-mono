@@ -49,14 +49,14 @@ Per screen (paths under `apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/`
 | Activity | `Activity/ActivityViewModel.cs`, `Operations/*` | As-is | Live rows come from `ConnectionViewModel` events. |
 | Queue | `Queue/QueueViewModel.cs`, `Queue/DeadLetterRowViewModel.cs`, `Operations/*` | As-is | Needs an `IUriLauncher` for help links; the interface moves, each UI supplies one. |
 | History | `History/HistoryViewModel.cs`, `Operations/*` | Small refactor | Export goes through `Exports/ExportCommand.cs`, see below. |
-| Audit | `Audit/AuditViewModel.cs` | Small refactor | Export, as History. |
+| Audit | `Audit/AuditViewModel.cs` | Shared in #592 | Export through `ExportCommand`; Web's `IExportSink` streams it to the browser as a download. |
 | Conflicts | `Conflicts/*` | As-is | |
 | Search | `Search/SearchViewModel*.cs`, row ViewModels, `Search/ThumbnailRows.cs` | Shared in #590 | The row holds a local image path; Avalonia decodes it in the UI and Web streams it through a bounded thumbnail endpoint. |
 | Classifications | `Classifications/*` | Shared in #591 | Export through `ExportCommand`. Import through `IFilePicker.PickOpenFileAsync`; Web's `BrowserFilePicker` uploads the `InputFile` choice to a temporary copy, deleted after the import. |
 | Providers | `Providers/*` | As-is | Needs `IUriLauncher`. Connecting an account sends `ConnectAccount` to the Daemon, so the login itself runs in the Daemon, not in the UI. |
 | Settings | `Settings/*` | As-is | Needs `IThemeService` and `INotificationService` interfaces (both Avalonia-free); each UI supplies an implementation. |
 | Sync scopes | `SyncScopes/*` (inside Settings and Onboarding) | As-is | Needs `IFolderPicker`. Web supplies a server-side folder browser: the server runs on the same machine, so its paths are the user's paths. |
-| Metrics, Logs, Traces, Diagnostics | `Diagnostics/*` | As-is | Only `Func<IIpcClient>`, `TimeProvider`, localisation. |
+| Metrics, Logs, Traces, Diagnostics | `Diagnostics/*` | Shared in #592 | Only `Func<IIpcClient>`, `TimeProvider`, localisation. `UiLog` stays in the UI. Web routes: `/metrics`, `/logs`, `/traces`, `/diagnostics`; off the rail, as in Avalonia, until Settings links them (#593). |
 | Connection and status bar | `Connection/*`, `Home/StatusBarViewModel.cs`, `Home/StatusIndicatorViewModel.cs` | As-is | Dispatch is injected as `Action<Action>` (see section 3). |
 | Onboarding | `Onboarding/*` | As-is, but not shared yet | Epic #585 keeps onboarding in the Avalonia UI for now. |
 | Shell | `Home/MainViewModel.cs`, `Home/RefreshCoordinator.cs`, `Localisation/LanguageRefresh.cs`, `Navigation/NavigationService.cs` | Avalonia-only | They compose the single-window shell; Blazor's router and layout replace them. `RefreshCoordinator` moves if a shared screen needs it. |

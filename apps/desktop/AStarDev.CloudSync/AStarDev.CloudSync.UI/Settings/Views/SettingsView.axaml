@@ -2,7 +2,7 @@
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:vm="using:AStarDev.CloudSync.UI.Settings" xmlns:vm2="using:AStarDev.CloudSync.UI.Navigation"
                 xmlns:views="using:AStarDev.CloudSync.UI.SyncScopes.Views"
-                xmlns:screens="using:AStarDev.CloudSync.UI.Settings" xmlns:screens2="using:AStarDev.CloudSync.UI.Diagnostics"
+                xmlns:screens="using:AStarDev.CloudSync.UI.Settings" xmlns:screens2="using:AStarDev.CloudSync.Presentation.Diagnostics"
                 xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
                 xmlns:sys="using:System"
                 x:Class="AStarDev.CloudSync.UI.Settings.Views.SettingsView"

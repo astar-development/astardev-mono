@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Audit" xmlns:vm2="using:AStarDev.CloudSync.UI.Diagnostics"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Audit" xmlns:vm2="using:AStarDev.CloudSync.Presentation.Diagnostics"
              x:Class="AStarDev.CloudSync.UI.Audit.Views.AuditView"
              x:DataType="vm:AuditViewModel">
     <DockPanel Margin="16">

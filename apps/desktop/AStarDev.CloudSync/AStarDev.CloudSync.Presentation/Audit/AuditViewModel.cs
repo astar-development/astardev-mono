@@ -5,11 +5,11 @@ using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Diagnostics;
+using AStarDev.CloudSync.Presentation.Diagnostics;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Audit;
+namespace AStarDev.CloudSync.Presentation.Audit;
 
 /// <summary>
 /// The Audit screen: every significant action the daemon recorded, newest first, as proof that it happened. The daemon prunes entries past the audit retention setting, so the screen only ever shows what is still kept.

@@ -1,0 +1,55 @@
+@page "/traces"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Diagnostics
+@inject TracesViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="traces-filters">
+    <select class="traces-window" @bind="ViewModel.WindowIndex">
+        @for (var index = 0; index < ViewModel.Windows.Count; index++)
+        {
+            <option value="@index">@ViewModel.Windows[index]</option>
+        }
+    </select>
+    <input class="traces-id" placeholder="@ViewModel.TraceIdLabel" aria-label="@ViewModel.TraceIdLabel" @bind="ViewModel.TraceId" @bind:event="oninput" />
+    <button type="button" class="traces-refresh" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+</div>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="traces-error trust-degraded">@error</p>
+}
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="traces-empty muted">@ViewModel.EmptyText</p>
+}
+else
+{
+    <ul class="trace-spans">
+        @foreach (var span in ViewModel.Spans)
+        {
+            <li class="trace-span">
+                <span>@span.Header</span>
+                <span class="muted">@span.Ids</span>
+                @if (!string.IsNullOrEmpty(span.Detail))
+                {
+                    <span class="trace-detail trust-degraded">@span.Detail</span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>Follows the traces screen and reads the spans with the default filters.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Spans);
+        ViewModel.OnNavigatedTo(null);
+    }
+}
