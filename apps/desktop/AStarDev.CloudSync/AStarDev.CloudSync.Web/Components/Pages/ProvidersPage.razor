@@ -1,0 +1,164 @@
+@page "/providers"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Dashboard
+@using AStarDev.CloudSync.Presentation.Localisation
+@using AStarDev.CloudSync.Presentation.Providers
+@inject ProvidersViewModel ViewModel
+@inject ILocalisationService Localisation
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<div class="providers-heading">
+    <h1>@ViewModel.Title</h1>
+    <button type="button" class="add-provider" @onclick="() => ViewModel.Add.BeginCommand.Execute(null)">@Localisation.Get(ProvidersText.AddProvider)</button>
+</div>
+
+@if (ViewModel.HasRenewalWarning)
+{
+    <div class="card providers-renewal trust-attention">
+        <span>@ViewModel.RenewalWarningText</span>
+        <button type="button" @onclick="() => ViewModel.RenewSignInCommand.ExecuteAsync(null)">@Localisation.Get(ProvidersText.Renewal_Action)</button>
+    </div>
+}
+
+@if (ViewModel.Error is { } error)
+{
+    <div class="card provider-error">
+        <p class="trust-critical">@error.Message</p>
+        <p>@error.RetryGuidance</p>
+        <p class="muted">@error.CorrelationText</p>
+        @if (error.HasLink)
+        {
+            <p class="muted">@error.CodeText</p>
+            <p class="muted">@error.HelpLink</p>
+            <button type="button" @onclick="() => error.OpenLinkCommand.ExecuteAsync(null)">@Localisation.Get(ProvidersText.Error_OpenLink)</button>
+        }
+        <button type="button" @onclick="() => error.OpenDiagnosticsCommand.Execute(null)">@Localisation.Get(ProvidersText.Error_Diagnostics)</button>
+    </div>
+}
+
+@if (ViewModel.Connect.IsBusy)
+{
+    <p class="providers-busy" role="status">@Localisation.Get(CommonText.WaitingForSignIn)</p>
+}
+@if (ViewModel.Accounts.IsBusy)
+{
+    <progress class="providers-busy"></progress>
+}
+
+@if (ViewModel.Add.IsOpen)
+{
+    var add = ViewModel.Add;
+    <section class="card add-provider-journey">
+        <h2>@Localisation.Get(ProvidersText.Add_Title)</h2>
+        <h3>@add.StepTitle</h3>
+        <p>@add.StepText</p>
+        @if (add.IsSelecting)
+        {
+            <ul>
+                @foreach (var provider in add.Providers)
+                {
+                    <li><button type="button" class="add-provider-choice @(provider == add.SelectedProvider ? "selected" : null)" aria-pressed="@(provider == add.SelectedProvider ? "true" : "false")" @onclick="() => add.SelectCommand.Execute(provider)">@provider.DisplayName</button></li>
+                }
+            </ul>
+        }
+        @if (add.IsChoosingSyncRoot)
+        {
+            <h3>@Localisation.Get(CommonText.RemoteFolders)</h3>
+            <ul class="folder-tree">
+                @foreach (var node in add.Folders.Roots)
+                {
+                    <FolderTreeNode Node="node" />
+                }
+            </ul>
+            <h3>@Localisation.Get(CommonText.LocalFolder)</h3>
+            <div class="local-folder">
+                <input class="local-root" @bind="add.Selection.LocalRoot" @bind:event="oninput" placeholder="@Localisation.Get(CommonText.LocalFolderExample)" aria-label="@Localisation.Get(CommonText.LocalFolder)" />
+                <button type="button" class="browse" @onclick="() => add.Selection.BrowseCommand.ExecuteAsync(null)">@Localisation.Get(CommonText.Browse)</button>
+            </div>
+            <FolderPickerDialog />
+            @if (add.Selection.StatusMessage is { } status)
+            {
+                <p class="trust-critical">@status</p>
+            }
+        }
+        <button type="button" class="add-provider-continue" disabled="@(!add.ContinueCommand.CanExecute(null))" @onclick="() => add.ContinueCommand.ExecuteAsync(null)">@add.ActionText</button>
+        <button type="button" @onclick="() => add.CancelCommand.Execute(null)">@Localisation.Get(ProvidersText.Cancel)</button>
+    </section>
+}
+
+@if (ViewModel.Removal is { } removal)
+{
+    <section class="card provider-removal">
+        <h2>@removal.Title</h2>
+        <p>@removal.KeepsFilesText</p>
+        <p>@removal.RecoveryText</p>
+        <label><input type="checkbox" @bind="removal.IsConfirmed" /> @Localisation.Get(ProvidersText.Remove_Confirm)</label>
+        <button type="button" class="removal-confirm" @onclick="() => removal.ConfirmCommand.ExecuteAsync(null)">@Localisation.Get(ProvidersText.Remove_Action)</button>
+        <button type="button" @onclick="() => removal.CancelCommand.Execute(null)">@Localisation.Get(ProvidersText.Cancel)</button>
+    </section>
+}
+
+<h2>@Localisation.Get(ProvidersText.HealthSummary)</h2>
+<ul class="provider-health-summary">
+    @foreach (var count in ViewModel.HealthSummary)
+    {
+        <li><span class="@Trust(count.Health)">@count.Health.Text</span> @count.Count</li>
+    }
+</ul>
+
+<h2>@Localisation.Get(ProvidersText.ConnectedProviders)</h2>
+@if (ViewModel.Cards.Count == 0)
+{
+    <p class="providers-empty muted">@Localisation.Get(ProvidersText.NoProviders)</p>
+}
+@foreach (var card in ViewModel.Cards)
+{
+    <article class="card provider-card">
+        <div class="provider-card-heading">
+            <strong>@card.ProviderName</strong>
+            <span class="@Trust(card.Health)">@card.Health.Text</span>
+        </div>
+        <p>@card.AccountName</p>
+        <p class="muted">@card.LastSyncText</p>
+        <p class="muted">@card.StorageText</p>
+        <p class="muted">@card.RunningText</p>
+        <p class="muted">@card.RecentActivityText</p>
+        <p class="muted">@string.Join("  ", card.CapabilityLabels)</p>
+        <div class="provider-card-actions">
+            @if (card.CanManage)
+            {
+                <button type="button" class="card-manage" @onclick="() => card.ManageCommand.Execute(null)">@Localisation.Get(ProvidersText.Card_Manage)</button>
+            }
+            @if (card.CanPause)
+            {
+                <button type="button" class="card-pause" @onclick="() => card.PauseCommand.Execute(null)">@card.PauseLabel</button>
+            }
+            @if (card.CanReconnect)
+            {
+                <button type="button" class="card-reconnect" @onclick="() => card.ReconnectCommand.ExecuteAsync(null)">@Localisation.Get(ProvidersText.Card_Reconnect)</button>
+            }
+            @if (card.CanRemove)
+            {
+                <button type="button" class="card-remove" @onclick="() => card.RemoveCommand.Execute(null)">@Localisation.Get(ProvidersText.Card_Remove)</button>
+            }
+        </div>
+    </article>
+}
+
+@code {
+    /// <summary>Follows the screen, its sign-in, account and add-provider state, and its cards, then reads the provider figures.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        Observe(ViewModel.Connect);
+        Observe(ViewModel.Accounts);
+        Observe(ViewModel.Add);
+        Observe(ViewModel.Add.Selection);
+        ObserveList(ViewModel.Cards);
+        ObserveList(ViewModel.Add.Folders.Roots);
+        ViewModel.OnNavigatedTo(null);
+    }
+
+    private static string Trust(ProviderHealthViewModel health) => $"trust-{HealthPresentation.LevelOf(health.Health).ToString().ToLowerInvariant()}";
+}

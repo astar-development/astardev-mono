@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:AStarDev.CloudSync.UI.Home" xmlns:vm2="using:AStarDev.CloudSync.UI.Navigation"
+        xmlns:vm="using:AStarDev.CloudSync.UI.Home" xmlns:vm2="using:AStarDev.CloudSync.Presentation.Navigation"
         xmlns:views="using:AStarDev.CloudSync.UI.Home.Views"
         xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"

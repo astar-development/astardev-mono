@@ -19,10 +19,8 @@ using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Platform;
-using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.UI.Search;
-using AStarDev.CloudSync.UI.Settings;
-using AStarDev.CloudSync.UI.SyncScopes;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
@@ -69,22 +67,13 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IThemeService, ThemeService>();
 
     private static IServiceCollection RegisterFeatureServices(this IServiceCollection services) =>
-        services.AddSingleton(provider => new IpcProvidersSource(provider.GetRequiredService<Func<IIpcClient>>()))
-            .AddSingleton<IProviderCatalogue, IpcProviderCatalogue>()
-            .AddSingleton<IProviderInsightsSource, IpcProviderInsightsSource>()
-            .AddSingleton(provider => new ConnectViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ILocalisationService>()))
-            .AddSingleton(provider => new AccountsViewModel(provider.GetRequiredService<Func<IIpcClient>>()))
-            .AddSingleton<AvaloniaShell>()
+        services.AddSingleton<AvaloniaShell>()
             .AddSingleton<IMainWindowHost>(provider => provider.GetRequiredService<AvaloniaShell>())
             .AddSingleton<IApplicationExit>(provider => provider.GetRequiredService<AvaloniaShell>())
             .AddSingleton<IFolderPicker, AvaloniaFolderPicker>()
             .AddSingleton<IFilePicker, AvaloniaFilePicker>()
             .AddSingleton<IUriLauncher, AvaloniaUriLauncher>()
-            .AddSingleton<IExportSink, FileExportSink>()
-            .AddSingleton(provider => new ScopeSelectionViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<IFolderPicker>()))
-            .AddSingleton(provider => new FolderTreeViewModel(provider.GetRequiredService<Func<IIpcClient>>(), provider.GetRequiredService<ScopeSelectionViewModel>()))
-            .AddSingleton<AccountSetupViewModels>()
-            .AddSingleton<RefreshCoordinator>();
+            .AddSingleton<IExportSink, FileExportSink>();
 
     private static IServiceCollection RegisterApplicationServices(this IServiceCollection services)
     {
@@ -94,7 +83,6 @@ internal static class UiServiceCollectionExtensions
         foreach (var screen in typeof(App).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IScreen).IsAssignableFrom(type))) services.AddSingleton(typeof(IScreen), screen);
 
         return services.AddSingleton<INavigationService, NavigationService>()
-            .AddSingleton<SettingsStartup>()
             .AddSingleton(provider => new OnboardingViewModel(
                 provider.GetRequiredService<ILocalisationService>(),
                 provider.GetRequiredService<ICultureService>(),

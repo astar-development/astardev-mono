@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Localisation;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;

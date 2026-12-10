@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Providers"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Providers"
              x:Class="AStarDev.CloudSync.UI.Providers.Views.ProviderHealthView"
              x:DataType="vm:ProviderHealthViewModel">
     <StackPanel Orientation="Horizontal" Spacing="6">

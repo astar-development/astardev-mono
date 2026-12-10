@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation.Providers;
-using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
+using AStarDev.CloudSync.UI.Providers.Views;
 
 namespace AStarDev.CloudSync.UI.TestsUnit.Providers;
 
@@ -17,7 +17,7 @@ public sealed class ProvidersUiShould
     [Fact]
     public void keep_provider_specific_names_out_of_the_provider_view_models_and_views()
     {
-        var types = typeof(ProviderDescriptor).Assembly.GetTypes().Where(type => type.Namespace is "AStarDev.CloudSync.UI.Providers" or "AStarDev.CloudSync.UI.Providers.Views");
+        var types = typeof(ProviderDescriptor).Assembly.GetTypes().Concat(typeof(ProvidersView).Assembly.GetTypes()).Where(type => type.Namespace is "AStarDev.CloudSync.Presentation.Providers" or "AStarDev.CloudSync.UI.Providers.Views");
 
         types.ShouldNotContain(type => type.Name.Contains("OneDrive", StringComparison.OrdinalIgnoreCase));
     }

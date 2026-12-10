@@ -12,9 +12,14 @@ using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
+using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.Presentation.Queue;
 using AStarDev.CloudSync.Presentation.Search;
+using AStarDev.CloudSync.Presentation.Settings;
+using AStarDev.CloudSync.Presentation.SyncScopes;
+using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +33,9 @@ public sealed class PresentationServiceCollectionExtensionsShould
         .AddSingleton<IExportSink>(new NoSink())
         .AddSingleton<IUriLauncher>(new FakeUriLauncher())
         .AddSingleton<IFilePicker>(new FakeFilePicker(null))
+        .AddSingleton<IFolderPicker>(new FakeFolderPicker(null))
+        .AddSingleton<IThemeService>(new FakeThemeService())
+        .AddSingleton<Func<INotificationService>>(() => new FakeNotificationService())
         .AddSingleton<Func<INavigationService>>(() => throw new NotSupportedException())
         .AddCloudSyncPresentation(lifetime, _ => action => action())
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -74,7 +82,9 @@ public sealed class PresentationServiceCollectionExtensionsShould
 
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
-        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications, ScreenId.Audit, ScreenId.Diagnostics, ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces], ignoreOrder: true);
+        screens.Select(screen => screen.Id).ShouldBe(
+            [ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications, ScreenId.Audit, ScreenId.Diagnostics, ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Providers, ScreenId.Settings],
+            ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
         screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
@@ -87,6 +97,23 @@ public sealed class PresentationServiceCollectionExtensionsShould
         screens.OfType<MetricsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<MetricsViewModel>());
         screens.OfType<LogsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<LogsViewModel>());
         screens.OfType<TracesViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<TracesViewModel>());
+        screens.OfType<ProvidersViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ProvidersViewModel>());
+        screens.OfType<SettingsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<SettingsViewModel>());
+    }
+
+    [Fact]
+    public void share_one_account_setup_between_the_providers_and_settings_screens_in_a_scope()
+    {
+        using var provider = Build(ServiceLifetime.Scoped);
+        using var scope = provider.CreateScope();
+
+        var setup = scope.ServiceProvider.GetRequiredService<AccountSetupViewModels>();
+
+        setup.Accounts.ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<AccountsViewModel>());
+        setup.Selection.ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ScopeSelectionViewModel>());
+        setup.Connection.ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConnectionViewModel>());
+        scope.ServiceProvider.GetRequiredService<RefreshCoordinator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<SettingsStartup>().ShouldNotBeNull();
     }
 
     [Fact]

@@ -3,7 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Notifications;
-using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Notifications;

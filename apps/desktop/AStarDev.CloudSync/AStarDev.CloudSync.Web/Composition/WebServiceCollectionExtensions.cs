@@ -43,6 +43,8 @@ internal static class WebServiceCollectionExtensions
             .AddScoped<BrowserFilePicker>()
             .AddScoped<IFilePicker>(provider => provider.GetRequiredService<BrowserFilePicker>())
             .AddScoped<IExportSink, BrowserDownloadExportSink>()
+            .AddScoped(_ => new ServerFolderPicker(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+            .AddScoped<IFolderPicker>(provider => provider.GetRequiredService<ServerFolderPicker>())
             .AddScoped<CssThemeService>()
             .AddScoped<IThemeService>(provider => provider.GetRequiredService<CssThemeService>())
             .AddScoped<InPageNotificationPresenter>()
@@ -51,6 +53,7 @@ internal static class WebServiceCollectionExtensions
                 target => provider.GetRequiredService<INavigationService>().Navigate(target.Screen, target.TargetId),
                 provider.GetRequiredService<ILocalisationService>(),
                 provider.GetRequiredService<TimeProvider>(),
-                notificationAggregationWindow));
+                notificationAggregationWindow))
+            .AddScoped<Func<INotificationService>>(provider => provider.GetRequiredService<INotificationService>);
     }
 }

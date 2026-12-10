@@ -1,8 +1,10 @@
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Exports;
+using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.Presentation.Settings;
 using AStarDev.CloudSync.Presentation.Theming;
 using AStarDev.CloudSync.Web.Composition;
 using AStarDev.CloudSync.Web.Hosting;
@@ -47,5 +49,10 @@ public sealed class WebServiceCollectionExtensionsShould
         scope.ServiceProvider.GetRequiredService<INotificationService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<Func<INavigationService>>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ExportCommand>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<IFolderPicker>().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ServerFolderPicker>());
+        scope.ServiceProvider.GetServices<IScreen>().Select(screen => screen.Id).ShouldContain(ScreenId.Providers);
+        scope.ServiceProvider.GetServices<IScreen>().Select(screen => screen.Id).ShouldContain(ScreenId.Settings);
+        scope.ServiceProvider.GetRequiredService<RefreshCoordinator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<SettingsStartup>().ShouldNotBeNull();
     }
 }

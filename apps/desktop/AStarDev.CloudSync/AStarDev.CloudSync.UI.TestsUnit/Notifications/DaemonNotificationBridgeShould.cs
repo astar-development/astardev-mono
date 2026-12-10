@@ -6,7 +6,7 @@ using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Notifications;
-using AStarDev.CloudSync.UI.Providers;
+using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.UI.TestsUnit.Navigation;
 using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Tray;

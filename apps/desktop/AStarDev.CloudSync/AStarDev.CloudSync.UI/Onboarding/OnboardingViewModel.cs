@@ -4,8 +4,8 @@ using AStarDev.CloudSync.Presentation;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
-using AStarDev.CloudSync.UI.Providers;
-using AStarDev.CloudSync.UI.SyncScopes;
+using AStarDev.CloudSync.Presentation.Providers;
+using AStarDev.CloudSync.Presentation.SyncScopes;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 

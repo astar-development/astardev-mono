@@ -4,6 +4,7 @@ using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Notifications;
+using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
