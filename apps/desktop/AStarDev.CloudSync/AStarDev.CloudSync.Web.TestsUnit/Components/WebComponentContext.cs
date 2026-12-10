@@ -25,6 +25,8 @@ public abstract class WebComponentContext : BunitContext
         Services.AddCloudSyncPresentation(ServiceLifetime.Scoped, _ => action => action());
         Services.AddScoped<IExportSink, BrowserDownloadExportSink>();
         Services.AddScoped<IUriLauncher, BrowserUriLauncher>();
+        Services.AddScoped<BrowserFilePicker>();
+        Services.AddScoped<IFilePicker>(provider => provider.GetRequiredService<BrowserFilePicker>());
         Services.AddScoped<INavigationService, WebNavigationService>();
         Services.AddScoped<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>);
     }

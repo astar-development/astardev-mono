@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>One category as it is offered in the pickers and the edit form.</summary>
 /// <param name="Id">The category's identity, as the daemon names it.</param>

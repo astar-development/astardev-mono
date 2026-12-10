@@ -1,6 +1,6 @@
 using AStarDev.CloudSync.Presentation.Platform;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.TestSupport;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 
 internal sealed class FakeFilePicker(string? chosen) : IFilePicker
 {

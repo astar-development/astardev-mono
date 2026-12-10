@@ -6,7 +6,7 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>
 /// The forms of the Classifications screen: add, rename and remove a category, and add, edit and remove a term. Every change is a command to the daemon, which words a refusal for the user; the form shows it and keeps what was typed.

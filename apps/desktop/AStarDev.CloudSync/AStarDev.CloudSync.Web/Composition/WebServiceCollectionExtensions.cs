@@ -40,6 +40,8 @@ internal static class WebServiceCollectionExtensions
             .AddScoped<INavigationService, WebNavigationService>()
             .AddScoped<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>)
             .AddScoped<IUriLauncher, BrowserUriLauncher>()
+            .AddScoped<BrowserFilePicker>()
+            .AddScoped<IFilePicker>(provider => provider.GetRequiredService<BrowserFilePicker>())
             .AddScoped<IExportSink, BrowserDownloadExportSink>()
             .AddScoped<CssThemeService>()
             .AddScoped<IThemeService>(provider => provider.GetRequiredService<CssThemeService>())

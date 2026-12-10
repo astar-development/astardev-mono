@@ -9,7 +9,7 @@ using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>
 /// The Classifications screen: the terms with their category, where they came from and how many files they have, filtered by text and ordered by term, category or file count. The daemon filters, orders and pages them, because the whole vocabulary is far larger than one message may be; the screen

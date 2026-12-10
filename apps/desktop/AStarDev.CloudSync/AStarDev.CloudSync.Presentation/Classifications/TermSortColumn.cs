@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>What the terms list is ordered by.</summary>
 internal enum TermSortColumn

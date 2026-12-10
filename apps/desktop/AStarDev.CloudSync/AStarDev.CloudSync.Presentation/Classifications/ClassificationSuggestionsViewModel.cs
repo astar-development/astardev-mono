@@ -6,7 +6,7 @@ using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>
 /// The Suggestions tab of the Classifications screen: the words found in file paths that are not yet terms, most common first. The user promotes a word into a category or ignores it; the daemon never assigns one by itself.

@@ -52,7 +52,7 @@ Per screen (paths under `apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/`
 | Audit | `Audit/AuditViewModel.cs` | Small refactor | Export, as History. |
 | Conflicts | `Conflicts/*` | As-is | |
 | Search | `Search/SearchViewModel*.cs`, row ViewModels, `Search/ThumbnailRows.cs` | Shared in #590 | The row holds a local image path; Avalonia decodes it in the UI and Web streams it through a bounded thumbnail endpoint. |
-| Classifications | `Classifications/*` | Small refactor | Export through `ExportCommand`; import through `IFilePicker.PickOpenFileAsync`, which a web picker can serve by uploading to a temporary file. |
+| Classifications | `Classifications/*` | Shared in #591 | Export through `ExportCommand`. Import through `IFilePicker.PickOpenFileAsync`; Web's `BrowserFilePicker` uploads the `InputFile` choice to a temporary copy, deleted after the import. |
 | Providers | `Providers/*` | As-is | Needs `IUriLauncher`. Connecting an account sends `ConnectAccount` to the Daemon, so the login itself runs in the Daemon, not in the UI. |
 | Settings | `Settings/*` | As-is | Needs `IThemeService` and `INotificationService` interfaces (both Avalonia-free); each UI supplies an implementation. |
 | Sync scopes | `SyncScopes/*` (inside Settings and Onboarding) | As-is | Needs `IFolderPicker`. Web supplies a server-side folder browser: the server runs on the same machine, so its paths are the user's paths. |

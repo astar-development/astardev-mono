@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
+using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Conflicts;
@@ -24,6 +25,7 @@ public sealed class PresentationServiceCollectionExtensionsShould
         .AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: true))
         .AddSingleton<IExportSink>(new NoSink())
         .AddSingleton<IUriLauncher>(new FakeUriLauncher())
+        .AddSingleton<IFilePicker>(new FakeFilePicker(null))
         .AddSingleton<Func<INavigationService>>(() => throw new NotSupportedException())
         .AddCloudSyncPresentation(lifetime, _ => action => action())
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -70,13 +72,14 @@ public sealed class PresentationServiceCollectionExtensionsShould
 
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
-        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search], ignoreOrder: true);
+        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications], ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
         screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
         screens.OfType<QueueViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<QueueViewModel>());
         screens.OfType<HistoryViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<HistoryViewModel>());
         screens.OfType<SearchViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<SearchViewModel>());
+        screens.OfType<ClassificationsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ClassificationsViewModel>());
     }
 
     [Fact]

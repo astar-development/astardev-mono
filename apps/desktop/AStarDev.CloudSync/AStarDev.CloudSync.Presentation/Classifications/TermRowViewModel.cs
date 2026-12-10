@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>One term as text, ready to show as it is, with the values an edit starts from. The text comes from the user's file names, so <see cref="ToString"/> is redacted.</summary>
 /// <param name="Id">The term's identity, as the daemon names it.</param>

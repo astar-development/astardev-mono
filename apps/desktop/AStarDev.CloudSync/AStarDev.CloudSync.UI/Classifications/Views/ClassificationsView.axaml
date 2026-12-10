@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:AStarDev.CloudSync.UI.Classifications"
+             xmlns:vm="using:AStarDev.CloudSync.Presentation.Classifications"
              x:Class="AStarDev.CloudSync.UI.Classifications.Views.ClassificationsView"
              x:DataType="vm:ClassificationsViewModel">
     <DockPanel Margin="16">

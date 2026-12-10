@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Classifications;
+namespace AStarDev.CloudSync.Presentation.Classifications;
 
 /// <summary>Which list the Classifications screen shows.</summary>
 internal enum ClassificationTab
