@@ -18,10 +18,4 @@
     <InternalsVisibleTo Include="AStarDev.CloudSync.TestsIntegration" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
 </Project>

@@ -10,10 +10,4 @@
     <InternalsVisibleTo Include="AStarDev.CloudSync.IPC.TestsUnit" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
 </Project>
