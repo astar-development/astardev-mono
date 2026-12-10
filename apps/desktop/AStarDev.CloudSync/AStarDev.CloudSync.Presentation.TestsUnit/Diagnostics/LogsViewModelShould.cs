@@ -1,10 +1,9 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Diagnostics;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Diagnostics;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Diagnostics;
 
 public sealed class LogsViewModelShould
 {

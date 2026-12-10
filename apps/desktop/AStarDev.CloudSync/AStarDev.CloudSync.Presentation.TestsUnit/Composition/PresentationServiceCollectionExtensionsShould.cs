@@ -1,10 +1,12 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
+using AStarDev.CloudSync.Presentation.Audit;
 using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Diagnostics;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.History;
@@ -72,7 +74,7 @@ public sealed class PresentationServiceCollectionExtensionsShould
 
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
-        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications], ignoreOrder: true);
+        screens.Select(screen => screen.Id).ShouldBe([ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications, ScreenId.Audit, ScreenId.Diagnostics, ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces], ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
         screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
@@ -80,6 +82,11 @@ public sealed class PresentationServiceCollectionExtensionsShould
         screens.OfType<HistoryViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<HistoryViewModel>());
         screens.OfType<SearchViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<SearchViewModel>());
         screens.OfType<ClassificationsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ClassificationsViewModel>());
+        screens.OfType<AuditViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<AuditViewModel>());
+        screens.OfType<DiagnosticsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DiagnosticsViewModel>());
+        screens.OfType<MetricsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<MetricsViewModel>());
+        screens.OfType<LogsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<LogsViewModel>());
+        screens.OfType<TracesViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<TracesViewModel>());
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>One instrument as text, ready to show as it is.</summary>
 /// <param name="Name">The instrument name.</param>

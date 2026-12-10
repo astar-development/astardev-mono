@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>One account's "folder scanned" switch in the Notifications settings. Flipping it changes the shared mute list at once; nothing reaches the daemon until the settings are saved.</summary>
 /// <param name="id">The account the switch is for.</param>

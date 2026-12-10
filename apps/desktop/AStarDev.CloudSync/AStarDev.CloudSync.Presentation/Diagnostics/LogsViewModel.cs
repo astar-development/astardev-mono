@@ -7,7 +7,7 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>
 /// The Logs screen: the log entries the daemon stored, newest first, filtered by level, period and text. The daemon keeps them across restarts, so the screen shows entries written before the daemon last started.

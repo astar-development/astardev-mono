@@ -9,7 +9,7 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.FunctionalParadigm;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>
 /// The Diagnostics screen: the daemon's version, state and uptime and the status of every health check it has registered. The daemon sends no file path and no account name, so nothing here needs hiding.

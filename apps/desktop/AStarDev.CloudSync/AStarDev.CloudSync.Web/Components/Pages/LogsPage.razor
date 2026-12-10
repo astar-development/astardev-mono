@@ -1,0 +1,61 @@
+@page "/logs"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Diagnostics
+@inject LogsViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="logs-filters">
+    <label>@ViewModel.LevelLabel
+        <select class="logs-level" @bind="ViewModel.MinimumLevel">
+            @for (var index = 0; index < ViewModel.Levels.Count; index++)
+            {
+                <option value="@index">@ViewModel.Levels[index]</option>
+            }
+        </select>
+    </label>
+    <label>@ViewModel.WindowLabel
+        <select class="logs-window" @bind="ViewModel.WindowIndex">
+            @for (var index = 0; index < ViewModel.Windows.Count; index++)
+            {
+                <option value="@index">@ViewModel.Windows[index]</option>
+            }
+        </select>
+    </label>
+    <label>@ViewModel.TextLabel <input class="logs-text" @bind="ViewModel.Text" @bind:event="oninput" /></label>
+    <button type="button" class="logs-refresh" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+</div>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="logs-error trust-degraded">@error</p>
+}
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="logs-empty muted">@ViewModel.EmptyText</p>
+}
+else
+{
+    <ul class="log-entries">
+        @foreach (var entry in ViewModel.Entries)
+        {
+            <li class="log-entry">
+                <span class="muted">@entry.Header</span>
+                <pre>@entry.Message</pre>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>Follows the logs screen and reads the entries with the default filters.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Entries);
+        ViewModel.OnNavigatedTo(null);
+    }
+}

@@ -1,0 +1,50 @@
+@page "/audit"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Audit
+@inject AuditViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<div class="audit-toolbar">
+    <button type="button" class="audit-refresh" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+    <button type="button" class="audit-export" @onclick="() => ViewModel.ExportCommand.ExecuteAsync(null)">@ViewModel.ExportText</button>
+</div>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="audit-error trust-degraded">@error</p>
+}
+
+@if (ViewModel.IsEmpty)
+{
+    <p class="audit-empty muted">@ViewModel.EmptyText</p>
+}
+else
+{
+    <ul class="audit-entries">
+        @foreach (var entry in ViewModel.Entries)
+        {
+            <li class="audit-entry">
+                <span class="muted">@entry.Header</span>
+                <pre>@entry.Message</pre>
+            </li>
+        }
+    </ul>
+}
+
+@if (ViewModel.CanLoadMore)
+{
+    <button type="button" class="audit-more" @onclick="() => ViewModel.LoadMoreCommand.ExecuteAsync(null)">@ViewModel.MoreText</button>
+}
+
+@code {
+    /// <summary>Follows the audit screen and loads its newest entries.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Entries);
+        ViewModel.OnNavigatedTo(null);
+    }
+}

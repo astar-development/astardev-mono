@@ -2,10 +2,12 @@ using AStarDev.CloudSync.Errors;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Application;
+using AStarDev.CloudSync.Presentation.Audit;
 using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
+using AStarDev.CloudSync.Presentation.Diagnostics;
 using AStarDev.CloudSync.Presentation.Errors;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Home;
@@ -66,6 +68,11 @@ internal static class PresentationServiceCollectionExtensions
         AddScreen<QueueViewModel>(services, lifetime);
         AddScreen<HistoryViewModel>(services, lifetime);
         AddScreen<ClassificationsViewModel>(services, lifetime);
+        AddScreen<AuditViewModel>(services, lifetime);
+        AddScreen<DiagnosticsViewModel>(services, lifetime);
+        AddScreen<MetricsViewModel>(services, lifetime);
+        AddScreen<LogsViewModel>(services, lifetime);
+        AddScreen<TracesViewModel>(services, lifetime);
 
         return services;
     }

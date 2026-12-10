@@ -1,0 +1,42 @@
+@page "/diagnostics"
+@inherits ViewModelComponentBase
+@using AStarDev.CloudSync.Presentation.Diagnostics
+@inject DiagnosticsViewModel ViewModel
+
+<PageTitle>@ViewModel.Title</PageTitle>
+
+<h1>@ViewModel.Title</h1>
+
+<button type="button" class="diagnostics-refresh" @onclick="() => ViewModel.RefreshCommand.ExecuteAsync(null)">@ViewModel.RefreshText</button>
+
+@if (ViewModel.ErrorMessage is { } error)
+{
+    <p class="diagnostics-error trust-degraded">@error</p>
+}
+
+<dl class="diagnostics-summary">
+    <dt>@ViewModel.VersionLabel</dt><dd>@ViewModel.Version</dd>
+    <dt>@ViewModel.StateLabel</dt><dd>@ViewModel.State</dd>
+    <dt>@ViewModel.UptimeLabel</dt><dd>@ViewModel.Uptime</dd>
+</dl>
+
+<h2>@ViewModel.ChecksLabel</h2>
+<ul class="diagnostics-checks">
+    @foreach (var check in ViewModel.Checks)
+    {
+        <li class="diagnostics-check">
+            <span>@check.Name</span>
+            <span class="trust-@check.Status.Level.ToString().ToLowerInvariant()">@check.Status.Text</span>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>Follows the diagnostics screen and reads the daemon's diagnostics.</summary>
+    protected override void OnInitialized()
+    {
+        Observe(ViewModel);
+        ObserveList(ViewModel.Checks);
+        ViewModel.OnNavigatedTo(null);
+    }
+}

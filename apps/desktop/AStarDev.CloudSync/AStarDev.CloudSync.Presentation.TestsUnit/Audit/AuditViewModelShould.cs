@@ -1,10 +1,9 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.CloudSync.Presentation.Audit;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
-using AStarDev.CloudSync.UI.Audit;
-using AStarDev.CloudSync.UI.TestsUnit.TestSupport;
 using AStarDev.FunctionalParadigm;
 
-namespace AStarDev.CloudSync.UI.TestsUnit.Audit;
+namespace AStarDev.CloudSync.Presentation.TestsUnit.Audit;
 
 public sealed class AuditViewModelShould
 {

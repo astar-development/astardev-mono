@@ -1,4 +1,4 @@
-namespace AStarDev.CloudSync.UI.Diagnostics;
+namespace AStarDev.CloudSync.Presentation.Diagnostics;
 
 /// <summary>One log entry as text, ready to show as it is.</summary>
 /// <param name="Header">Date, time, level and source on one line.</param>
