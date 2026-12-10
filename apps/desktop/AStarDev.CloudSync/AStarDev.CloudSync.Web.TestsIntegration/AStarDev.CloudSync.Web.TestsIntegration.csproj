@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Aspire\AStarDev.AppHost\AStarDev.AppHost.csproj" />
+    <ProjectReference Include="..\AStarDev.CloudSync.Persistence\AStarDev.CloudSync.Persistence.csproj" />
   </ItemGroup>
 
   <ItemGroup>

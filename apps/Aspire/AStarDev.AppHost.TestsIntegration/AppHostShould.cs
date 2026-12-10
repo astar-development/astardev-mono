@@ -1,4 +1,5 @@
 using Aspire.Hosting;
+using AStarDev.AppHost;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.AppHost.TestsIntegration;
@@ -78,6 +79,56 @@ public sealed class AppHostShould
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "OpenTelemetry__OtlpEndpoint", cancellationToken)).ShouldBe("http://localhost:19213");
         }
+    }
+
+    [Fact]
+    public async Task give_the_daemon_the_configured_socket_databases_and_provider()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(
+            ["Ipc:SocketPath=/tmp/run/daemon.sock", "Database:Path=/tmp/run/cloudsync.db", "Telemetry:Database:Path=/tmp/run/telemetry.db", "CloudSync:Provider=Fake", "CloudSync:FakeTreeSize=50"],
+            cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var daemon = builder.Resources.Single(static resource => resource.Name == "CloudSyncDaemon");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "Ipc__SocketPath", cancellationToken)).ShouldBe("/tmp/run/daemon.sock");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "Database__Path", cancellationToken)).ShouldBe("/tmp/run/cloudsync.db");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "Telemetry__Database__Path", cancellationToken)).ShouldBe("/tmp/run/telemetry.db");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "CloudSync__Provider", cancellationToken)).ShouldBe("Fake");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "CloudSync__FakeTreeSize", cancellationToken)).ShouldBe("50");
+        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "CloudSyncWeb"), "Ipc__SocketPath", cancellationToken)).ShouldBe("/tmp/run/daemon.sock");
+    }
+
+    [Fact]
+    public async Task leave_the_daemon_databases_and_provider_to_their_defaults_without_overrides()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var daemon = builder.Resources.Single(static resource => resource.Name == "CloudSyncDaemon");
+        (await EnvironmentValue(builder.ExecutionContext, daemon, "Ipc__SocketPath", cancellationToken)).ShouldBe(AppHostSettings.DefaultSocketPath());
+        foreach (var name in new[] { "Database__Path", "Telemetry__Database__Path", "CloudSync__Provider", "CloudSync__FakeTreeSize" })
+        {
+            (await EnvironmentValue(builder.ExecutionContext, daemon, name, cancellationToken)).ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task skip_the_desktop_apps_when_asked()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(["CloudSync:SkipDesktopApps=true"], cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var names = builder.Resources.Select(static resource => resource.Name).ToList();
+        names.ShouldContain("CloudSyncDaemon");
+        names.ShouldContain("CloudSyncWeb");
+        names.ShouldNotContain("CloudSync");
+        names.ShouldNotContain("WallhavenScraper");
     }
 
     private static async Task<string?> EnvironmentValue(DistributedApplicationExecutionContext executionContext, IResource resource, string name, CancellationToken cancellationToken)
