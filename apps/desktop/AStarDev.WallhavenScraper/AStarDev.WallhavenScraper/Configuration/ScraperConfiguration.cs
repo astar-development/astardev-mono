@@ -34,7 +34,7 @@ public sealed record ScraperSettings(
 /// <param name="LastPageVisited">The last complete page.</param>
 /// <param name="TotalPages">Wallhaven's page count for the search when it was last read.</param>
 /// <param name="IncludeInSearch">Whether a Categories run searches it.</param>
-/// <param name="LastScraped">The local day a Categories run last finished it; a run on that day skips it. <see langword="null"/> when never finished.</param>
+/// <param name="LastScraped">The local day a Categories run last finished it; runs skip it for seven days. <see langword="null"/> when never finished.</param>
 public sealed record SearchCategory(WallhavenTagId TagId, string Name, int LastKnownImageCount, int LastPageVisited, int TotalPages, bool IncludeInSearch, DateOnly? LastScraped = null);
 
 /// <summary>Everything the settings editor edits, imports and exports.</summary>

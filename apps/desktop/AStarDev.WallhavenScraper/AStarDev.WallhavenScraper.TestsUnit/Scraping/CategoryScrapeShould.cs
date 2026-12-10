@@ -22,17 +22,36 @@ public sealed class CategoryScrapeShould : ScrapeFixture
     }
 
     [Fact]
-    public async Task SkipACategoryScrapedTodayWithoutSearching()
+    public async Task SkipACategoryScrapedWithinTheLastSevenDaysWithoutSearching()
     {
         var reports = new List<ScrapeProgress>();
 
-        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 5, 12, true, Today)), reports.Add, TestContext.Current.CancellationToken);
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 5, 12, true, Today.AddDays(-6))), reports.Add, TestContext.Current.CancellationToken);
 
         Wallhaven.Requests.ShouldBeEmpty();
         Store.SavedProgress.ShouldBeEmpty();
         Store.Scraped.ShouldBeEmpty();
         reports.ShouldBe([new ScrapeProgress("Test Landscapes", 5, 12, 0)]);
         summary.ShouldBe(new ScrapeSummary(0, 0));
+    }
+
+    [Fact]
+    public async Task SkipACategoryScrapedExactlySevenDaysAgo()
+    {
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 5, 12, true, Today.AddDays(-7))), _ => { }, TestContext.Current.CancellationToken);
+
+        Wallhaven.Requests.ShouldBeEmpty();
+        summary.ShouldBe(new ScrapeSummary(0, 0));
+    }
+
+    [Fact]
+    public async Task SearchACategoryLastScrapedMoreThanSevenDaysAgo()
+    {
+        _ = Wallhaven.WithPage(1, total: 0, lastPage: 1);
+
+        _ = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 0, 0, 0, true, Today.AddDays(-8))), _ => { }, TestContext.Current.CancellationToken);
+
+        Wallhaven.Requests.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -74,7 +93,7 @@ public sealed class CategoryScrapeShould : ScrapeFixture
             .WithPage(2, total: 30, lastPage: 2)
             .WithTags("bbb222", (1, "beach", "Nature"));
 
-        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 480, 5, 20, true, Today.AddDays(-1))), _ => { }, TestContext.Current.CancellationToken);
+        var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 480, 5, 20, true, Today.AddDays(-8))), _ => { }, TestContext.Current.CancellationToken);
 
         Wallhaven.SearchedPages.ShouldBe([6, 1, 2]);
         Store.SavedProgress.ShouldBe([(tagId, 30, 1, 2), (tagId, 30, 2, 2)]);

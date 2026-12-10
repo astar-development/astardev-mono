@@ -23,7 +23,7 @@ internal sealed record ScrapeSummary(int Downloaded, int FailedCategories);
 /// Runs Categories mode: each included search category is a Wallhaven search for its tag id. A category resumes at the page after its last complete page,
 /// restarts at page 1 when Wallhaven's total or page count changed, and is skipped when complete and unchanged. Progress is saved after each complete page,
 /// so a cancel or a failure keeps the pages done. A category that reaches its last page, or is found complete and unchanged, is stamped with today's local date,
-/// and a later run on the same day skips it without a search.
+/// and later runs skip it without a search for the next seven days.
 /// </summary>
 /// <param name="client">Reads search pages.</param>
 /// <param name="ingestion">Ingests each page.</param>
@@ -63,9 +63,9 @@ internal sealed class CategoryScrape(WallhavenClient client, WallpaperIngestion 
     private async Task<Result<int, CategoryFailure>> ScrapeAsync(ScrapeTarget target, SearchCategory category, Action<ScrapeProgress> report, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
-        if (category.LastScraped == today)
+        if (category.LastScraped is { } lastScraped && lastScraped >= today.AddDays(-7) && lastScraped <= today)
         {
-            ScrapeLog.CategoryScrapedToday(logger, category.Name);
+            ScrapeLog.CategoryScrapedRecently(logger, category.Name);
             report(new ScrapeProgress(category.Name, category.LastPageVisited, category.TotalPages, 0));
             return new Ok<int, CategoryFailure>(0);
         }
