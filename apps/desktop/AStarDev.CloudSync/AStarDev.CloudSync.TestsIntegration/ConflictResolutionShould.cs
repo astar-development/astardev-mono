@@ -208,6 +208,61 @@ public sealed class ConflictResolutionShould : IDisposable
     }
 
     [Fact]
+    public async Task resolve_conflicts_whose_item_state_was_forgotten()
+    {
+        var sink = new RecordingConflictEventSink();
+        await using var host = CreateRealHost(new FakeCloudProvider(10), sink);
+        var job = await SeedConflictsAsync(host, 2);
+        await PlanAsync(host, job);
+        var conflicts = await OpenAsync(host, job);
+        var provider = (FakeCloudProvider)host.Services.GetRequiredService<ICloudProvider>();
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token))
+            .ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
+
+        foreach (var item in items)
+        {
+            File.Delete(Path.Combine(localRoot, item.Path.Value));
+            provider.Contents.Remove(item.RemoteItemId);
+        }
+
+        var paths = items.Select(item => item.Path).ToArray();
+        (await host.Services.GetRequiredService<ILocalObservationStore>()
+            .RecordAsync(job, [], paths, Stamp.AddHours(4), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await host.Services.GetRequiredService<IItemIndexStore>().ApplyDeltaPageAsync(
+            new SyncScope(job, Root),
+            [.. items.Select(item => new ProviderChange(ChangeKind.Deleted, item.RemoteItemId))],
+            null,
+            Stamp.AddHours(5),
+            Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        await PlanAsync(host, job);
+
+        var states = await host.Services.GetRequiredService<CanonicalStateReader>()
+            .ReadJoinedAsync(job, [.. conflicts.Select(conflict => conflict.ItemId)], Token);
+        states.ShouldBeOfType<Ok<IReadOnlyList<CanonicalItemState>, StoreError>>().Value.ShouldBeEmpty();
+        (await OpenAsync(host, job)).Select(conflict => conflict.Id).ShouldBe(conflicts.Select(conflict => conflict.Id));
+
+        var resolver = host.Services.GetRequiredService<ConflictResolver>();
+        var results = await resolver.ResolveAsync([.. conflicts.Select(conflict => conflict.Id)], ConflictResolution.KeepLocal, Token);
+
+        results.ShouldAllBe(result => result is Ok<Unit, ResolutionError>);
+        (await OpenAsync(host, job)).ShouldBeEmpty();
+        (await Operations(host)).ShouldBeEmpty();
+        foreach (var conflict in conflicts)
+        {
+            (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
+            (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token))
+                .ShouldHaveSingleItem().ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ConflictNotOpen>();
+            var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token))
+                .ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
+            entries.Select(entry => entry.EventType).ShouldBe(["ConflictDetected", "ConflictResolved"]);
+            entries[1].PayloadJson.ShouldContain("KeepLocal");
+        }
+
+        sink.Resolved.Select(resolved => resolved.Conflict.Id).OrderBy(id => id.Value)
+            .ShouldBe(conflicts.Select(conflict => conflict.Id).OrderBy(id => id.Value));
+    }
+
+    [Fact]
     public async Task resolve_many_conflicts_with_one_choice_and_report_each()
     {
         var provider = new FakeCloudProvider(10);
