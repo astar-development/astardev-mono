@@ -130,6 +130,7 @@ public sealed class IpcHostedServiceShould
             typeof(SearchFiles),
             typeof(GetSearchCategories),
             typeof(GetFileStatistics),
+            typeof(ListImageFiles),
             typeof(GetDuplicateGroups),
             typeof(GetDuplicateCopies),
             typeof(RemoveDuplicateCopies),
