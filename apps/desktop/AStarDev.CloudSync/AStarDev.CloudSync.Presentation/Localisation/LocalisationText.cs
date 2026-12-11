@@ -1122,6 +1122,8 @@ public static class SearchText
     public static readonly LocalisationKey Next = LocalisationKey.From("Search.Next");
     /// <summary>Localisation key for <c>Search.Previous</c>.</summary>
     public static readonly LocalisationKey Previous = LocalisationKey.From("Search.Previous");
+    /// <summary>Localisation key for <c>Search.Prompt</c>.</summary>
+    public static readonly LocalisationKey Prompt = LocalisationKey.From("Search.Prompt");
     /// <summary>Localisation key for <c>Search.Run</c>.</summary>
     public static readonly LocalisationKey Run = LocalisationKey.From("Search.Run");
     /// <summary>Localisation key for <c>Search.Size.Invalid</c>.</summary>

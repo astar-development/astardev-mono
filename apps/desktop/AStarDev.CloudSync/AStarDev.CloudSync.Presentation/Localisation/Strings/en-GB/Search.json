@@ -21,6 +21,7 @@
   "Search.Next": "Next",
   "Search.Previous": "Previous",
   "Search.Empty": "No files match.",
+  "Search.Prompt": "Set your filters and press Search",
   "Search.Summary": "{from}–{to} of {total} files",
   "Search.Summary.One": "{from}–{to} of {total} file",
   "Search.Tile.Generic": "File"

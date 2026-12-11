@@ -164,7 +164,7 @@ public sealed class SearchViewModelDuplicatesShould
         screen.Results.ShouldHaveSingleItem();
         screen.Groups.ShouldBeEmpty();
         (screen.Summary, screen.UnhashedText).ShouldBe(("1–1 of 1 file", null));
-        files.Count.ShouldBe(2);
+        files.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -260,6 +260,30 @@ public sealed class SearchViewModelDuplicatesShould
         screen.RemovalUnavailableText.ShouldBe("Removing copies is supported on Linux only.");
         screen.IsConfirmingRemoval.ShouldBeFalse();
         client.Sent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task keep_the_last_groups_when_opened_again_without_searching()
+    {
+        var asked = new List<GetDuplicateGroups>();
+        var client = new FakeIpcClient([], available: true)
+        {
+            DuplicateGroupsReply = query =>
+            {
+                asked.Add(query);
+
+                return Groups(Group(2, Copy("a/photo.jpg"), Copy("b/photo.jpg")));
+            }
+        };
+        using var host = Create(client);
+        var screen = host.Screen<SearchViewModel>();
+        await screen.OpenAsync(Token);
+        await TurnOnAsync(screen);
+
+        await screen.OpenAsync(Token);
+
+        asked.ShouldHaveSingleItem();
+        screen.Groups.ShouldHaveSingleItem();
     }
 
     private static async Task TurnOnAsync(SearchViewModel screen)

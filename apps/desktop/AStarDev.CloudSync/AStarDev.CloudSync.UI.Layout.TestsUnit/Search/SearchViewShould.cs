@@ -27,6 +27,7 @@ public sealed class SearchViewShould
             var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
 
             await screen.OpenAsync(TestContext.Current.CancellationToken);
+            await screen.SearchCommand.ExecuteAsync(null);
 
             var counter = HeadlessUi.Settled(window, screen.Summary);
             counter.Text.ShouldBe("1–100 of 104,512 files");
@@ -43,6 +44,7 @@ public sealed class SearchViewShould
             var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 280);
 
             await screen.OpenAsync(TestContext.Current.CancellationToken);
+            await screen.SearchCommand.ExecuteAsync(null);
 
             var counter = HeadlessUi.Settled(window, screen.Summary);
             var next = window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, screen.NextLabel));
@@ -84,6 +86,7 @@ public sealed class SearchViewShould
             var screen = host.Services.Screen<SearchViewModel>();
             var window = HeadlessUi.Show(new SearchView { DataContext = screen }, 1600);
             await screen.OpenAsync(TestContext.Current.CancellationToken);
+            await screen.SearchCommand.ExecuteAsync(null);
 
             var first = HeadlessUi.Settled(window, "0.jpg").TranslatePoint(default, window).ShouldNotBeNull();
             var second = HeadlessUi.Settled(window, "1.jpg").TranslatePoint(default, window).ShouldNotBeNull();

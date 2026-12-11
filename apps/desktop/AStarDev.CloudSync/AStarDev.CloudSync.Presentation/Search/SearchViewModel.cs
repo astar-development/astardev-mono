@@ -25,10 +25,11 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     private SearchFiles applied = new(string.Empty, null, null, []);
     private int version;
     private int total;
+    private bool searched;
     private bool showThumbnails = true;
     private string? errorMessage;
 
-    /// <summary>Creates the screen with no results until it is opened.</summary>
+    /// <summary>Creates the screen with no results until a search runs.</summary>
     /// <param name="localisation">Supplies every text.</param>
     /// <param name="culture">Reads and formats the numbers.</param>
     /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
@@ -107,7 +108,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
         private set => SetProperty(ref errorMessage, value);
     }
 
-    /// <summary>True when the last search matched no file, or no group in duplicate mode.</summary>
+    /// <summary>True before the first search, and when the last search matched no file, or no group in duplicate mode.</summary>
     public bool IsEmpty => (duplicatesOnly ? groupTotal : total) == 0;
 
     /// <summary>Which of the matching files are shown; in duplicate mode, which groups and the space every group wastes.</summary>
@@ -119,7 +120,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     /// <summary>True when files, or groups in duplicate mode, precede the shown page.</summary>
     public bool CanGoPrevious => duplicatesOnly ? appliedGroups.Skip > 0 : applied.Skip > 0;
 
-    /// <summary>Reads the remembered toggle and the categories, then runs the search again.</summary>
+    /// <summary>Reads the remembered toggle and the categories; the results already shown stay without a new search.</summary>
     public IAsyncRelayCommand OpenCommand { get; }
 
     /// <summary>Runs a search with the filters as typed, from the first page.</summary>
@@ -182,13 +183,13 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     /// <summary>Label of the previous page button.</summary>
     public string PreviousLabel => localisation.Get(SearchText.Previous);
 
-    /// <summary>Text shown when no file, or no group in duplicate mode, matches.</summary>
-    public string EmptyText => localisation.Get(duplicatesOnly ? DuplicatesText.Empty : SearchText.Empty);
+    /// <summary>Text shown before the first search, and when no file, or no group in duplicate mode, matches.</summary>
+    public string EmptyText => localisation.Get(!searched ? SearchText.Prompt : duplicatesOnly ? DuplicatesText.Empty : SearchText.Empty);
 
     /// <inheritdoc/>
     public void OnNavigatedTo(string? targetId) => OpenCommand.Execute(null);
 
-    /// <summary>Reads the remembered toggle, tile size, the categories and whether copies can be removed here, then runs the last search again. A failure lands in <see cref="ErrorMessage"/>.</summary>
+    /// <summary>Reads the remembered toggle, tile size, the categories and whether copies can be removed here, without searching, so the results already shown stay. A failure lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>.</param>
     public async Task OpenAsync(CancellationToken cancellationToken)
     {
@@ -203,8 +204,6 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
         var categories = await QueryAsync(new GetSearchCategories(), cancellationToken);
         await ReadRemovalSupportAsync(cancellationToken);
         if (categories is Ok<SearchCategoriesView, ConnectFailure> ok) ShowCategories(ok.Value);
-
-        await (duplicatesOnly ? LoadGroupsAsync(appliedGroups, cancellationToken) : LoadAsync(applied, cancellationToken));
         if (categories is Fail<SearchCategoriesView, ConnectFailure> fail) ErrorMessage = fail.Error.Message;
     }
 
@@ -279,14 +278,16 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     private void ShowPage()
     {
         ErrorMessage = null;
+        searched = true;
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(UnhashedText));
         OnPropertyChanged(nameof(CanGoNext));
         OnPropertyChanged(nameof(CanGoPrevious));
     }
 
-    // A term no longer listed is dropped from the ticked terms and from the search run again.
+    // A term no longer listed is dropped from the ticked terms and from the next page or sort of the last search.
     private void ShowCategories(SearchCategoriesView view)
     {
         var selected = SearchCategoryFilterViewModel.SelectedTermIds(Categories).ToHashSet();
