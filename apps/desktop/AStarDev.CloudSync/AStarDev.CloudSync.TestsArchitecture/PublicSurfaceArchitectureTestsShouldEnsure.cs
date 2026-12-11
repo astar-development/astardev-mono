@@ -46,7 +46,7 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
              "RemoveSyncScope", "RenameCategory", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartReclassify", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
              "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "UpdateTerm", "SyncStatusView", "TermFileView", "TermFilesView", "SearchFiles", "FileSearchOrder", "FileSearchView", "FileSearchResultView", "GetSearchCategories",
              "SearchCategoriesView", "SearchCategoryView", "SearchTermView",
-             "GetFileStatistics", "FileStatisticsView", "NewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
+             "GetFileStatistics", "FileStatisticsView", "NewFilesView", "DailyNewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
              "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
              "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport", "TagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",
              "TracesView", "UnixSocketIpc"]);

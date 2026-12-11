@@ -26,6 +26,33 @@ public sealed class FileStatisticsQueryShould
     }
 
     [Fact]
+    public async Task ask_for_the_last_thirty_days_oldest_first_each_starting_at_local_midnight()
+    {
+        var store = new StubStore(Empty());
+        var thursdayLocal = new DateTimeOffset(2026, 12, 10, 23, 30, 0, TimeSpan.FromHours(2));
+
+        await Query(store, thursdayLocal).HandleAsync(new GetFileStatistics(), Token);
+
+        var days = store.Asked.ShouldNotBeNull().DayStarts;
+        days.Count.ShouldBe(30);
+        days[0].ShouldBe(new DateTimeOffset(2026, 11, 11, 0, 0, 0, TimeSpan.FromHours(2)));
+        days[^1].ShouldBe(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.FromHours(2)));
+        days.ShouldBe([.. days.Order()]);
+    }
+
+    [Fact]
+    public async Task give_each_daily_count_its_local_day()
+    {
+        var store = new StubStore(Empty(), echoDays: true);
+
+        var view = Ok(await Query(store).HandleAsync(new GetFileStatistics(), Token));
+
+        view.NewFilesByDay.Count.ShouldBe(30);
+        view.NewFilesByDay[0].ShouldBe(new DailyNewFilesView(new DateOnly(2026, 11, 12), 1));
+        view.NewFilesByDay[^1].ShouldBe(new DailyNewFilesView(new DateOnly(2026, 12, 11), 30));
+    }
+
+    [Fact]
     public async Task start_the_week_today_on_a_monday_and_six_days_back_on_a_sunday()
     {
         var monday = new StubStore(Empty());
@@ -132,9 +159,9 @@ public sealed class FileStatisticsQueryShould
 
     private static FileStatisticsView Ok(Result<FileStatisticsView, IpcError> result) => result.ShouldBeOfType<Ok<FileStatisticsView, IpcError>>().Value;
 
-    private sealed class StubStore(Result<FileStatistics, StoreError> reply, bool echoBands = false) : IFileStatisticsStore
+    private sealed class StubStore(Result<FileStatistics, StoreError> reply, bool echoBands = false, bool echoDays = false) : IFileStatisticsStore
     {
-        public StubStore(FileStatistics statistics, bool echoBands = false) : this(new Ok<FileStatistics, StoreError>(statistics), echoBands) { }
+        public StubStore(FileStatistics statistics, bool echoBands = false, bool echoDays = false) : this(new Ok<FileStatistics, StoreError>(statistics), echoBands, echoDays) { }
 
         public FileStatisticsCriteria? Asked { get; private set; }
 
@@ -142,7 +169,10 @@ public sealed class FileStatisticsQueryShould
         {
             Asked = criteria;
 
-            return Task.FromResult(echoBands ? new Ok<FileStatistics, StoreError>(Empty() with { SizeBands = [.. criteria.SizeBandFloors.Select(floor => new SizeBandCount(floor, 0, 0))] }) : reply);
+            if (echoBands) return Task.FromResult<Result<FileStatistics, StoreError>>(new Ok<FileStatistics, StoreError>(Empty() with { SizeBands = [.. criteria.SizeBandFloors.Select(floor => new SizeBandCount(floor, 0, 0))] }));
+            if (echoDays) return Task.FromResult<Result<FileStatistics, StoreError>>(new Ok<FileStatistics, StoreError>(Empty() with { NewPerDay = [.. criteria.DayStarts.Select((_, index) => index + 1L)] }));
+
+            return Task.FromResult(reply);
         }
     }
 

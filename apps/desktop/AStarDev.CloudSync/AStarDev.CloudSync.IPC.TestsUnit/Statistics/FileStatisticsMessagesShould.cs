@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using AStarDev.CloudSync.IPC;
 
 namespace AStarDev.CloudSync.IPC.TestsUnit.Statistics;
@@ -33,4 +35,27 @@ public sealed class FileStatisticsMessagesShould
         read.Types.ShouldBe(view.Types);
         read.Categories.ShouldBe(view.Categories);
     }
+
+    [Fact]
+    public void carry_the_daily_new_file_counts_across_the_wire()
+    {
+        var view = Empty() with { NewFilesByDay = [new DailyNewFilesView(new DateOnly(2026, 12, 10), 4), new DailyNewFilesView(new DateOnly(2026, 12, 11), 0)] };
+
+        var read = IpcJson.FromElement<FileStatisticsView>(IpcJson.ToElement(view).ShouldSucceed()).ShouldSucceed();
+
+        read.NewFilesByDay.ShouldBe(view.NewFilesByDay);
+    }
+
+    [Fact]
+    public void read_no_daily_counts_from_a_daemon_that_does_not_send_them()
+    {
+        var sent = JsonNode.Parse(IpcJson.ToElement(Empty()).ShouldSucceed().GetRawText())!.AsObject();
+        sent.Remove("newFilesByDay").ShouldBeTrue();
+
+        var read = IpcJson.FromElement<FileStatisticsView>(JsonSerializer.SerializeToElement(sent)).ShouldSucceed();
+
+        read.NewFilesByDay.ShouldBeEmpty();
+    }
+
+    private static FileStatisticsView Empty() => new(0, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0);
 }
