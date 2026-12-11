@@ -87,4 +87,18 @@ public static class PhotoManagerText
     public static readonly LocalisationKey IndexUnavailable = LocalisationKey.From("PhotoManager.IndexUnavailable");
     /// <summary>Localisation key for <c>PhotoManager.IndexFailed</c>.</summary>
     public static readonly LocalisationKey IndexFailed = LocalisationKey.From("PhotoManager.IndexFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataStarting</c>.</summary>
+    public static readonly LocalisationKey MetadataStarting = LocalisationKey.From("PhotoManager.MetadataStarting");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataReading</c>.</summary>
+    public static readonly LocalisationKey MetadataReading = LocalisationKey.From("PhotoManager.MetadataReading");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataPaused</c>.</summary>
+    public static readonly LocalisationKey MetadataPaused = LocalisationKey.From("PhotoManager.MetadataPaused");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataUpToDate</c>.</summary>
+    public static readonly LocalisationKey MetadataUpToDate = LocalisationKey.From("PhotoManager.MetadataUpToDate");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataFailed</c>.</summary>
+    public static readonly LocalisationKey MetadataFailed = LocalisationKey.From("PhotoManager.MetadataFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataPause</c>.</summary>
+    public static readonly LocalisationKey MetadataPause = LocalisationKey.From("PhotoManager.MetadataPause");
+    /// <summary>Localisation key for <c>PhotoManager.MetadataResume</c>.</summary>
+    public static readonly LocalisationKey MetadataResume = LocalisationKey.From("PhotoManager.MetadataResume");
 }

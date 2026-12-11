@@ -49,6 +49,11 @@
         </Border>
         <TextBlock DockPanel.Dock="Top" Margin="12,8,0,0" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite"
                    DataContext="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).PhotoIndex}" x:DataType="index:PhotoIndexViewModel" />
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
+                    DataContext="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).PhotoMetadata}" x:DataType="index:PhotoMetadataViewModel">
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+        </StackPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
             <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="240"
                       AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">

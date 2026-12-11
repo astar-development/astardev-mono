@@ -18,6 +18,7 @@ public sealed class PhotoManagerCompositionShould
         main.Daemon.ShouldBeSameAs(host.Services.GetRequiredService<DaemonLinkViewModel>());
         main.Dashboard.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.DashboardViewModel>());
         main.PhotoIndex.ShouldBeSameAs(host.Services.GetRequiredService<PhotoIndexViewModel>());
+        main.PhotoMetadata.ShouldBeSameAs(host.Services.GetRequiredService<PhotoMetadataViewModel>());
     }
 
     [Fact]
@@ -27,5 +28,16 @@ public sealed class PhotoManagerCompositionShould
 
         host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<PhotoIndexSync>()));
         host.Services.GetRequiredService<PhotoDatabase>().Path.ShouldEndWith(Path.Combine("astardev-photomanager", "photos.db"));
+    }
+
+    [Fact]
+    public void read_photo_metadata_in_the_background_on_one_thread_by_default()
+    {
+        using var host = App.CreateHost();
+
+        var worker = host.Services.GetRequiredService<PhotoMetadataWorker>();
+
+        host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, worker));
+        worker.Threads.ShouldBe(1);
     }
 }
