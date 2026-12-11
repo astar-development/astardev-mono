@@ -1,0 +1,64 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.LoggingOTel;
+using AStarDev.PhotoManager.Composition;
+using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Localisation;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace AStarDev.PhotoManager.Application;
+
+/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link.</summary>
+public partial class App : Avalonia.Application
+{
+    /// <summary>Loads the styles declared in <c>App.axaml</c>.</summary>
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>
+    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window
+    /// and starts the CloudSync link check. Other lifetimes get no window.
+    /// </summary>
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var host = CreateHost();
+            var shutdown = new CancellationTokenSource();
+            desktop.Exit += (_, _) =>
+            {
+                shutdown.Cancel();
+                host.Dispose();
+            };
+            // The host takes SIGTERM away from the runtime, so close the window when the host stops.
+            _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
+            LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
+            desktop.MainWindow = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
+            _ = StartAsync(host, shutdown.Token);
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    internal static IHost CreateHost()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        _ = builder.Logging.ConfigureOTelLogging(builder.Configuration, PhotoManagerServiceCollectionExtensions.ServiceName);
+        _ = builder.Services.AddPhotoManager();
+
+        return builder.Build();
+    }
+
+    private static async Task StartAsync(IHost host, CancellationToken cancellationToken)
+    {
+        _ = await Try.RunAsync(async token =>
+        {
+            await host.StartAsync(token);
+
+            return Unit.Instance;
+        }, cancellationToken);
+        await host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken);
+    }
+}

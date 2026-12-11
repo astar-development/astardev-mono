@@ -1,0 +1,8 @@
+{
+  "PhotoManager.WindowTitle": "Photo Manager",
+  "PhotoManager.DashboardTitle": "Dashboard",
+  "PhotoManager.DashboardPlaceholder": "Photo statistics will appear here.",
+  "PhotoManager.Connecting": "Connecting to CloudSync…",
+  "PhotoManager.Connected": "Connected to CloudSync",
+  "PhotoManager.Unavailable": "CloudSync is not running. Start CloudSync and the photo manager will connect automatically."
+}
