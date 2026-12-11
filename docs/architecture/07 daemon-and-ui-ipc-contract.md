@@ -251,6 +251,7 @@ Providers:           GetProviders
 Settings:            GetSettings
 Classification:      ExportClassification, GetClassificationImportSummary, GetClassificationTerms, GetTermFiles, GetClassificationSuggestions, GetReclassifyStatus, GetFileTagging
 Search:              SearchFiles, GetSearchCategories
+Statistics:          GetFileStatistics
 Duplicates:          GetDuplicateGroups, GetDuplicateCopies, GetDuplicateRemoval, GetDuplicateRemovalSupport
 Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
 ```
@@ -267,6 +268,12 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   A result carries the absolute local path only when the file is on disk, which the UI reads to draw thumbnails, and the first term alphabetically, leaving out one that only repeats the extension.
   Persistence filters, orders and pages in SQL over a `FileSearch` table that database triggers keep current.
   `GetSearchCategories` lists, in name order, the categories that hold an active term linked to at least one file, each with those terms in text order and their file counts; the UI shows one dropdown of terms per category.
+- `GetFileStatistics` counts the files of every account, or of one account, optionally only those whose extension marks them as images.
+  It returns the file count and total size; how many files were first seen (`Items.CreatedUtc`) since midnight today, Monday this week and the first of this month in the daemon's local time; counts per size band, largest band first, every band listed;
+  the largest files (0 to 100, 20 by default); counts per lower-cased extension, most files first, at most 50; and counts per category through active terms (a file in two categories counts in both) plus how many files have no category.
+  Size, folders and files stored nowhere are treated as in `SearchFiles`.
+  Persistence streams the matching files once and counts them in .NET, because one read of a million rows is several times faster than one aggregate query per statistic; only the category counts are done in SQL.
+  The photo manager's dashboard is its first client.
 - `GetDuplicateGroups` returns one page (at most 20) of the groups of byte-identical files: two or more files on disk in the same account with equal size and equal local content hash.
   Empty files and files with no local hash yet are left out, and the reply says how many non-empty files on disk have no hash, so an empty list is not mistaken for a complete one.
   One absolute path reached through two sync jobs counts as one file.

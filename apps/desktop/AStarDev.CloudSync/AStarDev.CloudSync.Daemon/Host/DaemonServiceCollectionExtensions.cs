@@ -130,6 +130,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<TermFilesQuery>();
         services.AddSingleton<FileSearchQuery>();
         services.AddSingleton<SearchCategoriesQuery>();
+        services.AddSingleton<FileStatisticsQuery>();
         services.AddSingleton<DuplicateGroupsQuery>();
         services.AddSingleton<IFileTrash>(_ => new GioFileTrash(GioFileTrash.Executable));
         services.AddSingleton<RemoveDuplicateCopiesHandler>();
@@ -154,6 +155,7 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton<IIpcRouteGroup, AuditRoutes>()
             .AddSingleton<IIpcRouteGroup, ObservabilityRoutes>()
             .AddSingleton<IIpcRouteGroup, SearchRoutes>()
+            .AddSingleton<IIpcRouteGroup, StatisticsRoutes>()
             .AddSingleton<IIpcRouteGroup, DuplicateRoutes>()
             .AddSingleton<IIpcRouteGroup, ClassificationTermRoutes>()
             .AddSingleton<IIpcRouteGroup, ClassificationTransferRoutes>()

@@ -26,7 +26,8 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
             "ProviderChange", "ProviderFeature", "ProviderDeltaPage", "ProviderDriveInfo", "ProviderError", "ProviderItem", "ProviderSnapshotPage", "RateLimited", "ReclassifyRun", "RemoteItemTermLinks", "SettingNames", "StorageFailed", "StoredItem", "StoreError", "SyncJobAlreadyExists",
             "SyncJobNotFound", "UploadRequest",
             "Page`1", "IPlanInputVersion", "OperationCounts", "PlanBatch", "PlannedConflict", "PlannedWork", "SyncScopeAlreadyExists", "SyncScopeNotFound", "TelemetryEntry", "TelemetryKind", "TelemetryQuery", "TermAlreadyExists", "TermFile", "TermFilesPage", "TermNotFound", "IFileSearchStore",
-            "FileSearchCriteria", "FileSearchSort", "FoundFile", "FileSearchPage", "IDuplicateStore", "DuplicateCriteria", "DuplicateGroupKey", "DuplicateGroup", "DuplicateCopy", "DuplicateGroupsPage", "Transient", "UnknownSetting");
+            "FileSearchCriteria", "FileSearchSort", "FoundFile", "FileSearchPage", "IDuplicateStore", "DuplicateCriteria", "DuplicateGroupKey", "DuplicateGroup", "DuplicateCopy", "DuplicateGroupsPage", "Transient", "UnknownSetting",
+            "IFileStatisticsStore", "FileStatisticsCriteria", "FileStatistics", "SizeBandCount", "LargeFile", "ExtensionCount", "CategoryCount");
 
     [Fact]
     public void ipc_exposes_only_its_approved_public_types_and_no_transport()
@@ -44,7 +45,9 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
              "ReclassifyStatusView", "RemoteFolderView", "RemoteFoldersView", "RemoteRootSummaryView",
              "RemoveSyncScope", "RenameCategory", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartReclassify", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
              "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "UpdateTerm", "SyncStatusView", "TermFileView", "TermFilesView", "SearchFiles", "FileSearchOrder", "FileSearchView", "FileSearchResultView", "GetSearchCategories",
-             "SearchCategoriesView", "SearchCategoryView", "SearchTermView", "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
+             "SearchCategoriesView", "SearchCategoryView", "SearchTermView",
+             "GetFileStatistics", "FileStatisticsView", "NewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
+             "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
              "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport", "TagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",
              "TracesView", "UnixSocketIpc"]);
 
