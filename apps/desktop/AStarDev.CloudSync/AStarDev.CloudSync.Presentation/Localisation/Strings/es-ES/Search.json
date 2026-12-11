@@ -21,6 +21,7 @@
   "Search.Next": "Siguiente",
   "Search.Previous": "Anterior",
   "Search.Empty": "Ningún archivo coincide.",
+  "Search.Prompt": "Configura los filtros y pulsa Buscar",
   "Search.Summary": "{from}–{to} de {total} archivos",
   "Search.Summary.One": "{from}–{to} de {total} archivo",
   "Search.Tile.Generic": "Archivo"

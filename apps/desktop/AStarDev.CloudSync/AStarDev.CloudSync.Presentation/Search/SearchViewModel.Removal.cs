@@ -115,6 +115,7 @@ internal sealed partial class SearchViewModel
         }
 
         await OpenAsync(cancellationToken);
+        await LoadGroupsAsync(appliedGroups, cancellationToken);
     }
 
     private async Task ReadRemovalSupportAsync(CancellationToken cancellationToken)

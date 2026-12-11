@@ -28,6 +28,41 @@ public sealed class SearchViewModelShould
     }
 
     [Fact]
+    public async Task open_without_searching_and_prompt_for_a_search_until_one_runs()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked));
+
+        await fixture.Screen.OpenAsync(Token);
+
+        asked.ShouldBeEmpty();
+        (fixture.Screen.IsEmpty, fixture.Screen.EmptyText).ShouldBe((true, "Set your filters and press Search"));
+
+        var changed = new List<string?>();
+        fixture.Screen.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        asked.ShouldHaveSingleItem();
+        (fixture.Screen.IsEmpty, fixture.Screen.EmptyText).ShouldBe((true, "No files match."));
+        changed.ShouldContain(nameof(SearchViewModel.EmptyText));
+    }
+
+    [Fact]
+    public async Task keep_the_last_results_when_opened_again_without_searching()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked, files: [File("a.txt", 1, null, null)]));
+        await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        await fixture.Screen.OpenAsync(Token);
+
+        asked.ShouldHaveSingleItem();
+        fixture.Screen.Results.ShouldHaveSingleItem().Name.ShouldBe("a.txt");
+        fixture.Screen.IsEmpty.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task send_every_filter_with_sizes_in_bytes()
     {
         var asked = new List<SearchFiles>();
@@ -97,6 +132,7 @@ public sealed class SearchViewModelShould
         client.SearchCategoriesReply = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([new SearchCategoryView(Photo, "Photo", [new SearchTermView(Storm, "storm", 3)])]));
 
         await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.SortByNameCommand.ExecuteAsync(null);
 
         Term(fixture.Screen, Storm).IsSelected.ShouldBeTrue();
         fixture.Screen.Categories.ShouldHaveSingleItem().Header.ShouldBe("Photo (1 selected)");
@@ -198,6 +234,7 @@ public sealed class SearchViewModelShould
         using var fixture = Create(client);
 
         await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
 
         fixture.Screen.ShowThumbnails.ShouldBeFalse();
         client.Sent.ShouldBeEmpty();
@@ -220,6 +257,7 @@ public sealed class SearchViewModelShould
         var timers = new ManualTimerProvider();
         using var fixture = Create(client, timers);
         await fixture.Screen.OpenAsync(Token);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
 
         fixture.Screen.ThumbnailSize.Value.ShouldBe(128);
 
