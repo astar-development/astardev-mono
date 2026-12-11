@@ -20,7 +20,8 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// <summary>
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
     /// the statistics dashboard, the photo index (its own database under <c>$XDG_DATA_HOME/astardev-photomanager/</c>, synced from the Daemon in the background
-    /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default) and the main window's view model. The photo manager never opens CloudSync's database.
+    /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
+    /// and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -43,6 +44,10 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoMetadataWorker>(provider,
+                provider.GetRequiredService<IConfiguration>().GetValue(PhotoMetadataWorker.ThreadsKey, 1)))
+            .AddHostedService(provider => provider.GetRequiredService<PhotoMetadataWorker>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoMetadataViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<MainWindowViewModel>();
 }

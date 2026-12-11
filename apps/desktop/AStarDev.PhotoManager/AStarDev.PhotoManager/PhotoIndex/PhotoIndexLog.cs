@@ -16,4 +16,10 @@ internal static partial class PhotoIndexLog
 
     [LoggerMessage(EventId = 103, Level = LogLevel.Information, Message = "CloudSync asked for a full resync; the photo index lists every image file again")]
     public static partial void FullResyncRequired(ILogger logger);
+
+    [LoggerMessage(EventId = 104, Level = LogLevel.Debug, Message = "Photo metadata batch committed: {Read} read, {NotRead} failed or skipped")]
+    public static partial void MetadataBatchRead(ILogger logger, int read, int notRead);
+
+    [LoggerMessage(EventId = 105, Level = LogLevel.Warning, Message = "Photo metadata could not be read: {Reason}")]
+    public static partial void MetadataFailed(ILogger logger, string reason);
 }

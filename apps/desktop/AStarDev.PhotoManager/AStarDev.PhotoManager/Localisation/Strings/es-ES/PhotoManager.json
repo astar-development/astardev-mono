@@ -39,5 +39,12 @@
   "PhotoManager.IndexReady": "{indexed} de {total} fotos indexadas",
   "PhotoManager.IndexReadyCount": "{indexed} fotos indexadas",
   "PhotoManager.IndexUnavailable": "{indexed} fotos indexadas. CloudSync no se está ejecutando; el índice se actualizará cuando lo esté.",
-  "PhotoManager.IndexFailed": "No se pudo actualizar el índice de fotos: {reason}"
+  "PhotoManager.IndexFailed": "No se pudo actualizar el índice de fotos: {reason}",
+  "PhotoManager.MetadataStarting": "Detalles de las fotos: iniciando…",
+  "PhotoManager.MetadataReading": "Leyendo los detalles de las fotos: quedan {pending}",
+  "PhotoManager.MetadataPaused": "Lectura de los detalles de las fotos en pausa: quedan {pending}",
+  "PhotoManager.MetadataUpToDate": "Los detalles de las fotos están al día",
+  "PhotoManager.MetadataFailed": "No se pudieron leer los detalles de las fotos: {reason}",
+  "PhotoManager.MetadataPause": "Pausar",
+  "PhotoManager.MetadataResume": "Reanudar"
 }

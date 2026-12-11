@@ -10,7 +10,10 @@ internal enum ProcessingState
     Done,
 
     /// <summary>Tried and failed; the reason is kept beside it.</summary>
-    Failed
+    Failed,
+
+    /// <summary>Not done because the stage never handles this kind of file, such as an SVG; the reason is kept beside it.</summary>
+    Skipped
 }
 
 /// <summary>
@@ -52,10 +55,13 @@ internal sealed class Photo
     /// <summary>The full listing that last saw the file; a full listing drops every row it did not see.</summary>
     public long ListedInRun { get; set; }
 
-    /// <summary>When the photo was taken, in the camera's local time.</summary>
+    /// <summary>
+    /// When the photo was taken, as local wall-clock time: the camera's clock from EXIF, or the file's modified time in this machine's time zone when the photo records no date
+    /// (then <see cref="DateTakenEstimated"/> is <see langword="true"/>).
+    /// </summary>
     public DateTime? DateTaken { get; set; }
 
-    /// <summary>The UTC offset of <see cref="DateTaken"/> in minutes, when the file records one.</summary>
+    /// <summary>The UTC offset of <see cref="DateTaken"/> in minutes; <see langword="null"/> when the photo records a date but no offset, so the instant is unknown.</summary>
     public int? DateTakenOffsetMinutes { get; set; }
 
     /// <summary>Whether <see cref="DateTaken"/> is estimated, for example from the file's dates, rather than read from the photo.</summary>
@@ -100,7 +106,7 @@ internal sealed class Photo
     /// <summary>How far reading the metadata has got.</summary>
     public ProcessingState MetadataState { get; set; }
 
-    /// <summary>Why reading the metadata failed.</summary>
+    /// <summary>Why reading the metadata failed or was skipped.</summary>
     public string? MetadataFailure { get; set; }
 
     /// <summary>How far the perceptual hashing has got.</summary>

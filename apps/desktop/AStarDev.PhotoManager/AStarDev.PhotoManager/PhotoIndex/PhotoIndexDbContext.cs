@@ -29,6 +29,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.ToTable("Photos").HasKey(row => row.ItemId);
             _ = photo.Property(row => row.ItemId).ValueGeneratedNever();
             _ = photo.HasIndex(row => row.ListedInRun);
+            _ = photo.HasIndex(row => row.MetadataState);
         });
         _ = modelBuilder.Entity<PhotoIndexSetting>().ToTable("Settings").HasKey(row => row.Key);
         _ = modelBuilder.Entity<PhotoIndexSyncState>(state =>
