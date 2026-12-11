@@ -23,6 +23,8 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     private readonly IDashboardSource source;
     private readonly ConnectionViewModel connection;
     private readonly CancellationTokenSource lifetime = new();
+    private readonly TimeProvider time;
+    private readonly ITimer lastCheckedTimer;
     private Option<DashboardSnapshot> shown = Option.None<DashboardSnapshot>();
 
     /// <summary>Creates the dashboard and starts following the daemon link, its conflicts and its pushed changes.</summary>
@@ -31,8 +33,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <param name="navigation">Resolves the navigation service on use; a direct dependency would be a DI cycle.</param>
     /// <param name="source">Where the snapshot is read from each time the link comes up.</param>
     /// <param name="connection">The daemon link: its state decides whether values are shown, its pushed events change them, and its conflicts give the conflict count.</param>
-    public DashboardViewModel(ILocalisationService localisation, ICultureService culture, Func<INavigationService> navigation, IDashboardSource source, ConnectionViewModel connection)
+    /// <param name="time">Says how long ago the last check was, and refreshes that every <see cref="LastCheckedRefresh"/>.</param>
+    /// <param name="post">Runs the refresh on the thread that owns the presentation state. Omit to run it inline.</param>
+    public DashboardViewModel(ILocalisationService localisation, ICultureService culture, Func<INavigationService> navigation, IDashboardSource source, ConnectionViewModel connection, TimeProvider time, Action<Action>? post = null)
     {
+        this.time = time;
+        var postToUi = post ?? (action => action());
+        lastCheckedTimer = time.CreateTimer(_ => postToUi(() => OnPropertyChanged(nameof(LastCheckedText))), null, LastCheckedRefresh, LastCheckedRefresh);
         this.localisation = localisation;
         this.culture = culture;
         this.navigation = navigation;
@@ -90,14 +97,41 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Whether sync has stopped. The view then offers <see cref="OpenActivityCommand"/> beside the Trust Status summary, which points the user at the activity view.</summary>
     public bool IsCritical => snapshot.Health == SyncHealth.Critical;
 
-    /// <summary>When the last reconciliation succeeded, as a labelled time.</summary>
-    public string LastReconciliationText => Time(DashboardText.Trust_LastReconciliation, snapshot.Timestamps.LastReconciliation);
+    /// <summary>How often <see cref="LastCheckedText"/> is refreshed, so "2 minutes ago" keeps counting between daemon updates.</summary>
+    public static TimeSpan LastCheckedRefresh { get; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>When a provider was last polled, as a labelled time.</summary>
-    public string LastProviderPollText => Time(DashboardText.Trust_LastProviderPoll, snapshot.Timestamps.LastProviderPoll);
+    /// <summary>How long ago sync or the cloud account was last checked, whichever was newer, e.g. "Last checked: 2 minutes ago"; none yet before the first check, unknown while <see cref="IsDisconnected"/>.</summary>
+    public string LastCheckedText => localisation.Format(DashboardText.Trust_LastChecked, ("time", IsDisconnected
+        ? UnknownText
+        : LastCheck is Option<DateTimeOffset>.Some at
+        ? localisation.Format(DashboardText.Trust_Ago, ("time", culture.FormatDuration(time.GetUtcNow() - at.Value, localisation)))
+        : localisation.Get(CommonText.NoneYet)));
 
-    /// <summary>When an operation last completed, as a labelled time.</summary>
-    public string LastQueueActivityText => Time(DashboardText.Trust_LastQueueActivity, snapshot.Timestamps.LastQueueActivity);
+    /// <summary>
+    /// Whether nothing is being synced: connected, set up, no folder being crawled or analysed, no operation pending or running and a sync check has completed.
+    /// Failed operations do not count, as the health card reports them. The view then shows <see cref="UpToDateText"/> in place of the progress.
+    /// </summary>
+    public bool IsIdle => !IsDisconnected && IsSetupComplete && !snapshot.IsWorkOutstanding && snapshot.Sync.Stage is not Option<ReconciliationStage>.Some { Value: not ReconciliationStage.ExecuteQueue };
+
+    /// <summary>The opposite of <see cref="IsIdle"/>: the view shows the progress bar, phase, time left and stages.</summary>
+    public bool IsSyncing => !IsIdle;
+
+    /// <summary>The idle summary: "252,703 items up to date".</summary>
+    public string UpToDateText
+    {
+        get
+        {
+            var count = snapshot.Sync.ItemsTotal is Option<long>.Some total ? total.Value : snapshot.Sync.ItemsAnalysed;
+
+            return localisation.FormatCount(DashboardText.Progress_UpToDate, count, ("count", count));
+        }
+    }
+
+    /// <summary>Whether a change was synced since the daemon started, so <see cref="LastChangeSyncedText"/> has a time to show.</summary>
+    public bool HasLastChangeSynced => snapshot.Timestamps.LastQueueActivity is Option<DateTimeOffset>.Some;
+
+    /// <summary>When a change was last synced, e.g. "Last change synced at 08:50"; meaningful only while <see cref="HasLastChangeSynced"/>.</summary>
+    public string LastChangeSyncedText => Time(DashboardText.Progress_LastChangeSynced, snapshot.Timestamps.LastQueueActivity);
 
     /// <summary>Heading of the Sync Progress card.</summary>
     public string ProgressHeading => localisation.Get(DashboardText.Progress_Heading);
@@ -121,14 +155,15 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     /// <summary>Items per second to one decimal place, so a rate below one item a second still shows; unknown while the daemon has no rate.</summary>
     public string ThroughputText => localisation.Format(DashboardText.Progress_Throughput, ("rate", culture.FormatRate(snapshot.Sync.ItemsPerSecond is Option<double>.Some rate ? rate.Value : null, localisation)));
 
-    /// <summary>Estimated time left, as <see cref="ICultureService.FormatDuration"/> words it. While unknown it says unknown if <see cref="IsDisconnected"/>, being calculated if work is outstanding and setup is complete, otherwise zero minutes.</summary>
-    public string EstimatedRemainingText => localisation.Format(CommonText.TimeRemaining, ("time", snapshot.Sync.EstimatedRemaining switch
-    {
-        Option<TimeSpan>.Some known => culture.FormatDuration(known.Value, localisation),
-        _ when IsDisconnected => UnknownText,
-        _ when snapshot.Setup == IPC.DashboardSetup.Ready && snapshot.IsWorkOutstanding => localisation.Get(DashboardText.Progress_Calculating),
-        _ => localisation.Format(CommonText.Duration_Minutes, ("count", 0))
-    }));
+    /// <summary>Whether the daemon has measured a rate, so <see cref="ThroughputText"/> is worth showing.</summary>
+    public bool HasThroughput => snapshot.Sync.ItemsPerSecond is Option<double>.Some;
+
+    /// <summary>Estimated time left, as <see cref="ICultureService.FormatDuration"/> words it, once the daemon has an estimate; before that it says the time left is being worked out, and unknown while <see cref="IsDisconnected"/>.</summary>
+    public string EstimatedRemainingText => snapshot.Sync.EstimatedRemaining is Option<TimeSpan>.Some known
+        ? localisation.Format(CommonText.TimeRemaining, ("time", culture.FormatDuration(known.Value, localisation)))
+        : IsDisconnected
+        ? localisation.Format(CommonText.TimeRemaining, ("time", UnknownText))
+        : localisation.Get(DashboardText.Progress_Estimating);
 
     /// <summary>The six pipeline stages in order, each marked done, running or pending.</summary>
     public IReadOnlyList<PipelineStageRow> Stages => [.. Enum.GetValues<ReconciliationStage>().Select(StageRow)];
@@ -209,7 +244,11 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
     public ICommand OpenActivityCommand => new RelayCommand(() => navigation().Navigate(ScreenId.Activity));
 
     /// <inheritdoc/>
-    public void Dispose() => lifetime.Cancel(); // Not disposed: a late link change still reads lifetime.Token.
+    public void Dispose()
+    {
+        lifetime.Cancel(); // Not disposed: a late link change still reads lifetime.Token.
+        lastCheckedTimer.Dispose();
+    }
 
     internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
@@ -234,6 +273,13 @@ internal sealed class DashboardViewModel : ViewModelBase, IScreen, IDisposable
         shown = next;
         OnPropertyChanged(string.Empty);
     }
+
+    private Option<DateTimeOffset> LastCheck => (snapshot.Timestamps.LastReconciliation, snapshot.Timestamps.LastProviderPoll) switch
+    {
+        (Option<DateTimeOffset>.Some synced, Option<DateTimeOffset>.Some polled) => Option.Some(synced.Value > polled.Value ? synced.Value : polled.Value),
+        (Option<DateTimeOffset>.Some synced, _) => synced,
+        (_, var polled) => polled
+    };
 
     private bool IsChecking => snapshot.Sync.Stage is Option<ReconciliationStage>.Some { Value: ReconciliationStage.EnumerateRemoteState };
 

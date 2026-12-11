@@ -414,8 +414,8 @@ public static class DashboardText
     public static readonly LocalisationKey Operation_Rename = LocalisationKey.From("Dashboard.Operation.Rename");
     /// <summary>Localisation key for <c>Dashboard.Operation.Upload</c>.</summary>
     public static readonly LocalisationKey Operation_Upload = LocalisationKey.From("Dashboard.Operation.Upload");
-    /// <summary>Localisation key for <c>Dashboard.Progress.Calculating</c>.</summary>
-    public static readonly LocalisationKey Progress_Calculating = LocalisationKey.From("Dashboard.Progress.Calculating");
+    /// <summary>Localisation key for <c>Dashboard.Progress.Estimating</c>.</summary>
+    public static readonly LocalisationKey Progress_Estimating = LocalisationKey.From("Dashboard.Progress.Estimating");
     /// <summary>Localisation key for <c>Dashboard.Progress.Heading</c>.</summary>
     public static readonly LocalisationKey Progress_Heading = LocalisationKey.From("Dashboard.Progress.Heading");
     /// <summary>Localisation key for <c>Dashboard.Progress.ItemsAnalysed</c>.</summary>
@@ -434,10 +434,16 @@ public static class DashboardText
     public static readonly LocalisationKey Progress_ItemsSyncedNoTotal = LocalisationKey.From("Dashboard.Progress.ItemsSyncedNoTotal");
     /// <summary>Localisation key for <c>Dashboard.Progress.ItemsSyncedNoTotal.One</c>.</summary>
     public static readonly LocalisationKey Progress_ItemsSyncedNoTotal_One = LocalisationKey.From("Dashboard.Progress.ItemsSyncedNoTotal.One");
+    /// <summary>Localisation key for <c>Dashboard.Progress.LastChangeSynced</c>.</summary>
+    public static readonly LocalisationKey Progress_LastChangeSynced = LocalisationKey.From("Dashboard.Progress.LastChangeSynced");
     /// <summary>Localisation key for <c>Dashboard.Progress.Phase</c>.</summary>
     public static readonly LocalisationKey Progress_Phase = LocalisationKey.From("Dashboard.Progress.Phase");
     /// <summary>Localisation key for <c>Dashboard.Progress.Throughput</c>.</summary>
     public static readonly LocalisationKey Progress_Throughput = LocalisationKey.From("Dashboard.Progress.Throughput");
+    /// <summary>Localisation key for <c>Dashboard.Progress.UpToDate</c>.</summary>
+    public static readonly LocalisationKey Progress_UpToDate = LocalisationKey.From("Dashboard.Progress.UpToDate");
+    /// <summary>Localisation key for <c>Dashboard.Progress.UpToDate.One</c>.</summary>
+    public static readonly LocalisationKey Progress_UpToDate_One = LocalisationKey.From("Dashboard.Progress.UpToDate.One");
     /// <summary>Localisation key for <c>Dashboard.Providers.Heading</c>.</summary>
     public static readonly LocalisationKey Providers_Heading = LocalisationKey.From("Dashboard.Providers.Heading");
     /// <summary>Localisation key for <c>Dashboard.Providers.Row</c>.</summary>
@@ -480,12 +486,10 @@ public static class DashboardText
     public static readonly LocalisationKey StageState_Running = LocalisationKey.From("Dashboard.StageState.Running");
     /// <summary>Localisation key for <c>Dashboard.Title</c>.</summary>
     public static readonly LocalisationKey Title = LocalisationKey.From("Dashboard.Title");
-    /// <summary>Localisation key for <c>Dashboard.Trust.LastProviderPoll</c>.</summary>
-    public static readonly LocalisationKey Trust_LastProviderPoll = LocalisationKey.From("Dashboard.Trust.LastProviderPoll");
-    /// <summary>Localisation key for <c>Dashboard.Trust.LastQueueActivity</c>.</summary>
-    public static readonly LocalisationKey Trust_LastQueueActivity = LocalisationKey.From("Dashboard.Trust.LastQueueActivity");
-    /// <summary>Localisation key for <c>Dashboard.Trust.LastReconciliation</c>.</summary>
-    public static readonly LocalisationKey Trust_LastReconciliation = LocalisationKey.From("Dashboard.Trust.LastReconciliation");
+    /// <summary>Localisation key for <c>Dashboard.Trust.Ago</c>.</summary>
+    public static readonly LocalisationKey Trust_Ago = LocalisationKey.From("Dashboard.Trust.Ago");
+    /// <summary>Localisation key for <c>Dashboard.Trust.LastChecked</c>.</summary>
+    public static readonly LocalisationKey Trust_LastChecked = LocalisationKey.From("Dashboard.Trust.LastChecked");
 }
 
 public static class DiagnosticsText

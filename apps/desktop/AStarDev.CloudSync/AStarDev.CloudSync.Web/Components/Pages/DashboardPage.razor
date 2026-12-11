@@ -32,6 +32,7 @@
     <p class="trust-headline">@ViewModel.Health.Headline</p>
     <p class="trust-@ViewModel.Health.Indicator.Level.ToString().ToLowerInvariant()">@ViewModel.Health.Indicator.Text</p>
     <p class="trust-summary">@ViewModel.Health.Summary</p>
+    <p class="trust-last-checked">@ViewModel.LastCheckedText</p>
     @Open(ScreenId.Queue, "open-queue", ViewModel.OpenQueueText, ViewModel.OpenQueueCommand)
     @Open(ScreenId.Activity, "open-activity", ViewModel.OpenActivityText, ViewModel.OpenActivityCommand)
 </section>
@@ -40,21 +41,36 @@
 {
     <section class="card dashboard-progress">
         <h2>@ViewModel.ProgressHeading</h2>
-        @if (ViewModel.HasProgress)
+        @if (ViewModel.IsIdle)
         {
-            <progress max="100" value="@ViewModel.ProgressPercent"></progress>
-        }
-        <p>@ViewModel.ItemsAnalysedText</p>
-        <p class="progress-facts"><span>@ViewModel.PhaseText</span> <span>@ViewModel.ThroughputText</span> <span>@ViewModel.EstimatedRemainingText</span></p>
-        <ol class="dashboard-stages">
-            @foreach (var stage in ViewModel.Stages)
+            <p class="progress-up-to-date">@ViewModel.UpToDateText</p>
+            @if (ViewModel.HasLastChangeSynced)
             {
-                <li class="@(stage.IsCurrent ? "stage-current" : null)"><span class="stage-state">@stage.State</span> @stage.Name</li>
+                <p class="progress-last-change">@ViewModel.LastChangeSyncedText</p>
             }
-        </ol>
-        <p>@ViewModel.LastReconciliationText</p>
-        <p>@ViewModel.LastProviderPollText</p>
-        <p>@ViewModel.LastQueueActivityText</p>
+        }
+        else
+        {
+            @if (ViewModel.HasProgress)
+            {
+                <progress max="100" value="@ViewModel.ProgressPercent"></progress>
+            }
+            <p>@ViewModel.ItemsAnalysedText</p>
+            <p class="progress-facts">
+                <span>@ViewModel.PhaseText</span>
+                @if (ViewModel.HasThroughput)
+                {
+                    <span>@ViewModel.ThroughputText</span>
+                }
+                <span>@ViewModel.EstimatedRemainingText</span>
+            </p>
+            <ol class="dashboard-stages">
+                @foreach (var stage in ViewModel.Stages)
+                {
+                    <li class="@(stage.IsCurrent ? "stage-current" : null)"><span class="stage-state">@stage.State</span> @stage.Name</li>
+                }
+            </ol>
+        }
     </section>
 
     <section class="card dashboard-activities">

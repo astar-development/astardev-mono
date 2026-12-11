@@ -53,9 +53,12 @@
             <Border Classes="card" Padding="0" MinHeight="450" IsVisible="{Binding IsSetupComplete}">
                 <Grid RowDefinitions="Auto,1,*">
                     <Grid ColumnDefinitions="*,Auto" Margin="16,12">
-                        <StackPanel Spacing="2" VerticalAlignment="Center" DataContext="{Binding Health}" x:DataType="vm:SyncHealthPresentation">
-                            <views:StatusIndicatorView DataContext="{Binding Indicator}" />
-                            <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <StackPanel Spacing="2" DataContext="{Binding Health}" x:DataType="vm:SyncHealthPresentation">
+                                <views:StatusIndicatorView DataContext="{Binding Indicator}" />
+                                <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Text.Secondary.Brush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding LastCheckedText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button Classes="action" Content="{Binding OpenQueueText}" Command="{Binding OpenQueueCommand}" />
@@ -66,27 +69,28 @@
                     <Grid Grid.Row="2" ColumnDefinitions="2*,1,*">
                         <StackPanel Margin="16" Spacing="8">
                             <TextBlock Text="{Binding ProgressHeading}" FontSize="12" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                            <ProgressBar Value="{Binding ProgressPercent}" IsVisible="{Binding HasProgress}" Minimum="0" Maximum="100" Height="6" />
-                            <TextBlock Text="{Binding ItemsAnalysedText}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            <WrapPanel ItemSpacing="24" LineSpacing="4">
-                                <TextBlock Text="{Binding PhaseText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                <TextBlock Text="{Binding ThroughputText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                <TextBlock Text="{Binding EstimatedRemainingText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
-                            </WrapPanel>
-                            <ItemsControl ItemsSource="{Binding Stages}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:PipelineStageRow">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Text="{Binding State}" Width="72" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text.Primary.Brush}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding LastReconciliationText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                <TextBlock Text="{Binding LastProviderPollText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
-                                <TextBlock Text="{Binding LastQueueActivityText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                            <StackPanel Spacing="8" IsVisible="{Binding IsSyncing}">
+                                <ProgressBar Value="{Binding ProgressPercent}" IsVisible="{Binding HasProgress}" Minimum="0" Maximum="100" Height="6" />
+                                <TextBlock Text="{Binding ItemsAnalysedText}" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <WrapPanel ItemSpacing="24" LineSpacing="4">
+                                    <TextBlock Text="{Binding PhaseText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                    <TextBlock Text="{Binding ThroughputText}" IsVisible="{Binding HasThroughput}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                    <TextBlock Text="{Binding EstimatedRemainingText}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                </WrapPanel>
+                                <ItemsControl ItemsSource="{Binding Stages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PipelineStageRow">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding State}" Width="72" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Spacing="2" IsVisible="{Binding IsIdle}">
+                                <TextBlock Text="{Binding UpToDateText}" Foreground="{DynamicResource Text.Primary.Brush}" />
+                                <TextBlock Text="{Binding LastChangeSyncedText}" IsVisible="{Binding HasLastChangeSynced}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                             </StackPanel>
                         </StackPanel>
                         <Border Grid.Column="1" Background="{DynamicResource Border.Brush}" />

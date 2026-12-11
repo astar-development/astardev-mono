@@ -58,7 +58,7 @@ public sealed class DashboardViewModelShould
         var culture = new CultureService("en-GB");
         var navigation = new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]);
 
-        return (new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(snapshot ?? Snapshot(SyncHealth.Active)), Connected()), navigation);
+        return (new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(snapshot ?? Snapshot(SyncHealth.Active)), Connected(), TimeProvider.System), navigation);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class DashboardViewModelShould
     {
         var connection = Connected();
         var culture = new CultureService("en-GB");
-        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(Snapshot(SyncHealth.Active)), connection, TimeProvider.System);
         dashboard.Dispose();
         connection.State = ConnectionState.Disconnected;
 
@@ -77,7 +77,7 @@ public sealed class DashboardViewModelShould
     private static IEnumerable<string> AllTexts(DashboardViewModel dashboard) =>
     [
         dashboard.Title, dashboard.Glyph, dashboard.DisconnectedNotice, dashboard.Health.Headline, dashboard.Health.Summary, dashboard.Health.Indicator.Text,
-        dashboard.LastReconciliationText, dashboard.LastProviderPollText, dashboard.LastQueueActivityText,
+        dashboard.LastCheckedText, dashboard.UpToDateText, dashboard.LastChangeSyncedText,
         dashboard.ProgressHeading, dashboard.ItemsAnalysedText, dashboard.PhaseText, dashboard.ThroughputText, dashboard.EstimatedRemainingText,
         dashboard.ProvidersHeading, dashboard.QueueHeading, dashboard.PendingText, dashboard.RunningText, dashboard.CompletedText, dashboard.FailedText,
         dashboard.AttentionHeading, dashboard.ConflictsText, dashboard.ErrorsText, dashboard.WarningsText, dashboard.ActivityHeading, dashboard.EventsHeading,
@@ -89,7 +89,7 @@ public sealed class DashboardViewModelShould
     {
         var culture = new CultureService("en-GB");
         var connection = Connected();
-        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]), new FixedSource(Snapshot(SyncHealth.Healthy)), connection);
+        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([.. Enum.GetValues<ScreenId>().Select(id => new FakeScreen(id))]), new FixedSource(Snapshot(SyncHealth.Healthy)), connection, TimeProvider.System);
         var changes = 0;
         dashboard.PropertyChanged += (_, _) => changes++;
         dashboard.IsSyncPaused.ShouldBeFalse();
@@ -144,35 +144,150 @@ public sealed class DashboardViewModelShould
     public void show_the_time_left_in_minutes_then_hours_then_days(int minutes, string expected)
         => Create(Snapshot(SyncHealth.Active, remaining: TimeSpan.FromMinutes(minutes))).Dashboard.EstimatedRemainingText.ShouldBe($"Estimated time remaining: {expected}");
 
-    private static DashboardView View(TimeSpan? remaining = null, DateTimeOffset? reconciled = null, int pending = 0, int running = 0, long analysed = 10, long? total = 10, IPC.DashboardSetup setup = IPC.DashboardSetup.Ready)
-        => new(ProviderHealthState.Healthy, DashboardStage.ExecuteQueue, reconciled, null, null, analysed, total, null, remaining, [], pending, running, 0, 0, 0, 0, 0, [], [], setup);
+    private static DashboardView View(
+        TimeSpan? remaining = null,
+        DateTimeOffset? reconciled = null,
+        int pending = 0,
+        int running = 0,
+        long analysed = 10,
+        long? total = 10,
+        IPC.DashboardSetup setup = IPC.DashboardSetup.Ready,
+        DateTimeOffset? polled = null,
+        DateTimeOffset? changed = null,
+        int failed = 0,
+        double? rate = null,
+        DashboardStage stage = DashboardStage.ExecuteQueue)
+        => new(ProviderHealthState.Healthy, stage, reconciled, polled, changed, analysed, total, rate, remaining, [], pending, running, 0, failed, 0, 0, 0, [], [], setup);
+
+    private static DashboardViewModel At(DateTimeOffset now, DashboardView view)
+    {
+        var clock = new FixedZoneTime(now, TimeSpan.Zero);
+        var culture = new CultureService("en-GB", clock);
+
+        return new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(DashboardSnapshot.From(view)), Connected(), clock);
+    }
 
     private static string RemainingFor(DashboardView view) => Create(DashboardSnapshot.From(view)).Dashboard.EstimatedRemainingText;
 
     [Fact]
-    public void say_the_time_left_is_being_calculated_on_first_run()
-        => RemainingFor(View(analysed: 0, total: null)).ShouldBe("Estimated time remaining: Calculating...");
+    public void say_the_time_left_is_being_worked_out_on_first_run()
+        => RemainingFor(View(analysed: 0, total: null)).ShouldBe("Working out time remaining…");
 
     [Theory]
     [InlineData(1, 0, 10)]
     [InlineData(0, 1, 10)]
     [InlineData(0, 0, 9)]
-    public void say_the_time_left_is_being_calculated_while_work_is_outstanding(int pending, int running, long analysed)
-        => RemainingFor(View(reconciled: Moment, pending: pending, running: running, analysed: analysed)).ShouldBe("Estimated time remaining: Calculating...");
+    public void say_the_time_left_is_being_worked_out_while_work_is_outstanding_and_no_rate_is_known(int pending, int running, long analysed)
+        => RemainingFor(View(reconciled: Moment, pending: pending, running: running, analysed: analysed)).ShouldBe("Working out time remaining…");
 
     [Fact]
     public void show_the_time_left_once_the_daemon_sends_an_estimate()
         => RemainingFor(View(remaining: TimeSpan.FromMinutes(17), analysed: 0, total: null)).ShouldBe("Estimated time remaining: 17 minutes");
 
     [Fact]
-    public void show_no_time_left_when_idle_and_fully_synced()
-        => RemainingFor(View(reconciled: Moment)).ShouldBe("Estimated time remaining: 0 minutes");
+    public void collapse_to_an_up_to_date_summary_when_idle()
+    {
+        var (dashboard, _) = Create(DashboardSnapshot.From(View(reconciled: Moment, analysed: 252703, total: 252703)));
+
+        dashboard.IsIdle.ShouldBeTrue();
+        dashboard.IsSyncing.ShouldBeFalse();
+        dashboard.UpToDateText.ShouldBe("252,703 items up to date");
+    }
+
+    [Fact]
+    public void word_a_single_up_to_date_item_in_the_singular()
+        => Create(DashboardSnapshot.From(View(reconciled: Moment, analysed: 1, total: 1))).Dashboard.UpToDateText.ShouldBe("1 item up to date");
+
+    [Fact]
+    public void stay_idle_while_only_failed_operations_remain()
+        => Create(DashboardSnapshot.From(View(reconciled: Moment, failed: 3))).Dashboard.IsIdle.ShouldBeTrue();
 
     [Theory]
-    [InlineData(IPC.DashboardSetup.NoAccount)]
-    [InlineData(IPC.DashboardSetup.NoFolders)]
-    public void show_no_time_left_until_setup_is_complete(IPC.DashboardSetup setup)
-        => RemainingFor(View(analysed: 0, total: null, setup: setup)).ShouldBe("Estimated time remaining: 0 minutes");
+    [InlineData(1, 0, 10, DashboardStage.ExecuteQueue)]
+    [InlineData(0, 1, 10, DashboardStage.ExecuteQueue)]
+    [InlineData(0, 0, 9, DashboardStage.ExecuteQueue)]
+    [InlineData(0, 0, 10, DashboardStage.EnumerateRemoteState)]
+    [InlineData(0, 0, 10, DashboardStage.AnalyseChanges)]
+    public void show_the_running_view_while_a_folder_is_crawled_or_operations_are_queued(int pending, int running, long analysed, DashboardStage stage)
+    {
+        var (dashboard, _) = Create(DashboardSnapshot.From(View(reconciled: Moment, pending: pending, running: running, analysed: analysed, stage: stage)));
+
+        dashboard.IsIdle.ShouldBeFalse();
+        dashboard.IsSyncing.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void not_be_idle_before_the_first_sync_check()
+        => Create(DashboardSnapshot.From(View())).Dashboard.IsIdle.ShouldBeFalse();
+
+    [Fact]
+    public void not_be_idle_while_the_daemon_link_is_down()
+    {
+        var connection = Connected();
+        var culture = new CultureService("en-GB");
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(DashboardSnapshot.From(View(reconciled: Moment))), connection, TimeProvider.System);
+
+        connection.State = ConnectionState.Disconnected;
+
+        dashboard.IsIdle.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void show_the_last_change_synced_only_once_a_change_has_been_synced()
+    {
+        var (without, _) = Create(DashboardSnapshot.From(View(reconciled: Moment)));
+        using var with = At(Moment, View(reconciled: Moment, changed: Moment));
+
+        without.HasLastChangeSynced.ShouldBeFalse();
+        with.HasLastChangeSynced.ShouldBeTrue();
+        with.LastChangeSyncedText.ShouldBe("Last change synced at 14:32");
+    }
+
+    [Fact]
+    public void hide_speed_and_time_left_until_the_daemon_has_a_rate()
+    {
+        var (unknown, _) = Create(DashboardSnapshot.From(View(reconciled: Moment, pending: 5)));
+        var (known, _) = Create(DashboardSnapshot.From(View(reconciled: Moment, pending: 5, rate: 2, remaining: TimeSpan.FromMinutes(3))));
+
+        unknown.HasThroughput.ShouldBeFalse();
+        unknown.EstimatedRemainingText.ShouldBe("Working out time remaining…");
+        known.HasThroughput.ShouldBeTrue();
+        known.EstimatedRemainingText.ShouldBe("Estimated time remaining: 3 minutes");
+    }
+
+    [Theory]
+    [InlineData(0, "less than a minute")]
+    [InlineData(2, "2 minutes")]
+    [InlineData(90, "1 hour 30 minutes")]
+    public void say_how_long_ago_the_newest_check_was(int minutesSincePoll, string expected)
+    {
+        using var dashboard = At(Moment.AddMinutes(1 + minutesSincePoll), View(reconciled: Moment, polled: Moment.AddMinutes(1)));
+
+        dashboard.LastCheckedText.ShouldBe($"Last checked: {expected} ago");
+    }
+
+    [Fact]
+    public void say_no_check_has_happened_yet()
+    {
+        using var dashboard = At(Moment, View());
+
+        dashboard.LastCheckedText.ShouldBe("Last checked: none yet");
+    }
+
+    [Fact]
+    public void refresh_how_long_ago_the_last_check_was_as_time_passes()
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(Moment);
+        var culture = new CultureService("en-GB", clock);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(DashboardSnapshot.From(View(reconciled: Moment))), Connected(), clock);
+        var refreshed = new List<string?>();
+        dashboard.PropertyChanged += (_, args) => refreshed.Add(args.PropertyName);
+
+        clock.Advance(DashboardViewModel.LastCheckedRefresh * 2);
+
+        refreshed.ShouldContain(nameof(DashboardViewModel.LastCheckedText));
+        dashboard.LastCheckedText.ShouldBe("Last checked: 1 minute ago");
+    }
 
     [Fact]
     public void show_a_throughput_below_one_item_a_second_instead_of_zero()
@@ -183,20 +298,19 @@ public sealed class DashboardViewModelShould
     {
         var (dashboard, _) = Create(DashboardSnapshot.From(View(analysed: 1, total: null)));
 
-        dashboard.ThroughputText.ShouldBe("Checking speed: unknown");
+        dashboard.HasThroughput.ShouldBeFalse();
         dashboard.ItemsAnalysedText.ShouldBe("1 item synced");
         dashboard.HasProgress.ShouldBeFalse();
     }
 
     [Theory]
-    [InlineData(0, "Last successful sync check: 14:32")]
-    [InlineData(1, "Last successful sync check: 21/11/2026 14:32")]
+    [InlineData(0, "Last change synced at 14:32")]
+    [InlineData(1, "Last change synced at 21/11/2026 14:32")]
     public void date_a_time_that_is_not_today(int daysLater, string expected)
     {
-        var culture = new CultureService("en-GB", new FixedZoneTime(Moment.AddDays(daysLater), TimeSpan.Zero));
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new FakeNavigationService(), new FixedSource(Snapshot(SyncHealth.Active)), Connected());
+        using var dashboard = At(Moment.AddDays(daysLater), View(reconciled: Moment, changed: Moment));
 
-        dashboard.LastReconciliationText.ShouldBe(expected);
+        dashboard.LastChangeSyncedText.ShouldBe(expected);
     }
 
     [Theory]
@@ -317,7 +431,7 @@ public sealed class DashboardViewModelShould
         var culture = new CultureService("en-GB");
         var navigation = new NavigationService([new FakeScreen(ScreenId.Dashboard)]);
         var connection = Connected();
-        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(Snapshot(SyncHealth.Active, conflicts: 7)), connection);
+        var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => navigation, new FixedSource(Snapshot(SyncHealth.Active, conflicts: 7)), connection, TimeProvider.System);
         var changed = new List<string?>();
         dashboard.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
         dashboard.ConflictsText.ShouldBe("Conflicts: 0");
@@ -376,7 +490,7 @@ public sealed class DashboardViewModelShould
         var client = new FakeIpcClient([], available: true);
         var connection = new ConnectionViewModel(() => client, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         var culture = new CultureService("en-GB");
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection, TimeProvider.System);
         using var source = new CancellationTokenSource();
         var run = connection.RunAsync(source.Token);
         await WaitForAsync(() => connection.State == ConnectionState.Connected);
@@ -396,7 +510,7 @@ public sealed class DashboardViewModelShould
     {
         var culture = new CultureService("en-GB");
         var connection = Connected();
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection, TimeProvider.System);
         dashboard.IsDisconnected.ShouldBeFalse();
 
         connection.State = ConnectionState.Disconnected;
@@ -408,9 +522,9 @@ public sealed class DashboardViewModelShould
         dashboard.IsCritical.ShouldBeFalse();
         dashboard.ItemsAnalysedText.ShouldBe("unknown / unknown items synced");
         dashboard.HasProgress.ShouldBeFalse();
-        dashboard.ThroughputText.ShouldBe("Checking speed: unknown");
+        dashboard.HasThroughput.ShouldBeFalse();
         dashboard.EstimatedRemainingText.ShouldBe("Estimated time remaining: unknown");
-        dashboard.LastReconciliationText.ShouldBe("Last successful sync check: none yet");
+        dashboard.LastCheckedText.ShouldBe("Last checked: unknown");
         new[] { dashboard.PendingText, dashboard.RunningText, dashboard.CompletedText, dashboard.FailedText, dashboard.ConflictsText, dashboard.ErrorsText, dashboard.WarningsText }
             .ShouldBe(["Pending: unknown", "Running: unknown", "Completed: unknown", "Failed: unknown", "Conflicts: unknown", "Errors: unknown", "Warnings: unknown"]);
         dashboard.Providers.ShouldBeEmpty();
@@ -425,7 +539,7 @@ public sealed class DashboardViewModelShould
     {
         var culture = new CultureService("en-GB");
         var connection = Connected();
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Critical, errors: 2)), connection);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Critical, errors: 2)), connection, TimeProvider.System);
         connection.State = ConnectionState.Disconnected;
 
         connection.State = ConnectionState.Connected;
@@ -445,7 +559,7 @@ public sealed class DashboardViewModelShould
     {
         var culture = new CultureService("en-GB");
         var connection = Connected();
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection, TimeProvider.System);
         var work = Guid.NewGuid();
         var home = Guid.NewGuid();
         connection.Queue = new QueueView(0, 2, 0, 0, [], [new AccountRunningView(work, "work@example.com", 2, 2), new AccountRunningView(home, "home@example.com", 0, 4)]);
@@ -464,7 +578,7 @@ public sealed class DashboardViewModelShould
     {
         var culture = new CultureService("en-GB");
         var connection = Connected();
-        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection);
+        using var dashboard = new DashboardViewModel(RealLocalisation(culture), culture, () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]), new FixedSource(Snapshot(SyncHealth.Active)), connection, TimeProvider.System);
         connection.Queue = new QueueView(0, 1, 0, 0, [], [new AccountRunningView(Guid.NewGuid(), "work@example.com", 1, 2)]);
 
         connection.State = ConnectionState.Disconnected;
@@ -481,7 +595,7 @@ public sealed class DashboardViewModelShould
             culture,
             () => new NavigationService([new FakeScreen(ScreenId.Dashboard)]),
             new IpcDashboardSource(() => new FakeIpcClient([], available: true)),
-            new ConnectionViewModel(() => new FakeIpcClient([], available: false), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+            new ConnectionViewModel(() => new FakeIpcClient([], available: false), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), TimeProvider.System);
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
