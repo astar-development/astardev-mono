@@ -1,0 +1,8 @@
+{
+  "PhotoManager.WindowTitle": "Gestor de fotos",
+  "PhotoManager.DashboardTitle": "Panel",
+  "PhotoManager.DashboardPlaceholder": "Las estadísticas de fotos aparecerán aquí.",
+  "PhotoManager.Connecting": "Conectando con CloudSync…",
+  "PhotoManager.Connected": "Conectado a CloudSync",
+  "PhotoManager.Unavailable": "CloudSync no se está ejecutando. Inicie CloudSync y el gestor de fotos se conectará automáticamente."
+}
