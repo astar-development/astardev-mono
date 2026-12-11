@@ -7,5 +7,5 @@
   "Scrape.Finished": "Finished: {downloaded} downloaded, {failed} searches stopped on an error.",
   "Scrape.Cancelled": "Scrape cancelled. Completed pages are saved.",
   "Scrape.StartFailed": "The scrape could not start: {reason}",
-  "Scrape.ShowThumbnail": "Thumbnail"
+  "Scrape.ShowThumbnail": "Thumbnail (T)"
 }
