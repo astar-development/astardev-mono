@@ -311,6 +311,7 @@ Timestamp
 ```
 
 Stored within the Event Journal.
+The conflict itself is deleted once its resolution is applied, so the journal entry is the lasting record.
 
 ---
 

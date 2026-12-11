@@ -28,15 +28,15 @@ public sealed class ConflictResolver
     }
 
     /// <summary>
-    /// Applies one choice to each conflict, in order; one that cannot be resolved does not stop the rest. Keep local, keep remote and keep both queue operations at <see cref="OperationPriority.UserInitiated"/>, mark the conflict
-    /// <see cref="ConflictStatus.Resolved"/>, journal <c>ConflictResolved</c> and announce it. Keep both first copies the local file to <c>&lt;name&gt; (Conflict - yyyy-MM-dd HHmmss)&lt;ext&gt;</c>, with a numeric suffix on a clash,
+    /// Applies one choice to each conflict, in order; one that cannot be resolved does not stop the rest. Keep local, keep remote and keep both queue operations at <see cref="OperationPriority.UserInitiated"/>, remove the conflict
+    /// from the store, journal <c>ConflictResolved</c> and announce it. Keep both first copies the local file to <c>&lt;name&gt; (Conflict - yyyy-MM-dd HHmmss)&lt;ext&gt;</c>, with a numeric suffix on a clash,
     /// and records the copy as a new local item that the planner uploads. If the item's state has been forgotten and no operation is pending, the choice closes the stale conflict without queuing work, because neither side remains.
     /// Defer marks the conflict <see cref="ConflictStatus.Deferred"/> and changes nothing about the item, journals <c>ConflictDeferred</c> and announces nothing, because the conflict stays listed and can still be resolved.
     /// </summary>
     /// <param name="conflictIds">The conflicts to resolve. Empty resolves nothing.</param>
     /// <param name="choice">The one choice applied to every conflict.</param>
     /// <param name="cancellationToken">Cancelling stops before the next conflict and surfaces as <see cref="OperationCanceledException"/>; conflicts already resolved stay resolved.</param>
-    /// <returns>One result per id, in the order given: success, or why that conflict was not resolved, for example <see cref="ConflictNotOpen"/> for one that was already resolved. An open or a deferred conflict can be resolved.</returns>
+    /// <returns>One result per id, in the order given: success, or why that conflict was not resolved, for example <see cref="ResolutionStoreFailed"/> carrying <see cref="ConflictNotFound"/> for one that was already resolved and removed. An open or a deferred conflict can be resolved.</returns>
     public async Task<IReadOnlyList<Result<Unit, ResolutionError>>> ResolveAsync(IReadOnlyList<ConflictId> conflictIds, ConflictResolution choice, CancellationToken cancellationToken)
     {
         var outcomes = new List<Result<Unit, ResolutionError>>(conflictIds.Count);
@@ -97,13 +97,13 @@ public sealed class ConflictResolver
     }
 
     private Task<Result<Unit, ResolutionError>> ResolveForgottenAsync(Conflict conflict, ConflictResolution choice, CancellationToken cancellationToken)
-        => Read(stores.Conflicts.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken))
+        => Read(stores.Conflicts.RemoveAsync(conflict.Id, cancellationToken))
             .BindAsync(_ => FinishAsync(conflict, choice, Option.None<RelativePath>(), cancellationToken));
 
     private Task<Result<Unit, ResolutionError>> ResolveLoadedAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)
         => CopyIfNeededAsync(conflict, choice, context, cancellationToken)
             .BindAsync(copy => Read(planner.QueueAsync(conflict.SyncJobId, context.State, ResolutionPlanner.Plan(conflict.Type, context.State, choice), [], Option.Some(OperationPriority.UserInitiated), cancellationToken))
-                .BindAsync(_ => Read(stores.Conflicts.UpdateStatusAsync(conflict.Id, ConflictStatus.Resolved, cancellationToken)))
+                .BindAsync(_ => Read(stores.Conflicts.RemoveAsync(conflict.Id, cancellationToken)))
                 .BindAsync(_ => FinishAsync(conflict, choice, copy, cancellationToken)));
 
     private async Task<Result<Option<RelativePath>, ResolutionError>> CopyIfNeededAsync(Conflict conflict, ConflictResolution choice, Loaded context, CancellationToken cancellationToken)

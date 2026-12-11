@@ -155,6 +155,8 @@ Examples:
 - Rename vs Delete
 
 Conflicts remain until resolved.
+A resolved conflict is deleted as soon as its resolution is applied; the Event Journal keeps the record of the resolution.
+A deferred conflict stays, with status Deferred.
 
 ### Event
 
@@ -293,7 +295,7 @@ Folders a remote delete removed from `Items` whose local folders still have to b
 | ConflictType | Conflict category |
 | LocalSnapshotId | FK |
 | RemoteSnapshotId | FK |
-| Status | Open, Resolved, Ignored |
+| Status | Open or Deferred; resolved conflicts are deleted, so no row stays Resolved or Ignored |
 | CreatedUtc | Created timestamp |
 | ResolvedUtc | Resolution timestamp |
 

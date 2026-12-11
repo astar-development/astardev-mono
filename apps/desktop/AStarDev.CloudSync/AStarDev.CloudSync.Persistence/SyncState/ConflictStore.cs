@@ -92,6 +92,20 @@ internal sealed class ConflictStore(IDbContextFactory<CloudSyncDbContext> contex
     }
 
     /// <inheritdoc/>
+    public async Task<Result<Unit, StoreError>> RemoveAsync(ConflictId id, CancellationToken cancellationToken)
+    {
+        var outcome = await Try.RunAsync(async token =>
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            await context.Conflicts.Where(row => row.Id == id).ExecuteDeleteAsync(token).ConfigureAwait(false);
+
+            return Unit.Instance;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return outcome.ToResult(ToStorageFailure);
+    }
+
+    /// <inheritdoc/>
     public async Task<Result<int, StoreError>> CountOpenAsync(CancellationToken cancellationToken)
     {
         var outcome = await Try.RunAsync(async token =>
