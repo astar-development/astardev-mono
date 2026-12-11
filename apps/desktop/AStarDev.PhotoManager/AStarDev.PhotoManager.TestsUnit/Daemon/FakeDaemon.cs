@@ -15,6 +15,18 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>How many times the client was disposed.</summary>
     public int Disposals { get; private set; }
 
+    /// <summary>The accounts <see cref="GetAccounts"/> lists.</summary>
+    public List<AccountView> Accounts { get; } = [];
+
+    /// <summary>What <see cref="GetFileStatistics"/> answers.</summary>
+    public FileStatisticsView Statistics { get; set; } = new(0, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0);
+
+    /// <summary>When set, <see cref="GetFileStatistics"/> fails with this message.</summary>
+    public string? StatisticsFailure { get; set; }
+
+    /// <summary>Every statistics query asked, oldest first.</summary>
+    public List<GetFileStatistics> StatisticsAsked { get; } = [];
+
     public Task Disconnected => Task.CompletedTask;
 
     public Task<Result<Unit, IpcError>> ConnectAsync(CancellationToken cancellationToken)
@@ -24,9 +36,17 @@ internal sealed class FakeDaemon : IIpcClient
 
     public Task<Result<TResult, IpcError>> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken)
     {
+        if (query is GetFileStatistics statistics)
+        {
+            StatisticsAsked.Add(statistics);
+            if (StatisticsFailure is { } failure) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failure)));
+        }
+
         object answer = query switch
         {
             GetDaemonStatus => new DaemonStatusView(State, "test", DateTimeOffset.UnixEpoch),
+            GetAccounts => new AccountsView([.. Accounts]),
+            GetFileStatistics => Statistics,
             _ => throw new NotSupportedException(query.GetType().Name)
         };
 
