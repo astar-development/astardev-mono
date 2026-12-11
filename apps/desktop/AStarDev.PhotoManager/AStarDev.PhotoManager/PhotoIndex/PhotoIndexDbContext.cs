@@ -31,6 +31,8 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => row.ListedInRun);
             _ = photo.HasIndex(row => row.MetadataState);
             _ = photo.HasIndex(row => new { row.PerceptualHashState, row.HashVersion });
+            // Lets the exact duplicate query drop sizes and hashes that occur once without reading a row.
+            _ = photo.HasIndex(row => new { row.Size, row.LocalHash });
             // Serves the photo grid's keyset pages: newest taken first, item id breaking ties.
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
         });
