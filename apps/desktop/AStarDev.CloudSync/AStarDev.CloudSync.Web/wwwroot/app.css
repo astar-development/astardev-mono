@@ -20,7 +20,8 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
 .rail ul { list-style: none; margin: 1rem 0 0; padding: 0; }
 .rail a { display: flex; gap: 0.5rem; padding: 0.4rem 0.6rem; color: var(--text); text-decoration: none; border-radius: 0.3rem; }
 .rail a.active { background: var(--accent); color: var(--panel); }
-.rail .brand { font-weight: 600; }
+.rail .brand { font-weight: 600; align-items: center; }
+.rail .brand img { height: 24px; }
 
 .content { grid-area: content; padding: 1.5rem; }
 
