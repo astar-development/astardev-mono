@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AStarDev.PhotoManager.Localisation;
 
 namespace AStarDev.PhotoManager.TestsUnit.Architecture;
@@ -7,7 +8,7 @@ public sealed class PhotoManagerArchitectureShould
     private static readonly string[] Forbidden =
     [
         "AStarDev.CloudSync.Persistence", "AStarDev.CloudSync.SyncEngine", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.Daemon", "AStarDev.CloudSync.Classification",
-        "AStarDev.CloudSync.Ports", "AStarDev.CloudSync.UI", "AStarDev.CloudSync.Presentation", "AStarDev.CloudSync.Web", "Microsoft.EntityFrameworkCore", "Microsoft.Data.Sqlite"
+        "AStarDev.CloudSync.Ports", "AStarDev.CloudSync.UI", "AStarDev.CloudSync.Presentation", "AStarDev.CloudSync.Web"
     ];
 
     [Fact]
@@ -18,4 +19,18 @@ public sealed class PhotoManagerArchitectureShould
         references.ShouldContain("AStarDev.CloudSync.IPC");
         references.ShouldNotContain(reference => Forbidden.Any(forbidden => reference == forbidden || reference.StartsWith(forbidden + ".", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void never_name_the_cloudsync_database_file()
+    {
+        var source = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, "..", "..", "AStarDev.PhotoManager"));
+        var files = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+
+        files.ShouldNotBeEmpty();
+        files.Where(file => File.ReadAllText(file).Contains("cloudsync.db", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
+    }
+
+    private static string ThisFile([CallerFilePath] string path = "") => path;
 }

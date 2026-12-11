@@ -1,13 +1,15 @@
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace AStarDev.PhotoManager.TestsUnit.Composition;
 
 public sealed class PhotoManagerCompositionShould
 {
     [Fact]
-    public void resolve_the_main_window_view_model_with_its_daemon_link_and_dashboard()
+    public void resolve_the_main_window_view_model_with_its_daemon_link_dashboard_and_photo_index()
     {
         using var host = App.CreateHost();
 
@@ -15,5 +17,15 @@ public sealed class PhotoManagerCompositionShould
 
         main.Daemon.ShouldBeSameAs(host.Services.GetRequiredService<DaemonLinkViewModel>());
         main.Dashboard.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.DashboardViewModel>());
+        main.PhotoIndex.ShouldBeSameAs(host.Services.GetRequiredService<PhotoIndexViewModel>());
+    }
+
+    [Fact]
+    public void run_the_photo_index_sync_in_the_background_on_its_own_database()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<PhotoIndexSync>()));
+        host.Services.GetRequiredService<PhotoDatabase>().Path.ShouldEndWith(Path.Combine("astardev-photomanager", "photos.db"));
     }
 }

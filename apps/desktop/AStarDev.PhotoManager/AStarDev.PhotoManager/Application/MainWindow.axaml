@@ -3,6 +3,7 @@
         xmlns:app="using:AStarDev.PhotoManager.Application"
         xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
         xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+        xmlns:index="using:AStarDev.PhotoManager.PhotoIndex"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
@@ -46,6 +47,8 @@
                 DataContext="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).Daemon}">
             <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </Border>
+        <TextBlock DockPanel.Dock="Top" Margin="12,8,0,0" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite"
+                   DataContext="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).PhotoIndex}" x:DataType="index:PhotoIndexViewModel" />
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
             <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="240"
                       AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">

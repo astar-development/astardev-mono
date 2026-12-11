@@ -4,6 +4,7 @@ using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.PhotoIndex;
 using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +19,8 @@ internal static class PhotoManagerServiceCollectionExtensions
 
     /// <summary>
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
-    /// the statistics dashboard and the main window's view model. The photo manager has no database of its own and never opens CloudSync's.
+    /// the statistics dashboard, the photo index (its own database under <c>$XDG_DATA_HOME/astardev-photomanager/</c>, synced from the Daemon in the background
+    /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default) and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -37,5 +39,10 @@ internal static class PhotoManagerServiceCollectionExtensions
             })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DaemonLinkViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton(_ => new PhotoDatabase(PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
+                provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
+            .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<MainWindowViewModel>();
 }

@@ -1,0 +1,149 @@
+namespace AStarDev.PhotoManager.PhotoIndex;
+
+/// <summary>How far one processing stage, such as reading metadata or hashing, has got with a photo.</summary>
+internal enum ProcessingState
+{
+    /// <summary>Not done yet, or to be done again because the file changed.</summary>
+    Pending,
+
+    /// <summary>Done for the file's current content.</summary>
+    Done,
+
+    /// <summary>Tried and failed; the reason is kept beside it.</summary>
+    Failed
+}
+
+/// <summary>
+/// One image file CloudSync knows about, keyed by CloudSync's item id, with what the photo manager learns about it.
+/// The file columns come from the daemon's <c>ListImageFiles</c>; the nullable ones are filled by later processing stages.
+/// </summary>
+internal sealed class Photo
+{
+    /// <summary>CloudSync's item id.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>The account that holds the file.</summary>
+    public Guid AccountId { get; set; }
+
+    /// <summary>The account's display name.</summary>
+    public string AccountName { get; set; } = string.Empty;
+
+    /// <summary>The path below the account's sync root, with <c>/</c> separators.</summary>
+    public string RelativePath { get; set; } = string.Empty;
+
+    /// <summary>The absolute path on this machine; <see langword="null"/> when the file is not on disk.</summary>
+    public string? LocalPath { get; set; }
+
+    /// <summary>The size in bytes.</summary>
+    public long Size { get; set; }
+
+    /// <summary>The local QuickXorHash in base64; <see langword="null"/> when not on disk or not hashed yet.</summary>
+    public string? LocalHash { get; set; }
+
+    /// <summary>When the file was last modified.</summary>
+    public DateTimeOffset ModifiedUtc { get; set; }
+
+    /// <summary>When CloudSync first saw the file.</summary>
+    public DateTimeOffset FirstSeenUtc { get; set; }
+
+    /// <summary>The file's active CloudSync classification terms.</summary>
+    public List<Guid> TermIds { get; set; } = [];
+
+    /// <summary>The full listing that last saw the file; a full listing drops every row it did not see.</summary>
+    public long ListedInRun { get; set; }
+
+    /// <summary>When the photo was taken, in the camera's local time.</summary>
+    public DateTime? DateTaken { get; set; }
+
+    /// <summary>The UTC offset of <see cref="DateTaken"/> in minutes, when the file records one.</summary>
+    public int? DateTakenOffsetMinutes { get; set; }
+
+    /// <summary>Whether <see cref="DateTaken"/> is estimated, for example from the file's dates, rather than read from the photo.</summary>
+    public bool? DateTakenEstimated { get; set; }
+
+    /// <summary>The width in pixels.</summary>
+    public int? Width { get; set; }
+
+    /// <summary>The height in pixels.</summary>
+    public int? Height { get; set; }
+
+    /// <summary>The EXIF orientation, 1 to 8.</summary>
+    public int? Orientation { get; set; }
+
+    /// <summary>The camera maker.</summary>
+    public string? CameraMake { get; set; }
+
+    /// <summary>The camera model.</summary>
+    public string? CameraModel { get; set; }
+
+    /// <summary>The GPS latitude in degrees.</summary>
+    public double? Latitude { get; set; }
+
+    /// <summary>The GPS longitude in degrees.</summary>
+    public double? Longitude { get; set; }
+
+    /// <summary>The sub-second part of the time taken, as recorded, used to order shots of a burst.</summary>
+    public string? SubSecondTime { get; set; }
+
+    /// <summary>The camera's burst identifier, when it records one.</summary>
+    public string? BurstId { get; set; }
+
+    /// <summary>The difference hash.</summary>
+    public long? DHash { get; set; }
+
+    /// <summary>The perceptual hash.</summary>
+    public long? PHash { get; set; }
+
+    /// <summary>The version of the hashing that produced <see cref="DHash"/> and <see cref="PHash"/>.</summary>
+    public int? HashVersion { get; set; }
+
+    /// <summary>How far reading the metadata has got.</summary>
+    public ProcessingState MetadataState { get; set; }
+
+    /// <summary>Why reading the metadata failed.</summary>
+    public string? MetadataFailure { get; set; }
+
+    /// <summary>How far the perceptual hashing has got.</summary>
+    public ProcessingState PerceptualHashState { get; set; }
+
+    /// <summary>Why the perceptual hashing failed.</summary>
+    public string? PerceptualHashFailure { get; set; }
+
+    /// <summary>Whether the user marked the photo a favourite.</summary>
+    public bool Favourite { get; set; }
+
+    /// <summary>When the photo was last shown, for example as wallpaper.</summary>
+    public DateTimeOffset? LastShownUtc { get; set; }
+}
+
+/// <summary>One photo manager setting.</summary>
+internal sealed class PhotoIndexSetting
+{
+    /// <summary>The setting's name.</summary>
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>Its value.</summary>
+    public string Value { get; set; } = string.Empty;
+}
+
+/// <summary>The single row that says how far the index has followed the daemon.</summary>
+internal sealed class PhotoIndexSyncState
+{
+    /// <summary>Always 1.</summary>
+    public int Id { get; set; } = 1;
+
+    /// <summary>The change cursor of the first page of the last complete listing; the next listing asks for changes after it. <see langword="null"/> until one completes.</summary>
+    public long? ChangeCursor { get; set; }
+
+    /// <summary>The first page's change cursor of the listing under way; <see langword="null"/> when none is.</summary>
+    public long? RunChangeCursor { get; set; }
+
+    /// <summary>The change cursor the listing under way asks from; <see langword="null"/> for a full listing.</summary>
+    public long? RunSinceChange { get; set; }
+
+    /// <summary>Where the listing under way carries on: after this item.</summary>
+    public Guid? RunAfterItemId { get; set; }
+
+    /// <summary>The number of the latest full listing; see <see cref="Photo.ListedInRun"/>.</summary>
+    public long RunNumber { get; set; }
+}
