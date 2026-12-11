@@ -272,6 +272,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   It returns the file count and total size; how many files were first seen (`Items.CreatedUtc`) since midnight today, Monday this week and the first of this month in the daemon's local time; counts per size band, largest band first, every band listed;
   the largest files (0 to 100, 20 by default); counts per lower-cased extension, most files first, at most 50; and counts per category through active terms (a file in two categories counts in both) plus how many files have no category.
   Size, folders and files stored nowhere are treated as in `SearchFiles`.
+  It also returns `NewFilesByDay`: how many files were first seen on each of the last 30 local days, oldest first, ending today; a client reads an empty list from a daemon that does not send it.
   Persistence streams the matching files once and counts them in .NET, because one read of a million rows is several times faster than one aggregate query per statistic; only the category counts are done in SQL.
   The photo manager's dashboard is its first client.
 - `GetDuplicateGroups` returns one page (at most 20) of the groups of byte-identical files: two or more files on disk in the same account with equal size and equal local content hash.

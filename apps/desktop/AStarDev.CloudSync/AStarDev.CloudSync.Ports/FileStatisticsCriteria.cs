@@ -11,4 +11,8 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="MonthStart">Files first seen at or after this count as new this month.</param>
 /// <param name="SizeBandFloors">The smallest size of each size band, largest first; a file falls in the first band whose floor it reaches. The last floor should be 0 so every file falls in a band.</param>
 /// <param name="LargestCount">How many of the largest files to list.</param>
-public sealed record FileStatisticsCriteria(Option<AccountId> Account, IReadOnlyList<string> Extensions, DateTimeOffset TodayStart, DateTimeOffset WeekStart, DateTimeOffset MonthStart, IReadOnlyList<long> SizeBandFloors, int LargestCount);
+public sealed record FileStatisticsCriteria(Option<AccountId> Account, IReadOnlyList<string> Extensions, DateTimeOffset TodayStart, DateTimeOffset WeekStart, DateTimeOffset MonthStart, IReadOnlyList<long> SizeBandFloors, int LargestCount)
+{
+    /// <summary>The start of each day to count new files for, oldest first; each day runs to the start of the next, and the last has no end. Empty counts no days.</summary>
+    public IReadOnlyList<DateTimeOffset> DayStarts { get; init; } = [];
+}

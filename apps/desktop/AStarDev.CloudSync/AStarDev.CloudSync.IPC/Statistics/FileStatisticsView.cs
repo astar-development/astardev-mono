@@ -9,4 +9,8 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Types">How many files have each extension, most files first; at most 50 extensions, so the rest of <paramref name="FileCount"/> belongs to other types.</param>
 /// <param name="Categories">How many files each classification category holds through the files' active terms, most files first. A file with terms in two categories counts in both.</param>
 /// <param name="UncategorisedCount">How many files no active term gives a category.</param>
-public sealed record FileStatisticsView(long FileCount, long TotalBytes, NewFilesView NewFiles, IReadOnlyList<SizeBandView> SizeBands, IReadOnlyList<LargestFileView> LargestFiles, IReadOnlyList<FileTypeView> Types, IReadOnlyList<CategoryCountView> Categories, long UncategorisedCount);
+public sealed record FileStatisticsView(long FileCount, long TotalBytes, NewFilesView NewFiles, IReadOnlyList<SizeBandView> SizeBands, IReadOnlyList<LargestFileView> LargestFiles, IReadOnlyList<FileTypeView> Types, IReadOnlyList<CategoryCountView> Categories, long UncategorisedCount)
+{
+    /// <summary>How many files were first seen on each of the last 30 days, oldest first, ending today in the daemon's local time. Empty from a daemon that does not send them.</summary>
+    public IReadOnlyList<DailyNewFilesView> NewFilesByDay { get; init; } = [];
+}

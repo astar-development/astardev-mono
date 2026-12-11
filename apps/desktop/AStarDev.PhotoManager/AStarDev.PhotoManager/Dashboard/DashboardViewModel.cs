@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.PhotoManager.Dashboard;
 
 /// <summary>
-/// The statistics dashboard: new files today, this week and this month, totals, and tables by size, largest file, type and category.
+/// The statistics dashboard: new files today, this week and this month, totals, tables by size, largest file, type and category, and charts of new files per day, size, type and category.
 /// It refreshes on start, every <see cref="Interval"/>, on demand and whenever a filter changes, each time over a connection of its own that it closes again.
 /// When a refresh fails the last figures stay on screen with the reason above them.
 /// </summary>
@@ -25,6 +25,9 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
 
     /// <summary>How many of the largest files to list.</summary>
     public const int LargestCount = 20;
+
+    /// <summary>How many types and categories the charts show before folding the rest away.</summary>
+    public const int ChartedCount = 10;
 
     private bool showingAccounts;
     private int latestRequest;
@@ -87,9 +90,29 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
     [ObservableProperty]
     public partial IReadOnlyList<CountRow> Categories { get; private set; } = [];
 
-    /// <summary>The figures as the daemon last sent them, for the charts.</summary>
+    /// <summary>The figures as the daemon last sent them.</summary>
     [ObservableProperty]
     public partial FileStatisticsView? Statistics { get; private set; }
+
+    /// <summary>The colours the charts are drawn in; set it when the theme changes.</summary>
+    [ObservableProperty]
+    public partial ChartPalette Palette { get; set; } = ChartPalette.Light;
+
+    /// <summary>New files on each of the last 30 days, oldest first.</summary>
+    [ObservableProperty]
+    public partial BarChart DailyChart { get; private set; } = BarChart.Empty(false, ChartPalette.Light);
+
+    /// <summary>Files per size band, largest band first.</summary>
+    [ObservableProperty]
+    public partial BarChart SizeChart { get; private set; } = BarChart.Empty(true, ChartPalette.Light);
+
+    /// <summary>Files of the commonest types, then every other type together.</summary>
+    [ObservableProperty]
+    public partial BarChart TypeChart { get; private set; } = BarChart.Empty(true, ChartPalette.Light);
+
+    /// <summary>Files in the largest categories, then the uncategorised.</summary>
+    [ObservableProperty]
+    public partial BarChart CategoryChart { get; private set; } = BarChart.Empty(true, ChartPalette.Light);
 
     /// <summary>Refreshes now and then every <see cref="Interval"/> until <paramref name="cancellationToken"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -150,6 +173,8 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
 
     partial void OnImagesOnlyChanged(bool value) => RefreshCommand.Execute(null);
 
+    partial void OnPaletteChanged(ChartPalette value) => DrawCharts();
+
     private void ShowAccounts(AccountsView view)
     {
         var chosen = SelectedAccount?.Id;
@@ -174,11 +199,41 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
         TotalSize = Size(view.TotalBytes);
         SizeBands = [.. view.SizeBands.Select(band => new SizeBandRow(BandLabel(band), Count(band.FileCount), Size(band.TotalBytes)))];
         LargestFiles = [.. view.LargestFiles.Select(file => new LargestFileRow(Path.GetFileName(file.Path), Path.GetDirectoryName(file.Path) ?? string.Empty, file.AccountName, Size(file.Size)))];
-        Types = [.. view.Types.Select(type => new CountRow(type.Extension.Length == 0 ? localisation.Get(PhotoManagerText.NoExtension) : type.Extension, Count(type.FileCount), Size(type.TotalBytes)))];
+        Types = [.. view.Types.Select(type => new CountRow(TypeName(type.Extension), Count(type.FileCount), Size(type.TotalBytes)))];
         Categories = [.. view.Categories.Select(category => new CountRow(category.Name, Count(category.FileCount), string.Empty)), new CountRow(localisation.Get(PhotoManagerText.Uncategorised), Count(view.UncategorisedCount), string.Empty)];
+        DrawCharts();
         State = DashboardState.Ready;
         MessageText = string.Empty;
     }
+
+    private void DrawCharts()
+    {
+        if (Statistics is not { } view)
+        {
+            DailyChart = BarChart.Empty(false, Palette);
+            SizeChart = BarChart.Empty(true, Palette);
+            TypeChart = BarChart.Empty(true, Palette);
+            CategoryChart = BarChart.Empty(true, Palette);
+            return;
+        }
+
+        DailyChart = Chart(false, view.NewFilesByDay.Select(day => new ChartBar(day.Day.ToString("d MMM", culture), day.FileCount)));
+        SizeChart = Chart(true, view.SizeBands.Select(band => new ChartBar(BandLabel(band), band.FileCount)));
+        TypeChart = Chart(true, TypeBars(view));
+        CategoryChart = Chart(true, [.. view.Categories.Take(ChartedCount).Select(category => new ChartBar(category.Name, category.FileCount)), new ChartBar(localisation.Get(PhotoManagerText.Uncategorised), view.UncategorisedCount)]);
+    }
+
+    private IEnumerable<ChartBar> TypeBars(FileStatisticsView view)
+    {
+        var charted = view.Types.Take(ChartedCount).Select(type => new ChartBar(TypeName(type.Extension), type.FileCount)).ToList();
+        var other = view.FileCount - charted.Sum(bar => bar.Value);
+
+        return other > 0 ? [.. charted, new ChartBar(localisation.Get(PhotoManagerText.OtherTypes), other)] : charted;
+    }
+
+    private BarChart Chart(bool horizontal, IEnumerable<ChartBar> bars) => new([.. bars], horizontal, Palette, Count);
+
+    private string TypeName(string extension) => extension.Length == 0 ? localisation.Get(PhotoManagerText.NoExtension) : extension;
 
     private void Fail(string message)
     {

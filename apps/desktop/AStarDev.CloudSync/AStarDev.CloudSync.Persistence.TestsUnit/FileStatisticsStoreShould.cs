@@ -45,6 +45,34 @@ public sealed class FileStatisticsStoreShould
     }
 
     [Fact]
+    public async Task count_files_first_seen_on_each_given_day_leaving_out_older_ones()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        await AddAsync(host, job, "older.jpg", local: 1, created: Now.AddDays(-4));
+        await AddAsync(host, job, "first.jpg", local: 1, created: Now.AddDays(-3));
+        await AddAsync(host, job, "second-a.jpg", local: 1, created: Now.AddDays(-1.5));
+        await AddAsync(host, job, "second-b.jpg", local: 1, created: Now.AddDays(-1).AddTicks(-1));
+        await AddAsync(host, job, "last.jpg", local: 1, created: Now.AddHours(-1));
+
+        var statistics = await ReadAsync(host, Criteria() with { DayStarts = [Now.AddDays(-3), Now.AddDays(-2), Now.AddDays(-1)] });
+
+        statistics.NewPerDay.ShouldBe([1L, 2L, 1L]);
+    }
+
+    [Fact]
+    public async Task count_no_days_when_none_are_asked_for()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        await AddAsync(host, job, "a.jpg", local: 1, created: Now);
+
+        var statistics = await ReadAsync(host);
+
+        statistics.NewPerDay.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task count_every_size_band_in_the_given_order_including_empty_ones()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
