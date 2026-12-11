@@ -1,15 +1,17 @@
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Photos;
 
 namespace AStarDev.PhotoManager.Application;
 
-/// <summary>The main window: the CloudSync link and photo index status above the statistics dashboard.</summary>
+/// <summary>The main window: the CloudSync link and photo index status above the statistics dashboard and the photo grid.</summary>
 /// <param name="daemon">The CloudSync link status.</param>
 /// <param name="dashboard">The statistics dashboard.</param>
 /// <param name="photoIndex">The photo index's progress.</param>
 /// <param name="photoMetadata">The metadata worker's progress and its pause button.</param>
-internal sealed class MainWindowViewModel(DaemonLinkViewModel daemon, DashboardViewModel dashboard, PhotoIndexViewModel photoIndex, PhotoMetadataViewModel photoMetadata)
+/// <param name="photos">The photo grid and viewer.</param>
+internal sealed class MainWindowViewModel(DaemonLinkViewModel daemon, DashboardViewModel dashboard, PhotoIndexViewModel photoIndex, PhotoMetadataViewModel photoMetadata, PhotoGridViewModel photos)
 {
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -22,4 +24,7 @@ internal sealed class MainWindowViewModel(DaemonLinkViewModel daemon, DashboardV
 
     /// <summary>The metadata worker's progress and its pause button.</summary>
     public PhotoMetadataViewModel PhotoMetadata { get; } = photoMetadata;
+
+    /// <summary>The photo grid and viewer.</summary>
+    public PhotoGridViewModel Photos { get; } = photos;
 }

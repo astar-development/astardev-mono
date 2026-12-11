@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             x:Class="AStarDev.PhotoManager.Photos.PhotoGridView"
+             x:DataType="photos:PhotoGridViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.tile">
+            <Setter Property="Width" Value="160" />
+            <Setter Property="Height" Value="160" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.tile.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="photos:PhotoTile">
+                            <Button Classes="tile" Classes.selected="{Binding IsSelected}" CommandParameter="{Binding}"
+                                    Command="{Binding $parent[UserControl].((photos:PhotoGridViewModel)DataContext).OpenCommand}"
+                                    ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                <Panel>
+                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                    <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.7" />
+                                </Panel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </DockPanel>
+        <Border x:Name="Viewer" IsVisible="{Binding IsViewerOpen}" Focusable="True" Padding="8"
+                Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+            <Border.KeyBindings>
+                <KeyBinding Gesture="Left" Command="{Binding PreviousCommand}" />
+                <KeyBinding Gesture="Right" Command="{Binding NextCommand}" />
+                <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+            </Border.KeyBindings>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                    <Button Command="{Binding PreviousCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerPrevious}}" />
+                    <Button Command="{Binding NextCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerNext}}" />
+                    <Button Command="{Binding OpenFolderCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerOpenFolder}}" />
+                    <ToggleButton Content="☆" IsEnabled="{Binding CanFavourite}" IsChecked="{Binding ViewedPhoto.Photo.Favourite, Mode=OneWay, FallbackValue=False}"
+                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavouriteUnavailable}}" ToolTip.ShowOnDisabled="True"
+                                  AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}" />
+                    <Button Command="{Binding CloseCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerClose}}" />
+                </StackPanel>
+                <ScrollViewer DockPanel.Dock="Right" Width="320" Margin="12,0,0,0">
+                    <ItemsControl ItemsSource="{Binding Details}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="photos:PhotoDetail">
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Classes="label" Text="{Binding Label}" />
+                                    <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <Panel>
+                    <Image Source="{Binding ViewedImage}" Stretch="Uniform" AutomationProperties.Name="{Binding ViewedPhoto.Name, FallbackValue={x:Null}}" />
+                    <TextBlock IsVisible="{Binding ViewedNoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Panel>
+</UserControl>

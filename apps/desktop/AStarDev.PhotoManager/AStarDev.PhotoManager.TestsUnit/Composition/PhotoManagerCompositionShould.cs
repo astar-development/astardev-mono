@@ -19,6 +19,7 @@ public sealed class PhotoManagerCompositionShould
         main.Dashboard.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.DashboardViewModel>());
         main.PhotoIndex.ShouldBeSameAs(host.Services.GetRequiredService<PhotoIndexViewModel>());
         main.PhotoMetadata.ShouldBeSameAs(host.Services.GetRequiredService<PhotoMetadataViewModel>());
+        main.Photos.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Photos.PhotoGridViewModel>());
     }
 
     [Fact]
