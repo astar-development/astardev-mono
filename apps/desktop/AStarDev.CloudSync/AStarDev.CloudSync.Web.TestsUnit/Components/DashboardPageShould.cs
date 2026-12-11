@@ -74,6 +74,33 @@ public sealed class DashboardPageShould : WebComponentContext
         page.Find(".attention-heading").TextContent.ShouldBe("Requiere atención");
     }
 
+    [Fact]
+    public void show_only_the_up_to_date_summary_when_idle_worded_as_the_desktop_app_words_it()
+    {
+        Services.AddScoped<IDashboardSource>(_ => new FixedSource(Idle()));
+        var page = Render<DashboardPage>();
+
+        page.InvokeAsync(() => Services.GetRequiredService<ConnectionViewModel>().State = ConnectionState.Connected);
+
+        page.WaitForAssertion(() => page.Find(".progress-up-to-date").TextContent.ShouldBe("252,703 items up to date"));
+        page.FindAll(".dashboard-stages").ShouldBeEmpty();
+        page.FindAll("progress").ShouldBeEmpty();
+        page.FindAll(".progress-facts").ShouldBeEmpty();
+        page.Find(".progress-last-change").TextContent.ShouldStartWith("Last change synced at ");
+        page.Find(".trust-last-checked").TextContent.ShouldEndWith(" ago");
+    }
+
+    private static DashboardSnapshot Idle() => new(
+        SyncHealth.Healthy,
+        new(Option.Some(moment), Option.Some(moment), Option.Some(moment)),
+        new(252703, Option.Some(252703L), Option.Some(ReconciliationStage.ExecuteQueue), Option.None<double>(), Option.None<TimeSpan>()),
+        [("OneDrive", ProviderHealth.Healthy)],
+        new(0, 0, 252703, 0),
+        new(0, 0, 0),
+        [],
+        [],
+        DashboardSetup.Ready);
+
     private static DashboardSnapshot Snapshot(SyncHealth health) => new(
         health,
         new(Option.Some(moment), Option.Some(moment), Option.Some(moment)),

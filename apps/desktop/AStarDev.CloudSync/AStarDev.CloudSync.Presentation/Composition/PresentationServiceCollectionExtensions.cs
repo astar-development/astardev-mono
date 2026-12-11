@@ -66,7 +66,11 @@ internal static class PresentationServiceCollectionExtensions
         services.Add(new ServiceDescriptor(typeof(StatusBarViewModel), provider => new StatusBarViewModel(provider.GetRequiredService<ConnectionViewModel>(), provider.GetRequiredService<ILocalisationService>(), provider.GetRequiredService<ICultureService>()), lifetime));
         services.Add(new ServiceDescriptor(typeof(ExportCommand), typeof(ExportCommand), lifetime));
         services.Add(new ServiceDescriptor(typeof(IDashboardSource), provider => new IpcDashboardSource(provider.GetRequiredService<Func<IIpcClient>>()), lifetime));
-        AddScreen<DashboardViewModel>(services, lifetime);
+        services.Add(new ServiceDescriptor(
+            typeof(DashboardViewModel),
+            provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, post(provider)),
+            lifetime));
+        services.Add(new ServiceDescriptor(typeof(IScreen), provider => provider.GetRequiredService<DashboardViewModel>(), lifetime));
         AddScreen<ActivityViewModel>(services, lifetime);
         AddScreen<ConflictsViewModel>(services, lifetime);
         AddScreen<SearchViewModel>(services, lifetime);
