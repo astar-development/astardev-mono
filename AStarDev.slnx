@@ -43,6 +43,10 @@
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.SingleInstance/AStarDev.SingleInstance.csproj" />
     <Project Path="apps/desktop/AStarDev.CloudSync/AStarDev.SingleInstance.TestsUnit/AStarDev.SingleInstance.TestsUnit.csproj" />
   </Folder>
+  <Folder Name="/apps/desktop/AStarDev.PhotoManager/">
+    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj" />
+    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.TestsUnit/AStarDev.PhotoManager.TestsUnit.csproj" />
+  </Folder>
   <Folder Name="/apps/desktop/AStarDev.WallhavenScraper/">
     <Project Path="apps/desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj" />
     <Project Path="apps/desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.TestsUnit/AStarDev.WallhavenScraper.TestsUnit.csproj" />
