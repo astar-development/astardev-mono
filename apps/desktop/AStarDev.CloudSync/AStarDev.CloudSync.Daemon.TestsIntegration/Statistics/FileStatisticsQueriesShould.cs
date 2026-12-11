@@ -10,14 +10,14 @@ public sealed class FileStatisticsQueriesShould
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task count_the_saved_files_by_type_and_category_and_as_new_today()
+    public async Task count_the_saved_files_by_type_and_category_and_not_as_new_when_first_seen_long_ago()
     {
         await using var host = await SeededHostAsync(Token);
         await SaveFilesAsync(host, Token, "Pictures/beach.jpg", "Pictures/sea.JPG", "Docs/c.txt");
 
         var view = await StatisticsAsync(host, new GetFileStatistics());
 
-        (view.FileCount, view.TotalBytes, view.NewFiles.Today).ShouldBe((3L, 30L, 3L));
+        (view.FileCount, view.TotalBytes, view.NewFiles.ThisMonth).ShouldBe((3L, 30L, 0L));
         view.Types.ShouldBe([new FileTypeView("jpg", 2, 20), new FileTypeView("txt", 1, 10)]);
         view.Categories.ShouldContain(category => category.Name == "Photo" && category.FileCount == 2);
         view.LargestFiles.Count.ShouldBe(3);

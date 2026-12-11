@@ -72,7 +72,7 @@ public sealed class FileStatisticsQueryShould
     [Fact]
     public async Task ask_for_size_bands_largest_first_and_give_each_band_its_upper_bound()
     {
-        var store = new StubStore(Empty());
+        var store = new StubStore(Empty(), echoBands: true);
 
         var view = Ok(await Query(store).HandleAsync(new GetFileStatistics(), Token));
 
@@ -132,9 +132,9 @@ public sealed class FileStatisticsQueryShould
 
     private static FileStatisticsView Ok(Result<FileStatisticsView, IpcError> result) => result.ShouldBeOfType<Ok<FileStatisticsView, IpcError>>().Value;
 
-    private sealed class StubStore(Result<FileStatistics, StoreError> reply) : IFileStatisticsStore
+    private sealed class StubStore(Result<FileStatistics, StoreError> reply, bool echoBands = false) : IFileStatisticsStore
     {
-        public StubStore(FileStatistics statistics) : this(new Ok<FileStatistics, StoreError>(statistics)) { }
+        public StubStore(FileStatistics statistics, bool echoBands = false) : this(new Ok<FileStatistics, StoreError>(statistics), echoBands) { }
 
         public FileStatisticsCriteria? Asked { get; private set; }
 
@@ -142,7 +142,7 @@ public sealed class FileStatisticsQueryShould
         {
             Asked = criteria;
 
-            return Task.FromResult(reply);
+            return Task.FromResult(echoBands ? new Ok<FileStatistics, StoreError>(Empty() with { SizeBands = [.. criteria.SizeBandFloors.Select(floor => new SizeBandCount(floor, 0, 0))] }) : reply);
         }
     }
 
