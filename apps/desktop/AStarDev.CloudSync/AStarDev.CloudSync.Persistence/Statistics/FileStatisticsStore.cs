@@ -29,7 +29,8 @@ internal sealed class FileStatisticsStore(IDbContextFactory<CloudSyncDbContext> 
             await LargestAsync(context, tally.Largest(), cancellationToken).ConfigureAwait(false),
             tally.Extensions(),
             await CategoriesAsync(context, criteria, cancellationToken).ConfigureAwait(false),
-            tally.Uncategorised);
+            tally.Uncategorised)
+        { NewPerDay = tally.NewPerDay() };
     }
 
     // Walking each job's items through their index and looking each file up by key is several times faster than walking the files by size, so the size filter is left to the tally.

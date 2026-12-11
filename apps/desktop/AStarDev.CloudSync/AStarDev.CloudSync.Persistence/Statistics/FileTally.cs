@@ -9,6 +9,8 @@ internal sealed class FileTally(FileStatisticsCriteria criteria)
     private readonly HashSet<string> extensionFilter = new(criteria.Extensions, StringComparer.Ordinal);
     private readonly long[] bandCounts = new long[criteria.SizeBandFloors.Count];
     private readonly long[] bandBytes = new long[criteria.SizeBandFloors.Count];
+    private readonly long[] dayStarts = [.. criteria.DayStarts.Select(day => day.UtcTicks)];
+    private readonly long[] dayCounts = new long[criteria.DayStarts.Count];
     private readonly Dictionary<string, (long Count, long Bytes)> extensions = new(StringComparer.Ordinal);
     private readonly PriorityQueue<(ItemId ItemId, long Size), (long Size, Guid Id)> largest = new(new LargerLast());
 
@@ -44,6 +46,7 @@ internal sealed class FileTally(FileStatisticsCriteria criteria)
         if (createdUtc >= criteria.WeekStart) NewThisWeek++;
         if (createdUtc >= criteria.MonthStart) NewThisMonth++;
         if (uncategorised) Uncategorised++;
+        AddToDay(createdUtc);
         AddToBand(size);
         var (count, bytes) = extensions.GetValueOrDefault(extension);
         extensions[extension] = (count + 1, bytes + size);
@@ -52,6 +55,9 @@ internal sealed class FileTally(FileStatisticsCriteria criteria)
 
     /// <summary>One count per size band floor, in the criteria's order.</summary>
     public IReadOnlyList<SizeBandCount> SizeBands() => [.. criteria.SizeBandFloors.Select((floor, index) => new SizeBandCount(floor, bandCounts[index], bandBytes[index]))];
+
+    /// <summary>One count per day start, in the criteria's order.</summary>
+    public IReadOnlyList<long> NewPerDay() => [.. dayCounts];
 
     /// <summary>One count per extension, most files first, then by extension.</summary>
     public IReadOnlyList<ExtensionCount> Extensions()
@@ -62,6 +68,13 @@ internal sealed class FileTally(FileStatisticsCriteria criteria)
 
     /// <summary>The extension of a file name in lower case, without the dot; empty when it has none.</summary>
     public static string ExtensionOf(string name) => Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
+
+    private void AddToDay(DateTimeOffset createdUtc)
+    {
+        var found = Array.BinarySearch(dayStarts, createdUtc.UtcTicks);
+        var day = found >= 0 ? found : ~found - 1;
+        if (day >= 0) dayCounts[day]++;
+    }
 
     private void AddToBand(long size)
     {

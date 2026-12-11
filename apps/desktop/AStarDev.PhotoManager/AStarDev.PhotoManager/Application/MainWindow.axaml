@@ -3,6 +3,7 @@
         xmlns:app="using:AStarDev.PhotoManager.Application"
         xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
         xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+        xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
         Icon="/Assets/astar-logo.ico"
@@ -27,6 +28,10 @@
         <Style Selector="TextBlock.header">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="lvc|CartesianChart">
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="AnimationsSpeed" Value="0:0:0" />
         </Style>
         <Style Selector="Border.panel">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
@@ -64,10 +69,23 @@
                     <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.Files}}" /><TextBlock Classes="tileValue" Text="{Binding FileCount}" /></StackPanel></Border>
                     <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.TotalSize}}" /><TextBlock Classes="tileValue" Text="{Binding TotalSize}" /></StackPanel></Border>
                 </WrapPanel>
+                <Border Classes="panel">
+                    <StackPanel>
+                        <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.NewFilesPerDay}}" />
+                        <lvc:CartesianChart x:Name="DailyChart" DataContext="{Binding DailyChart}" x:DataType="dash:BarChart"
+                                            Height="{Binding Height}" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}"
+                                            TooltipTextPaint="{Binding TooltipText}" TooltipBackgroundPaint="{Binding TooltipBackground}"
+                                            AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.NewFilesPerDay}}" />
+                    </StackPanel>
+                </Border>
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
                     <Border Classes="panel" Grid.Row="0" Grid.Column="0">
                         <StackPanel>
                             <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.BySize}}" />
+                            <lvc:CartesianChart x:Name="SizeChart" DataContext="{Binding SizeChart}" x:DataType="dash:BarChart"
+                                                Height="{Binding Height}" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}"
+                                                TooltipTextPaint="{Binding TooltipText}" TooltipBackgroundPaint="{Binding TooltipBackground}"
+                                                AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.BySize}}" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
                                 <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnBand}}" />
                                 <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />
@@ -89,6 +107,10 @@
                     <Border Classes="panel" Grid.Row="0" Grid.Column="1">
                         <StackPanel>
                             <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.ByType}}" />
+                            <lvc:CartesianChart x:Name="TypeChart" DataContext="{Binding TypeChart}" x:DataType="dash:BarChart"
+                                                Height="{Binding Height}" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}"
+                                                TooltipTextPaint="{Binding TooltipText}" TooltipBackgroundPaint="{Binding TooltipBackground}"
+                                                AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ByType}}" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
                                 <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnType}}" />
                                 <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />
@@ -134,6 +156,10 @@
                     <Border Classes="panel" Grid.Row="1" Grid.Column="1">
                         <StackPanel>
                             <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.ByCategory}}" />
+                            <lvc:CartesianChart x:Name="CategoryChart" DataContext="{Binding CategoryChart}" x:DataType="dash:BarChart"
+                                                Height="{Binding Height}" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}"
+                                                TooltipTextPaint="{Binding TooltipText}" TooltipBackgroundPaint="{Binding TooltipBackground}"
+                                                AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ByCategory}}" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
                                 <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnCategory}}" />
                                 <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />

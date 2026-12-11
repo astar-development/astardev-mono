@@ -6,6 +6,7 @@ using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -36,6 +37,7 @@ public partial class App : Avalonia.Application
             // The host takes SIGTERM away from the runtime, so close the window when the host stops.
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
+            FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
             desktop.MainWindow = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
             _ = StartAsync(host, shutdown.Token);
         }
@@ -50,6 +52,14 @@ public partial class App : Avalonia.Application
         _ = builder.Services.AddPhotoManager();
 
         return builder.Build();
+    }
+
+    // Draws the charts in the colours of the light or dark theme, and again whenever the theme changes.
+    private void FollowTheme(DashboardViewModel dashboard)
+    {
+        ChartPalette Current() => ActualThemeVariant == ThemeVariant.Dark ? ChartPalette.Dark : ChartPalette.Light;
+        dashboard.Palette = Current();
+        ActualThemeVariantChanged += (_, _) => dashboard.Palette = Current();
     }
 
     private static async Task StartAsync(IHost host, CancellationToken cancellationToken)

@@ -45,6 +45,12 @@ public static class PhotoManagerText
     public static readonly LocalisationKey Uncategorised = LocalisationKey.From("PhotoManager.Uncategorised");
     /// <summary>Localisation key for <c>PhotoManager.NoExtension</c>.</summary>
     public static readonly LocalisationKey NoExtension = LocalisationKey.From("PhotoManager.NoExtension");
+
+    /// <summary>Localisation key for <c>PhotoManager.OtherTypes</c>.</summary>
+    public static readonly LocalisationKey OtherTypes = LocalisationKey.From("PhotoManager.OtherTypes");
+
+    /// <summary>Localisation key for <c>PhotoManager.NewFilesPerDay</c>.</summary>
+    public static readonly LocalisationKey NewFilesPerDay = LocalisationKey.From("PhotoManager.NewFilesPerDay");
     /// <summary>Localisation key for <c>PhotoManager.SizeAndOver</c>.</summary>
     public static readonly LocalisationKey SizeAndOver = LocalisationKey.From("PhotoManager.SizeAndOver");
     /// <summary>Localisation key for <c>PhotoManager.SizeUnder</c>.</summary>

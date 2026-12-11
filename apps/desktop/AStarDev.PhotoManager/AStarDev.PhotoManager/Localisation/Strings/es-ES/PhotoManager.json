@@ -20,6 +20,8 @@
   "PhotoManager.ByCategory": "Por categoría",
   "PhotoManager.Uncategorised": "Sin categoría",
   "PhotoManager.NoExtension": "(sin extensión)",
+  "PhotoManager.OtherTypes": "Otros tipos",
+  "PhotoManager.NewFilesPerDay": "Archivos nuevos, últimos 30 días",
   "PhotoManager.SizeAndOver": "{size} o más",
   "PhotoManager.SizeUnder": "Menos de {size}",
   "PhotoManager.SizeRange": "De {from} a {to}",

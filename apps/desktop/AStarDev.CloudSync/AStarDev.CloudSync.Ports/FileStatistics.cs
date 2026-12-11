@@ -21,4 +21,8 @@ public sealed record FileStatistics(
     IReadOnlyList<LargeFile> LargestFiles,
     IReadOnlyList<ExtensionCount> Extensions,
     IReadOnlyList<CategoryCount> Categories,
-    long Uncategorised);
+    long Uncategorised)
+{
+    /// <summary>How many files were first seen on each of <see cref="FileStatisticsCriteria.DayStarts"/>, in the same order.</summary>
+    public IReadOnlyList<long> NewPerDay { get; init; } = [];
+}

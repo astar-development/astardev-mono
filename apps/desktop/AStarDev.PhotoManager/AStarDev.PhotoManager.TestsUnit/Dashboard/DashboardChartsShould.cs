@@ -53,7 +53,7 @@ public sealed class DashboardChartsShould
         var bars = dashboard.TypeChart.Bars;
         bars.Count.ShouldBe(11);
         bars.Take(10).ShouldBe([.. types.Take(10).Select(type => new ChartBar(type.Extension, type.FileCount))]);
-        bars[^1].ShouldBe(new ChartBar(English.Get(PhotoManagerText.OtherTypes), 9 + 8 + 5));
+        bars[^1].ShouldBe(new ChartBar(English.Get(PhotoManagerText.OtherTypes), 10 + 9 + 5));
     }
 
     [Fact]
@@ -94,6 +94,21 @@ public sealed class DashboardChartsShould
         series.Fill.ShouldBeOfType<SolidColorPaint>().Color.ShouldBe(SKColor.Parse(ChartPalette.Dark.Series));
         chart.YAxes.ShouldHaveSingleItem().Labels.ShouldBe(["second", "first"]);
     }
+
+    [Fact]
+    public void make_room_for_every_horizontal_bar()
+    {
+        var few = new BarChart([new ChartBar("a", 1)], horizontal: true, ChartPalette.Light, Count);
+        var many = new BarChart([.. Enumerable.Range(0, 11).Select(index => new ChartBar($"b{index}", index))], horizontal: true, ChartPalette.Light, Count);
+
+        many.Height.ShouldBeGreaterThan(few.Height);
+    }
+
+    [Theory]
+    [InlineData(950, "950")]
+    [InlineData(50_000, "50K")]
+    [InlineData(1_250_000, "1.3M")]
+    public void shorten_value_axis_labels(long value, string expected) => BarChart.Compact(value).ShouldBe(expected);
 
     [Fact]
     public async Task redraw_the_charts_in_the_dark_palette()
