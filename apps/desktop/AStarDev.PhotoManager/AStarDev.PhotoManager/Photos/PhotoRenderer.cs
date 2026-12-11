@@ -17,18 +17,36 @@ internal static class PhotoRenderer
     /// <param name="edge">The longest side in pixels; smaller images are not enlarged.</param>
     /// <returns>The encoded image; none when the file is missing or neither it nor an embedded preview can be decoded.</returns>
     public static Option<byte[]> Render(string path, int? orientation, int edge)
-        => Try.Run(() =>
-            {
-                using var decoded = Decode(path, edge) ?? DecodePreview(path);
-                if (decoded is null) return Option.None<byte[]>();
+    {
+        if (Upright(path, orientation, edge) is not Option<SKImage>.Some upright) return Option.None<byte[]>();
 
-                using var shrunk = Shrink(decoded, edge);
-                using var upright = Orient(shrunk, orientation);
-                using var data = upright.Encode(SKEncodedImageFormat.Webp, 80);
+        using var image = upright.Value;
+
+        return Try.Run(() =>
+            {
+                using var data = image.Encode(SKEncodedImageFormat.Webp, 80);
 
                 return data is null ? Option.None<byte[]>() : Option.Some(data.ToArray());
             })
             .Match(rendered => rendered, _ => Option.None<byte[]>());
+    }
+
+    /// <summary>Decodes the photo at <paramref name="path"/> no larger than <paramref name="edge"/> pixels on its longer side and stands it upright. The caller disposes the image.</summary>
+    /// <param name="path">The image file.</param>
+    /// <param name="orientation">The EXIF orientation, 1 to 8; <see langword="null"/> or anything else leaves the image as stored.</param>
+    /// <param name="edge">The longest side in pixels; smaller images are not enlarged.</param>
+    /// <returns>The upright image; none when the file is missing or neither it nor an embedded preview can be decoded.</returns>
+    public static Option<SKImage> Upright(string path, int? orientation, int edge)
+        => Try.Run(() =>
+            {
+                using var decoded = Decode(path, edge) ?? DecodePreview(path);
+                if (decoded is null) return Option.None<SKImage>();
+
+                using var shrunk = Shrink(decoded, edge);
+
+                return Option.Some(Orient(shrunk, orientation));
+            })
+            .Match(upright => upright, _ => Option.None<SKImage>());
 
     private static SKBitmap? Decode(string path, int edge)
     {

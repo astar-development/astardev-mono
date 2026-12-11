@@ -18,7 +18,8 @@ public sealed class PhotoManagerCompositionShould
         main.Daemon.ShouldBeSameAs(host.Services.GetRequiredService<DaemonLinkViewModel>());
         main.Dashboard.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.DashboardViewModel>());
         main.PhotoIndex.ShouldBeSameAs(host.Services.GetRequiredService<PhotoIndexViewModel>());
-        main.PhotoMetadata.ShouldBeSameAs(host.Services.GetRequiredService<PhotoMetadataViewModel>());
+        main.PhotoMetadata.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Metadata));
+        main.PerceptualHashes.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes));
         main.Photos.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Photos.PhotoGridViewModel>());
     }
 
@@ -37,6 +38,17 @@ public sealed class PhotoManagerCompositionShould
         using var host = App.CreateHost();
 
         var worker = host.Services.GetRequiredService<PhotoMetadataWorker>();
+
+        host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, worker));
+        worker.Threads.ShouldBe(1);
+    }
+
+    [Fact]
+    public void hash_photos_in_the_background_on_one_thread_by_default()
+    {
+        using var host = App.CreateHost();
+
+        var worker = host.Services.GetRequiredService<PerceptualHashWorker>();
 
         host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, worker));
         worker.Threads.ShouldBe(1);

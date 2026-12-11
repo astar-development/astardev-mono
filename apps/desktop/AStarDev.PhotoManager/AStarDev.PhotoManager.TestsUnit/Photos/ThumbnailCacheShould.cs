@@ -148,7 +148,7 @@ public sealed class ThumbnailCacheShould : IDisposable
     }
 
     // A little-endian TIFF, as RAW files are, whose second IFD points at a JPEG thumbnail; Skia cannot decode TIFF.
-    private static byte[] TiffWithThumbnail(byte[] jpeg)
+    internal static byte[] TiffWithThumbnail(byte[] jpeg)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);

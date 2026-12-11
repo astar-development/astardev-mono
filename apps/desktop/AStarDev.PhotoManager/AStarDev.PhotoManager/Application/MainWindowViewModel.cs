@@ -10,8 +10,15 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="dashboard">The statistics dashboard.</param>
 /// <param name="photoIndex">The photo index's progress.</param>
 /// <param name="photoMetadata">The metadata worker's progress and its pause button.</param>
+/// <param name="perceptualHashes">The perceptual hash worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
-internal sealed class MainWindowViewModel(DaemonLinkViewModel daemon, DashboardViewModel dashboard, PhotoIndexViewModel photoIndex, PhotoMetadataViewModel photoMetadata, PhotoGridViewModel photos)
+internal sealed class MainWindowViewModel(
+    DaemonLinkViewModel daemon,
+    DashboardViewModel dashboard,
+    PhotoIndexViewModel photoIndex,
+    PhotoWorkerViewModel photoMetadata,
+    PhotoWorkerViewModel perceptualHashes,
+    PhotoGridViewModel photos)
 {
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -23,7 +30,10 @@ internal sealed class MainWindowViewModel(DaemonLinkViewModel daemon, DashboardV
     public PhotoIndexViewModel PhotoIndex { get; } = photoIndex;
 
     /// <summary>The metadata worker's progress and its pause button.</summary>
-    public PhotoMetadataViewModel PhotoMetadata { get; } = photoMetadata;
+    public PhotoWorkerViewModel PhotoMetadata { get; } = photoMetadata;
+
+    /// <summary>The perceptual hash worker's progress and its pause button.</summary>
+    public PhotoWorkerViewModel PerceptualHashes { get; } = perceptualHashes;
 
     /// <summary>The photo grid and viewer.</summary>
     public PhotoGridViewModel Photos { get; } = photos;

@@ -97,10 +97,20 @@ public static class PhotoManagerText
     public static readonly LocalisationKey MetadataUpToDate = LocalisationKey.From("PhotoManager.MetadataUpToDate");
     /// <summary>Localisation key for <c>PhotoManager.MetadataFailed</c>.</summary>
     public static readonly LocalisationKey MetadataFailed = LocalisationKey.From("PhotoManager.MetadataFailed");
-    /// <summary>Localisation key for <c>PhotoManager.MetadataPause</c>.</summary>
-    public static readonly LocalisationKey MetadataPause = LocalisationKey.From("PhotoManager.MetadataPause");
-    /// <summary>Localisation key for <c>PhotoManager.MetadataResume</c>.</summary>
-    public static readonly LocalisationKey MetadataResume = LocalisationKey.From("PhotoManager.MetadataResume");
+    /// <summary>Localisation key for <c>PhotoManager.HashStarting</c>.</summary>
+    public static readonly LocalisationKey HashStarting = LocalisationKey.From("PhotoManager.HashStarting");
+    /// <summary>Localisation key for <c>PhotoManager.HashWorking</c>.</summary>
+    public static readonly LocalisationKey HashWorking = LocalisationKey.From("PhotoManager.HashWorking");
+    /// <summary>Localisation key for <c>PhotoManager.HashPaused</c>.</summary>
+    public static readonly LocalisationKey HashPaused = LocalisationKey.From("PhotoManager.HashPaused");
+    /// <summary>Localisation key for <c>PhotoManager.HashUpToDate</c>.</summary>
+    public static readonly LocalisationKey HashUpToDate = LocalisationKey.From("PhotoManager.HashUpToDate");
+    /// <summary>Localisation key for <c>PhotoManager.HashFailed</c>.</summary>
+    public static readonly LocalisationKey HashFailed = LocalisationKey.From("PhotoManager.HashFailed");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerPause</c>.</summary>
+    public static readonly LocalisationKey WorkerPause = LocalisationKey.From("PhotoManager.WorkerPause");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerResume</c>.</summary>
+    public static readonly LocalisationKey WorkerResume = LocalisationKey.From("PhotoManager.WorkerResume");
     /// <summary>Localisation key for <c>PhotoManager.PhotosTitle</c>.</summary>
     public static readonly LocalisationKey PhotosTitle = LocalisationKey.From("PhotoManager.PhotosTitle");
     /// <summary>Localisation key for <c>PhotoManager.PhotosEmpty</c>.</summary>

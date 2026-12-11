@@ -45,11 +45,6 @@ internal sealed record PhotoMetadata(
     string? SubSecondTime,
     string? BurstId);
 
-/// <summary>Why a photo's metadata was not read.</summary>
-/// <param name="State"><see cref="ProcessingState.Skipped"/> for a kind of file that is never read; <see cref="ProcessingState.Failed"/> when reading went wrong.</param>
-/// <param name="Reason">Why, in a few words.</param>
-internal sealed record MetadataNotRead(ProcessingState State, string Reason);
-
 /// <summary>Reads a photo's metadata with MetadataExtractor. SVG, ICO and animated GIF files are skipped; HEIC and RAW files are read like any other.</summary>
 internal static class PhotoMetadataReader
 {
@@ -73,19 +68,19 @@ internal static class PhotoMetadataReader
     /// <param name="modifiedUtc">The file's modified time, used as an estimated date taken when the photo records none.</param>
     /// <param name="localZone">The machine's time zone; the estimate is the modified time in this zone, with the offset in force at that instant.</param>
     /// <returns>The metadata; or why it was skipped or could not be read.</returns>
-    public static Result<PhotoMetadata, MetadataNotRead> Read(string path, DateTimeOffset modifiedUtc, TimeZoneInfo localZone)
+    public static Result<PhotoMetadata, PhotoNotProcessed> Read(string path, DateTimeOffset modifiedUtc, TimeZoneInfo localZone)
     {
         if (SkippedExtensions.TryGetValue(Path.GetExtension(path), out var kind)) return Skipped(kind);
-        if (!File.Exists(path)) return new MetadataNotRead(ProcessingState.Failed, "The file is not on disk.");
+        if (!File.Exists(path)) return new PhotoNotProcessed(ProcessingState.Failed, "The file is not on disk.");
 
         return Try.Run(() => ImageMetadataReader.ReadMetadata(path)).Match(
             directories => directories.OfType<GifImageDirectory>().Skip(1).Any() ? Skipped("Animated GIF") : Describe(directories, TimeZoneInfo.ConvertTime(modifiedUtc, localZone)),
-            exception => new MetadataNotRead(ProcessingState.Failed, exception.Message));
+            exception => new PhotoNotProcessed(ProcessingState.Failed, exception.Message));
     }
 
-    private static Result<PhotoMetadata, MetadataNotRead> Skipped(string kind) => new MetadataNotRead(ProcessingState.Skipped, $"{kind} files are skipped.");
+    private static Result<PhotoMetadata, PhotoNotProcessed> Skipped(string kind) => new PhotoNotProcessed(ProcessingState.Skipped, $"{kind} files are skipped.");
 
-    private static Result<PhotoMetadata, MetadataNotRead> Describe(IReadOnlyList<MetadataExtractor.Directory> directories, DateTimeOffset modifiedLocal)
+    private static Result<PhotoMetadata, PhotoNotProcessed> Describe(IReadOnlyList<MetadataExtractor.Directory> directories, DateTimeOffset modifiedLocal)
     {
         var exif = directories.OfType<ExifSubIfdDirectory>().ToList();
         var taken = exif.Select(directory => directory.TryGetDateTime(ExifDirectoryBase.TagDateTimeOriginal, out var date) ? date : (DateTime?)null).FirstOrDefault(date => date is not null);

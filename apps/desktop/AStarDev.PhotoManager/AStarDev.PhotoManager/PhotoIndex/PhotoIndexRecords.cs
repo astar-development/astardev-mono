@@ -16,6 +16,11 @@ internal enum ProcessingState
     Skipped
 }
 
+/// <summary>Why a processing stage, such as reading metadata or hashing, did not do a photo.</summary>
+/// <param name="State"><see cref="ProcessingState.Skipped"/> for a kind of file the stage never handles; <see cref="ProcessingState.Failed"/> when it went wrong.</param>
+/// <param name="Reason">Why, in a few words.</param>
+internal sealed record PhotoNotProcessed(ProcessingState State, string Reason);
+
 /// <summary>
 /// One image file CloudSync knows about, keyed by CloudSync's item id, with what the photo manager learns about it.
 /// The file columns come from the daemon's <c>ListImageFiles</c>; the nullable ones are filled by later processing stages.
@@ -112,7 +117,7 @@ internal sealed class Photo
     /// <summary>How far the perceptual hashing has got.</summary>
     public ProcessingState PerceptualHashState { get; set; }
 
-    /// <summary>Why the perceptual hashing failed.</summary>
+    /// <summary>Why the perceptual hashing failed or was skipped.</summary>
     public string? PerceptualHashFailure { get; set; }
 
     /// <summary>Whether the user marked the photo a favourite.</summary>

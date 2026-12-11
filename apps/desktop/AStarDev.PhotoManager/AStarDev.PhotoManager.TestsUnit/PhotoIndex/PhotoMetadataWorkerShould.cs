@@ -25,7 +25,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
 
         var status = await Worker(threads).RunAsync(Token);
 
-        status.ShouldBe(new PhotoMetadataStatus(PhotoMetadataState.Idle, 0));
+        status.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
         var photos = await PhotosAsync();
         photos.Values.ShouldAllBe(photo => photo.MetadataState == ProcessingState.Done && photo.MetadataFailure == null);
         (photos[jpeg].CameraModel, photos[jpeg].Width, photos[jpeg].DateTakenEstimated).ShouldBe(("iPhone 15 Pro", 16, false));
@@ -60,7 +60,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
 
         var status = await Worker().RunAsync(Token);
 
-        status.ShouldBe(new PhotoMetadataStatus(PhotoMetadataState.Idle, 0));
+        status.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
         (await PhotosAsync())[cloudOnly].MetadataState.ShouldBe(ProcessingState.Pending);
     }
 
@@ -69,7 +69,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
     {
         var photo = await SeedAsync(PhotoMetadataReaderShould.Fixture("full-exif.jpg"));
         var worker = Worker();
-        var reported = new List<PhotoMetadataStatus>();
+        var reported = new List<PhotoWorkerStatus>();
         worker.StatusChanged += reported.Add;
 
         worker.Pause();
@@ -77,14 +77,14 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
 
         worker.IsPaused.ShouldBeTrue();
         reported[0].Paused.ShouldBeTrue();
-        paused.ShouldBe(new PhotoMetadataStatus(PhotoMetadataState.Reading, 1, Paused: true));
+        paused.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Working, 1, Paused: true));
         (await PhotosAsync())[photo].MetadataState.ShouldBe(ProcessingState.Pending);
 
         worker.Resume();
         var resumed = await worker.RunAsync(Token);
 
         worker.IsPaused.ShouldBeFalse();
-        resumed.ShouldBe(new PhotoMetadataStatus(PhotoMetadataState.Idle, 0));
+        resumed.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
         (await PhotosAsync())[photo].MetadataState.ShouldBe(ProcessingState.Done);
     }
 
@@ -95,12 +95,12 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
         var worker = Worker();
         worker.StatusChanged += status =>
         {
-            if (status is { State: PhotoMetadataState.Reading, Paused: false }) worker.Pause();
+            if (status is { State: PhotoWorkerState.Working, Paused: false }) worker.Pause();
         };
 
         var status = await worker.RunAsync(Token);
 
-        status.ShouldBe(new PhotoMetadataStatus(PhotoMetadataState.Reading, 1, Paused: true));
+        status.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Working, 1, Paused: true));
         (await PhotosAsync()).Values.Count(photo => photo.MetadataState == ProcessingState.Done).ShouldBe(PhotoMetadataWorker.BatchSize);
     }
 
@@ -132,7 +132,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
         var changed = false;
         worker.StatusChanged += status =>
         {
-            if (changed || status.State != PhotoMetadataState.Reading) return;
+            if (changed || status.State != PhotoWorkerState.Working) return;
 
             changed = true;
             using var context = temporary.Database.CreateContext();
@@ -162,7 +162,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
         var idle = new TaskCompletionSource();
         worker.StatusChanged += status =>
         {
-            if (status.State == PhotoMetadataState.Idle) _ = idle.TrySetResult();
+            if (status.State == PhotoWorkerState.Idle) _ = idle.TrySetResult();
         };
 
         await worker.StartAsync(Token);
