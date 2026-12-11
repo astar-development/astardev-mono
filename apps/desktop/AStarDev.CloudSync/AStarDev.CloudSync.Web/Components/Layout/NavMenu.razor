@@ -3,7 +3,7 @@
 @inject ILocalisationService Localisation
 
 <nav class="rail" aria-label="@Localisation.Get(WebText.Navigation_Label)">
-    <NavLink class="brand" href="" Match="NavLinkMatch.All">@Localisation.Get(WebText.Title)</NavLink>
+    <NavLink class="brand" href="" Match="NavLinkMatch.All"><img src="@Assets["astar-logo.ico"]" alt="" />@Localisation.Get(WebText.Title)</NavLink>
     <ul>
         @foreach (var screen in ScreenIds.Primary)
         {
