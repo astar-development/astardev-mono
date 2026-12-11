@@ -1392,6 +1392,10 @@ public static class WebText
     public static readonly LocalisationKey Connection_Reconnecting = LocalisationKey.From("Web.Connection.Reconnecting");
     /// <summary>Localisation key for <c>Web.Connection.Unreachable</c>.</summary>
     public static readonly LocalisationKey Connection_Unreachable = LocalisationKey.From("Web.Connection.Unreachable");
+    /// <summary>Localisation key for <c>Web.Error.Message</c>.</summary>
+    public static readonly LocalisationKey Error_Message = LocalisationKey.From("Web.Error.Message");
+    /// <summary>Localisation key for <c>Web.Error.Reload</c>.</summary>
+    public static readonly LocalisationKey Error_Reload = LocalisationKey.From("Web.Error.Reload");
     /// <summary>Localisation key for <c>Web.Navigation.Label</c>.</summary>
     public static readonly LocalisationKey Navigation_Label = LocalisationKey.From("Web.Navigation.Label");
     /// <summary>Localisation key for <c>Web.NotFound</c>.</summary>

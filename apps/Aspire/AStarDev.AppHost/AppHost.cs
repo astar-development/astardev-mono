@@ -1,4 +1,6 @@
 using System.Reflection;
+using AStarDev.AppHost;
+using Microsoft.Extensions.Configuration;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -12,12 +14,7 @@ static string Project(string relative)
     return Path.GetFullPath(Path.Combine(appHostDirectory, relative));
 }
 
-var socketPath = Path.Combine(
-    Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtimeDir
-        ? runtimeDir
-        : Path.Combine(Path.GetTempPath(), Environment.UserName),
-    "astardev-cloudsync",
-    "daemon.sock");
+var socketPath = builder.Configuration[AppHostSettings.SocketPathKey] is { Length: > 0 } configuredSocketPath ? configuredSocketPath : AppHostSettings.DefaultSocketPath();
 
 var otlpEndpoint = builder.Configuration["ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL"] ?? "";
 
@@ -25,21 +22,32 @@ var daemon = builder.AddDotnetProject("CloudSyncDaemon", Project("../../desktop/
     .WithEnvironment("Ipc__SocketPath", socketPath)
     .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
 
-builder.AddDotnetProject("CloudSync", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/AStarDev.CloudSync.UI.csproj"))
-    .WithEnvironment("Ipc__SocketPath", socketPath)
-    .WithEnvironment("ApplicationInsights__ConnectionString", "")
-    .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
-    .WaitFor(daemon);
+foreach (var (key, variable) in AppHostSettings.DaemonOverrides)
+{
+    if (builder.Configuration[key] is { Length: > 0 } value)
+    {
+        daemon.WithEnvironment(variable, value);
+    }
+}
+
+if (!builder.Configuration.GetValue<bool>(AppHostSettings.SkipDesktopAppsKey))
+{
+    builder.AddDotnetProject("CloudSync", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.UI/AStarDev.CloudSync.UI.csproj"))
+        .WithEnvironment("Ipc__SocketPath", socketPath)
+        .WithEnvironment("ApplicationInsights__ConnectionString", "")
+        .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
+        .WaitFor(daemon);
+
+    builder.AddDotnetProject("WallhavenScraper", Project("../../desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj"))
+        .WithEnvironment("Ipc__SocketPath", socketPath)
+        .WithEnvironment("ApplicationInsights__ConnectionString", "")
+        .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
+}
 
 builder.AddDotnetProject("CloudSyncWeb", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web/AStarDev.CloudSync.Web.csproj"))
     .WithHttpEndpoint(env: "CloudSyncWeb__Port")
     .WithEnvironment("Ipc__SocketPath", socketPath)
     .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
     .WaitFor(daemon);
-
-builder.AddDotnetProject("WallhavenScraper", Project("../../desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj"))
-    .WithEnvironment("Ipc__SocketPath", socketPath)
-    .WithEnvironment("ApplicationInsights__ConnectionString", "")
-    .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
 
 builder.Build().Run();

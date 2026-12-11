@@ -15,6 +15,8 @@ env:
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
   CRAWL_TESTS: "AStarDev.CloudSync.TestsIntegration.InitialCrawlShould"
   DAEMON_TESTS: "AStarDev.CloudSync.Daemon.TestsIntegration*"
+  WEB_TESTS: "AStarDev.CloudSync.Web.TestsIntegration*"
+  WEB_TESTS_PROJECT: "apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/AStarDev.CloudSync.Web.TestsIntegration.csproj"
 
 jobs:
   build-and-unit-tests:
@@ -53,11 +55,18 @@ jobs:
       matrix:
         include:
           - name: initial crawl
+            configuration: Release
             args: --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.TestsIntegration/AStarDev.CloudSync.TestsIntegration.csproj --filter-class "${CRAWL_TESTS}"
           - name: daemon
+            configuration: Release
             args: --project apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon.TestsIntegration/AStarDev.CloudSync.Daemon.TestsIntegration.csproj
+          # Debug: the web pages run the daemon on the fake provider, which only Debug builds include.
+          - name: web pages
+            configuration: Debug
+            args: --project ${WEB_TESTS_PROJECT}
           - name: everything else
-            args: --solution AStarDev.slnx --filter-namespace "*Integration*" --filter-not-namespace "${DAEMON_TESTS}" --filter-not-class "${CRAWL_TESTS}"
+            configuration: Release
+            args: --solution AStarDev.slnx --filter-namespace "*Integration*" --filter-not-namespace "${DAEMON_TESTS}" --filter-not-namespace "${WEB_TESTS}" --filter-not-class "${CRAWL_TESTS}"
 
     steps:
       - uses: actions/checkout@v5
@@ -75,12 +84,12 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build web integration tests for Playwright
-        if: matrix.name == 'everything else'
-        run: dotnet build apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/AStarDev.CloudSync.Web.TestsIntegration.csproj --configuration Release
+        if: matrix.name == 'web pages'
+        run: dotnet build ${WEB_TESTS_PROJECT} --configuration Debug
 
       - name: Install Playwright Chromium
-        if: matrix.name == 'everything else'
-        run: pwsh apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+        if: matrix.name == 'web pages'
+        run: pwsh apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Run integration tests
-        run: dotnet test ${{ matrix.args }} --configuration Release
+        run: dotnet test ${{ matrix.args }} --configuration ${{ matrix.configuration }}

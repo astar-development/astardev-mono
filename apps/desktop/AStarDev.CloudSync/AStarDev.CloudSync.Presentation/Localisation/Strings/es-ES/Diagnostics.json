@@ -1,11 +1,11 @@
 {
-  "Diagnostics.Title": "Diagnostics",
+  "Diagnostics.Title": "Diagnóstico",
   "Diagnostics.Glyph": "🩺",
-  "Diagnostics.Version.Label": "Version",
-  "Diagnostics.State.Label": "State",
-  "Diagnostics.State.Running": "Running",
-  "Diagnostics.State.Stopping": "Stopping",
-  "Diagnostics.Uptime.Label": "Uptime",
-  "Diagnostics.Checks.Label": "Health checks",
-  "Diagnostics.Refresh": "Refresh"
+  "Diagnostics.Version.Label": "Versión",
+  "Diagnostics.State.Label": "Estado",
+  "Diagnostics.State.Running": "En ejecución",
+  "Diagnostics.State.Stopping": "Deteniéndose",
+  "Diagnostics.Uptime.Label": "Tiempo activo",
+  "Diagnostics.Checks.Label": "Comprobaciones de estado",
+  "Diagnostics.Refresh": "Actualizar"
 }

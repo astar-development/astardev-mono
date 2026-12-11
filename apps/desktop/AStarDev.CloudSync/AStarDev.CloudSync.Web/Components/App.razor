@@ -15,6 +15,11 @@
 
 <body>
     <Routes @rendermode="InteractiveServerWithoutPrerendering" />
+    @* Outside the interactive routes on purpose: blazor.web.js shows it when the circuit fails, so it must not depend on that circuit. *@
+    <div id="blazor-error-ui" role="alert">
+        @Localisation.Get(WebText.Error_Message)
+        <a href="" class="reload">@Localisation.Get(WebText.Error_Reload)</a>
+    </div>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["app.js"]"></script>
 </body>
