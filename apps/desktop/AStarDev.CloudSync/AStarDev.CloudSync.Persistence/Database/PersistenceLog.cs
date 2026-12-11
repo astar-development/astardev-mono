@@ -25,4 +25,10 @@ internal static partial class PersistenceLog
 
     [LoggerMessage(EventId = 4006, Level = LogLevel.Debug, Message = "Pruned {Count} completed operations older than {Days} days")]
     internal static partial void OperationsPruned(ILogger logger, int count, int days);
+
+    [LoggerMessage(EventId = 4007, Level = LogLevel.Warning, Message = "Removed item pruning failed and will be retried: {Reason} ({ErrorCode})")]
+    internal static partial void RemovedItemPruneFailed(ILogger logger, string reason, ErrorCode errorCode);
+
+    [LoggerMessage(EventId = 4008, Level = LogLevel.Debug, Message = "Forgot {Count} removed items older than {Days} days")]
+    internal static partial void RemovedItemsPruned(ILogger logger, int count, int days);
 }

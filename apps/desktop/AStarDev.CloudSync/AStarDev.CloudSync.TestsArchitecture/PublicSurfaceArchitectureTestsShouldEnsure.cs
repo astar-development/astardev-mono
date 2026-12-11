@@ -27,7 +27,8 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
             "SyncJobNotFound", "UploadRequest",
             "Page`1", "IPlanInputVersion", "OperationCounts", "PlanBatch", "PlannedConflict", "PlannedWork", "SyncScopeAlreadyExists", "SyncScopeNotFound", "TelemetryEntry", "TelemetryKind", "TelemetryQuery", "TermAlreadyExists", "TermFile", "TermFilesPage", "TermNotFound", "IFileSearchStore",
             "FileSearchCriteria", "FileSearchSort", "FoundFile", "FileSearchPage", "IDuplicateStore", "DuplicateCriteria", "DuplicateGroupKey", "DuplicateGroup", "DuplicateCopy", "DuplicateGroupsPage", "Transient", "UnknownSetting",
-            "IFileStatisticsStore", "FileStatisticsCriteria", "FileStatistics", "SizeBandCount", "LargeFile", "ExtensionCount", "CategoryCount");
+            "IFileStatisticsStore", "FileStatisticsCriteria", "FileStatistics", "SizeBandCount", "LargeFile", "ExtensionCount", "CategoryCount",
+            "IImageFileStore", "ImageFileCriteria", "ImageFileListing", "ImageFileEntry", "ListedImageFile");
 
     [Fact]
     public void ipc_exposes_only_its_approved_public_types_and_no_transport()
@@ -46,6 +47,7 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
              "RemoveSyncScope", "RenameCategory", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartReclassify", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
              "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "UpdateTerm", "SyncStatusView", "TermFileView", "TermFilesView", "SearchFiles", "FileSearchOrder", "FileSearchView", "FileSearchResultView", "GetSearchCategories",
              "SearchCategoriesView", "SearchCategoryView", "SearchTermView",
+             "ListImageFiles", "ImageFilePage", "ImageFileView",
              "GetFileStatistics", "FileStatisticsView", "NewFilesView", "DailyNewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
              "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
              "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport", "TagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",

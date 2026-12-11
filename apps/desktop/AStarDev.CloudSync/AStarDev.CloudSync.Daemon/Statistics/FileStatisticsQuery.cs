@@ -14,9 +14,6 @@ internal sealed class FileStatisticsQuery(IFileStatisticsStore store, TimeProvid
 
     private static readonly long[] SizeBandFloors = [1_000_000_000, 100_000_000, 10_000_000, 1_000_000, 100_000, 0];
 
-    private static readonly string[] ImageExtensions =
-        ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif", "avif", "jxl", "svg", "ico", "raw", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "x3f"];
-
     /// <summary>Reads the statistics.</summary>
     /// <returns>The statistics; a <see cref="GetFileStatistics.LargestCount"/> outside 0 to 100 is brought into that range, and at most 50 file types are listed. <see cref="HandlerFailed"/> carries the store's failure worded for the user.
     /// Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
@@ -40,7 +37,7 @@ internal sealed class FileStatisticsQuery(IFileStatisticsStore store, TimeProvid
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         var account = query.AccountId is { } id ? Option.Some(new AccountId(id)) : Option.None<AccountId>();
 
-        return new FileStatisticsCriteria(account, query.ImagesOnly ? ImageExtensions : [], Midnight(today, zone), Midnight(monday, zone), Midnight(new DateTime(today.Year, today.Month, 1), zone), SizeBandFloors,
+        return new FileStatisticsCriteria(account, query.ImagesOnly ? ImageExtensions.All : [], Midnight(today, zone), Midnight(monday, zone), Midnight(new DateTime(today.Year, today.Month, 1), zone), SizeBandFloors,
             Math.Clamp(query.LargestCount, 0, MaxLargest))
         { DayStarts = [.. days.Select(day => Midnight(day.ToDateTime(TimeOnly.MinValue), zone))] };
     }

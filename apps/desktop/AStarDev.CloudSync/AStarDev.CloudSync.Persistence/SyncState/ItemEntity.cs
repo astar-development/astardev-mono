@@ -36,4 +36,7 @@ internal sealed class ItemEntity
 
     /// <summary>When the item was last changed.</summary>
     public DateTimeOffset UpdatedUtc { get; set; }
+
+    /// <summary>The change number of the item's latest change to its path, presence on disk, snapshots or term links, from the <c>ChangeCounter</c> table. Database triggers write it, so the application only reads it.</summary>
+    public long ChangeNumber { get; set; }
 }

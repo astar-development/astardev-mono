@@ -251,7 +251,7 @@ Providers:           GetProviders
 Settings:            GetSettings
 Classification:      ExportClassification, GetClassificationImportSummary, GetClassificationTerms, GetTermFiles, GetClassificationSuggestions, GetReclassifyStatus, GetFileTagging
 Search:              SearchFiles, GetSearchCategories
-Statistics:          GetFileStatistics
+Statistics:          GetFileStatistics, ListImageFiles
 Duplicates:          GetDuplicateGroups, GetDuplicateCopies, GetDuplicateRemoval, GetDuplicateRemovalSupport
 Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
 ```
@@ -275,6 +275,22 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   It also returns `NewFilesByDay`: how many files were first seen on each of the last 30 local days, oldest first, ending today; a client reads an empty list from a daemon that does not send it.
   Persistence streams the matching files once and counts them in .NET, because one read of a million rows is several times faster than one aggregate query per statistic; only the category counts are done in SQL.
   The photo manager's dashboard is its first client.
+- `ListImageFiles` returns one page of the image files of every account, in item id order, so the photo manager can keep its own index without paging `SearchFiles` with deep offsets.
+  A file is an image when its extension is in the list `GetFileStatistics` uses for `ImagesOnly`; both read the daemon's one `ImageExtensions` list.
+  Pages are keyed by item id, never by offset: the client passes the last page's `NextAfterItemId` as `AfterItemId` until it is null, so every page costs the same however deep it is.
+  A page holds at most 1,000 entries, and fewer when their estimated JSON size would not fit the 1 MiB frame.
+  Each file carries its item id, account id and name, relative path, absolute path (null when not on disk), size (on disk, otherwise at the provider), local QuickXorHash (null when not on disk or not hashed), modified time, first-seen time (`Items.CreatedUtc`) and active term ids.
+  Changes are followed by an opaque change cursor, not by time, so no clock is involved.
+  Database triggers bump the one-row `ChangeCounter` table inside the same write and stamp `Items.ChangeNumber` when an item is added, or its path, presence on disk or item type changes,
+  when its `Local` or `Remote` snapshot is added, removed or changes size, hash or modified time, when a term link is added or removed, and when a linked term changes status.
+  An `Items` delete trigger writes a `RemovedItems` tombstone with its own change number, so every delete path, cascades included, is covered.
+  Every page carries `ChangeCursor`, the highest committed change number, read before the page; the client keeps the first page's value unchanged through the rest of the listing and sends it as `SinceChange` next time.
+  SQLite has one writer, so a number taken by a write still open is above any committed value a reader saw; a change committed during a listing is therefore listed next time, never skipped, and a change seen twice is harmless.
+  With `SinceChange`, only files whose `ChangeNumber` is above it are listed, and `RemovedItemIds` names the items removed after it, plus changed files now stored nowhere.
+  Tombstones are kept for 30 days and pruned hourly; pruning raises `ChangeCounter.PruneFloor` to the highest change number it forgot, and a `SinceChange` below that floor, or above any number issued, answers an empty page with `FullResyncRequired`, and the client lists everything again.
+  The triggers add about 15% to inserting 100,000 items with their snapshots (3.65 s to 4.27 s) and about 0.3 s to updating 100,000 snapshot hashes (0.10 s to 0.42 s).
+  Files stored nowhere are left out of a full listing; like the other queries it is refused in recovery mode.
+  A full listing of 500,000 images takes about 7 to 8 s over 500 pages on a developer machine, measured by `ImageFilesVolumeShould` on a copy of a cached seeded database (`LargeLibraryDatabase`, cache folder from `ASTARDEV_TEST_DB_CACHE`, else the temp folder).
 - `GetDuplicateGroups` returns one page (at most 20) of the groups of byte-identical files: two or more files on disk in the same account with equal size and equal local content hash.
   Empty files and files with no local hash yet are left out, and the reply says how many non-empty files on disk have no hash, so an empty list is not mistaken for a complete one.
   One absolute path reached through two sync jobs counts as one file.

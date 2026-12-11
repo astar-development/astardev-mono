@@ -31,6 +31,21 @@ public sealed class LocalObservationStoreShould
     }
 
     [Fact]
+    public async Task move_the_items_updated_time_whenever_its_local_hash_changes()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var store = host.Services.GetRequiredService<ILocalObservationStore>();
+        var path = new RelativePath("a.jpg");
+        await store.RecordAsync(job.Id, [new LocalSnapshot(path, 3, Stamp, null, null)], [], Stamp, Token);
+        await store.RecordAsync(job.Id, [new LocalSnapshot(path, 3, Stamp, null, new ContentFingerprint("first"))], [], Stamp.AddSeconds(1), Token);
+        await store.RecordAsync(job.Id, [new LocalSnapshot(path, 3, Stamp, null, new ContentFingerprint("second"))], [], Stamp.AddSeconds(2), Token);
+
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        (await context.Items.SingleAsync(Token)).UpdatedUtc.ShouldBe(Stamp.AddSeconds(2));
+    }
+
+    [Fact]
     public async Task round_trip_the_local_identity()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
