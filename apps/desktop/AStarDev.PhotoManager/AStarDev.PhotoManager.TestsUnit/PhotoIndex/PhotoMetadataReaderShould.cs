@@ -66,7 +66,7 @@ public sealed class PhotoMetadataReaderShould : IDisposable
     {
         var modified = DateTimeOffset.Parse(modifiedUtc, System.Globalization.CultureInfo.InvariantCulture);
 
-        var metadata = PhotoMetadataReader.Read(Fixture("no-exif.png"), modified, London).ShouldBeOfType<Ok<PhotoMetadata, MetadataNotRead>>().Value;
+        var metadata = PhotoMetadataReader.Read(Fixture("no-exif.png"), modified, London).ShouldBeOfType<Ok<PhotoMetadata, PhotoNotProcessed>>().Value;
 
         (metadata.DateTaken, metadata.DateTakenOffsetMinutes, metadata.DateTakenEstimated)
             .ShouldBe((DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), offsetMinutes, true));
@@ -90,11 +90,11 @@ public sealed class PhotoMetadataReaderShould : IDisposable
     [InlineData("icon.ico", "ICO")]
     [InlineData("animated.gif", "Animated GIF")]
     public void skip_svg_ico_and_animated_gif_with_a_reason(string name, string reason)
-        => NotRead(Fixture(name)).ShouldBe(new MetadataNotRead(ProcessingState.Skipped, $"{reason} files are skipped."));
+        => NotRead(Fixture(name)).ShouldBe(new PhotoNotProcessed(ProcessingState.Skipped, $"{reason} files are skipped."));
 
     [Fact]
     public void fail_with_a_reason_for_a_file_that_is_not_on_disk()
-        => NotRead(Path.Combine(folder, "gone.jpg")).ShouldBe(new MetadataNotRead(ProcessingState.Failed, "The file is not on disk."));
+        => NotRead(Path.Combine(folder, "gone.jpg")).ShouldBe(new PhotoNotProcessed(ProcessingState.Failed, "The file is not on disk."));
 
     [Fact]
     public void fail_with_a_reason_for_a_file_that_cannot_be_read()
@@ -110,7 +110,7 @@ public sealed class PhotoMetadataReaderShould : IDisposable
 
     public void Dispose() => Directory.Delete(folder, true);
 
-    private static PhotoMetadata Read(string name) => PhotoMetadataReader.Read(Fixture(name), Modified, London).ShouldBeOfType<Ok<PhotoMetadata, MetadataNotRead>>().Value;
+    private static PhotoMetadata Read(string name) => PhotoMetadataReader.Read(Fixture(name), Modified, London).ShouldBeOfType<Ok<PhotoMetadata, PhotoNotProcessed>>().Value;
 
-    private static MetadataNotRead NotRead(string path) => PhotoMetadataReader.Read(path, Modified, London).ShouldBeOfType<Fail<PhotoMetadata, MetadataNotRead>>().Error;
+    private static PhotoNotProcessed NotRead(string path) => PhotoMetadataReader.Read(path, Modified, London).ShouldBeOfType<Fail<PhotoMetadata, PhotoNotProcessed>>().Error;
 }

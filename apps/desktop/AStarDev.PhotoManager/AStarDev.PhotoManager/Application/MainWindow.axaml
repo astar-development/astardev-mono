@@ -50,7 +50,12 @@
         <TextBlock DockPanel.Dock="Top" Margin="12,8,0,0" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite"
                    DataContext="{Binding PhotoIndex}" x:DataType="index:PhotoIndexViewModel" />
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding PhotoMetadata}" x:DataType="index:PhotoMetadataViewModel">
+                    DataContext="{Binding PhotoMetadata}" x:DataType="index:PhotoWorkerViewModel">
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
+                    DataContext="{Binding PerceptualHashes}" x:DataType="index:PhotoWorkerViewModel">
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
             <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
         </StackPanel>

@@ -22,4 +22,10 @@ internal static partial class PhotoIndexLog
 
     [LoggerMessage(EventId = 105, Level = LogLevel.Warning, Message = "Photo metadata could not be read: {Reason}")]
     public static partial void MetadataFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 106, Level = LogLevel.Debug, Message = "Perceptual hash batch committed: {Hashed} hashed, {NotHashed} failed or skipped")]
+    public static partial void HashBatchCommitted(ILogger logger, int hashed, int notHashed);
+
+    [LoggerMessage(EventId = 107, Level = LogLevel.Warning, Message = "Perceptual hashes could not be computed: {Reason}")]
+    public static partial void HashFailed(ILogger logger, string reason);
 }

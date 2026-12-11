@@ -30,6 +30,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.Property(row => row.ItemId).ValueGeneratedNever();
             _ = photo.HasIndex(row => row.ListedInRun);
             _ = photo.HasIndex(row => row.MetadataState);
+            _ = photo.HasIndex(row => new { row.PerceptualHashState, row.HashVersion });
             // Serves the photo grid's keyset pages: newest taken first, item id breaking ties.
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
         });
