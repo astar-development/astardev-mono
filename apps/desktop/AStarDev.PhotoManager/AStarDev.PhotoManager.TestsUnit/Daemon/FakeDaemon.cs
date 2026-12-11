@@ -27,6 +27,9 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>Every statistics query asked, oldest first.</summary>
     public List<GetFileStatistics> StatisticsAsked { get; } = [];
 
+    /// <summary>The image files <see cref="ListImageFiles"/> pages through.</summary>
+    public FakeImageLibrary Images { get; } = new();
+
     public Task Disconnected => Task.CompletedTask;
 
     public Task<Result<Unit, IpcError>> ConnectAsync(CancellationToken cancellationToken)
@@ -41,6 +44,8 @@ internal sealed class FakeDaemon : IIpcClient
             StatisticsAsked.Add(statistics);
             if (StatisticsFailure is { } failure) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failure)));
         }
+
+        if (query is ListImageFiles listing) return Task.FromResult((Result<TResult, IpcError>)(object)Images.List(listing));
 
         object answer = query switch
         {

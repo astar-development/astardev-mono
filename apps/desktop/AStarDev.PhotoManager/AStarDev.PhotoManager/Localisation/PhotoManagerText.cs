@@ -73,4 +73,18 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ColumnType = LocalisationKey.From("PhotoManager.ColumnType");
     /// <summary>Localisation key for <c>PhotoManager.ColumnCategory</c>.</summary>
     public static readonly LocalisationKey ColumnCategory = LocalisationKey.From("PhotoManager.ColumnCategory");
+    /// <summary>Localisation key for <c>PhotoManager.IndexStarting</c>.</summary>
+    public static readonly LocalisationKey IndexStarting = LocalisationKey.From("PhotoManager.IndexStarting");
+    /// <summary>Localisation key for <c>PhotoManager.IndexSyncing</c>.</summary>
+    public static readonly LocalisationKey IndexSyncing = LocalisationKey.From("PhotoManager.IndexSyncing");
+    /// <summary>Localisation key for <c>PhotoManager.IndexSyncingCount</c>.</summary>
+    public static readonly LocalisationKey IndexSyncingCount = LocalisationKey.From("PhotoManager.IndexSyncingCount");
+    /// <summary>Localisation key for <c>PhotoManager.IndexReady</c>.</summary>
+    public static readonly LocalisationKey IndexReady = LocalisationKey.From("PhotoManager.IndexReady");
+    /// <summary>Localisation key for <c>PhotoManager.IndexReadyCount</c>.</summary>
+    public static readonly LocalisationKey IndexReadyCount = LocalisationKey.From("PhotoManager.IndexReadyCount");
+    /// <summary>Localisation key for <c>PhotoManager.IndexUnavailable</c>.</summary>
+    public static readonly LocalisationKey IndexUnavailable = LocalisationKey.From("PhotoManager.IndexUnavailable");
+    /// <summary>Localisation key for <c>PhotoManager.IndexFailed</c>.</summary>
+    public static readonly LocalisationKey IndexFailed = LocalisationKey.From("PhotoManager.IndexFailed");
 }

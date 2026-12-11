@@ -32,5 +32,12 @@
   "PhotoManager.ColumnSize": "Size",
   "PhotoManager.ColumnBand": "Size",
   "PhotoManager.ColumnType": "Type",
-  "PhotoManager.ColumnCategory": "Category"
+  "PhotoManager.ColumnCategory": "Category",
+  "PhotoManager.IndexStarting": "Photo index: starting…",
+  "PhotoManager.IndexSyncing": "Indexing photos: {indexed} of {total}",
+  "PhotoManager.IndexSyncingCount": "Indexing photos: {indexed} so far",
+  "PhotoManager.IndexReady": "Indexed {indexed} of {total} photos",
+  "PhotoManager.IndexReadyCount": "Indexed {indexed} photos",
+  "PhotoManager.IndexUnavailable": "Indexed {indexed} photos. CloudSync is not running; the index will be brought up to date when it is.",
+  "PhotoManager.IndexFailed": "The photo index could not be updated: {reason}"
 }

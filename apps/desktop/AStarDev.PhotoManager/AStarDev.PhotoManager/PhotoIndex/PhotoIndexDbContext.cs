@@ -1,0 +1,40 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace AStarDev.PhotoManager.PhotoIndex;
+
+/// <summary>The photo manager's own SQLite database: what it knows about photos that CloudSync does not. It never holds CloudSync's state.</summary>
+/// <param name="options">The SQLite connection options.</param>
+internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> options) : DbContext(options)
+{
+    public DbSet<Photo> Photos => Set<Photo>();
+
+    public DbSet<PhotoIndexSetting> Settings => Set<PhotoIndexSetting>();
+
+    public DbSet<PhotoIndexSyncState> SyncState => Set<PhotoIndexSyncState>();
+
+    /// <inheritdoc/>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQLite cannot compare or order DateTimeOffset text; a number can.
+        _ = configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
+        _ = configurationBuilder.Properties<ProcessingState>().HaveConversion<string>();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        _ = modelBuilder.Entity<Photo>(photo =>
+        {
+            _ = photo.ToTable("Photos").HasKey(row => row.ItemId);
+            _ = photo.Property(row => row.ItemId).ValueGeneratedNever();
+            _ = photo.HasIndex(row => row.ListedInRun);
+        });
+        _ = modelBuilder.Entity<PhotoIndexSetting>().ToTable("Settings").HasKey(row => row.Key);
+        _ = modelBuilder.Entity<PhotoIndexSyncState>(state =>
+        {
+            _ = state.ToTable("SyncState").HasKey(row => row.Id);
+            _ = state.Property(row => row.Id).ValueGeneratedNever();
+        });
+    }
+}
