@@ -113,6 +113,7 @@ public sealed class ConflictResolutionShould : IDisposable
         upload.Path.Value.ShouldBe(Path.GetFileName(copy));
         System.Text.Encoding.UTF8.GetString(upload.Content).ShouldBe("local-0");
         (await OpenAsync(host, job)).ShouldBeEmpty();
+        await ShouldBeRemovedAsync(host, conflict.Id);
         (await Operations(host)).ShouldAllBe(operation => operation.Status == OperationStatus.Completed);
     }
 
@@ -133,7 +134,7 @@ public sealed class ConflictResolutionShould : IDisposable
         System.Text.Encoding.UTF8.GetString(upload.Content).ShouldBe("local-0");
         (await File.ReadAllTextAsync(Path.Combine(localRoot, "f0.txt"), Token)).ShouldBe("local-0");
         (await Operations(host)).Select(operation => operation.Priority).ShouldBe([OperationPriority.UserInitiated]);
-        (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
+        await ShouldBeRemovedAsync(host, conflict.Id);
     }
 
     [Fact]
@@ -151,7 +152,7 @@ public sealed class ConflictResolutionShould : IDisposable
         (await File.ReadAllTextAsync(Path.Combine(localRoot, "f0.txt"), Token)).ShouldBe("remote-0");
         provider.Uploads.ShouldBeEmpty();
         Directory.GetFiles(localRoot).Length.ShouldBe(1);
-        (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
+        await ShouldBeRemovedAsync(host, conflict.Id);
     }
 
     [Fact]
@@ -203,7 +204,7 @@ public sealed class ConflictResolutionShould : IDisposable
 
         (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token)).Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
 
-        (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
+        await ShouldBeRemovedAsync(host, conflict.Id);
         (await OpenAsync(host, job)).ShouldBeEmpty();
     }
 
@@ -249,9 +250,9 @@ public sealed class ConflictResolutionShould : IDisposable
         (await Operations(host)).ShouldBeEmpty();
         foreach (var conflict in conflicts)
         {
-            (await StatusAsync(host, conflict.Id)).ShouldBe(ConflictStatus.Resolved);
+            await ShouldBeRemovedAsync(host, conflict.Id);
             (await resolver.ResolveAsync([conflict.Id], ConflictResolution.KeepLocal, Token))
-                .ShouldHaveSingleItem().ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ConflictNotOpen>();
+                .ShouldHaveSingleItem().ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ResolutionStoreFailed>().Error.Value.ShouldBeOfType<ConflictNotFound>();
             var entries = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token))
                 .ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value;
             entries.Select(entry => entry.EventType).ShouldBe(["ConflictDetected", "ConflictResolved"]);
@@ -278,7 +279,7 @@ public sealed class ConflictResolutionShould : IDisposable
         await RunAllAsync(host);
 
         results.Select(result => result is Ok<Unit, ResolutionError>).ShouldBe([false, true, true]);
-        results[0].ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ConflictNotOpen>();
+        results[0].ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ResolutionStoreFailed>().Error.Value.ShouldBeOfType<ConflictNotFound>();
         provider.Uploads.Select(upload => upload.Path.Value).Order().ShouldBe(await PathsAsync(host, job, conflicts.Skip(1)));
         (await OpenAsync(host, job)).ShouldBeEmpty();
     }
@@ -441,6 +442,9 @@ public sealed class ConflictResolutionShould : IDisposable
 
         return [.. conflicts.Select(conflict => items.Single(item => item.ItemId == conflict.ItemId).Path.Value).Order()];
     }
+
+    private static async Task ShouldBeRemovedAsync(DatabaseTestHost host, ConflictId id)
+        => (await host.Services.GetRequiredService<IConflictStore>().GetAsync(id, Token)).ShouldBeOfType<Fail<Conflict, StoreError>>().Error.Value.ShouldBeOfType<ConflictNotFound>();
 
     private static async Task<ConflictStatus> StatusAsync(DatabaseTestHost host, ConflictId id)
         => (await host.Services.GetRequiredService<IConflictStore>().GetAsync(id, Token)).ShouldBeOfType<Ok<Conflict, StoreError>>().Value.Status;

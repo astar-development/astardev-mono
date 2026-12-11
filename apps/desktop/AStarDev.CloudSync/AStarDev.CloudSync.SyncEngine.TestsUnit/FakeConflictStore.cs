@@ -16,6 +16,8 @@ internal sealed class FakeConflictStore(Result<int, StoreError> count) : IConfli
 
     public Task<Result<Unit, StoreError>> UpdateStatusAsync(ConflictId id, ConflictStatus status, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<Result<Unit, StoreError>> RemoveAsync(ConflictId id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<Result<int, StoreError>> CountOpenAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

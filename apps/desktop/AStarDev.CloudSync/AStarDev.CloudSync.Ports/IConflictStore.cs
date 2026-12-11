@@ -4,7 +4,7 @@ using AStarDev.FunctionalParadigm;
 namespace AStarDev.CloudSync.Ports;
 
 /// <summary>
-/// Where unresolved conflicts are kept until the user resolves them. Failure is a <see cref="StoreError"/> value, never an exception;
+/// Where unresolved conflicts are kept until the user resolves them; a resolved conflict is removed. Failure is a <see cref="StoreError"/> value, never an exception;
 /// cancellation is not a failure and propagates as <see cref="OperationCanceledException"/>.
 /// </summary>
 public interface IConflictStore
@@ -41,6 +41,12 @@ public interface IConflictStore
     /// <param name="cancellationToken">Cancelling before the write completes changes nothing.</param>
     /// <returns>Success, <see cref="ConflictNotFound"/> when none has the identity, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, StoreError>> UpdateStatusAsync(ConflictId id, ConflictStatus status, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a conflict, so a resolved conflict no longer takes space; the journal keeps the record of its resolution.</summary>
+    /// <param name="id">The conflict to delete.</param>
+    /// <param name="cancellationToken">Cancelling before the write completes deletes nothing.</param>
+    /// <returns>Success, also when no conflict has the identity, or <see cref="StorageFailed"/>.</returns>
+    Task<Result<Unit, StoreError>> RemoveAsync(ConflictId id, CancellationToken cancellationToken);
 
     /// <summary>Counts the conflicts of every job that wait for the user.</summary>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>

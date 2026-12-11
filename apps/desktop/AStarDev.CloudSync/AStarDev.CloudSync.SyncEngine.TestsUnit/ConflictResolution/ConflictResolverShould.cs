@@ -38,6 +38,56 @@ public sealed class ConflictResolverShould
         }
     }
 
+    [Theory]
+    [InlineData(ConflictResolution.KeepLocal)]
+    [InlineData(ConflictResolution.KeepRemote)]
+    [InlineData(ConflictResolution.KeepBoth)]
+    public async Task remove_a_resolved_conflict_and_still_journal_the_resolution(ConflictResolution choice)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"cloudsync-resolver-{Guid.NewGuid():N}");
+        using var host = CreateHost(directory);
+        try
+        {
+            var conflict = await SeedConflictAsync(host);
+            var resolver = host.Services.GetRequiredService<ConflictResolver>();
+
+            var outcomes = await resolver.ResolveAsync([conflict.Id], choice, Token);
+            var again = await resolver.ResolveAsync([conflict.Id], choice, Token);
+
+            outcomes.Single().ShouldBeOfType<Ok<Unit, ResolutionError>>();
+            (await host.Services.GetRequiredService<IConflictStore>().GetAsync(conflict.Id, Token)).ShouldBeOfType<Fail<Conflict, StoreError>>().Error.Value.ShouldBeOfType<ConflictNotFound>();
+            var entry = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(conflict.Id.Value, Token)).ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldHaveSingleItem();
+            entry.EventType.ShouldBe("ConflictResolved");
+            entry.PayloadJson.ShouldContain(choice.ToString());
+            again.Single().ShouldBeOfType<Fail<Unit, ResolutionError>>().Error.Value.ShouldBeOfType<ResolutionStoreFailed>().Error.Value.ShouldBeOfType<ConflictNotFound>();
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task keep_a_deferred_conflict_listed_with_status_deferred()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"cloudsync-resolver-{Guid.NewGuid():N}");
+        using var host = CreateHost(directory);
+        try
+        {
+            var conflict = await SeedConflictAsync(host);
+
+            await host.Services.GetRequiredService<ConflictResolver>().ResolveAsync([conflict.Id], ConflictResolution.Defer, Token);
+
+            (await host.Services.GetRequiredService<IConflictStore>().ListOpenAsync(conflict.SyncJobId, Token)).ShouldBeOfType<Ok<IReadOnlyList<Conflict>, StoreError>>().Value.ShouldHaveSingleItem().Status.ShouldBe(ConflictStatus.Deferred);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task honour_cancellation()
     {
