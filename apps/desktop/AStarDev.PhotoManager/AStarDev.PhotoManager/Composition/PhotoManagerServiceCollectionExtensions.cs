@@ -2,6 +2,7 @@ using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
@@ -17,7 +18,7 @@ internal static class PhotoManagerServiceCollectionExtensions
 
     /// <summary>
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
-    /// and the main window's view model. The photo manager has no database of its own and never opens CloudSync's.
+    /// the statistics dashboard and the main window's view model. The photo manager has no database of its own and never opens CloudSync's.
     /// </summary>
     /// <example>
     /// <code>
@@ -35,5 +36,6 @@ internal static class PhotoManagerServiceCollectionExtensions
                 return () => UnixSocketIpc.CreateClient(socketPath);
             })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DaemonLinkViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<MainWindowViewModel>();
 }

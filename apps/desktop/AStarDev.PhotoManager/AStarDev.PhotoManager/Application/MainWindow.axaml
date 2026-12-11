@@ -1,19 +1,157 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="using:AStarDev.PhotoManager.Application"
+        xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
         xmlns:loc="using:AStarDev.PhotoManager.Localisation"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
         Icon="/Assets/astar-logo.ico"
-        Width="1100" Height="760"
+        Width="1200" Height="820"
         Title="{loc:Loc {x:Static loc:PhotoManagerText.WindowTitle}}">
-    <DockPanel Margin="16">
-        <Border DockPanel.Dock="Top" Padding="12,8" CornerRadius="4" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
-            <TextBlock Text="{Binding Daemon.StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <Window.Styles>
+        <Style Selector="Border.tile">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+        <Style Selector="TextBlock.tileValue">
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="TextBlock.header">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="16" DataContext="{Binding Dashboard}" x:DataType="dash:DashboardViewModel">
+        <Border DockPanel.Dock="Top" Padding="12,8" CornerRadius="4" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                DataContext="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).Daemon}">
+            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </Border>
-        <StackPanel Margin="0,16,0,0" Spacing="8">
-            <TextBlock Classes="h1" FontSize="24" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.DashboardTitle}}" />
-            <TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.DashboardPlaceholder}}" TextWrapping="Wrap" />
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
+            <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="240"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="dash:AccountOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <CheckBox IsChecked="{Binding ImagesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ImagesOnly}}" />
+            <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
         </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding MessageText}"
+                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
+        <ScrollViewer Margin="0,12,0,0">
+            <StackPanel>
+                <WrapPanel>
+                    <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.NewToday}}" /><TextBlock Classes="tileValue" Text="{Binding NewToday}" /></StackPanel></Border>
+                    <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.NewThisWeek}}" /><TextBlock Classes="tileValue" Text="{Binding NewThisWeek}" /></StackPanel></Border>
+                    <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.NewThisMonth}}" /><TextBlock Classes="tileValue" Text="{Binding NewThisMonth}" /></StackPanel></Border>
+                    <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.Files}}" /><TextBlock Classes="tileValue" Text="{Binding FileCount}" /></StackPanel></Border>
+                    <Border Classes="tile"><StackPanel><TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.TotalSize}}" /><TextBlock Classes="tileValue" Text="{Binding TotalSize}" /></StackPanel></Border>
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                    <Border Classes="panel" Grid.Row="0" Grid.Column="0">
+                        <StackPanel>
+                            <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.BySize}}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
+                                <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnBand}}" />
+                                <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />
+                                <TextBlock Classes="header" Grid.Column="2" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnSize}}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding SizeBands}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="dash:SizeBandRow">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" TextAlignment="Right" Text="{Binding Files}" />
+                                            <TextBlock Grid.Column="2" TextAlignment="Right" Text="{Binding Size}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel" Grid.Row="0" Grid.Column="1">
+                        <StackPanel>
+                            <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.ByType}}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
+                                <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnType}}" />
+                                <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />
+                                <TextBlock Classes="header" Grid.Column="2" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnSize}}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Types}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="dash:CountRow">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" TextAlignment="Right" Text="{Binding Files}" />
+                                            <TextBlock Grid.Column="2" TextAlignment="Right" Text="{Binding Size}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel" Grid.Row="1" Grid.Column="0">
+                        <StackPanel>
+                            <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.LargestFiles}}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
+                                <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnName}}" />
+                                <TextBlock Classes="header" Grid.Column="1" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}" />
+                                <TextBlock Classes="header" Grid.Column="2" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnSize}}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding LargestFiles}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="dash:LargestFileRow">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24" Margin="0,4,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Folder}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Account}" />
+                                            <TextBlock Grid.Column="2" TextAlignment="Right" Text="{Binding Size}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="panel" Grid.Row="1" Grid.Column="1">
+                        <StackPanel>
+                            <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.ByCategory}}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                <TextBlock Classes="header" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnCategory}}" />
+                                <TextBlock Classes="header" Grid.Column="1" TextAlignment="Right" Text="{loc:Loc {x:Static loc:PhotoManagerText.ColumnFiles}}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Categories}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="dash:CountRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" TextAlignment="Right" Text="{Binding Files}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

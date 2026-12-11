@@ -2,6 +2,7 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
 using AStarDev.PhotoManager.Composition;
 using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace AStarDev.PhotoManager.Application;
 
-/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link.</summary>
+/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link and refreshing the dashboard.</summary>
 public partial class App : Avalonia.Application
 {
     /// <summary>Loads the styles declared in <c>App.axaml</c>.</summary>
@@ -19,7 +20,7 @@ public partial class App : Avalonia.Application
 
     /// <summary>
     /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window
-    /// and starts the CloudSync link check. Other lifetimes get no window.
+    /// and starts the CloudSync link check and the dashboard refresh. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
     {
@@ -59,6 +60,6 @@ public partial class App : Avalonia.Application
 
             return Unit.Instance;
         }, cancellationToken);
-        await host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken);
+        await Task.WhenAll(host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken), host.Services.GetRequiredService<DashboardViewModel>().RunAsync(cancellationToken));
     }
 }
