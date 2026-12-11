@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204203118_AddDuplicateHashIndex";
+    public override string LastMigrationId => "20261211173011_AddChangeTracking";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -227,6 +227,9 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("TEXT");
+
+                b.Property<long>("ChangeNumber")
+                    .HasColumnType("INTEGER");
 
                 b.Property<long>("CreatedUtc")
                     .HasColumnType("INTEGER");
@@ -487,6 +490,22 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("SyncJobId", "Path");
 
                 b.ToTable("RemovedFolders");
+            });
+
+        modelBuilder.Entity("AStarDev.CloudSync.Persistence.RemovedItemEntity", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("ChangeNumber")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("RemovedUtc")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ItemId");
+
+                b.ToTable("RemovedItems");
             });
 
         modelBuilder.Entity("AStarDev.CloudSync.Persistence.SettingEntity", b =>

@@ -131,6 +131,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<FileSearchQuery>();
         services.AddSingleton<SearchCategoriesQuery>();
         services.AddSingleton<FileStatisticsQuery>();
+        services.AddSingleton<ImageFilesQuery>();
         services.AddSingleton<DuplicateGroupsQuery>();
         services.AddSingleton<IFileTrash>(_ => new GioFileTrash(GioFileTrash.Executable));
         services.AddSingleton<RemoveDuplicateCopiesHandler>();

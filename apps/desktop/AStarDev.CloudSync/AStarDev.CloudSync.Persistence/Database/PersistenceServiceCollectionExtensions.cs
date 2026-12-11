@@ -76,6 +76,8 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IClassificationStateStore, ClassificationStateStore>();
         services.AddSingleton<IFileSearchStore, FileSearchStore>();
         services.AddSingleton<IFileStatisticsStore, FileStatisticsStore>();
+        services.AddSingleton<ImageFileStore>();
+        services.AddSingleton<IImageFileStore>(provider => provider.GetRequiredService<ImageFileStore>());
         services.AddSingleton<IDuplicateStore, DuplicateStore>();
         services.AddSingleton<IClassifiableFileSource, ClassifiableFileSource>();
         services.AddSingleton<IReclassifyRunStore, ReclassifyRunStore>();
@@ -94,6 +96,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<TelemetryBatchWriter>());
         services.AddHostedService<TelemetryPruningService>();
         services.AddHostedService<OperationPruningService>();
+        services.AddHostedService<RemovedItemPruningService>();
 
         return services;
     }
