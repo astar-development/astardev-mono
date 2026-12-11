@@ -101,4 +101,46 @@ public static class PhotoManagerText
     public static readonly LocalisationKey MetadataPause = LocalisationKey.From("PhotoManager.MetadataPause");
     /// <summary>Localisation key for <c>PhotoManager.MetadataResume</c>.</summary>
     public static readonly LocalisationKey MetadataResume = LocalisationKey.From("PhotoManager.MetadataResume");
+    /// <summary>Localisation key for <c>PhotoManager.PhotosTitle</c>.</summary>
+    public static readonly LocalisationKey PhotosTitle = LocalisationKey.From("PhotoManager.PhotosTitle");
+    /// <summary>Localisation key for <c>PhotoManager.PhotosEmpty</c>.</summary>
+    public static readonly LocalisationKey PhotosEmpty = LocalisationKey.From("PhotoManager.PhotosEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.PhotosFailed</c>.</summary>
+    public static readonly LocalisationKey PhotosFailed = LocalisationKey.From("PhotoManager.PhotosFailed");
+    /// <summary>Localisation key for <c>PhotoManager.NoPreview</c>.</summary>
+    public static readonly LocalisationKey NoPreview = LocalisationKey.From("PhotoManager.NoPreview");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerPrevious</c>.</summary>
+    public static readonly LocalisationKey ViewerPrevious = LocalisationKey.From("PhotoManager.ViewerPrevious");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerNext</c>.</summary>
+    public static readonly LocalisationKey ViewerNext = LocalisationKey.From("PhotoManager.ViewerNext");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerClose</c>.</summary>
+    public static readonly LocalisationKey ViewerClose = LocalisationKey.From("PhotoManager.ViewerClose");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerOpenFolder</c>.</summary>
+    public static readonly LocalisationKey ViewerOpenFolder = LocalisationKey.From("PhotoManager.ViewerOpenFolder");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerFavourite</c>.</summary>
+    public static readonly LocalisationKey ViewerFavourite = LocalisationKey.From("PhotoManager.ViewerFavourite");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerFavouriteUnavailable</c>.</summary>
+    public static readonly LocalisationKey ViewerFavouriteUnavailable = LocalisationKey.From("PhotoManager.ViewerFavouriteUnavailable");
+    /// <summary>Localisation key for <c>PhotoManager.OpenFolderFailed</c>.</summary>
+    public static readonly LocalisationKey OpenFolderFailed = LocalisationKey.From("PhotoManager.OpenFolderFailed");
+    /// <summary>Localisation key for <c>PhotoManager.DetailDateTaken</c>.</summary>
+    public static readonly LocalisationKey DetailDateTaken = LocalisationKey.From("PhotoManager.DetailDateTaken");
+    /// <summary>Localisation key for <c>PhotoManager.DetailDateEstimated</c>.</summary>
+    public static readonly LocalisationKey DetailDateEstimated = LocalisationKey.From("PhotoManager.DetailDateEstimated");
+    /// <summary>Localisation key for <c>PhotoManager.DetailSize</c>.</summary>
+    public static readonly LocalisationKey DetailSize = LocalisationKey.From("PhotoManager.DetailSize");
+    /// <summary>Localisation key for <c>PhotoManager.DetailDimensions</c>.</summary>
+    public static readonly LocalisationKey DetailDimensions = LocalisationKey.From("PhotoManager.DetailDimensions");
+    /// <summary>Localisation key for <c>PhotoManager.DetailDimensionsValue</c>.</summary>
+    public static readonly LocalisationKey DetailDimensionsValue = LocalisationKey.From("PhotoManager.DetailDimensionsValue");
+    /// <summary>Localisation key for <c>PhotoManager.DetailCamera</c>.</summary>
+    public static readonly LocalisationKey DetailCamera = LocalisationKey.From("PhotoManager.DetailCamera");
+    /// <summary>Localisation key for <c>PhotoManager.DetailLocation</c>.</summary>
+    public static readonly LocalisationKey DetailLocation = LocalisationKey.From("PhotoManager.DetailLocation");
+    /// <summary>Localisation key for <c>PhotoManager.DetailAccount</c>.</summary>
+    public static readonly LocalisationKey DetailAccount = LocalisationKey.From("PhotoManager.DetailAccount");
+    /// <summary>Localisation key for <c>PhotoManager.DetailPath</c>.</summary>
+    public static readonly LocalisationKey DetailPath = LocalisationKey.From("PhotoManager.DetailPath");
+    /// <summary>Localisation key for <c>PhotoManager.DetailUnknown</c>.</summary>
+    public static readonly LocalisationKey DetailUnknown = LocalisationKey.From("PhotoManager.DetailUnknown");
 }
