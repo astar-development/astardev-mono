@@ -144,6 +144,11 @@ is neither linked nor re-activated. Promoting a suggestion is not used, because
 it re-activates an ignored term. The Daemon writes the links as user links, so a
 reclassify keeps them. The command is refused in recovery mode.
 
+`UntagFilesByPath` (document 7) removes such tags again. It resolves the paths
+the same way, and `IClassificationTagger.FindExternalAsync` finds the terms
+without adding any. Only each file's link to the term is removed, and each
+removal is recorded in the audit trail; the term stays for other files.
+
 ## Reclassify
 
 A reclassify recomputes the automatic links of every file a page at a time,

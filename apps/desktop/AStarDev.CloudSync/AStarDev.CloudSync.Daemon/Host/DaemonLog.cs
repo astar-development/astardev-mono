@@ -76,6 +76,9 @@ internal static partial class DaemonLog
     [LoggerMessage(EventId = 6033, Level = LogLevel.Information, Message = "Files tagged by path: {Tagged} tagged, {NotYetKnown} not yet known, {OutsideScope} outside every sync scope")]
     internal static partial void FilesTaggedByPath(ILogger logger, int tagged, int notYetKnown, int outsideScope);
 
+    [LoggerMessage(EventId = 6034, Level = LogLevel.Information, Message = "Files untagged by path: {Removed} links removed, {Untagged} files untagged, {NotYetKnown} not yet known, {OutsideScope} outside every sync scope")]
+    internal static partial void FilesUntaggedByPath(ILogger logger, int removed, int untagged, int notYetKnown, int outsideScope);
+
     [LoggerMessage(EventId = 6040, Level = LogLevel.Warning, Message = "A duplicate copy could not be moved to the trash and stays in place ({ErrorCode})")]
     internal static partial void DuplicateCopyNotTrashed(ILogger logger, ErrorCode errorCode);
 

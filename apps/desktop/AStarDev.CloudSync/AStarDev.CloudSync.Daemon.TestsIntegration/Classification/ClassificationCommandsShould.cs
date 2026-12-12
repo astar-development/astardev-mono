@@ -26,6 +26,23 @@ public sealed class ClassificationCommandsShould
     }
 
     [Fact]
+    public async Task untag_a_file_by_path_keeping_the_term_for_the_other_files()
+    {
+        await using var host = await SeededHostAsync(Token);
+        await SaveFilesAsync(host, Token, "Photos/a.jpg", "Photos/b.jpg");
+        var handler = host.Services.GetRequiredService<TagFilesByPathHandler>();
+        PathTags Spain(string name) => new($"/tmp/cloudsync-classification/Photos/{name}", [new PathTag("Spain", "Place")]);
+        Accepted(await handler.HandleAsync(new TagFilesByPath(Guid.NewGuid(), [Spain("a.jpg"), Spain("b.jpg")]), Token));
+        var spain = await TermAsync(host, "spain");
+
+        Accepted(await handler.HandleAsync(new UntagFilesByPath(Guid.NewGuid(), [Spain("a.jpg")]), Token));
+        Accepted(await handler.HandleAsync(new UntagFilesByPath(Guid.NewGuid(), [Spain("a.jpg")]), Token));
+
+        (await host.Services.GetRequiredService<IFileClassificationStore>().GetItemsForTermAsync(spain.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<ItemId>, ClassificationError>>().Value.Count.ShouldBe(1);
+        (await TermAsync(host, "spain")).Status.ShouldBe(TermStatus.Active);
+    }
+
+    [Fact]
     public async Task refuse_a_term_for_a_file_that_is_not_stored()
     {
         await using var host = await SeededHostAsync(Token);

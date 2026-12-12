@@ -38,6 +38,26 @@ internal sealed class ClassificationTagger(ICategoryStore categories, ITermStore
         };
     }
 
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyDictionary<ExternalTag, TermId>, ClassificationError>> FindExternalAsync(IReadOnlyCollection<ExternalTag> tags, CancellationToken cancellationToken)
+    {
+        var listed = await categories.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (listed is Fail<IReadOnlyList<Category>, ClassificationError> unlisted) return new Fail<IReadOnlyDictionary<ExternalTag, TermId>, ClassificationError>(unlisted.Error);
+
+        var categoryIds = new Dictionary<string, CategoryId>(StringComparer.OrdinalIgnoreCase);
+        foreach (var category in ((Ok<IReadOnlyList<Category>, ClassificationError>)listed).Value) categoryIds.TryAdd(category.Name, category.Id);
+
+        var read = await ListAsync(cancellationToken).ConfigureAwait(false);
+        if (read is Fail<Dictionary<(CategoryId, string), Term>, ClassificationError> unread) return new Fail<IReadOnlyDictionary<ExternalTag, TermId>, ClassificationError>(unread.Error);
+
+        var stored = ((Ok<Dictionary<(CategoryId, string), Term>, ClassificationError>)read).Value;
+
+        return new Ok<IReadOnlyDictionary<ExternalTag, TermId>, ClassificationError>(tags.Distinct().Select(Normalised)
+            .OfType<(ExternalTag Tag, string Category, string Text)>()
+            .Where(tag => categoryIds.TryGetValue(tag.Category, out var id) && stored.ContainsKey((id, tag.Text)))
+            .ToDictionary(tag => tag.Tag, tag => stored[(categoryIds[tag.Category], tag.Text)].Id));
+    }
+
     private static (ExternalTag Tag, string Category, string Text)? Normalised(ExternalTag tag)
         => tag.CategoryName.Trim() is { Length: > 0 } category && ClassificationText.NormaliseTerm(tag.Text) is Option<string>.Some text ? (tag, category, text.Value) : null;
 

@@ -108,7 +108,84 @@ public sealed class TagFilesByPathHandlerShould : IDisposable
         result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
     }
 
+    [Fact]
+    public async Task UntagOnlyTheNamedLinksAndKeepTheTerms()
+    {
+        await using var host = DaemonTestHost.Create();
+        var (first, second) = await SeedTwoFilesAsync(host, "first.jpg", "second.jpg");
+        await TagAsync(host,
+            new PathTags(FullPath("first.jpg"), [new PathTag("Jane Doe", "People"), new PathTag("Beach", "Scenery")]),
+            new PathTags(FullPath("second.jpg"), [new PathTag("Jane Doe", "People")]));
+        var terms = (await TermsAsync(host)).ToDictionary(term => term.Text);
+
+        var untagging = await UntagAsync(host, new PathTags(FullPath("first.jpg"), [new PathTag(" JANE doe", "people")]));
+
+        untagging.Files.ShouldHaveSingleItem().Outcome.ShouldBe(PathTaggingOutcome.Untagged);
+        (await LinksAsync(host, first)).ShouldBe([terms["beach"].Id]);
+        (await LinksAsync(host, second)).ShouldBe([terms["jane doe"].Id]);
+        (await TermsAsync(host)).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task UntagTwiceSafelyAndAuditEachRemovedLinkOnce()
+    {
+        await using var host = DaemonTestHost.Create();
+        var item = await SeedFileAsync(host, "photo.jpg");
+        await TagAsync(host, new PathTags(FullPath("photo.jpg"), [new PathTag("Spain", "Place")]));
+        var spain = (await TermsAsync(host)).ShouldHaveSingleItem();
+
+        var once = await UntagAsync(host, new PathTags(FullPath("photo.jpg"), [new PathTag("Spain", "Place")]));
+        var twice = await UntagAsync(host, new PathTags(FullPath("photo.jpg"), [new PathTag("Spain", "Place")]));
+
+        (once.Files.Single().Outcome, twice.Files.Single().Outcome).ShouldBe((PathTaggingOutcome.Untagged, PathTaggingOutcome.Untagged));
+        (await LinksAsync(host, item)).ShouldBeEmpty();
+        var audit = (await host.Services.GetRequiredService<IEventJournal>().ListAsync(DateTimeOffset.MinValue, DateTimeOffset.MaxValue, ["FileTagRemoved"], Token))
+            .ShouldBeOfType<Ok<IReadOnlyList<JournalEntry>, StoreError>>().Value.ShouldHaveSingleItem();
+        audit.AggregateId.ShouldBe(item.Value);
+        audit.PayloadJson.ShouldContain(spain.Id.Value.ToString());
+    }
+
+    [Fact]
+    public async Task UntagWithoutAddingAnUnknownTermOrCategory()
+    {
+        await using var host = DaemonTestHost.Create();
+        await SeedFileAsync(host, "photo.jpg");
+
+        var untagging = await UntagAsync(host,
+            new PathTags(FullPath("photo.jpg"), [new PathTag("Nowhere", "Place")]),
+            new PathTags(FullPath("not-yet.jpg"), [new PathTag("Nowhere", "Place")]));
+
+        untagging.Files.Select(file => file.Outcome).ShouldBe([PathTaggingOutcome.Untagged, PathTaggingOutcome.NotYetKnown]);
+        (await TermsAsync(host)).ShouldBeEmpty();
+        (await host.Services.GetRequiredService<ICategoryStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Category>, ClassificationError>>().Value.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RefuseToUntagInRecoveryModeOrWithNoFile()
+    {
+        await using var host = DaemonTestHost.Create(configureServices: services => services.RemoveAll<IDatabaseState>().AddSingleton<IDatabaseState>(new RecoveryState()));
+        var handler = host.Services.GetRequiredService<TagFilesByPathHandler>();
+
+        var recovery = await handler.HandleAsync(new UntagFilesByPath(Guid.NewGuid(), [new PathTags(FullPath("a.jpg"), [new PathTag("cat", "Animals")])]), Token);
+        var empty = await handler.HandleAsync(new UntagFilesByPath(Guid.NewGuid(), []), Token);
+
+        recovery.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Rejected);
+        empty.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.ValidationError);
+    }
+
     private string FullPath(string name) => Path.Combine(root, name);
+
+    private async Task<(ItemId First, ItemId Second)> SeedTwoFilesAsync(DaemonTestHost host, string first, string second)
+    {
+        var account = await host.AddAccountAsync("ada", AccountStatus.Connected, Token);
+        var job = await host.AddJobAsync(account, root, Token);
+        await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(job.Id, new RemoteItemId("root")), Token);
+        RelativePath[] paths = [new(first), new(second)];
+        await host.Services.GetRequiredService<ILocalObservationStore>().RecordAsync(job.Id, [.. paths.Select(path => new LocalSnapshot(path, 4, DateTimeOffset.UnixEpoch, null, null))], [], DateTimeOffset.UnixEpoch, Token);
+        var items = (await host.Services.GetRequiredService<IItemStateStore>().ListAtPathsAsync(job.Id, paths, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
+
+        return (items.Single(item => item.Path == paths[0]).ItemId, items.Single(item => item.Path == paths[1]).ItemId);
+    }
 
     private async Task<ItemId> SeedFileAsync(DaemonTestHost host, string name)
     {
@@ -135,6 +212,16 @@ public sealed class TagFilesByPathHandlerShould : IDisposable
         var taggingId = Guid.NewGuid();
 
         (await handler.HandleAsync(new TagFilesByPath(taggingId, files), Token)).ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.ShouldBe(new CommandResult(CommandOutcome.Accepted));
+
+        return (await handler.HandleAsync(new GetFileTagging(taggingId), Token)).ShouldBeOfType<Ok<FileTaggingView, IpcError>>().Value;
+    }
+
+    private static async Task<FileTaggingView> UntagAsync(DaemonTestHost host, params PathTags[] files)
+    {
+        var handler = host.Services.GetRequiredService<TagFilesByPathHandler>();
+        var taggingId = Guid.NewGuid();
+
+        (await handler.HandleAsync(new UntagFilesByPath(taggingId, files), Token)).ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.ShouldBe(new CommandResult(CommandOutcome.Accepted));
 
         return (await handler.HandleAsync(new GetFileTagging(taggingId), Token)).ShouldBeOfType<Ok<FileTaggingView, IpcError>>().Value;
     }
