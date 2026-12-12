@@ -81,7 +81,7 @@ internal static class MemoryFilters
 
 /// <summary>
 /// Picks photos to rediscover from the photo index, for the daily memories view and the wallpaper. Three sources are drawn from by weight: on this day, favourites and forgotten.
-/// Never picked: a photo not on disk, marked never show, under the minimum size or of unknown size, in an excluded CloudSync category, or shown within the repeat window.
+/// Never picked: a photo not on disk, in a folder named Screenshots (any case), marked never show, under the minimum size or of unknown size, in an excluded CloudSync category, or shown within the repeat window.
 /// Only one photo of a set of exact copies, of similar photos or of a burst is picked (the stored similar pairs, merged into sets).
 /// Each source's eligible item ids are read in item id order and drawn from with a seeded <see cref="Random"/>, so a given seed and index always give the same picks.
 /// </summary>
@@ -91,6 +91,9 @@ internal static class MemoryFilters
 internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Random random)
 {
     private const string Prefix = "Memories:";
+
+    // A folder of the path, never the file name, as the slash after it is required; SQLite's LIKE ignores ASCII case. KeeperRules.InSecondHandFolder matches folders the same way, in memory.
+    private const string ScreenshotsFolder = "%/Screenshots/%";
 
     /// <summary>The settings in force: those saved, else <see cref="MemorySettings.Default"/>.</summary>
     /// <returns>The settings; or why the photo index could not be read.</returns>
@@ -207,6 +210,7 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         return context.Photos.AsNoTracking()
             .Where(photo => photo.LocalPath != null && photo.Width != null && photo.Height != null && (long)photo.Width.Value * photo.Height.Value >= minimumPixels)
             .Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow))
+            .Where(photo => !EF.Functions.Like(photo.LocalPath!, ScreenshotsFolder))
             .Where(photo => !photo.Categories.Any(category => excluded.Contains(category)))
             .Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < avoidFrom || photo.LastShownUtc >= countsBefore);
     }

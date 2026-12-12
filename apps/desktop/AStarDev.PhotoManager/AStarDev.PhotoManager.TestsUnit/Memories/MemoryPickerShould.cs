@@ -154,6 +154,23 @@ public sealed class MemoryPickerShould : IDisposable
     }
 
     [Fact]
+    public async Task never_pick_a_photo_in_a_screenshots_folder_whatever_its_case_but_keep_one_only_named_like_it()
+    {
+        _ = await SeedAsync("Pictures/Screenshots/a", taken: Today.AddYears(-1));
+        _ = await SeedAsync("x/SCREENSHOTS/b", taken: Today.AddYears(-1));
+        var sunset = await SeedAsync("Pictures/screenshots-of-sunset", taken: Today.AddYears(-1));
+        var named = await SeedAsync("Pictures/Screenshots", taken: Today.AddYears(-1));
+        var picker = Picker();
+
+        (await PickedIdsAsync(10)).ShouldBe([sunset.ItemId, named.ItemId], ignoreOrder: true);
+        var one = await picker.PickOneAsync([], Token);
+        _ = await picker.MarkShownAsync([((Option<MemoryPick>.Some)((Ok<Option<MemoryPick>, string>)one).Value).Value.Photo.ItemId], Token);
+        var two = await picker.PickOneAsync([], Token);
+        _ = await picker.MarkShownAsync([((Option<MemoryPick>.Some)((Ok<Option<MemoryPick>, string>)two).Value).Value.Photo.ItemId], Token);
+        (await picker.PickOneAsync([], Token)).ShouldBeOfType<Ok<Option<MemoryPick>, string>>().Value.ShouldBeOfType<Option<MemoryPick>.None>();
+    }
+
+    [Fact]
     public async Task never_pick_a_photo_that_is_not_on_disk()
     {
         _ = await SeedAsync("remote-only", taken: Today.AddYears(-1), onDisk: false);
