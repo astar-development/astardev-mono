@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Dashboard;
 using AStarDev.CloudSync.Presentation.Localisation;
@@ -9,6 +8,7 @@ using AStarDev.CloudSync.UI.Composition;
 using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.TestsUnit.Conflicts;
 using AStarDev.CloudSync.UI.Tray;
+using AStarDev.Desktop.Notifications;
 using AStarDev.FunctionalParadigm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -115,13 +115,13 @@ public sealed class DesktopNotificationShould
     }
 
     [Fact]
-    public void offer_a_default_open_action_on_the_notify_send_command()
+    public void offer_a_localised_open_action_on_the_notify_send_request()
     {
         var (host, _) = CreateHost();
         using var disposable = host;
         var notifier = new NotifySendNotifier(host.Services.GetRequiredService<ILocalisationService>());
 
-        notifier.StartInfo(Sample()).ArgumentList.ShouldContain("--action=default=Open");
+        notifier.Request(Sample()).ActionLabel.ShouldBe("Open");
     }
 
     [Fact]
@@ -158,45 +158,18 @@ public sealed class DesktopNotificationShould
     }
 
     [Fact]
-    public async Task stop_a_notify_send_that_outlives_its_timeout_and_report_it_unclicked()
-    {
-        var start = new ProcessStartInfo("sleep") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add("60");
-        var clock = Stopwatch.StartNew();
-
-        var result = await NotifySendNotifier.RunAsync(start, TimeSpan.FromMilliseconds(200), Token);
-
-        result.ShouldBeOfType<Success<(int ExitCode, string Output)>>().Value.ShouldBe((0, string.Empty));
-        clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
-    }
-
-    [Fact]
-    public async Task throw_cancellation_and_stop_the_process_when_cancelled_while_notify_send_runs()
-    {
-        var start = new ProcessStartInfo("sleep") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add("60");
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        source.CancelAfter(TimeSpan.FromMilliseconds(200));
-        var clock = Stopwatch.StartNew();
-
-        await Should.ThrowAsync<OperationCanceledException>(() => NotifySendNotifier.RunAsync(start, TimeSpan.FromSeconds(30), source.Token));
-
-        clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
-    }
-
-    [Fact]
-    public void build_a_notify_send_command_with_title_and_body_as_separate_arguments()
+    public void build_a_notify_send_request_with_the_localised_title_body_and_urgency()
     {
         var (host, _) = CreateHost();
         using var disposable = host;
         var notifier = new NotifySendNotifier(host.Services.GetRequiredService<ILocalisationService>());
 
-        var start = notifier.StartInfo(Sample() with { Category = NotificationCategory.Critical });
+        var request = notifier.Request(Sample() with { Category = NotificationCategory.Critical });
 
-        start.FileName.ShouldBe("notify-send");
-        start.ArgumentList.ShouldContain("--urgency=critical");
-        start.ArgumentList.ShouldContain("Title");
-        start.ArgumentList.ShouldContain("Message Next");
+        request.Urgency.ShouldBe(NotificationUrgency.Critical);
+        request.Title.ShouldBe("Title");
+        request.Body.ShouldBe("Message Next");
+        notifier.Request(Sample()).Urgency.ShouldBe(NotificationUrgency.Normal);
     }
 
     [Fact]
