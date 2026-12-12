@@ -146,5 +146,18 @@
   "PhotoManager.ScheduleInstall": "Also run while the app is closed",
   "PhotoManager.ScheduleRemove": "Stop running while the app is closed",
   "PhotoManager.ScheduleInstalled": "Runs while the app is closed too, through a systemd user timer.",
-  "PhotoManager.ScheduleFailed": "The schedule could not be changed: {reason}"
+  "PhotoManager.ScheduleFailed": "The schedule could not be changed: {reason}",
+  "PhotoManager.SearchTitle": "Search",
+  "PhotoManager.SearchNameHint": "File name contains",
+  "PhotoManager.SearchIncludeFolders": "Include folders",
+  "PhotoManager.SearchTermHint": "Term contains",
+  "PhotoManager.SearchTermInsideWords": "Match inside words",
+  "PhotoManager.SearchAnyTerm": "Any",
+  "PhotoManager.SearchTakenFrom": "Taken from",
+  "PhotoManager.SearchTakenTo": "Taken to",
+  "PhotoManager.SearchRun": "Search",
+  "PhotoManager.SearchSummary": "Matches: {count}",
+  "PhotoManager.SearchSummaryTaken": "Showing the matches taken on the chosen dates.",
+  "PhotoManager.SearchEmpty": "No photos match.",
+  "PhotoManager.SearchFailed": "The search failed: {reason}"
 }

@@ -8,6 +8,7 @@
         xmlns:memories="using:AStarDev.PhotoManager.Memories"
         xmlns:photos="using:AStarDev.PhotoManager.Photos"
         xmlns:schedule="using:AStarDev.PhotoManager.Schedule"
+        xmlns:search="using:AStarDev.PhotoManager.Search"
         xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
@@ -223,6 +224,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.PhotosTitle}}">
                 <photos:PhotoGridView DataContext="{Binding Photos}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.SearchTitle}}">
+                <search:PhotoSearchView DataContext="{Binding Search}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesTitle}}">
                 <dup:DuplicateReviewView DataContext="{Binding Duplicates}" />
