@@ -240,5 +240,10 @@
   "PhotoManager.PersonBack": "Volver a personas",
   "PhotoManager.PersonSplitOff": "Separar seleccionadas",
   "PhotoManager.PersonNotAPerson": "No es una persona",
-  "PhotoManager.PersonOneFace": "1 cara"
+  "PhotoManager.PersonOneFace": "1 cara",
+  "PhotoManager.QualityStarting": "Calidad de las fotos: iniciando…",
+  "PhotoManager.QualityWorking": "Puntuando desenfoque y exposición: quedan {pending}",
+  "PhotoManager.QualityPaused": "La puntuación de desenfoque y exposición está en pausa: quedan {pending}",
+  "PhotoManager.QualityUpToDate": "Las puntuaciones de desenfoque y exposición están al día",
+  "PhotoManager.QualityFailed": "No se pudieron puntuar el desenfoque y la exposición: {reason}"
 }

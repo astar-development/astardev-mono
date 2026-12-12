@@ -501,4 +501,14 @@ public static class PhotoManagerText
     public static readonly LocalisationKey PersonNotAPerson = LocalisationKey.From("PhotoManager.PersonNotAPerson");
     /// <summary>Localisation key for <c>PhotoManager.PersonOneFace</c>.</summary>
     public static readonly LocalisationKey PersonOneFace = LocalisationKey.From("PhotoManager.PersonOneFace");
+    /// <summary>Localisation key for <c>PhotoManager.QualityStarting</c>.</summary>
+    public static readonly LocalisationKey QualityStarting = LocalisationKey.From("PhotoManager.QualityStarting");
+    /// <summary>Localisation key for <c>PhotoManager.QualityWorking</c>.</summary>
+    public static readonly LocalisationKey QualityWorking = LocalisationKey.From("PhotoManager.QualityWorking");
+    /// <summary>Localisation key for <c>PhotoManager.QualityPaused</c>.</summary>
+    public static readonly LocalisationKey QualityPaused = LocalisationKey.From("PhotoManager.QualityPaused");
+    /// <summary>Localisation key for <c>PhotoManager.QualityUpToDate</c>.</summary>
+    public static readonly LocalisationKey QualityUpToDate = LocalisationKey.From("PhotoManager.QualityUpToDate");
+    /// <summary>Localisation key for <c>PhotoManager.QualityFailed</c>.</summary>
+    public static readonly LocalisationKey QualityFailed = LocalisationKey.From("PhotoManager.QualityFailed");
 }

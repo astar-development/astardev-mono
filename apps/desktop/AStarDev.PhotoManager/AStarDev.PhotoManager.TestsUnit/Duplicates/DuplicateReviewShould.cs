@@ -3,6 +3,7 @@ using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
 
 namespace AStarDev.PhotoManager.TestsUnit.Duplicates;
@@ -151,6 +152,25 @@ public sealed class DuplicateReviewShould : IDisposable
 
         TestContext.Current.TestOutputHelper?.WriteLine($"soft {soft.Size} bytes, sharp {sharp.Size} bytes");
         (burst.Keeper.ItemId, burst.Reason).ShouldBe((sharp.ItemId, KeeperReason.Sharpest));
+    }
+
+    [Fact]
+    public async Task keep_the_shot_with_the_best_stored_sharpness_score()
+    {
+        using var shot = SyntheticPhotos.BurstShot(4, 0, 1600, 1200);
+        using var blurred = Blurred(shot);
+        var soft = await SeedFileAsync("soft.jpg", SyntheticPhotos.Jpeg(blurred, 95), Noon);
+        _ = await SeedFileAsync("sharp.jpg", SyntheticPhotos.Jpeg(shot, 80), Noon.AddSeconds(1));
+        await using (var context = temporary.Database.CreateContext())
+        {
+            _ = await context.Photos.ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.Sharpness, photo => photo.ItemId == soft.ItemId ? 500d : 1d), Token);
+        }
+
+        await RefreshAsync();
+
+        var burst = (await PageAsync(DuplicateKind.Burst, new ReviewFilter(), null, 10)).ShouldHaveSingleItem();
+
+        (burst.Keeper.ItemId, burst.Reason).ShouldBe((soft.ItemId, KeeperReason.Sharpest));
     }
 
     [Fact]

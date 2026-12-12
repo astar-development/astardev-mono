@@ -240,5 +240,10 @@
   "PhotoManager.PersonBack": "Back to people",
   "PhotoManager.PersonSplitOff": "Split off selected",
   "PhotoManager.PersonNotAPerson": "Not a person",
-  "PhotoManager.PersonOneFace": "1 face"
+  "PhotoManager.PersonOneFace": "1 face",
+  "PhotoManager.QualityStarting": "Photo quality: starting…",
+  "PhotoManager.QualityWorking": "Scoring blur and exposure: {pending} left",
+  "PhotoManager.QualityPaused": "Scoring blur and exposure is paused: {pending} left",
+  "PhotoManager.QualityUpToDate": "Blur and exposure scores are up to date",
+  "PhotoManager.QualityFailed": "Blur and exposure could not be scored: {reason}"
 }
