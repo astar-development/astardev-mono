@@ -268,6 +268,16 @@ internal sealed class PhotoFace
     public bool Grouped { get; set; }
 }
 
+/// <summary>A person's name CloudSync has as a <c>People</c> tag on a photo, so only changes are sent. Deleted with its photo.</summary>
+internal sealed class PersonTag
+{
+    /// <summary>CloudSync's item id of the photo.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>The person's name, as sent.</summary>
+    public string Name { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// A group of faces of one person. Unnamed groups come and go as faces are grouped again; a named or ignored person, or one with faces the user placed, stays,
 /// and new faces close enough to it join it.
