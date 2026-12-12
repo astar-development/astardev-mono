@@ -15,8 +15,10 @@ namespace AStarDev.PhotoManager.Photos;
 /// The photo grid and its full-size viewer. Photos page in from the photo index, newest taken first with the item id breaking ties and undated photos last,
 /// one keyset page at a time as the grid scrolls. Thumbnails load only while a tile is in view.
 /// The viewer steps through the same list, loading the next page when it reaches the end, and shows the photo's details.
+/// A photo can be starred or marked never to be shown from the grid or the viewer; the favourites view lists only the starred photos, in the same order.
 /// </summary>
 /// <param name="database">The photo index.</param>
+/// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens the folder that holds a photo.</param>
 /// <param name="localisation">The texts.</param>
@@ -26,6 +28,7 @@ namespace AStarDev.PhotoManager.Photos;
 /// <param name="pageSize">How many photos one page holds.</param>
 internal sealed partial class PhotoGridViewModel(
     PhotoDatabase database,
+    PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
     LocalisationService localisation,
@@ -52,6 +55,10 @@ internal sealed partial class PhotoGridViewModel(
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial bool HasMore { get; private set; } = true;
+
+    /// <summary>Whether only the favourites are listed; <see cref="RefreshCommand"/> applies a change.</summary>
+    [ObservableProperty]
+    public partial bool FavouritesOnly { get; set; }
 
     /// <summary>The photo the user picked; kept as more pages load.</summary>
     [ObservableProperty]
@@ -82,9 +89,6 @@ internal sealed partial class PhotoGridViewModel(
     /// <summary>Whether the viewer is open.</summary>
     public bool IsViewerOpen => ViewedPhoto is not null;
 
-    /// <summary>Whether the favourite star can be used. It stays off until favourites can be stored (#642).</summary>
-    public bool CanFavourite => false;
-
     /// <summary>Loads the thumbnail of a tile that came into view, unless it scrolls out first.</summary>
     /// <param name="tile">The tile now in view.</param>
     public Task ShowThumbnailAsync(PhotoTile tile) => tile.ShowThumbnailAsync(thumbnails, images, post);
@@ -108,15 +112,15 @@ internal sealed partial class PhotoGridViewModel(
         var started = generation;
         try
         {
-            var page = await PageAsync(Photos.Count == 0 ? null : Photos[^1].Photo, cancellationToken);
+            var page = await PageAsync(Photos.Count == 0 ? null : Photos[^1].Photo, FavouritesOnly, cancellationToken);
             if (started != generation) return;
 
             _ = page.Tap(
                 photos =>
                 {
-                    foreach (var photo in photos) Photos.Add(new PhotoTile(photo));
+                    foreach (var (photo, mark) in photos) Photos.Add(new PhotoTile(photo, mark));
                     HasMore = photos.Count == pageSize;
-                    MessageText = Photos.Count == 0 ? localisation.Get(PhotoManagerText.PhotosEmpty) : string.Empty;
+                    MessageText = Photos.Count == 0 ? localisation.Get(FavouritesOnly ? PhotoManagerText.FavouritesEmpty : PhotoManagerText.PhotosEmpty) : string.Empty;
                 },
                 reason => MessageText = localisation.Format(PhotoManagerText.PhotosFailed, ("reason", reason)));
             NextCommand.NotifyCanExecuteChanged();
@@ -152,6 +156,17 @@ internal sealed partial class PhotoGridViewModel(
         viewing?.Cancel();
         (ViewedPhoto, ViewedImage, ViewedNoPreview, Details) = (null, null, false, []);
     }
+
+    [RelayCommand]
+    private async Task ToggleFavouriteAsync(PhotoTile tile, CancellationToken cancellationToken)
+        => Marked(await marks.SetFavouriteAsync(tile.ItemId, !tile.IsFavourite, cancellationToken), () => tile.IsFavourite = !tile.IsFavourite);
+
+    [RelayCommand]
+    private async Task ToggleNeverShowAsync(PhotoTile tile, CancellationToken cancellationToken)
+        => Marked(await marks.SetNeverShowAsync(tile.ItemId, !tile.IsNeverShown, cancellationToken), () => tile.IsNeverShown = !tile.IsNeverShown);
+
+    private void Marked(Result<Unit, string> saved, Action change)
+        => _ = saved.Tap(_ => { change(); MessageText = string.Empty; }, reason => MessageText = localisation.Format(PhotoManagerText.MarkFailed, ("reason", reason)));
 
     private bool CanGoNext() => ViewedPhoto is not null && (Photos.IndexOf(ViewedPhoto) < Photos.Count - 1 || HasMore);
 
@@ -194,7 +209,7 @@ internal sealed partial class PhotoGridViewModel(
         }, token);
     }
 
-    private async Task<Result<List<Photo>, string>> PageAsync(Photo? after, CancellationToken cancellationToken)
+    private async Task<Result<List<(Photo Photo, PhotoMark? Mark)>, string>> PageAsync(Photo? after, bool favouritesOnly, CancellationToken cancellationToken)
     {
         if (!migrated && await database.MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated) return notMigrated.Error;
 
@@ -204,16 +219,21 @@ internal sealed partial class PhotoGridViewModel(
         {
             await using var context = database.CreateContext();
             var photos = context.Photos.AsNoTracking();
+            if (favouritesOnly) photos = photos.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite));
 
             // Dated photos first, then undated ones: two plain range scans over the (DateTaken, ItemId) index.
             List<Photo> page = after is { DateTaken: null } ? [] : await DatedAfter(photos, after).Take(pageSize).ToListAsync(token);
-            if (page.Count == pageSize) return page;
+            if (page.Count < pageSize)
+            {
+                var undated = photos.Where(photo => photo.DateTaken == null);
+                if (after is { DateTaken: null }) undated = undated.Where(photo => photo.ItemId.CompareTo(after.ItemId) > 0);
+                page.AddRange(await undated.OrderBy(photo => photo.ItemId).Take(pageSize - page.Count).ToListAsync(token));
+            }
 
-            var undated = photos.Where(photo => photo.DateTaken == null);
-            if (after is { DateTaken: null }) undated = undated.Where(photo => photo.ItemId.CompareTo(after.ItemId) > 0);
-            page.AddRange(await undated.OrderBy(photo => photo.ItemId).Take(pageSize - page.Count).ToListAsync(token));
+            var ids = page.Select(photo => photo.ItemId).ToList();
+            var found = await context.PhotoMarks.AsNoTracking().Where(mark => ids.Contains(mark.ItemId)).ToDictionaryAsync(mark => mark.ItemId, token);
 
-            return page;
+            return page.ConvertAll(photo => (photo, found.GetValueOrDefault(photo.ItemId)));
         }, cancellationToken).ToResultAsync(exception => exception.Message);
     }
 

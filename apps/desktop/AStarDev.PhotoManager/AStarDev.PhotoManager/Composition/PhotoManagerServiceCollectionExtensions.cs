@@ -65,6 +65,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 ThumbnailCache.DefaultFolder(Environment.GetEnvironmentVariable("XDG_CACHE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
                 provider.GetRequiredService<IConfiguration>().GetValue(ThumbnailCache.CapacityKey, ThumbnailCache.DefaultCapacity),
                 provider.GetRequiredService<TimeProvider>()))
+            .AddSingleton<PhotoMarkStore>()
             .AddSingleton<IFolderOpener, XdgFolderOpener>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoGridViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

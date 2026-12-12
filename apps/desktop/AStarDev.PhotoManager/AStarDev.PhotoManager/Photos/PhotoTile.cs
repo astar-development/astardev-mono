@@ -8,7 +8,8 @@ namespace AStarDev.PhotoManager.Photos;
 
 /// <summary>One photo in the grid, with its thumbnail while it is in view.</summary>
 /// <param name="photo">The photo's row in the photo index.</param>
-internal sealed partial class PhotoTile(Photo photo) : ObservableObject
+/// <param name="mark">What the user said about the photo; <see langword="null"/> when nothing.</param>
+internal sealed partial class PhotoTile(Photo photo, PhotoMark? mark = null) : ObservableObject
 {
     private CancellationTokenSource? loading;
 
@@ -28,6 +29,14 @@ internal sealed partial class PhotoTile(Photo photo) : ObservableObject
     /// <summary>Whether the photo has no thumbnail, so a placeholder shows instead.</summary>
     [ObservableProperty]
     public partial bool NoPreview { get; private set; }
+
+    /// <summary>Whether the user starred the photo.</summary>
+    [ObservableProperty]
+    public partial bool IsFavourite { get; set; } = mark?.Favourite ?? false;
+
+    /// <summary>Whether the photo must never be shown as wallpaper or in memories.</summary>
+    [ObservableProperty]
+    public partial bool IsNeverShown { get; set; } = mark?.NeverShow ?? false;
 
     /// <summary>Whether this is the photo the user picked.</summary>
     [ObservableProperty]

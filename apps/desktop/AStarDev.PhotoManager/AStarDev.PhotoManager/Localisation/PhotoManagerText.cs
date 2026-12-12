@@ -129,8 +129,16 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ViewerOpenFolder = LocalisationKey.From("PhotoManager.ViewerOpenFolder");
     /// <summary>Localisation key for <c>PhotoManager.ViewerFavourite</c>.</summary>
     public static readonly LocalisationKey ViewerFavourite = LocalisationKey.From("PhotoManager.ViewerFavourite");
-    /// <summary>Localisation key for <c>PhotoManager.ViewerFavouriteUnavailable</c>.</summary>
-    public static readonly LocalisationKey ViewerFavouriteUnavailable = LocalisationKey.From("PhotoManager.ViewerFavouriteUnavailable");
+    /// <summary>Localisation key for <c>PhotoManager.NeverShow</c>.</summary>
+    public static readonly LocalisationKey NeverShow = LocalisationKey.From("PhotoManager.NeverShow");
+    /// <summary>Localisation key for <c>PhotoManager.NeverShowHint</c>.</summary>
+    public static readonly LocalisationKey NeverShowHint = LocalisationKey.From("PhotoManager.NeverShowHint");
+    /// <summary>Localisation key for <c>PhotoManager.MarkFailed</c>.</summary>
+    public static readonly LocalisationKey MarkFailed = LocalisationKey.From("PhotoManager.MarkFailed");
+    /// <summary>Localisation key for <c>PhotoManager.FavouritesOnly</c>.</summary>
+    public static readonly LocalisationKey FavouritesOnly = LocalisationKey.From("PhotoManager.FavouritesOnly");
+    /// <summary>Localisation key for <c>PhotoManager.FavouritesEmpty</c>.</summary>
+    public static readonly LocalisationKey FavouritesEmpty = LocalisationKey.From("PhotoManager.FavouritesEmpty");
     /// <summary>Localisation key for <c>PhotoManager.OpenFolderFailed</c>.</summary>
     public static readonly LocalisationKey OpenFolderFailed = LocalisationKey.From("PhotoManager.OpenFolderFailed");
     /// <summary>Localisation key for <c>PhotoManager.DetailDateTaken</c>.</summary>

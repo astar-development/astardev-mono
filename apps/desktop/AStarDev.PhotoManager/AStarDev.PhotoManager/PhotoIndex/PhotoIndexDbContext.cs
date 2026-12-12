@@ -17,6 +17,8 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<DuplicateDecision> DuplicateDecisions => Set<DuplicateDecision>();
 
+    public DbSet<PhotoMark> PhotoMarks => Set<PhotoMark>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -48,6 +50,11 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = pair.HasIndex(row => row.SecondItemId);
         });
         _ = modelBuilder.Entity<DuplicateDecision>().ToTable("DuplicateDecisions").HasKey(row => row.SetKey);
+        _ = modelBuilder.Entity<PhotoMark>(mark =>
+        {
+            _ = mark.ToTable("PhotoMarks").HasKey(row => row.ItemId);
+            _ = mark.Property(row => row.ItemId).ValueGeneratedNever();
+        });
         _ = modelBuilder.Entity<PhotoIndexSetting>().ToTable("Settings").HasKey(row => row.Key);
         _ = modelBuilder.Entity<PhotoIndexSyncState>(state =>
         {

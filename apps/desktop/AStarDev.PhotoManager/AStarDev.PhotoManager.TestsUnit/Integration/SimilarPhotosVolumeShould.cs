@@ -79,8 +79,8 @@ public sealed class SimilarPhotosVolumeShould : IDisposable
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
             INSERT INTO Photos (ItemId, AccountId, AccountName, RelativePath, LocalPath, Size, LocalHash, ModifiedUtc, FirstSeenUtc, TermIds, ListedInRun, MetadataState, PerceptualHashState,
-                                Favourite, PHash, DHash, HashVersion, CameraMake, CameraModel, DateTaken, DateTakenEstimated, PairsFound)
-            VALUES ($item, 'A0000000-0000-0000-0000-000000000001', 'Ada', $relative, $local, $size, $hash, 0, 0, '[]', 1, 'Done', 'Done', 0, $phash, $phash, 1, $make, $model, $taken, $estimated, 0)
+                                PHash, DHash, HashVersion, CameraMake, CameraModel, DateTaken, DateTakenEstimated, PairsFound)
+            VALUES ($item, 'A0000000-0000-0000-0000-000000000001', 'Ada', $relative, $local, $size, $hash, 0, 0, '[]', 1, 'Done', 'Done', $phash, $phash, 1, $make, $model, $taken, $estimated, 0)
             """;
         var parameters = new[] { "$item", "$relative", "$local", "$size", "$hash", "$phash", "$make", "$model", "$taken", "$estimated" }
             .Select(name => insert.Parameters.Add(new SqliteParameter { ParameterName = name })).ToArray();
