@@ -19,6 +19,8 @@ public sealed class PhysicalLocalFileSystemShould : IDisposable
     [Fact]
     public async Task report_a_download_only_at_its_final_path()
     {
+        // A folder made after watching starts can miss its first events on Linux; the observer covers that by scanning the touched folder, which is not what this test is about.
+        _ = Directory.CreateDirectory(Path.Combine(root, "docs"));
         using var watching = Watch();
 
         await new PhysicalLocalFileStore(new UnixLocalIdentityReader()).WriteAsync(root, new RelativePath("docs/report.bin"), new MemoryStream(new byte[1024 * 1024]), DateTimeOffset.UtcNow, Token);
