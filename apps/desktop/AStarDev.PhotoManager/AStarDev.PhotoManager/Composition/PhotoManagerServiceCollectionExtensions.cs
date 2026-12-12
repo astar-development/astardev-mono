@@ -10,6 +10,7 @@ using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.Search;
+using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -81,6 +82,9 @@ internal static class PhotoManagerServiceCollectionExtensions
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoGridViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<PhotoTimeline>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<TimelineViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoSearchViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<ExactDuplicates>()
@@ -114,6 +118,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Metadata),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
                 provider.GetRequiredService<PhotoGridViewModel>(),
+                provider.GetRequiredService<TimelineViewModel>(),
                 provider.GetRequiredService<PhotoSearchViewModel>(),
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),

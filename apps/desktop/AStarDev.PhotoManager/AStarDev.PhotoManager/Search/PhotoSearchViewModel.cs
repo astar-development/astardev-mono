@@ -140,7 +140,7 @@ internal sealed partial class PhotoSearchViewModel(
 
     /// <summary>Reads the accounts and the categories, keeping the choices still listed.</summary>
     [RelayCommand]
-    private async Task OpenAsync(CancellationToken cancellationToken)
+    private async Task StartAsync(CancellationToken cancellationToken)
     {
         if (await DaemonConnection.OpenAsync(create, cancellationToken) is not Ok<IIpcClient, IpcError> connected)
         {

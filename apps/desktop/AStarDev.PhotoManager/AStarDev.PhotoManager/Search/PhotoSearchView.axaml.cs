@@ -30,7 +30,7 @@ public partial class PhotoSearchView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        ViewModel?.OpenCommand.Execute(null);
+        ViewModel?.StartCommand.Execute(null);
     }
 
     private void LoadMoreNearTheEnd()

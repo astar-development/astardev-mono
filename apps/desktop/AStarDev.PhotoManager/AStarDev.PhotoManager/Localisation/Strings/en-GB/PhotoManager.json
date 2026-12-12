@@ -159,5 +159,21 @@
   "PhotoManager.SearchSummary": "Matches: {count}",
   "PhotoManager.SearchSummaryTaken": "Showing the matches taken on the chosen dates.",
   "PhotoManager.SearchEmpty": "No photos match.",
-  "PhotoManager.SearchFailed": "The search failed: {reason}"
+  "PhotoManager.SearchFailed": "The search failed: {reason}",
+  "PhotoManager.TimelineTitle": "Timeline",
+  "PhotoManager.TimelineYears": "Years",
+  "PhotoManager.TimelineMonths": "Months",
+  "PhotoManager.TimelineDays": "Days",
+  "PhotoManager.TimelineJumpDate": "Jump to date",
+  "PhotoManager.TimelineJump": "Go",
+  "PhotoManager.TimelineHideNeverShown": "Hide never show",
+  "PhotoManager.TimelineDayFormat": "dddd d MMMM yyyy",
+  "PhotoManager.TimelineMonthFormat": "MMMM yyyy",
+  "PhotoManager.TimelineScrubberMonthFormat": "MMM",
+  "PhotoManager.TimelineHeaderOne": "{date}, 1 photo",
+  "PhotoManager.TimelineHeader": "{date}, {count} photos",
+  "PhotoManager.TimelineCountOne": "1 photo",
+  "PhotoManager.TimelineCount": "{count} photos",
+  "PhotoManager.TimelineEmpty": "No photos on the timeline.",
+  "PhotoManager.TimelineFailed": "The timeline could not be read: {reason}"
 }

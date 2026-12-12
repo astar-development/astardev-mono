@@ -327,4 +327,36 @@ public static class PhotoManagerText
     public static readonly LocalisationKey SearchEmpty = LocalisationKey.From("PhotoManager.SearchEmpty");
     /// <summary>Localisation key for <c>PhotoManager.SearchFailed</c>.</summary>
     public static readonly LocalisationKey SearchFailed = LocalisationKey.From("PhotoManager.SearchFailed");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineTitle</c>.</summary>
+    public static readonly LocalisationKey TimelineTitle = LocalisationKey.From("PhotoManager.TimelineTitle");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineYears</c>.</summary>
+    public static readonly LocalisationKey TimelineYears = LocalisationKey.From("PhotoManager.TimelineYears");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineMonths</c>.</summary>
+    public static readonly LocalisationKey TimelineMonths = LocalisationKey.From("PhotoManager.TimelineMonths");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineDays</c>.</summary>
+    public static readonly LocalisationKey TimelineDays = LocalisationKey.From("PhotoManager.TimelineDays");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineJumpDate</c>.</summary>
+    public static readonly LocalisationKey TimelineJumpDate = LocalisationKey.From("PhotoManager.TimelineJumpDate");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineJump</c>.</summary>
+    public static readonly LocalisationKey TimelineJump = LocalisationKey.From("PhotoManager.TimelineJump");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineHideNeverShown</c>.</summary>
+    public static readonly LocalisationKey TimelineHideNeverShown = LocalisationKey.From("PhotoManager.TimelineHideNeverShown");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineDayFormat</c>.</summary>
+    public static readonly LocalisationKey TimelineDayFormat = LocalisationKey.From("PhotoManager.TimelineDayFormat");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineMonthFormat</c>.</summary>
+    public static readonly LocalisationKey TimelineMonthFormat = LocalisationKey.From("PhotoManager.TimelineMonthFormat");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineScrubberMonthFormat</c>.</summary>
+    public static readonly LocalisationKey TimelineScrubberMonthFormat = LocalisationKey.From("PhotoManager.TimelineScrubberMonthFormat");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineHeaderOne</c>.</summary>
+    public static readonly LocalisationKey TimelineHeaderOne = LocalisationKey.From("PhotoManager.TimelineHeaderOne");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineHeader</c>.</summary>
+    public static readonly LocalisationKey TimelineHeader = LocalisationKey.From("PhotoManager.TimelineHeader");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineCountOne</c>.</summary>
+    public static readonly LocalisationKey TimelineCountOne = LocalisationKey.From("PhotoManager.TimelineCountOne");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineCount</c>.</summary>
+    public static readonly LocalisationKey TimelineCount = LocalisationKey.From("PhotoManager.TimelineCount");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineEmpty</c>.</summary>
+    public static readonly LocalisationKey TimelineEmpty = LocalisationKey.From("PhotoManager.TimelineEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineFailed</c>.</summary>
+    public static readonly LocalisationKey TimelineFailed = LocalisationKey.From("PhotoManager.TimelineFailed");
 }
