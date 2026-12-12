@@ -57,6 +57,12 @@ internal sealed class Photo
     /// <summary>The file's active CloudSync classification terms.</summary>
     public List<Guid> TermIds { get; set; } = [];
 
+    /// <summary>The names of the CloudSync categories of the file's active terms, such as <c>Photo</c> or <c>Document</c>.</summary>
+    public List<string> Categories { get; set; } = [];
+
+    /// <summary>The CloudSync place names matched from the file's path, such as <c>paris</c>.</summary>
+    public List<string> Places { get; set; } = [];
+
     /// <summary>The full listing that last saw the file; a full listing drops every row it did not see.</summary>
     public long ListedInRun { get; set; }
 

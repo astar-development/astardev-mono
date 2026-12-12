@@ -280,6 +280,9 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   Pages are keyed by item id, never by offset: the client passes the last page's `NextAfterItemId` as `AfterItemId` until it is null, so every page costs the same however deep it is.
   A page holds at most 1,000 entries, and fewer when their estimated JSON size would not fit the 1 MiB frame.
   Each file carries its item id, account id and name, relative path, absolute path (null when not on disk), size (on disk, otherwise at the provider), local QuickXorHash (null when not on disk or not hashed), modified time, first-seen time (`Items.CreatedUtc`) and active term ids.
+  It also carries `Categories`, the names of its active terms' categories, each once, and `Places`, the text of its active terms in the `Place` category.
+  The photo manager uses them to leave categories such as documents out of memories and to name places. A client reads empty lists from a daemon that does not send them.
+  Renaming a category stamps no change, so a client sees a renamed category on the files changed later or after a full listing.
   Changes are followed by an opaque change cursor, not by time, so no clock is involved.
   Database triggers bump the one-row `ChangeCounter` table inside the same write and stamp `Items.ChangeNumber` when an item is added, or its path, presence on disk or item type changes,
   when its `Local` or `Remote` snapshot is added, removed or changes size, hash or modified time, when a term link is added or removed, and when a linked term changes status.

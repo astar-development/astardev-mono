@@ -13,6 +13,12 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="TermIds">The file's active classification terms.</param>
 public sealed record ImageFileView(Guid ItemId, Guid AccountId, string AccountName, string RelativePath, string? LocalPath, long Size, string? LocalHash, DateTimeOffset ModifiedUtc, DateTimeOffset FirstSeenUtc, IReadOnlyList<Guid> TermIds)
 {
+    /// <summary>The names of the categories of the file's active terms, such as <c>Photo</c> or <c>Document</c>, each once. Empty from a daemon that does not send them.</summary>
+    public IReadOnlyList<string> Categories { get; init; } = [];
+
+    /// <summary>The text of the file's active terms in the <c>Place</c> category, matched from its path, such as <c>paris</c>. Empty from a daemon that does not send them.</summary>
+    public IReadOnlyList<string> Places { get; init; } = [];
+
     /// <summary>Returns a redacted form, because the paths come from the user's files.</summary>
     public override string ToString() => "ImageFileView(redacted)";
 }

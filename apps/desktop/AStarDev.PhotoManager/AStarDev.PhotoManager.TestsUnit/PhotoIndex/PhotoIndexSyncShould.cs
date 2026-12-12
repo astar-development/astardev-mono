@@ -37,6 +37,25 @@ public sealed class PhotoIndexSyncShould : IDisposable
     }
 
     [Fact]
+    public async Task store_each_photos_categories_and_places_and_follow_their_changes()
+    {
+        var file = Images.Add("Paris/beach.jpg");
+        Images.Put(file with { Categories = ["Photo", "Place"], Places = ["paris"] });
+        var sync = await SyncAsync();
+        _ = await sync.RunAsync(Token);
+        Images.Put(file with { Categories = ["Document"], Places = [] });
+
+        var before = (await temporary.PhotosAsync()).ShouldHaveSingleItem();
+        _ = await sync.RunAsync(Token);
+        var after = (await temporary.PhotosAsync()).ShouldHaveSingleItem();
+
+        before.Categories.ShouldBe(["Photo", "Place"]);
+        before.Places.ShouldBe(["paris"]);
+        after.Categories.ShouldBe(["Document"]);
+        after.Places.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task ask_only_for_changes_since_the_first_page_of_the_previous_sync()
     {
         var changed = Images.Add("Pictures/old-name.jpg");

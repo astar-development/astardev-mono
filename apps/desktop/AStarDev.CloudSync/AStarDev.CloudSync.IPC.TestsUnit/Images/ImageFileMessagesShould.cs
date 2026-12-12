@@ -34,6 +34,29 @@ public sealed class ImageFileMessagesShould
     }
 
     [Fact]
+    public void carry_the_categories_and_places_of_a_file_across_the_wire()
+    {
+        var file = new ImageFileView(Guid.NewGuid(), Guid.NewGuid(), "ada", "Paris/beach.jpg", null, 1, null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, []) { Categories = ["Photo", "Place"], Places = ["paris"] };
+
+        var copy = IpcJson.FromElement<ImageFileView>(IpcJson.ToElement(file).ShouldSucceed()).ShouldSucceed();
+
+        copy.Categories.ShouldBe(file.Categories);
+        copy.Places.ShouldBe(file.Places);
+    }
+
+    [Fact]
+    public void read_no_categories_or_places_from_a_daemon_that_does_not_send_them()
+    {
+        var json = System.Text.Json.JsonDocument.Parse(
+            """{"itemId":"00000000-0000-0000-0000-000000000001","accountId":"00000000-0000-0000-0000-000000000002","accountName":"ada","relativePath":"a.jpg","localPath":null,"size":1,"localHash":null,"modifiedUtc":"2026-12-11T12:00:00+00:00","firstSeenUtc":"2026-12-11T12:00:00+00:00","termIds":[]}""").RootElement;
+
+        var copy = IpcJson.FromElement<ImageFileView>(json).ShouldSucceed();
+
+        copy.Categories.ShouldBeEmpty();
+        copy.Places.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void keep_paths_out_of_the_text_form_of_a_file()
         => new ImageFileView(Guid.NewGuid(), Guid.NewGuid(), "ada", "secret.jpg", null, 1, null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, []).ToString().ShouldNotContain("secret");
 }
