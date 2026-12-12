@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Search;
+using AStarDev.PhotoManager.People;
 using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Tags;
 using AStarDev.PhotoManager.Map;
@@ -33,6 +34,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="memories">The day's memories.</param>
 /// <param name="wallpaper">The rotating desktop wallpaper.</param>
 /// <param name="memoriesNotification">The daily memories notification; the composition root wires its click to <see cref="ShowMemories"/>.</param>
+/// <param name="people">The people screen.</param>
 /// <param name="tags">The AI tag review.</param>
 /// <param name="settings">The settings page, with the AI models.</param>
 internal sealed partial class MainWindowViewModel(
@@ -51,6 +53,7 @@ internal sealed partial class MainWindowViewModel(
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
     MemoriesNotificationViewModel memoriesNotification,
+    PeopleViewModel people,
     TagReviewViewModel tags,
     SettingsViewModel settings) : ObservableObject
 {
@@ -119,6 +122,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The daily memories notification's settings and in-app check.</summary>
     public MemoriesNotificationViewModel MemoriesNotification { get; } = memoriesNotification;
+
+    /// <summary>The people screen.</summary>
+    public PeopleViewModel People { get; } = people;
 
     /// <summary>The AI tag review.</summary>
     public TagReviewViewModel Tags { get; } = tags;

@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:people="using:AStarDev.PhotoManager.People"
+             x:Class="AStarDev.PhotoManager.People.PeopleView"
+             x:DataType="people:PeopleViewModel">
+    <DockPanel Margin="0,12,0,0">
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+            <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.PeopleHint}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsPersonOpen}">
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <Button Command="{Binding MergeCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.PeopleMerge}}" />
+                <Button Command="{Binding IgnoreCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.PeopleIgnore}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsPersonOpen}">
+                <Button Command="{Binding CloseCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.PersonBack}}" />
+                <Button Command="{Binding SplitOffCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.PersonSplitOff}}" />
+                <Button Command="{Binding NotAPersonCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.PersonNotAPerson}}" />
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding OpenPerson.Name, FallbackValue=''}" />
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Panel Margin="0,8,0,0">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsPersonOpen}">
+                <ItemsRepeater x:Name="Cards" ItemsSource="{Binding People}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="people:PersonCardViewModel">
+                            <Border Width="160" Padding="6" CornerRadius="6" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                                <StackPanel Spacing="4">
+                                    <Panel Width="128" Height="128" HorizontalAlignment="Center">
+                                        <Image Source="{Binding Face}" Stretch="UniformToFill" />
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                                  AutomationProperties.Name="{Binding FacesText}" />
+                                    </Panel>
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Watermark="{loc:Loc {x:Static loc:PhotoManagerText.PersonName}}"
+                                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.PersonName}}" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc {x:Static loc:PhotoManagerText.PersonOpen}}" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[UserControl].((people:PeopleViewModel)DataContext).OpenCommand}" />
+                                        <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.7" Text="{Binding FacesText}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsPersonOpen}">
+                <ItemsRepeater x:Name="FaceGrid" ItemsSource="{Binding Faces}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="128" MinRowSpacing="6" MinColumnSpacing="6" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="people:FaceTileViewModel">
+                            <Panel Width="128" Height="128">
+                                <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.PersonSplitOff}}" />
+                            </Panel>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </Panel>
+    </DockPanel>
+</UserControl>

@@ -26,6 +26,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<PhotoFace> Faces => Set<PhotoFace>();
 
+    /// <summary>The people the faces are grouped into.</summary>
+    public DbSet<Person> People => Set<Person>();
+
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
 
     /// <inheritdoc/>
@@ -72,7 +75,14 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = face.ToTable("Faces").HasKey(row => row.Id);
             _ = face.Property(row => row.Id).ValueGeneratedNever();
             _ = face.HasIndex(row => row.ItemId);
+            _ = face.HasIndex(row => row.PersonId);
             _ = face.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
+            _ = face.HasOne<Person>().WithMany().HasForeignKey(row => row.PersonId).OnDelete(DeleteBehavior.SetNull);
+        });
+        _ = modelBuilder.Entity<Person>(person =>
+        {
+            _ = person.ToTable("People").HasKey(row => row.Id);
+            _ = person.Property(row => row.Id).ValueGeneratedNever();
         });
         _ = modelBuilder.Entity<PhotoEmbedding>(embedding =>
         {

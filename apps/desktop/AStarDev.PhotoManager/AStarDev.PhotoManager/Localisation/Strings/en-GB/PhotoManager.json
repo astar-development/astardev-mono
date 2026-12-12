@@ -227,5 +227,18 @@
   "PhotoManager.TagReject": "Reject",
   "PhotoManager.TagThreshold": "Send a tag to CloudSync from this confidence (0 to 1):",
   "PhotoManager.TagThresholdHint": "Higher sends fewer, surer tags; lower sends more. Changes reach CloudSync at the next sync.",
-  "PhotoManager.TagThresholdFailed": "The threshold could not be saved: {reason}"
+  "PhotoManager.TagThresholdFailed": "The threshold could not be saved: {reason}",
+  "PhotoManager.PeopleTitle": "People",
+  "PhotoManager.PeopleHint": "Faces found in your photos, grouped by person. Name a person to tag their photos; select cards to merge or ignore them, or open one to fix its faces.",
+  "PhotoManager.PeopleEmpty": "No people yet: faces are grouped once they have all been found.",
+  "PhotoManager.PeopleFailed": "The people could not be loaded or changed: {reason}",
+  "PhotoManager.PersonFaces": "{count} faces",
+  "PhotoManager.PersonName": "Name",
+  "PhotoManager.PeopleMerge": "Merge selected",
+  "PhotoManager.PeopleIgnore": "Ignore selected",
+  "PhotoManager.PersonOpen": "Faces",
+  "PhotoManager.PersonBack": "Back to people",
+  "PhotoManager.PersonSplitOff": "Split off selected",
+  "PhotoManager.PersonNotAPerson": "Not a person",
+  "PhotoManager.PersonOneFace": "1 face"
 }

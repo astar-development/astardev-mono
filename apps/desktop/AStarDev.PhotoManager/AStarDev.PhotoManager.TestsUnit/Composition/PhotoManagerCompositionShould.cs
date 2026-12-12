@@ -26,6 +26,7 @@ public sealed class PhotoManagerCompositionShould
         main.Wallpaper.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperViewModel>());
         main.ClipEmbeddings.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.ClipEmbeddings));
         main.Faces.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Faces));
+        main.People.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.People.PeopleViewModel>());
         main.Tags.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Tags.TagReviewViewModel>());
         main.Settings.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Settings.SettingsViewModel>());
     }
@@ -41,6 +42,7 @@ public sealed class PhotoManagerCompositionShould
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.ClipEmbeddingWorker>()));
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.FaceWorker>()));
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Tags.PhotoTagger>()));
+        hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.People.FaceGrouper>()));
     }
 
     [Fact]

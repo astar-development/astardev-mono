@@ -254,6 +254,34 @@ internal sealed class PhotoFace
 
     /// <summary>The face's embedding as half-precision floats, see <c>Embedding.ToBytes</c>; close for faces of the same person.</summary>
     public byte[] Embedding { get; set; } = [];
+
+    /// <summary>The person the face belongs to; none while it matches nobody else's face.</summary>
+    public Guid? PersonId { get; set; }
+
+    /// <summary>Whether the user put the face with its person, by merging or splitting off, so grouping never moves it.</summary>
+    public bool Pinned { get; set; }
+
+    /// <summary>Whether the user said it is not a person's face, so it is never grouped.</summary>
+    public bool NotAPerson { get; set; }
+
+    /// <summary>Whether grouping has considered the face since it was found.</summary>
+    public bool Grouped { get; set; }
+}
+
+/// <summary>
+/// A group of faces of one person. Unnamed groups come and go as faces are grouped again; a named or ignored person, or one with faces the user placed, stays,
+/// and new faces close enough to it join it.
+/// </summary>
+internal sealed class Person
+{
+    /// <summary>The person's own id.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The name the user gave; none until then.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>Whether the user chose to ignore the person, such as a stranger in the background: hidden on the people screen and never tagged.</summary>
+    public bool Ignored { get; set; }
 }
 
 /// <summary>A photo's CLIP embedding: what it shows, as a unit-length vector a label's embedding can be compared with. Deleted with its photo.</summary>

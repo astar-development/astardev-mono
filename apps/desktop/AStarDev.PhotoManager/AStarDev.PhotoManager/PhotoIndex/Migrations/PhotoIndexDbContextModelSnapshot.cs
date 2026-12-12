@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212212639_AddPhotoTags";
+    public override string LastMigrationId => "20261212214042_AddPeople";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -36,6 +36,22 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("SetKey");
 
                 b.ToTable("DuplicateDecisions");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Person", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Ignored")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("People");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Photo", b =>
@@ -245,6 +261,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("BLOB");
 
+                b.Property<bool>("Grouped")
+                    .HasColumnType("INTEGER");
+
                 b.Property<float>("Height")
                     .HasColumnType("REAL");
 
@@ -257,6 +276,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<float>("Left")
                     .HasColumnType("REAL");
+
+                b.Property<bool>("NotAPerson")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Pinned")
+                    .HasColumnType("INTEGER");
 
                 b.Property<float>("Score")
                     .HasColumnType("REAL");
@@ -273,6 +301,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("ItemId");
+
+                b.HasIndex("PersonId");
 
                 b.ToTable("Faces");
             });
@@ -393,6 +423,11 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ItemId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Person", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoTag", b =>

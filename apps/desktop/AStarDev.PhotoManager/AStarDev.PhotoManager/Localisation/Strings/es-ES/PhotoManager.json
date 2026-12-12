@@ -227,5 +227,18 @@
   "PhotoManager.TagReject": "Rechazar",
   "PhotoManager.TagThreshold": "Enviar una etiqueta a CloudSync a partir de esta confianza (0 a 1):",
   "PhotoManager.TagThresholdHint": "Un valor más alto envía menos etiquetas y más seguras; uno más bajo envía más. Los cambios llegan a CloudSync en la próxima sincronización.",
-  "PhotoManager.TagThresholdFailed": "No se pudo guardar el umbral: {reason}"
+  "PhotoManager.TagThresholdFailed": "No se pudo guardar el umbral: {reason}",
+  "PhotoManager.PeopleTitle": "Personas",
+  "PhotoManager.PeopleHint": "Caras encontradas en tus fotos, agrupadas por persona. Pon nombre a una persona para etiquetar sus fotos; selecciona tarjetas para unirlas o ignorarlas, o abre una para corregir sus caras.",
+  "PhotoManager.PeopleEmpty": "Aún no hay personas: las caras se agrupan cuando se han encontrado todas.",
+  "PhotoManager.PeopleFailed": "No se pudieron cargar o cambiar las personas: {reason}",
+  "PhotoManager.PersonFaces": "{count} caras",
+  "PhotoManager.PersonName": "Nombre",
+  "PhotoManager.PeopleMerge": "Unir seleccionadas",
+  "PhotoManager.PeopleIgnore": "Ignorar seleccionadas",
+  "PhotoManager.PersonOpen": "Caras",
+  "PhotoManager.PersonBack": "Volver a personas",
+  "PhotoManager.PersonSplitOff": "Separar seleccionadas",
+  "PhotoManager.PersonNotAPerson": "No es una persona",
+  "PhotoManager.PersonOneFace": "1 cara"
 }
