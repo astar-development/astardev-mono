@@ -63,7 +63,7 @@ internal sealed record ReviewTotals(int Sets, long RedundantPhotos, long WastedB
 /// <summary>
 /// Sets of exact duplicates, similar photos or bursts, each with a suggested keeper (<see cref="KeeperRules"/>) and the user's decisions, which are kept in the
 /// <c>DuplicateDecisions</c> table of the photo index. Pages come from <see cref="ExactDuplicates"/> and <see cref="SimilarPhotos"/> in their order, most wasted space first.
-/// A burst's shots are measured for <see cref="Sharpness"/> when their page is read, never stored, as a page holds few bursts and a burst's shots change rarely.
+/// A burst's shots use the <see cref="Photo.Sharpness"/> the photo quality worker stored; a shot not scored yet is measured when its page is read.
 /// Needs no UI, so an export can read every set's keeper and reason through <see cref="PageAsync"/>.
 /// </summary>
 /// <param name="database">The photo index, where the decisions are kept.</param>
@@ -169,7 +169,7 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
 
     private static Dictionary<Guid, double> MeasureSharpness(IReadOnlyList<Photo> photos)
         => photos.Where(photo => photo.LocalPath is not null)
-            .Select(photo => (photo.ItemId, Sharpness: Sharpness.Measure(photo.LocalPath!)))
+            .Select(photo => (photo.ItemId, Sharpness: photo.Sharpness is { } stored ? Option.Some(stored) : Sharpness.Measure(photo.LocalPath!)))
             .Where(measured => measured.Sharpness is Option<double>.Some)
             .ToDictionary(measured => measured.ItemId, measured => ((Option<double>.Some)measured.Sharpness).Value);
 

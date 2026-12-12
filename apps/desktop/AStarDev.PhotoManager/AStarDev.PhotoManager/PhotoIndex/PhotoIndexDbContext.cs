@@ -64,6 +64,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => row.PairsFound);
             _ = photo.HasIndex(row => new { row.ClipState, row.ClipVersion });
             _ = photo.HasIndex(row => new { row.FaceState, row.FaceVersion });
+            _ = photo.HasIndex(row => new { row.QualityState, row.QualityVersion });
             _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
         });
         _ = modelBuilder.Entity<PhotoTag>(tag =>

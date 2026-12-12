@@ -3,6 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Application;
+using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
@@ -86,12 +87,16 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<FaceWorker>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(FaceWorker.ThreadsKey, 1)))
             .AddHostedService(provider => provider.GetRequiredService<FaceWorker>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoQualityWorker>(provider,
+                Math.Clamp(provider.GetRequiredService<IConfiguration>().GetValue(PhotoQualityWorker.ThreadsKey, 1), 1, 2)))
+            .AddHostedService(provider => provider.GetRequiredService<PhotoQualityWorker>())
             .AddSingleton<SimilarPhotos>()
             .AddHostedService<SimilarPhotosRefresher>()
             .AddKeyedSingleton(PhotoWorkerTexts.Metadata, (provider, _) => WorkerView<PhotoMetadataWorker>(provider, PhotoWorkerTexts.Metadata))
             .AddKeyedSingleton(PhotoWorkerTexts.PerceptualHashes, (provider, _) => WorkerView<PerceptualHashWorker>(provider, PhotoWorkerTexts.PerceptualHashes))
             .AddKeyedSingleton(PhotoWorkerTexts.ClipEmbeddings, (provider, _) => WorkerView<ClipEmbeddingWorker>(provider, PhotoWorkerTexts.ClipEmbeddings))
             .AddKeyedSingleton(PhotoWorkerTexts.Faces, (provider, _) => WorkerView<FaceWorker>(provider, PhotoWorkerTexts.Faces))
+            .AddKeyedSingleton(PhotoWorkerTexts.Quality, (provider, _) => WorkerView<PhotoQualityWorker>(provider, PhotoWorkerTexts.Quality))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new ThumbnailCache(
                 ThumbnailCache.DefaultFolder(Environment.GetEnvironmentVariable("XDG_CACHE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
@@ -170,6 +175,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.ClipEmbeddings),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Faces),
+                provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Quality),
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<TimelineViewModel>(),
                 provider.GetRequiredService<MapViewModel>(),

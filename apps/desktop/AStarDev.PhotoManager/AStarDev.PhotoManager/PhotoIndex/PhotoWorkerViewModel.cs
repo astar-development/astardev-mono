@@ -28,6 +28,10 @@ internal sealed record PhotoWorkerTexts(LocalisationKey Starting, LocalisationKe
     /// <summary>The face worker's texts, such as "Finding faces: 12,500 left".</summary>
     public static readonly PhotoWorkerTexts Faces = new(
         PhotoManagerText.FaceStarting, PhotoManagerText.FaceWorking, PhotoManagerText.FacePaused, PhotoManagerText.FaceUpToDate, PhotoManagerText.FaceFailed);
+
+    /// <summary>The photo quality worker's texts, such as "Scoring blur and exposure: 12,500 left".</summary>
+    public static readonly PhotoWorkerTexts Quality = new(
+        PhotoManagerText.QualityStarting, PhotoManagerText.QualityWorking, PhotoManagerText.QualityPaused, PhotoManagerText.QualityUpToDate, PhotoManagerText.QualityFailed);
 }
 
 /// <summary>Shows one background photo worker's progress, such as "Reading photo details: 12,500 left", and lets the user pause and resume it.</summary>

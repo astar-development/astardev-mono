@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212214809_AddPersonTags";
+    public override string LastMigrationId => "20261212223808_AddPhotoQuality";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -79,6 +79,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<float?>("BrightShare")
+                    .HasColumnType("REAL");
+
                 b.Property<string>("BurstId")
                     .HasColumnType("TEXT");
 
@@ -107,6 +110,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long?>("DHash")
                     .HasColumnType("INTEGER");
+
+                b.Property<float?>("DarkShare")
+                    .HasColumnType("REAL");
 
                 b.Property<DateTime?>("DateOverride")
                     .HasColumnType("TEXT");
@@ -187,12 +193,25 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("QualityFailure")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("QualityState")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("QualityVersion")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Region")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("RelativePath")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<double?>("Sharpness")
+                    .HasColumnType("REAL");
 
                 b.Property<long>("Size")
                     .HasColumnType("INTEGER");
@@ -242,6 +261,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FaceState", "FaceVersion");
 
                 b.HasIndex("PerceptualHashState", "HashVersion");
+
+                b.HasIndex("QualityState", "QualityVersion");
 
                 b.HasIndex("Size", "LocalHash");
 

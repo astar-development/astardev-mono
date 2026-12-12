@@ -182,6 +182,24 @@ internal sealed class Photo
 
     /// <summary>The models and settings that found the photo's faces; a photo done by others is done again.</summary>
     public string? FaceVersion { get; set; }
+
+    /// <summary>How far scoring the photo's blur and exposure has got.</summary>
+    public ProcessingState QualityState { get; set; }
+
+    /// <summary>Why scoring blur and exposure failed or was skipped.</summary>
+    public string? QualityFailure { get; set; }
+
+    /// <summary>The way the scores were measured, see <c>PhotoQualityWorker.Version</c>.</summary>
+    public int? QualityVersion { get; set; }
+
+    /// <summary>How sharp the photo is: the variance of the Laplacian of its grey levels at 1024 pixels; blurred shots score low.</summary>
+    public double? Sharpness { get; set; }
+
+    /// <summary>The share of the photo's pixels that are nearly black, 0 to 1.</summary>
+    public float? DarkShare { get; set; }
+
+    /// <summary>The share of the photo's pixels that are nearly white, 0 to 1.</summary>
+    public float? BrightShare { get; set; }
 }
 
 /// <summary>What the user said about an AI tag.</summary>
