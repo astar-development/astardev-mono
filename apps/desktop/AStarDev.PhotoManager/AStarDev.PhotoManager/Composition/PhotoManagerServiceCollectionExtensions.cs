@@ -37,6 +37,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the map (OpenStreetMap tiles cached under <c>$XDG_CACHE_HOME/astardev-photomanager/tiles</c>, capped at <c>Map:TileCacheBytes</c>, 500 MiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
+    /// each photo's country and town sent to CloudSync's Place category every <c>PhotoIndex:SyncInterval</c>
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
     /// and the main window's view model. The photo manager never opens CloudSync's database.
@@ -62,6 +63,8 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
+            .AddHostedService(provider => ActivatorUtilities.CreateInstance<PlaceTagSender>(provider,
+                provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoMetadataWorker>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoMetadataWorker.ThreadsKey, 1)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoMetadataWorker>())

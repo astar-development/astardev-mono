@@ -120,6 +120,12 @@ internal sealed class Photo
     /// <summary>The country <see cref="Town"/> is in, in English.</summary>
     public string? Country { get; set; }
 
+    /// <summary>The town last sent to CloudSync as a place tag; differs from <see cref="Town"/> until the change is sent.</summary>
+    public string? TaggedTown { get; set; }
+
+    /// <summary>The country last sent to CloudSync as a place tag; differs from <see cref="Country"/> until the change is sent.</summary>
+    public string? TaggedCountry { get; set; }
+
     /// <summary>The sub-second part of the time taken, as recorded, used to order shots of a burst.</summary>
     public string? SubSecondTime { get; set; }
 

@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212192613_AddPlaceNames";
+    public override string LastMigrationId => "20261212194847_AddPlaceTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -149,6 +149,12 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("SubSecondTime")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TaggedCountry")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TaggedTown")
                     .HasColumnType("TEXT");
 
                 b.PrimitiveCollection<string>("TermIds")
