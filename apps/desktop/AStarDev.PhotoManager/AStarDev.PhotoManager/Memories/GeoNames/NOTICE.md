@@ -11,7 +11,8 @@ The memories view shows the attribution under its photos.
 
 ## Changes made
 
-- `cities.tsv.gz` is `cities5000.txt` (towns of 5,000 people or more) without sections of towns (feature code `PPLX`) or historical, abandoned and destroyed places (`PPLH`, `PPLQ`, `PPLW`, `PPLCH`), reduced to the name, country code, latitude and longitude rounded to 3 decimals, and population, sorted and gzipped.
+- `cities.tsv.gz` is `cities5000.txt` (towns of 5,000 people or more) without sections of towns (feature code `PPLX`) or historical, abandoned and destroyed places (`PPLH`, `PPLQ`, `PPLW`, `PPLCH`),
+  reduced to the name, country code, latitude and longitude rounded to 3 decimals, and population, sorted and gzipped.
 - `countries.tsv` is `countryInfo.txt` reduced to the country code and the English country name.
 
 ## Regenerating
