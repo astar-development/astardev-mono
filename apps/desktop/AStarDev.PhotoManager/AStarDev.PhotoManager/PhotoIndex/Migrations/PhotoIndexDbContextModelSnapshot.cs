@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212214042_AddPeople";
+    public override string LastMigrationId => "20261212214809_AddPersonTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -52,6 +52,19 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("People");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PersonTag", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("ItemId", "Name");
+
+                b.ToTable("PersonTags");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Photo", b =>
@@ -405,6 +418,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SecondItemId");
 
                 b.ToTable("SimilarPairs");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PersonTag", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoEmbedding", b =>

@@ -43,6 +43,7 @@ public sealed class PhotoManagerCompositionShould
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.FaceWorker>()));
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Tags.PhotoTagger>()));
         hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.People.FaceGrouper>()));
+        hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.People.PersonTagSender>()));
     }
 
     [Fact]

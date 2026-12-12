@@ -47,7 +47,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
     /// the AI models (downloaded on first use under <c>$XDG_DATA_HOME/astardev-photomanager/models</c> and run on the CPU with <c>Ai:Threads</c> threads, a quarter of the processors by default)
-    /// the face grouper (faces grouped into people once the face worker is idle) and the people screen,
+    /// the face grouper (faces grouped into people once the face worker is idle), the people screen and the people tag sender (named people as CloudSync <c>People</c> terms),
     /// the AI tagger (photos scored against CloudSync's Object, Colour, Clothing, Car and Scene terms every <c>PhotoIndex:SyncInterval</c>, accepted tags sent to CloudSync) and its review screen
     /// the settings page, and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
@@ -145,6 +145,9 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<PeopleStore>()
             .AddSingleton<FaceGrouper>()
             .AddHostedService(provider => provider.GetRequiredService<FaceGrouper>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PersonTagSender>(provider,
+                provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
+            .AddHostedService(provider => provider.GetRequiredService<PersonTagSender>())
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PeopleViewModel>(provider, CultureInfo.CurrentCulture, (Func<Stream, IImage>)(stream => new Bitmap(stream)),
                 (Func<FaceSummary, Option<byte[]>>)FaceCrop.Render, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<TagSettings>()

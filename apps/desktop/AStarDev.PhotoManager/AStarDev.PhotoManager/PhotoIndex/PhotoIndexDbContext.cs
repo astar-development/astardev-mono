@@ -29,6 +29,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>The people the faces are grouped into.</summary>
     public DbSet<Person> People => Set<Person>();
 
+    /// <summary>The people's names CloudSync has on each photo.</summary>
+    public DbSet<PersonTag> PersonTags => Set<PersonTag>();
+
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
 
     /// <inheritdoc/>
@@ -78,6 +81,11 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = face.HasIndex(row => row.PersonId);
             _ = face.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
             _ = face.HasOne<Person>().WithMany().HasForeignKey(row => row.PersonId).OnDelete(DeleteBehavior.SetNull);
+        });
+        _ = modelBuilder.Entity<PersonTag>(tag =>
+        {
+            _ = tag.ToTable("PersonTags").HasKey(row => new { row.ItemId, row.Name });
+            _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
         _ = modelBuilder.Entity<Person>(person =>
         {
