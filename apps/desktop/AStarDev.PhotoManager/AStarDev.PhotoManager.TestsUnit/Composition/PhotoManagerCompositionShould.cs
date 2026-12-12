@@ -9,7 +9,7 @@ namespace AStarDev.PhotoManager.TestsUnit.Composition;
 public sealed class PhotoManagerCompositionShould
 {
     [Fact]
-    public void resolve_the_main_window_view_model_with_its_daemon_link_dashboard_and_photo_index()
+    public void resolve_the_main_window_view_model_with_its_daemon_link_dashboard_photo_index_and_duplicate_review()
     {
         using var host = App.CreateHost();
 
@@ -21,6 +21,7 @@ public sealed class PhotoManagerCompositionShould
         main.PhotoMetadata.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Metadata));
         main.PerceptualHashes.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes));
         main.Photos.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Photos.PhotoGridViewModel>());
+        main.Duplicates.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.DuplicateReviewViewModel>());
     }
 
     [Fact]

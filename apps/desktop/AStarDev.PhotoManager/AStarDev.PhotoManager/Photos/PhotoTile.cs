@@ -1,3 +1,5 @@
+using System.Globalization;
+using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.PhotoIndex;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -41,6 +43,29 @@ internal sealed partial class PhotoTile(Photo photo) : ObservableObject
         return loading.Token;
     }
 
+    /// <summary>Loads the thumbnail through <paramref name="thumbnails"/> and shows it, unless <see cref="Release"/> is called first, as when the tile scrolls out of view.</summary>
+    /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
+    /// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
+    /// <param name="post">Runs an action on the UI thread.</param>
+    public async Task ShowThumbnailAsync(ThumbnailCache thumbnails, Func<Stream, IImage> images, Action<Action> post)
+    {
+        var token = BeginLoad();
+        try
+        {
+            var thumbnail = Photo.LocalPath is { } localPath
+                ? (await thumbnails.GetAsync(ItemId, Version(Photo), localPath, Photo.Orientation, token)).Bind(path => LoadImage(path, images))
+                : Option.None<IImage>();
+            post(() =>
+            {
+                if (!token.IsCancellationRequested) Show(thumbnail.ToNullable());
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The tile scrolled out of view.
+        }
+    }
+
     /// <summary>Shows a loaded thumbnail, or the placeholder when <paramref name="thumbnail"/> is <see langword="null"/>.</summary>
     public void Show(IImage? thumbnail) => (Thumbnail, NoPreview) = (thumbnail, thumbnail is null);
 
@@ -52,6 +77,16 @@ internal sealed partial class PhotoTile(Photo photo) : ObservableObject
         loading = null;
         (Thumbnail, NoPreview) = (null, false);
     }
+
+    // The local hash names the thumbnail; a photo not hashed yet falls back to its modified time.
+    private static string Version(Photo photo) => photo.LocalHash ?? photo.ModifiedUtc.UtcTicks.ToString(CultureInfo.InvariantCulture);
+
+    private static Option<IImage> LoadImage(string path, Func<Stream, IImage> images) => Try.Run(() =>
+    {
+        using var stream = File.OpenRead(path);
+
+        return images(stream);
+    }).Match(image => Option.Some(image), _ => Option.None<IImage>());
 }
 
 /// <summary>One line of the viewer's details panel.</summary>
