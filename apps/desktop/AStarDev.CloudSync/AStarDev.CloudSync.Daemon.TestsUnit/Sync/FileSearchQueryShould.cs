@@ -47,6 +47,17 @@ public sealed class FileSearchQueryShould
     }
 
     [Fact]
+    public async Task pass_the_folder_and_inside_word_choices_to_the_store()
+    {
+        var store = new StubStore(new Ok<FileSearchPage, StoreError>(new FileSearchPage(0, [])));
+
+        await new FileSearchQuery(store).HandleAsync(new SearchFiles("spain", null, null, [], IncludeFolders: true, TermInsideWords: true), Token);
+
+        var asked = store.Asked.ShouldNotBeNull();
+        (asked.IncludeFolders, asked.TermInsideWords).ShouldBe((true, true));
+    }
+
+    [Fact]
     public async Task leave_the_new_filters_off_when_not_asked()
     {
         var store = new StubStore(new Ok<FileSearchPage, StoreError>(new FileSearchPage(0, [])));
@@ -56,6 +67,7 @@ public sealed class FileSearchQueryShould
         var asked = store.Asked.ShouldNotBeNull();
         (asked.Account, asked.ModifiedFrom, asked.ModifiedBefore).ShouldBe((Option.None<AccountId>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()));
         asked.Extensions.ShouldBeEmpty();
+        (asked.IncludeFolders, asked.TermInsideWords).ShouldBe((false, false));
     }
 
     [Fact]

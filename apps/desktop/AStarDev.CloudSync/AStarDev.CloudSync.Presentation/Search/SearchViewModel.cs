@@ -68,6 +68,18 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     /// <summary>The text of a term the file is classified by must contain this.</summary>
     public string TermFilter { get; set; } = string.Empty;
 
+    /// <summary>Whether the words of <see cref="NameFilter"/> are also looked for in the folders of each path.</summary>
+    public bool IncludeFolders { get; set; }
+
+    /// <summary>Whether <see cref="TermFilter"/> may match inside a word of a term; otherwise only whole words match.</summary>
+    public bool TermInsideWords { get; set; }
+
+    /// <summary>Label of the include folders tick.</summary>
+    public string IncludeFoldersLabel => localisation.Get(SearchText.Name_IncludeFolders);
+
+    /// <summary>Label of the match inside words tick.</summary>
+    public string TermInsideWordsLabel => localisation.Get(SearchText.Term_InsideWords);
+
     /// <summary>The size the files must exceed, as typed; empty for no lower bound.</summary>
     public string LargerThan { get; set; } = string.Empty;
 
@@ -234,7 +246,20 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 
         if (duplicatesOnly) return SearchGroupsAsync(larger, smaller, cancellationToken);
 
-        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), AccountId = SelectedAccount?.Id, Skip = 0 }, cancellationToken);
+        var query = applied with
+        {
+            Name = NameFilter.Trim(),
+            Term = TermFilter.Trim(),
+            LargerThan = larger,
+            SmallerThan = smaller,
+            TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories),
+            AccountId = SelectedAccount?.Id,
+            IncludeFolders = IncludeFolders,
+            TermInsideWords = TermInsideWords,
+            Skip = 0
+        };
+
+        return LoadAsync(query, cancellationToken);
     }
 
     private Task SortAsync(FileSearchOrder order)

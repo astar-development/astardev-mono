@@ -21,6 +21,14 @@
         <span>@ViewModel.TermHint</span>
         <input @bind="ViewModel.TermFilter" @bind:event="oninput" />
     </label>
+    <label>
+        <input type="checkbox" @bind="ViewModel.IncludeFolders" />
+        <span>@ViewModel.IncludeFoldersLabel</span>
+    </label>
+    <label>
+        <input type="checkbox" @bind="ViewModel.TermInsideWords" />
+        <span>@ViewModel.TermInsideWordsLabel</span>
+    </label>
     @if (!ViewModel.DuplicatesOnly)
     {
         <label>

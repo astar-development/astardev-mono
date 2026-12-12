@@ -22,9 +22,9 @@ public sealed class FileSearchMessagesShould
         var account = Guid.NewGuid();
         var from = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.FromHours(1));
 
-        var read = IpcJson.FromElement<SearchFiles>(IpcJson.ToElement(new SearchFiles("", null, null, [], AccountId: account, ModifiedFrom: from, ModifiedBefore: from.AddDays(1), ImagesOnly: true)).ShouldSucceed()).ShouldSucceed();
+        var read = IpcJson.FromElement<SearchFiles>(IpcJson.ToElement(new SearchFiles("", null, null, [], AccountId: account, ModifiedFrom: from, ModifiedBefore: from.AddDays(1), ImagesOnly: true, IncludeFolders: true, TermInsideWords: true)).ShouldSucceed()).ShouldSucceed();
 
-        (read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly).ShouldBe((account, from, from.AddDays(1), true));
+        (read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly, read.IncludeFolders, read.TermInsideWords).ShouldBe((account, from, from.AddDays(1), true, true, true));
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class FileSearchMessagesShould
     {
         var read = IpcJson.FromElement<SearchFiles>(System.Text.Json.JsonDocument.Parse("""{"name":"a","largerThan":null,"smallerThan":null,"termIds":[]}""").RootElement).ShouldSucceed();
 
-        (read.Name, read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly).ShouldBe(("a", null, null, null, false));
+        (read.Name, read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly, read.IncludeFolders, read.TermInsideWords).ShouldBe(("a", null, null, null, false, false, false));
     }
 
     [Fact]

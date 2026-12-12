@@ -85,11 +85,14 @@ public sealed class SearchViewModelDuplicatesShould
         screen.SmallerThan = "2";
         screen.SmallerThanUnit = SearchSizeUnit.GiB;
         screen.Categories[0].Terms[1].IsSelected = true;
+        screen.IncludeFolders = true;
+        screen.TermInsideWords = true;
 
         await TurnOnAsync(screen);
 
         var sent = asked[^1];
         (sent.Name, sent.Term, sent.MinimumSize, sent.SmallerThan, sent.Skip).ShouldBe(("holiday", "paris", 1572865L, 2147483648L, 0));
+        (sent.IncludeFolders, sent.TermInsideWords).ShouldBe((true, true));
         sent.TermIds.ShouldBe([photo]);
 
         await screen.NextPageCommand.ExecuteAsync(null);

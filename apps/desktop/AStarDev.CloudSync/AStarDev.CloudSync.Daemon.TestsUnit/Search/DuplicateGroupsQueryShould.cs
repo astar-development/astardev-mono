@@ -63,6 +63,18 @@ public sealed class DuplicateGroupsQueryShould
     }
 
     [Fact]
+    public async Task PassTheFolderAndInsideWordChoicesToTheStore()
+    {
+        var store = new StubStore();
+        var query = new DuplicateGroupsQuery(store, new StubDatabaseState(DatabaseMode.Normal));
+
+        await query.HandleAsync(new GetDuplicateGroups(Name: "spain", IncludeFolders: true, TermInsideWords: true), Token);
+
+        var criteria = store.Criteria.ShouldNotBeNull();
+        (criteria.IncludeFolders, criteria.TermInsideWords).ShouldBe((true, true));
+    }
+
+    [Fact]
     public async Task ReadAMissingTermAsEmptyAndALongOneUpTo255Characters()
     {
         var store = new StubStore();

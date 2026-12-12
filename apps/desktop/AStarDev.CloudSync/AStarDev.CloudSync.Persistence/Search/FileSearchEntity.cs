@@ -11,6 +11,9 @@ internal sealed class FileSearchEntity
     /// <summary>The last segment of the item's path.</summary>
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>The item's path from the job root, name included, so a search can look in folder names without reading the items.</summary>
+    public string Path { get; set; } = string.Empty;
+
     /// <summary>The size on disk, otherwise at the provider; negative when the file is stored in neither place.</summary>
     public long Size { get; set; }
 

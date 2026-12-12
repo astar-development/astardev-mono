@@ -67,6 +67,23 @@ public sealed class SearchViewModelShould
     }
 
     [Fact]
+    public async Task search_folders_and_inside_term_words_only_when_ticked()
+    {
+        var asked = new List<SearchFiles>();
+        using var fixture = Create(Client(asked));
+        await fixture.Screen.OpenAsync(Token);
+        fixture.Screen.IncludeFoldersLabel.ShouldBe("Include folders");
+        fixture.Screen.TermInsideWordsLabel.ShouldBe("Match inside words");
+
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        fixture.Screen.IncludeFolders = true;
+        fixture.Screen.TermInsideWords = true;
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        asked.Select(query => (query.IncludeFolders, query.TermInsideWords)).ShouldBe([(false, false), (true, true)]);
+    }
+
+    [Fact]
     public async Task keep_the_chosen_account_when_opened_again()
     {
         var work = Guid.NewGuid();

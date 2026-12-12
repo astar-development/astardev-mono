@@ -1134,6 +1134,10 @@ public static class SearchText
     public static readonly LocalisationKey Prompt = LocalisationKey.From("Search.Prompt");
     /// <summary>Localisation key for <c>Search.Run</c>.</summary>
     public static readonly LocalisationKey Run = LocalisationKey.From("Search.Run");
+    /// <summary>Localisation key for <c>Search.Name.IncludeFolders</c>.</summary>
+    public static readonly LocalisationKey Name_IncludeFolders = LocalisationKey.From("Search.Name.IncludeFolders");
+    /// <summary>Localisation key for <c>Search.Term.InsideWords</c>.</summary>
+    public static readonly LocalisationKey Term_InsideWords = LocalisationKey.From("Search.Term.InsideWords");
     /// <summary>Localisation key for <c>Search.Size.Invalid</c>.</summary>
     public static readonly LocalisationKey Size_Invalid = LocalisationKey.From("Search.Size.Invalid");
     /// <summary>Localisation key for <c>Search.Size.LargerThan</c>.</summary>
