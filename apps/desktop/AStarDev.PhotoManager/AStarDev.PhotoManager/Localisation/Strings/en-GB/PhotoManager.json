@@ -186,5 +186,15 @@
   "PhotoManager.TimelineClearDate": "Clear set date",
   "PhotoManager.TimelineDateInFuture": "The date cannot be after today.",
   "PhotoManager.TimelineNothingPicked": "Pick photos, or open one, to set its date.",
-  "PhotoManager.TimelineDateFailed": "The date could not be set: {reason}"
+  "PhotoManager.TimelineDateFailed": "The date could not be set: {reason}",
+  "PhotoManager.MapTitle": "Map",
+  "PhotoManager.MapAllLocated": "Every photo has a location.",
+  "PhotoManager.MapUnlocated": "{count} photos have no location, so are not on the map.",
+  "PhotoManager.MapUnlocatedOne": "{count} photo has no location, so is not on the map.",
+  "PhotoManager.MapEmpty": "No photos with a location match the filters.",
+  "PhotoManager.MapSelection": "{count} photos here",
+  "PhotoManager.MapSelectionOne": "{count} photo here",
+  "PhotoManager.MapFailed": "The map could not load the photos: {reason}",
+  "PhotoManager.MapBoxHint": "Click a marker to list its photos, or hold Shift and drag to list the photos in an area.",
+  "PhotoManager.MapAttribution": "© OpenStreetMap contributors"
 }

@@ -186,5 +186,15 @@
   "PhotoManager.TimelineClearDate": "Quitar la fecha fijada",
   "PhotoManager.TimelineDateInFuture": "La fecha no puede ser posterior a hoy.",
   "PhotoManager.TimelineNothingPicked": "Elige fotos, o abre una, para fijar su fecha.",
-  "PhotoManager.TimelineDateFailed": "No se pudo fijar la fecha: {reason}"
+  "PhotoManager.TimelineDateFailed": "No se pudo fijar la fecha: {reason}",
+  "PhotoManager.MapTitle": "Mapa",
+  "PhotoManager.MapAllLocated": "Todas las fotos tienen ubicación.",
+  "PhotoManager.MapUnlocated": "{count} fotos no tienen ubicación, así que no están en el mapa.",
+  "PhotoManager.MapUnlocatedOne": "{count} foto no tiene ubicación, así que no está en el mapa.",
+  "PhotoManager.MapEmpty": "Ninguna foto con ubicación coincide con los filtros.",
+  "PhotoManager.MapSelection": "{count} fotos aquí",
+  "PhotoManager.MapSelectionOne": "{count} foto aquí",
+  "PhotoManager.MapFailed": "El mapa no pudo cargar las fotos: {reason}",
+  "PhotoManager.MapBoxHint": "Haz clic en un marcador para ver sus fotos, o mantén Mayús y arrastra para ver las fotos de una zona.",
+  "PhotoManager.MapAttribution": "© colaboradores de OpenStreetMap"
 }

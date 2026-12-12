@@ -143,7 +143,8 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
             return await WithMarksAsync(context, await photos.OrderByDescending(photo => photo.TimelineDate).ThenBy(photo => photo.ItemId).Take(take).ToListAsync(token), token);
         }, cancellationToken);
 
-    private static async Task<IReadOnlyList<TimelinePhoto>> WithMarksAsync(PhotoIndexDbContext context, List<Photo> page, CancellationToken cancellationToken)
+    /// <summary>Pairs each photo of a page with its marks, keeping the order.</summary>
+    internal static async Task<IReadOnlyList<TimelinePhoto>> WithMarksAsync(PhotoIndexDbContext context, List<Photo> page, CancellationToken cancellationToken)
     {
         var ids = page.ConvertAll(photo => photo.ItemId);
         var marks = await context.PhotoMarks.AsNoTracking().Where(mark => ids.Contains(mark.ItemId)).ToDictionaryAsync(mark => mark.ItemId, cancellationToken);
@@ -161,7 +162,8 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
     // The start of tomorrow on this machine's clock: a photo dated then or later is in the future.
     private DateTime Tomorrow() => clock.GetLocalNow().Date.AddDays(1);
 
-    private static IQueryable<Photo> Filtered(PhotoIndexDbContext context, TimelineFilter filter)
+    /// <summary>The photos the filter lets through, untracked.</summary>
+    internal static IQueryable<Photo> Filtered(PhotoIndexDbContext context, TimelineFilter filter)
     {
         var photos = context.Photos.AsNoTracking();
         if (filter.AccountId is { } account) photos = photos.Where(photo => photo.AccountId == account);
