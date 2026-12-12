@@ -53,4 +53,13 @@ public sealed class PhotoManagerCompositionShould
         host.Services.GetServices<IHostedService>().ShouldContain(service => ReferenceEquals(service, worker));
         worker.Threads.ShouldBe(1);
     }
+
+    [Fact]
+    public void refresh_similar_photos_in_the_background_after_hashing()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetServices<IHostedService>().ShouldContain(service => service is AStarDev.PhotoManager.Duplicates.SimilarPhotosRefresher);
+        host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.SimilarPhotos>().ShouldNotBeNull();
+    }
 }

@@ -120,11 +120,30 @@ internal sealed class Photo
     /// <summary>Why the perceptual hashing failed or was skipped.</summary>
     public string? PerceptualHashFailure { get; set; }
 
+    /// <summary>
+    /// Whether the photo's similar pairs are up to date with its perceptual hash and metadata. The sync and the hash worker clear it when either changes;
+    /// the similar photos refresh then pairs the photo again and sets it.
+    /// </summary>
+    public bool PairsFound { get; set; }
+
     /// <summary>Whether the user marked the photo a favourite.</summary>
     public bool Favourite { get; set; }
 
     /// <summary>When the photo was last shown, for example as wallpaper.</summary>
     public DateTimeOffset? LastShownUtc { get; set; }
+}
+
+/// <summary>Two photos whose perceptual hashes are close: within the similarity threshold, or within the burst threshold for shots of a burst.</summary>
+internal sealed class SimilarPair
+{
+    /// <summary>The item id of one photo; the lower of the two, so a pair is stored once.</summary>
+    public Guid FirstItemId { get; set; }
+
+    /// <summary>The item id of the other photo.</summary>
+    public Guid SecondItemId { get; set; }
+
+    /// <summary>How many bits of their pHashes differ, 0 to 64.</summary>
+    public int Distance { get; set; }
 }
 
 /// <summary>One photo manager setting.</summary>

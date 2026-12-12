@@ -28,4 +28,10 @@ internal static partial class PhotoIndexLog
 
     [LoggerMessage(EventId = 107, Level = LogLevel.Warning, Message = "Perceptual hashes could not be computed: {Reason}")]
     public static partial void HashFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 108, Level = LogLevel.Debug, Message = "Similar photos refreshed: {Checked} photos checked, {Pairs} pairs found")]
+    public static partial void SimilarRefreshed(ILogger logger, int @checked, int pairs);
+
+    [LoggerMessage(EventId = 109, Level = LogLevel.Warning, Message = "Similar photos could not be refreshed: {Reason}")]
+    public static partial void SimilarRefreshFailed(ILogger logger, string reason);
 }

@@ -25,14 +25,14 @@ internal sealed class PerceptualHashWorker(PhotoDatabase database, int threads, 
             hashes => (Func<Photo, bool>)(row =>
             {
                 (row.PerceptualHashState, row.PerceptualHashFailure) = (ProcessingState.Done, null);
-                (row.DHash, row.PHash, row.HashVersion) = (hashes.DHash, hashes.PHash, PerceptualHash.Version);
+                (row.DHash, row.PHash, row.HashVersion, row.PairsFound) = (hashes.DHash, hashes.PHash, PerceptualHash.Version, false);
 
                 return true;
             }),
             problem => row =>
             {
                 (row.PerceptualHashState, row.PerceptualHashFailure) = (problem.State, problem.Reason);
-                (row.DHash, row.PHash, row.HashVersion) = (null, null, null);
+                (row.DHash, row.PHash, row.HashVersion, row.PairsFound) = (null, null, null, false);
 
                 return false;
             });
