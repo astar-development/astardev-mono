@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -141,7 +142,7 @@ public sealed class PerceptualHashWorkerShould : IDisposable
         daemon.Images.Put(listed);
         var database = await temporary.MigratedAsync();
         var sync = new PhotoIndexSync(database, () => daemon, PhotoIndexSync.DefaultInterval, TimeProvider.System, NullLogger<PhotoIndexSync>.Instance);
-        var metadata = new PhotoMetadataWorker(database, 1, TimeProvider.System, NullLogger<PhotoMetadataWorker>.Instance);
+        var metadata = new PhotoMetadataWorker(database, 1, TimeProvider.System, new Gazetteer(), NullLogger<PhotoMetadataWorker>.Instance);
         var worker = Worker();
         _ = await sync.RunAsync(Token);
         _ = await metadata.RunAsync(Token);

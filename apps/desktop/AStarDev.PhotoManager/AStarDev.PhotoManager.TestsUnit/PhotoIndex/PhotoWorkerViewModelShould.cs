@@ -1,6 +1,7 @@
 using System.Globalization;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Places;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.PhotoManager.TestsUnit.PhotoIndex;
@@ -9,7 +10,7 @@ public sealed class PhotoWorkerViewModelShould
 {
     private static readonly LocalisationService English = LocalisationService.Load(typeof(LocalisationService).Assembly, LocalisationService.DefaultLanguage);
 
-    private readonly PhotoMetadataWorker worker = new(new PhotoDatabase("unused.db"), 1, TimeProvider.System, NullLogger<PhotoMetadataWorker>.Instance);
+    private readonly PhotoMetadataWorker worker = new(new PhotoDatabase("unused.db"), 1, TimeProvider.System, new Gazetteer(), NullLogger<PhotoMetadataWorker>.Instance);
 
     [Theory]
     [InlineData("Starting", 0, false, null, "Photo details: starting…")]

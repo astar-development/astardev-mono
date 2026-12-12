@@ -1,4 +1,5 @@
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Places;
 using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoManager.PhotoIndex;
@@ -10,8 +11,9 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="database">The photo index database.</param>
 /// <param name="threads">How many threads read files; clamped to 1 or 2.</param>
 /// <param name="time">Drives the idle interval; its local time zone dates photos that record no date.</param>
+/// <param name="gazetteer">Names the town, region and country of a photo's GPS position.</param>
 /// <param name="logger">Receives counts and failures, never paths.</param>
-internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, TimeProvider time, ILogger<PhotoMetadataWorker> logger)
+internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, TimeProvider time, Gazetteer gazetteer, ILogger<PhotoMetadataWorker> logger)
     : PhotoStageWorker(database, threads, time, photo => photo.MetadataState == ProcessingState.Pending)
 {
     /// <summary>The configuration key that sets how many threads read files: 1 or 2.</summary>
@@ -20,7 +22,12 @@ internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, T
     /// <inheritdoc/>
     protected override Func<Photo, bool> Process(Photo photo)
         => PhotoMetadataReader.Read(photo.LocalPath!, photo.ModifiedUtc, Time.LocalTimeZone).Match(
-            metadata => (Func<Photo, bool>)(row => Apply(row, metadata)),
+            metadata =>
+            {
+                var place = metadata is { Latitude: { } latitude, Longitude: { } longitude } ? gazetteer.Locate(latitude, longitude).ToNullable() : null;
+
+                return (Func<Photo, bool>)(row => Apply(row, metadata, place));
+            },
             problem => row =>
             {
                 (row.MetadataState, row.MetadataFailure) = (problem.State, problem.Reason);
@@ -34,12 +41,13 @@ internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, T
     /// <inheritdoc/>
     protected override void LogFailure(string reason) => PhotoIndexLog.MetadataFailed(logger, reason);
 
-    private static bool Apply(Photo photo, PhotoMetadata metadata)
+    private static bool Apply(Photo photo, PhotoMetadata metadata, GeoPlace? place)
     {
         (photo.MetadataState, photo.MetadataFailure) = (ProcessingState.Done, null);
         (photo.DateTaken, photo.DateTakenOffsetMinutes, photo.DateTakenEstimated) = (metadata.DateTaken, metadata.DateTakenOffsetMinutes, metadata.DateTakenEstimated);
         (photo.Width, photo.Height, photo.Orientation, photo.CameraMake, photo.CameraModel) = (metadata.Width, metadata.Height, metadata.Orientation, metadata.CameraMake, metadata.CameraModel);
         (photo.Latitude, photo.Longitude, photo.SubSecondTime, photo.BurstId) = (metadata.Latitude, metadata.Longitude, metadata.SubSecondTime, metadata.BurstId);
+        (photo.Town, photo.Region, photo.Country) = (place?.Town, place?.Region, place?.Country);
 
         return true;
     }

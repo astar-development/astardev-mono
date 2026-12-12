@@ -137,6 +137,23 @@ public sealed class TimelineViewModelShould : IDisposable
     }
 
     [Fact]
+    public async Task offer_every_place_and_filter_by_the_one_typed_on_refresh()
+    {
+        var spain = Row(1, new DateTime(2019, 6, 15));
+        (spain.Town, spain.Region, spain.Country) = ("Málaga", "Andalusia", "Spain");
+        var france = Row(2, new DateTime(2019, 6, 14));
+        (france.Town, france.Region, france.Country) = ("Paris", "Île-de-France", "France");
+        await SeedAsync(spain, france, Row(3, new DateTime(2019, 6, 13)));
+        var timeline = await OpenedAsync();
+
+        timeline.Place = "spain";
+        await timeline.RefreshCommand.ExecuteAsync(null);
+
+        timeline.Places.ShouldBe(["Andalusia", "France", "Île-de-France", "Málaga", "Paris", "Spain"]);
+        Layout(timeline).ShouldBe("Saturday 15 June 2019, 1 photo: 1");
+    }
+
+    [Fact]
     public async Task step_the_viewer_through_the_timeline_across_days_and_pages()
     {
         await SeedAsync(Row(1, new DateTime(2019, 6, 15, 18, 0, 0)), Row(2, new DateTime(2019, 6, 15, 9, 0, 0)), Row(3, new DateTime(2019, 6, 14)));

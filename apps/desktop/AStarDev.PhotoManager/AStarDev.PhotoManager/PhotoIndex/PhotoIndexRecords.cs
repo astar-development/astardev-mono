@@ -111,6 +111,15 @@ internal sealed class Photo
     /// <summary>The GPS longitude in degrees.</summary>
     public double? Longitude { get; set; }
 
+    /// <summary>The town nearest <see cref="Latitude"/> and <see cref="Longitude"/>, from the embedded GeoNames gazetteer; <see langword="null"/> when the photo has no GPS position or none is near.</summary>
+    public string? Town { get; set; }
+
+    /// <summary>The region <see cref="Town"/> is in, such as <c>Andalusia</c>; empty when GeoNames names none.</summary>
+    public string? Region { get; set; }
+
+    /// <summary>The country <see cref="Town"/> is in, in English.</summary>
+    public string? Country { get; set; }
+
     /// <summary>The sub-second part of the time taken, as recorded, used to order shots of a burst.</summary>
     public string? SubSecondTime { get; set; }
 

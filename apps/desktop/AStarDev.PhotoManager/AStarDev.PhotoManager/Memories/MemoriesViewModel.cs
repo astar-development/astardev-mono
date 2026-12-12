@@ -2,6 +2,7 @@ using System.Globalization;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.Photos;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;

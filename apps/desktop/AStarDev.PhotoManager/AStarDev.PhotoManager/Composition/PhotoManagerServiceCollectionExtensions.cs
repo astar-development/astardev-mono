@@ -7,6 +7,7 @@ using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.Search;

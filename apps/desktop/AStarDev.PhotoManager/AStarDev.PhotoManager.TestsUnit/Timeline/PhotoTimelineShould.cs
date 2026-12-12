@@ -112,6 +112,31 @@ public sealed class PhotoTimelineShould : IDisposable
     }
 
     [Fact]
+    public async Task filter_by_a_town_region_or_country_whatever_its_case()
+    {
+        var day = new DateTime(2019, 6, 14);
+        await SeedAsync(
+            Placed(Row(1, day), "Málaga", "Andalusia", "Spain"), Placed(Row(2, day), "Seville", "Andalusia", "Spain"), Placed(Row(3, day), "Madrid", "Madrid", "Spain"),
+            Placed(Row(4, day), "Paris", "Île-de-France", "France"), Row(5, day), Placed(Row(6, null), "Málaga", "Andalusia", "Spain"));
+
+        (await FilteredAsync(new TimelineFilter(Place: "málaga"))).ShouldBe("1 | 1 | 1");
+        (await FilteredAsync(new TimelineFilter(Place: "Andalusia"))).ShouldBe("1 2 | 2 | 1");
+        (await FilteredAsync(new TimelineFilter(Place: "SPAIN"))).ShouldBe("1 2 3 | 3 | 1");
+        (await FilteredAsync(new TimelineFilter(Place: " "))).ShouldBe("1 2 3 4 5 | 5 | 1");
+    }
+
+    [Fact]
+    public async Task list_every_town_region_and_country_once_in_order()
+    {
+        var day = new DateTime(2019, 6, 14);
+        await SeedAsync(Placed(Row(1, day), "Málaga", "Andalusia", "Spain"), Placed(Row(2, day), "Madrid", "Madrid", "Spain"), Placed(Row(3, day), "Lyon", string.Empty, "France"), Row(4, day));
+
+        var places = (await Timeline().PlacesAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<string>, string>>().Value;
+
+        places.ShouldBe(["Andalusia", "France", "Lyon", "Madrid", "Málaga", "Spain"]);
+    }
+
+    [Fact]
     public async Task find_nothing_in_an_empty_index()
     {
         _ = await temporary.MigratedAsync();
@@ -189,6 +214,13 @@ public sealed class PhotoTimelineShould : IDisposable
         DateTakenEstimated = taken is null ? null : estimated,
         DateTakenOffsetMinutes = offsetMinutes
     };
+
+    private static Photo Placed(Photo photo, string town, string region, string country)
+    {
+        (photo.Town, photo.Region, photo.Country) = (town, region, country);
+
+        return photo;
+    }
 
     private async Task SeedAsync(params Photo[] photos)
     {

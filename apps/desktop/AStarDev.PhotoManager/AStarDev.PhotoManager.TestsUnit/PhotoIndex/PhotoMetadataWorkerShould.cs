@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +32,19 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
         (photos[jpeg].CameraModel, photos[jpeg].Width, photos[jpeg].DateTakenEstimated).ShouldBe(("iPhone 15 Pro", 16, false));
         (photos[pngs[0]].Width, photos[pngs[0]].DateTaken, photos[pngs[0]].DateTakenOffsetMinutes, photos[pngs[0]].DateTakenEstimated)
             .ShouldBe((12, new DateTime(2026, 6, 1, 14, 0, 0), 120, true));
+    }
+
+    [Fact]
+    public async Task name_the_place_of_a_photo_with_a_gps_position_and_leave_others_unnamed()
+    {
+        var jpeg = await SeedAsync(PhotoMetadataReaderShould.Fixture("full-exif.jpg"));
+        var png = await SeedAsync(PhotoMetadataReaderShould.Fixture("no-exif.png"));
+
+        _ = await Worker().RunAsync(Token);
+
+        var photos = await PhotosAsync();
+        (photos[jpeg].Town, photos[jpeg].Region, photos[jpeg].Country).ShouldBe(("London", "England", "United Kingdom"));
+        (photos[png].Town, photos[png].Region, photos[png].Country).ShouldBe((null, null, null));
     }
 
     [Fact]
@@ -179,7 +193,7 @@ public sealed class PhotoMetadataWorkerShould : IDisposable
         var time = new FakeTimeProvider();
         time.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
 
-        return new(temporary.Database, threads, time, NullLogger<PhotoMetadataWorker>.Instance);
+        return new(temporary.Database, threads, time, new Gazetteer(), NullLogger<PhotoMetadataWorker>.Instance);
     }
 
     private async Task<Guid> SeedAsync(string? localPath) => (await SeedManyAsync(1, localPath))[0];
