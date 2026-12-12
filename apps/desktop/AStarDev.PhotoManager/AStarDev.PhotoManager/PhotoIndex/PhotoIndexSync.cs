@@ -159,6 +159,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
             (photo.FaceState, photo.FaceFailure) = (ProcessingState.Pending, null);
             (photo.QualityState, photo.QualityFailure) = (ProcessingState.Pending, null);
             photo.ScreenshotChecked = false;
+            photo.EventChecked = false;
             photo.PairsFound = false;
         }
 

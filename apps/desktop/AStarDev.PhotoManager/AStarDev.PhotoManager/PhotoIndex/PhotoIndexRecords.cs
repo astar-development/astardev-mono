@@ -215,6 +215,12 @@ internal sealed class Photo
 
     /// <summary>The video's codec, such as <c>h264</c>; none for a photo, or until it is read.</summary>
     public string? VideoCodec { get; set; }
+
+    /// <summary>The event the photo belongs to; none when it has no timeline date or events are not worked out yet.</summary>
+    public long? EventId { get; set; }
+
+    /// <summary>Whether the events were worked out since the photo, or its date, last changed.</summary>
+    public bool EventChecked { get; set; }
 }
 
 /// <summary>What the user said about an AI tag.</summary>
@@ -387,6 +393,43 @@ internal sealed class PhotoMark
 
     /// <summary>Whether the user put the file on the clean-up removal list.</summary>
     public bool OnCleanupList { get; set; }
+}
+
+/// <summary>
+/// An event: photos taken close together in time and place, such as a birthday or a day out.
+/// Its id stays the same from one run to the next while it keeps most of its photos, so the user's name and cover survive.
+/// </summary>
+internal sealed class PhotoEvent
+{
+    /// <summary>The event's id, stable across runs.</summary>
+    public long Id { get; set; }
+
+    /// <summary>When its first photo was taken.</summary>
+    public DateTime Start { get; set; }
+
+    /// <summary>When its last photo was taken.</summary>
+    public DateTime End { get; set; }
+
+    /// <summary>How many photos it holds, counting copies of one photo once.</summary>
+    public int PhotoCount { get; set; }
+
+    /// <summary>How many photo rows point at it, copies included; a change means photos were removed.</summary>
+    public int Members { get; set; }
+
+    /// <summary>The middle of its photos' locations; none when none records one.</summary>
+    public double? Latitude { get; set; }
+
+    /// <summary>The middle of its photos' locations; none when none records one.</summary>
+    public double? Longitude { get; set; }
+
+    /// <summary>The photo that stands for it.</summary>
+    public Guid? CoverItemId { get; set; }
+
+    /// <summary>Whether the user chose the cover, so a run keeps it while the photo is still in the event.</summary>
+    public bool CoverChosen { get; set; }
+
+    /// <summary>The name the user gave it; none until they name it.</summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>One photo manager setting.</summary>

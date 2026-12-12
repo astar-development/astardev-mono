@@ -108,7 +108,7 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
         => database.ReadAsync(async (context, token) =>
         {
             var ids = dates.Keys.ToList();
-            foreach (var photo in await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToListAsync(token)) photo.DateOverride = dates[photo.ItemId];
+            foreach (var photo in await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToListAsync(token)) (photo.DateOverride, photo.EventChecked) = (dates[photo.ItemId], false);
             _ = await context.SaveChangesAsync(token);
 
             return Unit.Instance;

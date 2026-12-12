@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212230145_AddCleanupMarks";
+    public override string LastMigrationId => "20261212231619_AddEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -128,6 +128,12 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double?>("DurationSeconds")
                     .HasColumnType("REAL");
+
+                b.Property<bool>("EventChecked")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("EventId")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("FaceFailure")
                     .HasColumnType("TEXT");
@@ -260,6 +266,10 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("ItemId");
 
+                b.HasIndex("EventChecked");
+
+                b.HasIndex("EventId");
+
                 b.HasIndex("ListedInRun");
 
                 b.HasIndex("MetadataState");
@@ -305,6 +315,46 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("ItemId");
 
                 b.ToTable("PhotoEmbeddings");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoEvent", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("CoverChosen")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("CoverItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("End")
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("REAL");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("REAL");
+
+                b.Property<int>("Members")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PhotoCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("Start")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Start");
+
+                b.ToTable("Events");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoFace", b =>
