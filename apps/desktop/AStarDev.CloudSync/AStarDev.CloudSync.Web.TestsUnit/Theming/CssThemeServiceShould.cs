@@ -24,6 +24,16 @@ public sealed class CssThemeServiceShould
     }
 
     [Fact]
+    public void follow_the_browsers_light_or_dark_preference_with_the_system_theme()
+    {
+        var service = new CssThemeService();
+
+        service.Apply("System").ShouldBeOfType<Ok<Unit, ThemeError>>();
+
+        service.CssClass.ShouldBe("theme-system");
+    }
+
+    [Fact]
     public void refuse_an_unknown_theme_and_keep_the_current_one()
     {
         var service = new CssThemeService();
