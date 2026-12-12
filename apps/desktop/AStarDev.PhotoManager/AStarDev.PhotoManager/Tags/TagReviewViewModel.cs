@@ -109,6 +109,7 @@ internal sealed partial class TagReviewViewModel(
         {
             var tag = await context.PhotoTags.SingleAsync(row => row.ItemId == item.Tile.ItemId && row.Category == item.Category && row.Term == item.Term, token);
             tag.Review = review;
+            _ = await context.Photos.Where(photo => photo.ItemId == item.Tile.ItemId).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.ScreenshotChecked, false), token);
             _ = await context.SaveChangesAsync(token);
 
             return Unit.Instance;

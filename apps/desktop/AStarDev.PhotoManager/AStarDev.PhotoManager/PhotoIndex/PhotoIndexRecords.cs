@@ -200,6 +200,12 @@ internal sealed class Photo
 
     /// <summary>The share of the photo's pixels that are nearly white, 0 to 1.</summary>
     public float? BrightShare { get; set; }
+
+    /// <summary>The rule that found the photo a screenshot; none when it is not one, or not checked yet.</summary>
+    public Cleanup.ScreenshotRule? ScreenshotRule { get; set; }
+
+    /// <summary>Whether the photo was checked for a screenshot since it, or its AI tags, last changed.</summary>
+    public bool ScreenshotChecked { get; set; }
 }
 
 /// <summary>What the user said about an AI tag.</summary>
