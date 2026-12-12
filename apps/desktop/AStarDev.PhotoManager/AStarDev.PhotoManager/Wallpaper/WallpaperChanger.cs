@@ -59,6 +59,10 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
     private const string ScreenWidthKey = "ScreenWidth";
     private const string ScreenHeightKey = "ScreenHeight";
     private const string CurrentKey = "CurrentItemId";
+    private const string LastChangedKey = "LastChangedUtc";
+
+    // A timer fires on the minute, a little before the interval has passed since the last change was written at the end of the previous run.
+    private static readonly TimeSpan Slack = TimeSpan.FromMinutes(1);
 
     /// <summary>The folder the wallpaper copies are written to: <c>wallpaper/</c> beside the photo index, so under <c>$XDG_DATA_HOME/astardev-photomanager/</c>.</summary>
     public string Folder { get; } = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(database.Path))!, "wallpaper");
@@ -92,7 +96,27 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
             ? database.ReadAsync(async (context, token) => Option.FromNullable(await context.Photos.AsNoTracking().SingleOrDefaultAsync(photo => photo.ItemId == itemId, token)), cancellationToken)
             : Task.FromResult(Result.Success<Option<Photo>, string>(Option.None<Photo>())));
 
-    /// <summary>Picks a photo, copies it upright into <see cref="Folder"/> and sets it as the wallpaper; it then counts as shown and becomes <see cref="CurrentAsync"/>.</summary>
+    /// <summary>
+    /// Changes the wallpaper as <see cref="NextAsync"/> does, only when the rotation is on and its interval has passed since the last change, give or take a minute.
+    /// The last change is kept in the photo index, so the app and a headless run from a systemd timer never change it twice in one interval.
+    /// </summary>
+    /// <returns>The photo set, or none when it was not due; or why the wallpaper was not changed.</returns>
+    public async Task<Result<Option<Photo>, WallpaperError>> NextIfDueAsync(CancellationToken cancellationToken)
+    {
+        var read = await ReadAsync(cancellationToken);
+        if (read is Fail<Dictionary<string, string>, string> unread) return new WallpaperError(WallpaperProblem.Failed, unread.Error);
+
+        var saved = ((Ok<Dictionary<string, string>, string>)read).Value;
+        var interval = TimeSpan.FromMinutes(Number(saved, IntervalKey, WallpaperSettings.Default.IntervalMinutes));
+        var enabled = saved.TryGetValue(EnabledKey, out var text) ? text == bool.TrueString : WallpaperSettings.Default.Enabled;
+        var recent = saved.TryGetValue(LastChangedKey, out var last) && DateTimeOffset.TryParse(last, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var changed)
+            && time.GetUtcNow() - changed < interval - Slack;
+        if (!enabled || recent) return Option.None<Photo>();
+
+        return (await NextAsync(cancellationToken)).Map(Option.Some);
+    }
+
+    /// <summary>Picks a photo, copies it upright into <see cref="Folder"/> and sets it as the wallpaper; it then counts as shown, becomes <see cref="CurrentAsync"/> and starts the next interval.</summary>
     /// <returns>The photo set; or why the wallpaper was not changed.</returns>
     public async Task<Result<Photo, WallpaperError>> NextAsync(CancellationToken cancellationToken)
     {
@@ -120,7 +144,7 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         Tidy(copy);
         // A failure here only lets the photo come round again sooner, or loses the "show me this photo" link; the wallpaper itself is set.
         _ = await picker.MarkShownAsync([photo.ItemId], cancellationToken);
-        _ = await WriteAsync([(CurrentKey, photo.ItemId.ToString())], cancellationToken);
+        _ = await WriteAsync([(CurrentKey, photo.ItemId.ToString()), (LastChangedKey, time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture))], cancellationToken);
         WallpaperLog.Changed(logger, desktop);
 
         return photo;

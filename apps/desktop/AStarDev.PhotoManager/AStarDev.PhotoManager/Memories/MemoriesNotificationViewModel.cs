@@ -1,5 +1,6 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Schedule;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -8,11 +9,13 @@ namespace AStarDev.PhotoManager.Memories;
 /// <summary>
 /// The daily memories notification's settings, switched on or off and the time, and its in-app check: while the app is open, <see cref="RunAsync"/> asks
 /// <see cref="MemoriesNotifier.NotifyAsync"/> once a minute, which shows the day's notification once, at or after the chosen time. A click raises <see cref="Clicked"/>.
+/// The <see cref="Schedule"/> notifies while the app is closed; the day notified is claimed in the photo index, so the two never both notify.
 /// </summary>
 /// <param name="notifier">Notifies the day's memories and keeps the settings.</param>
+/// <param name="installer">Installs the systemd user timer.</param>
 /// <param name="time">Times the checks.</param>
 /// <param name="localisation">The texts.</param>
-internal sealed partial class MemoriesNotificationViewModel(MemoriesNotifier notifier, TimeProvider time, LocalisationService localisation) : ObservableObject
+internal sealed partial class MemoriesNotificationViewModel(MemoriesNotifier notifier, ScheduleInstaller installer, TimeProvider time, LocalisationService localisation) : ObservableObject
 {
     /// <summary>How often <see cref="RunAsync"/> checks whether the time has come.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
@@ -21,6 +24,9 @@ internal sealed partial class MemoriesNotificationViewModel(MemoriesNotifier not
 
     /// <summary>Raised on the caller's thread when the notification is clicked, so the window can show the memories.</summary>
     public event EventHandler? Clicked;
+
+    /// <summary>The systemd user timer that notifies while the app is closed, rewritten when the time changes.</summary>
+    public ScheduleViewModel Schedule => field ??= new ScheduleViewModel(installer, ScheduledJob.Memories, () => ScheduleUnits.MemoriesTimer(At()), localisation);
 
     /// <summary>Whether the notification is shown each day; saved as it changes.</summary>
     [ObservableProperty]
@@ -74,8 +80,7 @@ internal sealed partial class MemoriesNotificationViewModel(MemoriesNotifier not
     {
         if (!loaded) return;
 
-        var at = NotifyAt ?? MemoriesNotificationSettings.Default.Time.ToTimeSpan();
-        var (previous, settings) = (Saving, new MemoriesNotificationSettings(IsEnabled, new TimeOnly(at.Hours, at.Minutes)));
+        var (previous, settings) = (Saving, new MemoriesNotificationSettings(IsEnabled, At()));
         Saving = SaveAsync(previous, settings);
     }
 
@@ -83,6 +88,14 @@ internal sealed partial class MemoriesNotificationViewModel(MemoriesNotifier not
     {
         await previous;
         MessageText = (await notifier.SaveSettingsAsync(settings, CancellationToken.None)).Match(_ => string.Empty, reason => Describe(reason));
+        await Schedule.UpdateAsync(CancellationToken.None);
+    }
+
+    private TimeOnly At()
+    {
+        var at = NotifyAt ?? MemoriesNotificationSettings.Default.Time.ToTimeSpan();
+
+        return new TimeOnly(at.Hours, at.Minutes);
     }
 
     private void Failed(string reason) => MessageText = Describe(reason);

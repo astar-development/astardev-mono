@@ -293,4 +293,12 @@ public static class PhotoManagerText
     public static readonly LocalisationKey MemoriesNotificationTime = LocalisationKey.From("PhotoManager.MemoriesNotificationTime");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationFailed</c>.</summary>
     public static readonly LocalisationKey MemoriesNotificationFailed = LocalisationKey.From("PhotoManager.MemoriesNotificationFailed");
+    /// <summary>Localisation key for <c>PhotoManager.ScheduleInstall</c>.</summary>
+    public static readonly LocalisationKey ScheduleInstall = LocalisationKey.From("PhotoManager.ScheduleInstall");
+    /// <summary>Localisation key for <c>PhotoManager.ScheduleRemove</c>.</summary>
+    public static readonly LocalisationKey ScheduleRemove = LocalisationKey.From("PhotoManager.ScheduleRemove");
+    /// <summary>Localisation key for <c>PhotoManager.ScheduleInstalled</c>.</summary>
+    public static readonly LocalisationKey ScheduleInstalled = LocalisationKey.From("PhotoManager.ScheduleInstalled");
+    /// <summary>Localisation key for <c>PhotoManager.ScheduleFailed</c>.</summary>
+    public static readonly LocalisationKey ScheduleFailed = LocalisationKey.From("PhotoManager.ScheduleFailed");
 }

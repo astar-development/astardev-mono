@@ -142,5 +142,9 @@
   "PhotoManager.MemoriesNotificationAction": "Show memories",
   "PhotoManager.MemoriesNotificationEnabled": "Notify me of the day's memories from",
   "PhotoManager.MemoriesNotificationTime": "Notification time",
-  "PhotoManager.MemoriesNotificationFailed": "The memories notification settings could not be saved: {reason}"
+  "PhotoManager.MemoriesNotificationFailed": "The memories notification settings could not be saved: {reason}",
+  "PhotoManager.ScheduleInstall": "Also run while the app is closed",
+  "PhotoManager.ScheduleRemove": "Stop running while the app is closed",
+  "PhotoManager.ScheduleInstalled": "Runs while the app is closed too, through a systemd user timer.",
+  "PhotoManager.ScheduleFailed": "The schedule could not be changed: {reason}"
 }

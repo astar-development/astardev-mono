@@ -8,6 +8,7 @@ using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -32,6 +33,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
+    /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
     /// and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
@@ -84,6 +86,12 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IProcessRunner, ProcessRunner>()
+            .AddSingleton(provider => new ScheduleInstaller(
+                provider.GetRequiredService<IProcessRunner>(),
+                ScheduleInstaller.DefaultFolder(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                MemoriesLaunch.CurrentCommand(),
+                Environment.GetEnvironmentVariable("DOTNET_ROOT"),
+                provider.GetRequiredService<ILogger<ScheduleInstaller>>()))
             .AddSingleton(provider => new WallpaperChanger(
                 provider.GetRequiredService<PhotoDatabase>(),
                 provider.GetRequiredService<MemoryPicker>(),

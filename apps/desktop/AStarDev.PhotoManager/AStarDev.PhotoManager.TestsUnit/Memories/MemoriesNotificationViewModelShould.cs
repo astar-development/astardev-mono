@@ -4,7 +4,9 @@ using AStarDev.PhotoManager.Composition;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using AStarDev.PhotoManager.TestsUnit.Wallpaper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -21,6 +23,7 @@ public sealed class MemoriesNotificationViewModelShould : IDisposable
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly FakeTimeProvider time = new(EightAm);
     private readonly FakeDesktopNotifier desktop = new();
+    private readonly FakeProcessRunner runner = new();
 
     public MemoriesNotificationViewModelShould() => time.SetLocalTimeZone(TimeZoneInfo.Utc);
 
@@ -105,13 +108,17 @@ public sealed class MemoriesNotificationViewModelShould : IDisposable
 
     public void Dispose() => temporary.Dispose();
 
+    // A unit folder beside the temporary photo index and a fake systemctl, so no test installs a timer on this machine.
+    private ScheduleInstaller Installer()
+        => new(runner, Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "systemd-user"), ["/opt/astardev/AStarDev.PhotoManager"], null, NullLogger<ScheduleInstaller>.Instance);
+
     private MemoriesNotifier Notifier()
         => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), desktop, English, time, NullLogger<MemoriesNotifier>.Instance);
 
     private async Task<MemoriesNotificationViewModel> LoadedAsync()
     {
         _ = await temporary.MigratedAsync();
-        var notification = new MemoriesNotificationViewModel(Notifier(), time, English);
+        var notification = new MemoriesNotificationViewModel(Notifier(), Installer(), time, English);
         await notification.LoadCommand.ExecuteAsync(null);
 
         return notification;

@@ -7,6 +7,7 @@
         xmlns:index="using:AStarDev.PhotoManager.PhotoIndex"
         xmlns:memories="using:AStarDev.PhotoManager.Memories"
         xmlns:photos="using:AStarDev.PhotoManager.Photos"
+        xmlns:schedule="using:AStarDev.PhotoManager.Schedule"
         xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
@@ -72,6 +73,13 @@
                                     AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationTime}}" />
                         <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                                    IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
+                            <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
+                            <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsInstalled}" Text="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstalled}}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
                     </StackPanel>
                     <memories:MemoriesView DataContext="{Binding Memories}" />
                 </DockPanel>
