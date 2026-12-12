@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using Avalonia.Media;
@@ -66,6 +67,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<IConfiguration>().GetValue(ThumbnailCache.CapacityKey, ThumbnailCache.DefaultCapacity),
                 provider.GetRequiredService<TimeProvider>()))
             .AddSingleton<PhotoMarkStore>()
+            .AddSingleton(provider => new MemoryPicker(provider.GetRequiredService<PhotoDatabase>(), provider.GetRequiredService<TimeProvider>(), Random.Shared))
             .AddSingleton<IFolderOpener, XdgFolderOpener>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoGridViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

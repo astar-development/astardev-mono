@@ -160,6 +160,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
 
         (photo.AccountId, photo.AccountName, photo.RelativePath, photo.LocalPath, photo.Size) = (file.AccountId, file.AccountName, file.RelativePath, file.LocalPath, file.Size);
         (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.TermIds, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, [.. file.TermIds], run);
+        (photo.Categories, photo.Places) = ([.. file.Categories], [.. file.Places]);
     }
 
     private PhotoIndexStatus Unreachable(IpcError error, long indexed, long? total)

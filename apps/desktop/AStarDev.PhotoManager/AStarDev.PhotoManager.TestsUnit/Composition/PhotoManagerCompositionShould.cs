@@ -63,4 +63,12 @@ public sealed class PhotoManagerCompositionShould
         host.Services.GetServices<IHostedService>().ShouldContain(service => service is AStarDev.PhotoManager.Duplicates.SimilarPhotosRefresher);
         host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.SimilarPhotos>().ShouldNotBeNull();
     }
+
+    [Fact]
+    public void resolve_one_memory_picker_for_the_memories_view_and_the_wallpaper()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoryPicker>().ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoryPicker>());
+    }
 }
