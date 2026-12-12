@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             xmlns:tags="using:AStarDev.PhotoManager.Tags"
+             x:Class="AStarDev.PhotoManager.Tags.TagReviewView"
+             x:DataType="tags:TagReviewViewModel">
+    <Panel>
+        <DockPanel Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Top" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewHint}}" />
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Items}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="168" MinRowSpacing="8" MinColumnSpacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="tags:TagReviewItem">
+                            <StackPanel Spacing="4" Width="168">
+                                <ContentControl Content="{Binding Tile}" ContentTemplate="{StaticResource PhotoTileTemplate}" />
+                                <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Label}" />
+                                <TextBlock FontSize="12" Opacity="0.7" Text="{Binding ScoreText}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button CommandParameter="{Binding}" Command="{Binding $parent[UserControl].((tags:TagReviewViewModel)DataContext).AcceptCommand}"
+                                            Content="{loc:Loc {x:Static loc:PhotoManagerText.TagAccept}}" />
+                                    <Button CommandParameter="{Binding}" Command="{Binding $parent[UserControl].((tags:TagReviewViewModel)DataContext).RejectCommand}"
+                                            Content="{loc:Loc {x:Static loc:PhotoManagerText.TagReject}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

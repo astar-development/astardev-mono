@@ -26,12 +26,15 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<PhotoFace> Faces => Set<PhotoFace>();
 
+    public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // SQLite cannot compare or order DateTimeOffset text; a number can.
         _ = configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
         _ = configurationBuilder.Properties<ProcessingState>().HaveConversion<string>();
+        _ = configurationBuilder.Properties<TagReview>().HaveConversion<string>();
     }
 
     /// <inheritdoc/>
@@ -55,6 +58,14 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => row.PairsFound);
             _ = photo.HasIndex(row => new { row.ClipState, row.ClipVersion });
             _ = photo.HasIndex(row => new { row.FaceState, row.FaceVersion });
+            _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
+        });
+        _ = modelBuilder.Entity<PhotoTag>(tag =>
+        {
+            _ = tag.ToTable("PhotoTags").HasKey(row => new { row.ItemId, row.Category, row.Term });
+            // Serves the review screen, lowest score first.
+            _ = tag.HasIndex(row => row.Score);
+            _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
         _ = modelBuilder.Entity<PhotoFace>(face =>
         {

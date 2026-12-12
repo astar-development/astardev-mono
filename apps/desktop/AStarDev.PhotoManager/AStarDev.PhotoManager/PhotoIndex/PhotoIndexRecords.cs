@@ -171,6 +171,9 @@ internal sealed class Photo
     /// <summary>The model version that made the photo's CLIP embedding; a photo embedded by another is done again.</summary>
     public string? ClipVersion { get; set; }
 
+    /// <summary>The vocabulary the photo's AI tags were scored against; <see langword="null"/> until scored, and again whenever its CLIP embedding changes.</summary>
+    public string? TagVocabulary { get; set; }
+
     /// <summary>How far finding the photo's faces has got; the faces themselves are <see cref="PhotoFace"/> rows.</summary>
     public ProcessingState FaceState { get; set; }
 
@@ -179,6 +182,41 @@ internal sealed class Photo
 
     /// <summary>The models and settings that found the photo's faces; a photo done by others is done again.</summary>
     public string? FaceVersion { get; set; }
+}
+
+/// <summary>What the user said about an AI tag.</summary>
+internal enum TagReview
+{
+    /// <summary>The tag is right: keep it whatever its score.</summary>
+    Accepted,
+
+    /// <summary>The tag is wrong: never send it.</summary>
+    Rejected
+}
+
+/// <summary>
+/// A CloudSync term the photo's CLIP embedding scored well against, such as <c>beach</c> in <c>Scene</c>. Kept in the photo index; only accepted tags go to CloudSync.
+/// A tag is accepted while its <see cref="Score"/> is above zero and either the user accepted it or, unreviewed, it reaches the threshold in settings.
+/// </summary>
+internal sealed class PhotoTag
+{
+    /// <summary>CloudSync's item id of the photo.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>The CloudSync category, such as <c>Scene</c>.</summary>
+    public string Category { get; set; } = string.Empty;
+
+    /// <summary>The CloudSync term, such as <c>beach</c>.</summary>
+    public string Term { get; set; } = string.Empty;
+
+    /// <summary>The cosine similarity of the photo and the term; 0 once the term no longer scores, such as when the user ignored it in CloudSync.</summary>
+    public float Score { get; set; }
+
+    /// <summary>What the user said about the tag; <see langword="null"/> until reviewed.</summary>
+    public TagReview? Review { get; set; }
+
+    /// <summary>Whether CloudSync has the tag: set once it is sent, cleared once it is removed.</summary>
+    public bool Sent { get; set; }
 }
 
 /// <summary>

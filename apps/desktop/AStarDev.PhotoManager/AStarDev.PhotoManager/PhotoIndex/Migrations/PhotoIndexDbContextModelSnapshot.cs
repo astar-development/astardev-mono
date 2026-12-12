@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212211753_AddFaces";
+    public override string LastMigrationId => "20261212212639_AddPhotoTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -171,6 +171,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SubSecondTime")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("TagVocabulary")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("TaggedCountry")
                     .HasColumnType("TEXT");
 
@@ -201,6 +204,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PairsFound");
 
                 b.HasIndex("ClipState", "ClipVersion");
+
+                b.HasIndex("ClipState", "TagVocabulary");
 
                 b.HasIndex("DateTaken", "ItemId")
                     .IsDescending(true, false);
@@ -327,6 +332,33 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PhotoMarks");
             });
 
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoTag", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Term")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Review")
+                    .HasColumnType("TEXT");
+
+                b.Property<float>("Score")
+                    .HasColumnType("REAL");
+
+                b.Property<bool>("Sent")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ItemId", "Category", "Term");
+
+                b.HasIndex("Score");
+
+                b.ToTable("PhotoTags");
+            });
+
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.SimilarPair", b =>
             {
                 b.Property<Guid>("FirstItemId")
@@ -355,6 +387,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoFace", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoTag", b =>
             {
                 b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
                     .WithMany()

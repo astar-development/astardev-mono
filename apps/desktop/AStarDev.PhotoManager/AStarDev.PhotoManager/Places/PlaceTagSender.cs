@@ -100,43 +100,18 @@ internal sealed class PlaceTagSender(PhotoDatabase database, Func<IIpcClient> cr
     // Untags first, then tags, so a name that is both removed and added in one change ends up tagged.
     private static async Task<Result<IReadOnlyList<Pending>, string>> SendAsync(IIpcClient client, IReadOnlyList<Pending> batch, CancellationToken cancellationToken)
     {
-        var untagged = await SendAsync(client, batch, pending => Tags(pending.TaggedCountry, pending.TaggedTown).Except(Tags(pending.Country, pending.Town)), id => new UntagFilesByPath(id.Id, id.Files), cancellationToken);
+        var untagged = await SendAsync(client, batch, pending => Tags(pending.TaggedCountry, pending.TaggedTown).Except(Tags(pending.Country, pending.Town)), untag: true, cancellationToken);
         if (untagged is not Ok<HashSet<string>, string> { Value: var notUntagged }) return new Fail<IReadOnlyList<Pending>, string>(((Fail<HashSet<string>, string>)untagged).Error);
 
-        var tagged = await SendAsync(client, batch, pending => Tags(pending.Country, pending.Town).Except(Tags(pending.TaggedCountry, pending.TaggedTown)), id => new TagFilesByPath(id.Id, id.Files), cancellationToken);
+        var tagged = await SendAsync(client, batch, pending => Tags(pending.Country, pending.Town).Except(Tags(pending.TaggedCountry, pending.TaggedTown)), untag: false, cancellationToken);
         if (tagged is not Ok<HashSet<string>, string> { Value: var notTagged }) return new Fail<IReadOnlyList<Pending>, string>(((Fail<HashSet<string>, string>)tagged).Error);
 
         return new Ok<IReadOnlyList<Pending>, string>([.. batch.Where(pending => !notUntagged.Contains(pending.LocalPath) && !notTagged.Contains(pending.LocalPath))]);
     }
 
-    /// <returns>The paths CloudSync does not know yet; or why the command failed.</returns>
-    private static async Task<Result<HashSet<string>, string>> SendAsync(
-        IIpcClient client, IReadOnlyList<Pending> batch, Func<Pending, IEnumerable<PathTag>> tags, Func<(Guid Id, IReadOnlyList<PathTags> Files), ICommand> command, CancellationToken cancellationToken)
-    {
-        List<PathTags> files = [.. batch.Select(pending => new PathTags(pending.LocalPath, [.. tags(pending)])).Where(file => file.Tags.Count > 0)];
-        if (files.Count == 0) return new Ok<HashSet<string>, string>([]);
-
-        var id = Guid.NewGuid();
-        var sent = await client.SendAsync(command((id, files)), cancellationToken);
-        if (sent is not Ok<CommandResult, IpcError> { Value.Outcome: CommandOutcome.Accepted }) return new Fail<HashSet<string>, string>(Reason(sent));
-
-        return await client.QueryAsync(new GetFileTagging(id), cancellationToken) switch
-        {
-            Ok<FileTaggingView, IpcError> view => new Ok<HashSet<string>, string>([.. view.Value.Files.Where(file => file.Outcome == PathTaggingOutcome.NotYetKnown).Select(file => file.Path)]),
-            Fail<FileTaggingView, IpcError> failed => new Fail<HashSet<string>, string>(Describe(failed.Error)),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
-    }
-
-    private static string Reason(Result<CommandResult, IpcError> sent)
-        => sent switch
-        {
-            Ok<CommandResult, IpcError> answered => $"{answered.Value.Outcome}: {answered.Value.Message}",
-            Fail<CommandResult, IpcError> failed => Describe(failed.Error),
-            _ => throw new InvalidOperationException("Unexpected result type.")
-        };
-
-    private static string Describe(IpcError error) => error is HandlerFailed failed ? failed.Message : error.GetType().Name;
+    private static Task<Result<HashSet<string>, string>> SendAsync(
+        IIpcClient client, IReadOnlyList<Pending> batch, Func<Pending, IEnumerable<PathTag>> tags, bool untag, CancellationToken cancellationToken)
+        => FileTagging.SendAsync(client, batch.Select(pending => new PathTags(pending.LocalPath, [.. tags(pending)])), untag, cancellationToken);
 
     private static IEnumerable<PathTag> Tags(string? country, string? town)
         => new[] { country, town }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => new PathTag(name!, Category));

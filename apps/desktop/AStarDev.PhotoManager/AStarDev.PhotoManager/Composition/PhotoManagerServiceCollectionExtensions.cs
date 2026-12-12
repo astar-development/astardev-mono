@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
@@ -14,6 +15,7 @@ using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.Search;
 using AStarDev.PhotoManager.Settings;
+using AStarDev.PhotoManager.Tags;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
@@ -44,6 +46,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
     /// the AI models (downloaded on first use under <c>$XDG_DATA_HOME/astardev-photomanager/models</c> and run on the CPU with <c>Ai:Threads</c> threads, a quarter of the processors by default)
+    /// the AI tagger (photos scored against CloudSync's Object, Colour, Clothing, Car and Scene terms every <c>PhotoIndex:SyncInterval</c>, accepted tags sent to CloudSync) and its review screen
     /// the settings page, and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
@@ -137,6 +140,14 @@ internal static class PhotoManagerServiceCollectionExtensions
                 ModelDownloads,
                 provider.GetRequiredService<ILogger<ModelStore>>()))
             .AddSingleton(provider => new InferenceHost(provider.GetRequiredService<IConfiguration>().GetValue(InferenceHost.ThreadsKey, InferenceHost.DefaultThreads)))
+            .AddSingleton<TagSettings>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoTagger>(provider,
+                (Func<CancellationToken, Task<Result<Func<string, float[]>, string>>>)(async token =>
+                    (await ClipTextEncoder.LoadAsync(provider.GetRequiredService<ModelStore>(), provider.GetRequiredService<InferenceHost>(), token)).Map(encoder => (Func<string, float[]>)encoder.Embed)),
+                provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
+            .AddHostedService(provider => provider.GetRequiredService<PhotoTagger>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<TagReviewViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<SettingsViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IDesktopNotifier, NotifySendNotifier>()
             .AddSingleton<MemoriesNotifier>()
@@ -157,6 +168,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<MemoriesViewModel>(),
                 provider.GetRequiredService<WallpaperViewModel>(),
                 provider.GetRequiredService<MemoriesNotificationViewModel>(),
+                provider.GetRequiredService<TagReviewViewModel>(),
                 provider.GetRequiredService<SettingsViewModel>())));
 
     // A model download can take minutes, so no overall timeout: the read loop stops on cancellation instead.
