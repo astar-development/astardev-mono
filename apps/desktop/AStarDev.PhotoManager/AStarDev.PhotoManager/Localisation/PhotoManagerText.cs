@@ -475,4 +475,30 @@ public static class PhotoManagerText
     public static readonly LocalisationKey TagThresholdHint = LocalisationKey.From("PhotoManager.TagThresholdHint");
     /// <summary>Localisation key for <c>PhotoManager.TagThresholdFailed</c>.</summary>
     public static readonly LocalisationKey TagThresholdFailed = LocalisationKey.From("PhotoManager.TagThresholdFailed");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleTitle</c>.</summary>
+    public static readonly LocalisationKey PeopleTitle = LocalisationKey.From("PhotoManager.PeopleTitle");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleHint</c>.</summary>
+    public static readonly LocalisationKey PeopleHint = LocalisationKey.From("PhotoManager.PeopleHint");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleEmpty</c>.</summary>
+    public static readonly LocalisationKey PeopleEmpty = LocalisationKey.From("PhotoManager.PeopleEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleFailed</c>.</summary>
+    public static readonly LocalisationKey PeopleFailed = LocalisationKey.From("PhotoManager.PeopleFailed");
+    /// <summary>Localisation key for <c>PhotoManager.PersonFaces</c>.</summary>
+    public static readonly LocalisationKey PersonFaces = LocalisationKey.From("PhotoManager.PersonFaces");
+    /// <summary>Localisation key for <c>PhotoManager.PersonName</c>.</summary>
+    public static readonly LocalisationKey PersonName = LocalisationKey.From("PhotoManager.PersonName");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleMerge</c>.</summary>
+    public static readonly LocalisationKey PeopleMerge = LocalisationKey.From("PhotoManager.PeopleMerge");
+    /// <summary>Localisation key for <c>PhotoManager.PeopleIgnore</c>.</summary>
+    public static readonly LocalisationKey PeopleIgnore = LocalisationKey.From("PhotoManager.PeopleIgnore");
+    /// <summary>Localisation key for <c>PhotoManager.PersonOpen</c>.</summary>
+    public static readonly LocalisationKey PersonOpen = LocalisationKey.From("PhotoManager.PersonOpen");
+    /// <summary>Localisation key for <c>PhotoManager.PersonBack</c>.</summary>
+    public static readonly LocalisationKey PersonBack = LocalisationKey.From("PhotoManager.PersonBack");
+    /// <summary>Localisation key for <c>PhotoManager.PersonSplitOff</c>.</summary>
+    public static readonly LocalisationKey PersonSplitOff = LocalisationKey.From("PhotoManager.PersonSplitOff");
+    /// <summary>Localisation key for <c>PhotoManager.PersonNotAPerson</c>.</summary>
+    public static readonly LocalisationKey PersonNotAPerson = LocalisationKey.From("PhotoManager.PersonNotAPerson");
+    /// <summary>Localisation key for <c>PhotoManager.PersonOneFace</c>.</summary>
+    public static readonly LocalisationKey PersonOneFace = LocalisationKey.From("PhotoManager.PersonOneFace");
 }
