@@ -47,6 +47,10 @@
     <Project Path="apps/desktop/AStarDev.Desktop.Notifications/AStarDev.Desktop.Notifications/AStarDev.Desktop.Notifications.csproj" />
     <Project Path="apps/desktop/AStarDev.Desktop.Notifications/AStarDev.Desktop.Notifications.TestsUnit/AStarDev.Desktop.Notifications.TestsUnit.csproj" />
   </Folder>
+  <Folder Name="/apps/desktop/AStarDev.Desktop.Theming/">
+    <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.csproj" />
+    <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.TestsUnit/AStarDev.Desktop.Theming.TestsUnit.csproj" />
+  </Folder>
   <Folder Name="/apps/desktop/AStarDev.PhotoManager/">
     <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj" />
     <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.TestsUnit/AStarDev.PhotoManager.TestsUnit.csproj" />

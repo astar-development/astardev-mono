@@ -14,7 +14,7 @@ internal sealed class CssThemeService : IThemeService
 
     /// <inheritdoc />
     /// <remarks>The themes <c>wwwroot/app.css</c> styles; the same names as the Avalonia UI's themes.</remarks>
-    public IReadOnlyList<string> Available { get; } = ["Dark", "Hacker", "Light", "PurpleUnicorn"];
+    public IReadOnlyList<string> Available { get; } = ["System", "Dark", "Hacker", "Light", "PurpleUnicorn"];
 
     /// <summary>The CSS class for <see cref="Current"/>, or for Dark until a theme is applied.</summary>
     public string CssClass => $"theme-{(Current ?? "Dark").ToLowerInvariant()}";
