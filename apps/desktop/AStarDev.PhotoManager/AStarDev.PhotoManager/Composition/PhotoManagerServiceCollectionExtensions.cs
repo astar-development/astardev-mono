@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Events;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
@@ -93,6 +94,16 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddHostedService(provider => provider.GetRequiredService<PhotoQualityWorker>())
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<ScreenshotFinder>(provider, (PhotoStageWorker)provider.GetRequiredService<PhotoMetadataWorker>()))
             .AddHostedService(provider => provider.GetRequiredService<ScreenshotFinder>())
+            .AddSingleton(provider =>
+            {
+                var configuration = provider.GetRequiredService<IConfiguration>();
+
+                return new EventRules(
+                    TimeSpan.FromHours(configuration.GetValue(EventRules.GapHoursKey, EventRules.Default.Gap.TotalHours)),
+                    configuration.GetValue(EventRules.JumpKilometresKey, EventRules.Default.JumpKilometres));
+            })
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<EventFinder>(provider, (PhotoStageWorker)provider.GetRequiredService<PhotoMetadataWorker>()))
+            .AddHostedService(provider => provider.GetRequiredService<EventFinder>())
             .AddSingleton<SimilarPhotos>()
             .AddHostedService<SimilarPhotosRefresher>()
             .AddKeyedSingleton(PhotoWorkerTexts.Metadata, (provider, _) => WorkerView<PhotoMetadataWorker>(provider, PhotoWorkerTexts.Metadata))

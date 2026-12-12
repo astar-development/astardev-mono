@@ -34,6 +34,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
 
+    /// <summary>The events photos are grouped into.</summary>
+    public DbSet<PhotoEvent> Events => Set<PhotoEvent>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -69,8 +72,11 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => row.ScreenshotChecked);
             _ = photo.HasIndex(row => row.ScreenshotRule);
             _ = photo.HasIndex(row => new { row.IsVideo, row.MetadataState });
+            _ = photo.HasIndex(row => row.EventId);
+            _ = photo.HasIndex(row => row.EventChecked);
             _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
         });
+        _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.Start);
         _ = modelBuilder.Entity<PhotoTag>(tag =>
         {
             _ = tag.ToTable("PhotoTags").HasKey(row => new { row.ItemId, row.Category, row.Term });
