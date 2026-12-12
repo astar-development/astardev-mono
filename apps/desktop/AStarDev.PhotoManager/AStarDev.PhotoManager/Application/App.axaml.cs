@@ -1,3 +1,4 @@
+using AStarDev.Desktop.Theming;
 using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
 using AStarDev.PhotoManager.Composition;
@@ -40,6 +41,7 @@ public partial class App : Avalonia.Application
             // The host takes SIGTERM away from the runtime, so close the window when the host stops.
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
+            _ = host.Services.GetRequiredService<ThemeSwitcher>().Apply(host.Services.GetRequiredService<ThemeSettings>().Theme());
             FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
             var main = host.Services.GetRequiredService<MainWindowViewModel>();
             if (MemoriesLaunch.ShowsMemories(desktop.Args ?? [])) main.ShowMemories();

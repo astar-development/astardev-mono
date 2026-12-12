@@ -579,4 +579,16 @@ public static class PhotoManagerText
     public static readonly LocalisationKey CleanupReasonLargeVideo = LocalisationKey.From("PhotoManager.CleanupReasonLargeVideo");
     /// <summary>Localisation key for <c>PhotoManager.CleanupReasonHighBitrateVideo</c>.</summary>
     public static readonly LocalisationKey CleanupReasonHighBitrateVideo = LocalisationKey.From("PhotoManager.CleanupReasonHighBitrateVideo");
+    /// <summary>Localisation key for <c>PhotoManager.AppearanceTitle</c>.</summary>
+    public static readonly LocalisationKey AppearanceTitle = LocalisationKey.From("PhotoManager.AppearanceTitle");
+    /// <summary>Localisation key for <c>PhotoManager.Theme</c>.</summary>
+    public static readonly LocalisationKey Theme = LocalisationKey.From("PhotoManager.Theme");
+    /// <summary>Localisation key for <c>PhotoManager.ThemeSystem</c>.</summary>
+    public static readonly LocalisationKey ThemeSystem = LocalisationKey.From("PhotoManager.ThemeSystem");
+    /// <summary>Localisation key for <c>PhotoManager.ThemeLight</c>.</summary>
+    public static readonly LocalisationKey ThemeLight = LocalisationKey.From("PhotoManager.ThemeLight");
+    /// <summary>Localisation key for <c>PhotoManager.ThemeDark</c>.</summary>
+    public static readonly LocalisationKey ThemeDark = LocalisationKey.From("PhotoManager.ThemeDark");
+    /// <summary>Localisation key for <c>PhotoManager.ThemeSaveFailed</c>.</summary>
+    public static readonly LocalisationKey ThemeSaveFailed = LocalisationKey.From("PhotoManager.ThemeSaveFailed");
 }
