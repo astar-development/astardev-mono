@@ -221,6 +221,9 @@ internal sealed class Photo
 
     /// <summary>Whether the events were worked out since the photo, or its date, last changed.</summary>
     public bool EventChecked { get; set; }
+
+    /// <summary>Whether the user placed the photo in its event by merging, splitting or marking it not an event, so grouping leaves it where it is.</summary>
+    public bool EventPinned { get; set; }
 }
 
 /// <summary>What the user said about an AI tag.</summary>
@@ -433,6 +436,9 @@ internal sealed class PhotoEvent
 
     /// <summary>The trip it is part of; none when it is not part of one.</summary>
     public long? TripId { get; set; }
+
+    /// <summary>Whether the user said its photos are not an event: it is left off the events screen and out of trips, and its photos stay out of other events.</summary>
+    public bool NotAnEvent { get; set; }
 }
 
 /// <summary>

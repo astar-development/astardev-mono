@@ -41,18 +41,26 @@ internal sealed class EventFinder(PhotoDatabase database, EventRules rules, Trip
             if (!changed) return Option.None<EventRun>();
 
             var dated = await context.Photos.AsNoTracking().Where(photo => photo.TimelineDate != null)
-                .Select(photo => new { photo.ItemId, photo.TimelineDate, photo.Latitude, photo.Longitude, photo.LocalHash, photo.EventId }).ToListAsync(token);
-            var photos = dated.Select(photo => new EventPhoto(photo.ItemId, photo.TimelineDate!.Value, photo.Latitude, photo.Longitude, photo.LocalHash ?? photo.ItemId.ToString(), photo.EventId));
-            var groups = EventGrouping.Group(photos, rules);
+                .Select(photo => new { photo.ItemId, photo.TimelineDate, photo.Latitude, photo.Longitude, photo.LocalHash, photo.EventId, photo.EventPinned }).ToListAsync(token);
             var existing = await context.Events.ToDictionaryAsync(photoEvent => photoEvent.Id, token);
-            var kept = Match(groups, existing.Keys);
+            var photos = dated.Select(photo => (Photo: new EventPhoto(photo.ItemId, photo.TimelineDate!.Value, photo.Latitude, photo.Longitude, photo.LocalHash ?? photo.ItemId.ToString(), photo.EventId),
+                Pinned: photo.EventPinned && photo.EventId is { } id && existing.ContainsKey(id))).ToList();
+
+            // Photos the user placed by merging, splitting or marking not an event stay where they are; only the rest are grouped.
+            var corrected = photos.Where(photo => photo.Pinned).GroupBy(photo => photo.Photo.EventId!.Value)
+                .ToDictionary(group => group.Key, group => (IReadOnlyList<EventPhoto>)[.. group.Select(photo => photo.Photo).OrderBy(photo => photo.Taken).ThenBy(photo => photo.ItemId)]);
+            var groups = EventGrouping.Group(photos.Where(photo => !photo.Pinned).Select(photo => photo.Photo), rules);
+            var kept = Match(groups, existing.Keys.Where(id => !corrected.ContainsKey(id)));
 
             var entities = groups.Select((group, index) => kept.TryGetValue(index, out var id) ? existing[id] : context.Events.Add(new PhotoEvent()).Entity).ToList();
             foreach (var (photoEvent, group) in entities.Zip(groups)) Describe(photoEvent, group);
-            foreach (var gone in existing.Values.Where(photoEvent => !kept.ContainsValue(photoEvent.Id))) _ = context.Events.Remove(gone);
+            foreach (var (id, group) in corrected) Describe(existing[id], group);
+            foreach (var gone in existing.Values.Where(photoEvent => !kept.ContainsValue(photoEvent.Id) && !corrected.ContainsKey(photoEvent.Id))) _ = context.Events.Remove(gone);
             _ = await context.SaveChangesAsync(token);
 
-            var assigned = entities.Zip(groups).SelectMany(pair => pair.Second.Select(photo => (photo.ItemId, pair.First.Id))).ToDictionary(pair => pair.ItemId, pair => pair.Id);
+            var assigned = entities.Zip(groups).SelectMany(pair => pair.Second.Select(photo => (photo.ItemId, pair.First.Id)))
+                .Concat(corrected.SelectMany(pair => pair.Value.Select(photo => (photo.ItemId, Id: pair.Key)))).ToDictionary(pair => pair.ItemId, pair => pair.Id);
+            entities.AddRange(corrected.Keys.Select(id => existing[id]));
             await AssignAsync(context, assigned, dated.Where(photo => photo.EventId is not null && !assigned.ContainsKey(photo.ItemId)).Select(photo => photo.ItemId), token);
             _ = await context.Photos.Where(photo => photo.TimelineDate == null && photo.EventId != null).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.EventId, (long?)null), token);
             _ = await context.Photos.Where(photo => !photo.EventChecked && photo.MetadataState != ProcessingState.Pending)
@@ -63,7 +71,7 @@ internal sealed class EventFinder(PhotoDatabase database, EventRules rules, Trip
             applied.Value = home ?? string.Empty;
             _ = await context.SaveChangesAsync(token);
 
-            return Option.Some(new EventRun(groups.Count, assigned.Count, fallback, tripCount));
+            return Option.Some(new EventRun(entities.Count(photoEvent => !photoEvent.NotAnEvent), assigned.Count, fallback, tripCount));
         }, cancellationToken);
 
     /// <inheritdoc/>
@@ -103,7 +111,7 @@ internal sealed class EventFinder(PhotoDatabase database, EventRules rules, Trip
     {
         var home = await HomeSettings.InUseAsync(context, cancellationToken);
         var found = TripDetection.Find(
-            events.Select(photoEvent => new TripEvent(
+            events.Where(photoEvent => !photoEvent.NotAnEvent).OrderBy(photoEvent => photoEvent.Start).Select(photoEvent => new TripEvent(
                 photoEvent.Id, photoEvent.Start, photoEvent.End, photoEvent is { Latitude: { } north, Longitude: { } east } ? new GeoPoint(north, east) : null, photoEvent.TripId)),
             home,
             trips.AwayKilometres);
