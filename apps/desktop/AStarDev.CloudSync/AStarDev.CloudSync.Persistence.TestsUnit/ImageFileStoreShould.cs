@@ -55,6 +55,26 @@ public sealed class ImageFileStoreShould
     }
 
     [Fact]
+    public async Task carry_the_categories_of_each_files_active_terms_and_the_text_of_its_active_place_terms()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var item = await AddAsync(host, job, "Documents/Paris/beach.jpg", local: 10, remote: 10, hash: "hash", created: LongAgo, modified: LongAgo);
+        var place = await AddCategoryAsync(host, "Place", Token);
+        var document = await AddCategoryAsync(host, "Document", Token);
+        var paris = await AddTermAsync(host, place.Id, "paris", Token);
+        var london = await AddTermAsync(host, place.Id, "london", Token);
+        var documents = await AddTermAsync(host, document.Id, "documents", Token);
+        await LinkAsync(host, item, paris.Id, london.Id, documents.Id);
+        Ok(await host.Services.GetRequiredService<ITermStore>().UpdateAsync(london with { Status = TermStatus.Ignored }, Token));
+
+        var file = (await ListAsync(host, Criteria())).Entries.ShouldHaveSingleItem().File.ShouldBeOfType<Option<ListedImageFile>.Some>().Value;
+
+        file.Categories.ShouldBe(["Document", "Place"]);
+        file.Places.ShouldBe(["paris"]);
+    }
+
+    [Fact]
     public async Task list_a_file_that_is_only_at_the_provider_with_its_provider_size_and_time_and_no_local_hash()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

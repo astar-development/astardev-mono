@@ -96,6 +96,32 @@ public sealed class ImageFilesQueryShould
         JsonSerializer.SerializeToUtf8Bytes(page, Wire).Length.ShouldBeLessThan(FrameSize - 4096);
     }
 
+    [Fact]
+    public async Task PassOnEachFilesCategoriesAndPlaces()
+    {
+        var entry = File("Paris/beach.jpg", isOnDisk: true);
+        var some = (Option<ListedImageFile>.Some)entry.File;
+        var store = new StubStore([entry with { File = Option.Some(some.Value with { Categories = ["Photo", "Place"], Places = ["paris"] }) }]);
+
+        var file = (await PageAsync(Query(store), new ListImageFiles())).Files.ShouldHaveSingleItem();
+
+        file.Categories.ShouldBe(["Photo", "Place"]);
+        file.Places.ShouldBe(["paris"]);
+    }
+
+    [Fact]
+    public async Task CountTheCategoriesAndPlacesWhenCuttingAPageToFitOneMessage()
+    {
+        var places = Enumerable.Range(0, 100).Select(index => $"{new string('é', 20)}{index}").ToList();
+        var entries = Enumerable.Range(0, 1000).Select(index => File($"{index}.jpg", isOnDisk: true))
+            .Select(entry => entry with { File = Option.Some(((Option<ListedImageFile>.Some)entry.File).Value with { Categories = places, Places = places }) }).ToList();
+
+        var page = await PageAsync(Query(new StubStore(entries)), new ListImageFiles());
+
+        page.Files.Count.ShouldBeInRange(1, 999);
+        JsonSerializer.SerializeToUtf8Bytes(page, Wire).Length.ShouldBeLessThan(FrameSize - 4096);
+    }
+
     private static readonly Guid TermGuid = Guid.NewGuid();
 
     private static ImageFileEntry File(string path, bool isOnDisk)

@@ -26,6 +26,12 @@ public sealed record ListedImageFile(
     DateTimeOffset FirstSeenUtc,
     IReadOnlyList<TermId> TermIds)
 {
+    /// <summary>The names of the categories of the file's active terms, in ordinal order, each once.</summary>
+    public IReadOnlyList<string> Categories { get; init; } = [];
+
+    /// <summary>The text of the file's active terms in the <c>Place</c> category, in ordinal order.</summary>
+    public IReadOnlyList<string> Places { get; init; } = [];
+
     /// <summary>Returns a redacted form, because the paths come from the user's files.</summary>
     public override string ToString() => "ListedImageFile(redacted)";
 }

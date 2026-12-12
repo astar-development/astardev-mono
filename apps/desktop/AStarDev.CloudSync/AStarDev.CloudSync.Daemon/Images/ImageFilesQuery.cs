@@ -18,8 +18,8 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
     // The frame holds 1 MiB; the rest is left for the envelope and the page's own fields.
     private const int MessageBudget = 1_000_000;
 
-    // Property names, two ids, two dates, the size and the JSON punctuation of one file, rounded up.
-    private const int FileOverhead = 400;
+    // Property names, two ids, two dates, the size and the JSON punctuation of one file, rounded up; each listed text adds its own bytes and a comma.
+    private const int FileOverhead = 450;
 
     // One quoted id and its comma.
     private const int IdBytes = 40;
@@ -51,7 +51,8 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
         foreach (var entry in listing.Entries)
         {
             var file = entry.File is Option<ListedImageFile>.Some some ? View(entry.ItemId, some.Value) : null;
-            var size = file is null ? IdBytes : FileOverhead + JsonBytes(file.AccountName) + JsonBytes(file.RelativePath) + JsonBytes(file.LocalPath) + JsonBytes(file.LocalHash) + (IdBytes * file.TermIds.Count);
+            var size = file is null ? IdBytes : FileOverhead + JsonBytes(file.AccountName) + JsonBytes(file.RelativePath) + JsonBytes(file.LocalPath) + JsonBytes(file.LocalHash) + (IdBytes * file.TermIds.Count)
+                + file.Categories.Sum(text => JsonBytes(text) + 1) + file.Places.Sum(text => JsonBytes(text) + 1);
             if (used + size > MessageBudget && last is not null) return new ImageFilePage(files, removed, last, listing.ChangeCursor, listing.FullResyncRequired);
 
             used += size;
@@ -65,7 +66,7 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
 
     private static ImageFileView View(ItemId itemId, ListedImageFile file)
         => new(itemId.Value, file.AccountId.Value, file.AccountName, file.Path.Value, file.IsOnDisk ? Path.Combine(file.LocalRootPath, file.Path.Value) : null, file.Size, file.LocalHash.ToNullable(), file.ModifiedUtc, file.FirstSeenUtc,
-            [.. file.TermIds.Select(term => term.Value)]);
+            [.. file.TermIds.Select(term => term.Value)]) { Categories = file.Categories, Places = file.Places };
 
     // The IPC encoder writes every character outside printable ASCII, and a few inside it, as a six-byte escape, so this is an upper bound.
     private static int JsonBytes(string? text)

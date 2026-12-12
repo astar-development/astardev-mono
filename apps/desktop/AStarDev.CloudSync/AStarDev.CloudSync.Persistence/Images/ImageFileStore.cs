@@ -95,20 +95,33 @@ internal sealed class ImageFileStore(IDbContextFactory<CloudSyncDbContext> conte
         var terms = (await (from link in context.FileLinks.AsNoTracking()
                             where ids.Contains(link.ItemId)
                             join term in context.Terms on link.TermId equals term.Id
+                            join category in context.Categories on term.CategoryId equals category.Id
                             where term.Status == TermStatus.Active
-                            select new { link.ItemId, link.TermId }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(row => row.ItemId, row => row.TermId);
+                            select new LinkedTerm(link.ItemId, link.TermId, term.Text, category.Name)).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(row => row.ItemId);
 
         return new ImageFileListing([.. page.Select(row => Entry(row, terms))], rows.Count > criteria.Take, counter.Value, false);
     }
 
-    private static ImageFileEntry Entry(PageRow row, ILookup<ItemId, TermId> terms)
+    private static ImageFileEntry Entry(PageRow row, ILookup<ItemId, LinkedTerm> terms)
     {
         var id = new ItemId(row.ItemId);
         if (row.Size < 0) return new ImageFileEntry(id, Option.None<ListedImageFile>());
 
+        var linked = terms[id].ToList();
+
         return new ImageFileEntry(id, Option.Some(new ListedImageFile(new AccountId(row.AccountId!.Value), row.AccountName!, new RelativePath(row.LocalPath!), row.LocalRootPath!, row.IsOnDisk, row.Size, Option.FromNullable(row.LocalHash),
-            new DateTimeOffset(row.ModifiedTicks, TimeSpan.Zero), new DateTimeOffset(row.FirstSeenTicks, TimeSpan.Zero), [.. terms[id]])));
+            new DateTimeOffset(row.ModifiedTicks, TimeSpan.Zero), new DateTimeOffset(row.FirstSeenTicks, TimeSpan.Zero), [.. linked.Select(term => term.TermId)])
+        {
+            Categories = [.. linked.Select(term => term.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            Places = [.. linked.Where(term => string.Equals(term.Category, PlaceCategory, StringComparison.OrdinalIgnoreCase)).Select(term => term.Text).Order(StringComparer.Ordinal)]
+        }));
     }
+
+    // The category the shipped place seed (GeoNames) fills; the photo manager shows these terms as place names.
+    private const string PlaceCategory = "Place";
+
+    /// <summary>One active term linked to a listed file, with its text and its category's name.</summary>
+    private sealed record LinkedTerm(ItemId ItemId, TermId TermId, string Text, string Category);
 
     /// <summary>The change counter as SQL returns it.</summary>
     private sealed class CounterRow
