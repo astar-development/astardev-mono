@@ -171,7 +171,7 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetTempPath(), $"thumbs-{Guid.NewGuid():N}"), long.MaxValue, TimeProvider.System);
         var search = new PhotoSearchViewModel(() => daemon, temporary.Database, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action(), pageSize);
-        await search.OpenCommand.ExecuteAsync(null);
+        await search.StartCommand.ExecuteAsync(null);
 
         return search;
     }

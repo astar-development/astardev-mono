@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             xmlns:timeline="using:AStarDev.PhotoManager.Timeline"
+             x:Class="AStarDev.PhotoManager.Timeline.TimelineView"
+             x:DataType="timeline:TimelineViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.scrub">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.year">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <ToggleButton IsChecked="{Binding IsYearLevel, Mode=OneWay}" Command="{Binding ShowLevelCommand}" CommandParameter="{x:Static timeline:TimelineLevel.Year}"
+                                  Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineYears}}" />
+                    <ToggleButton IsChecked="{Binding IsMonthLevel, Mode=OneWay}" Command="{Binding ShowLevelCommand}" CommandParameter="{x:Static timeline:TimelineLevel.Month}"
+                                  Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineMonths}}" />
+                    <ToggleButton IsChecked="{Binding IsDayLevel, Mode=OneWay}" Command="{Binding ShowLevelCommand}" CommandParameter="{x:Static timeline:TimelineLevel.Day}"
+                                  Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineDays}}" />
+                </StackPanel>
+                <CalendarDatePicker SelectedDate="{Binding JumpDate}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJumpDate}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJumpDate}}" />
+                <Button Command="{Binding JumpCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJump}}" />
+                <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="200"
+                          AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AllAccounts}}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox IsChecked="{Binding FavouritesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.FavouritesOnly}}" />
+                <CheckBox IsChecked="{Binding HideNeverShown}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineHideNeverShown}}" />
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+            <ScrollViewer DockPanel.Dock="Right" Width="96" Margin="8,0,0,0">
+                <ItemsControl ItemsSource="{Binding Scrubber}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="timeline:ScrubberEntry">
+                            <Button Classes="scrub" Classes.year="{Binding IsYear}" Content="{Binding Label}" CommandParameter="{Binding}"
+                                    Command="{Binding $parent[UserControl].((timeline:TimelineViewModel)DataContext).ScrubCommand}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Panel>
+                <ScrollViewer x:Name="DaysScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsDayLevel}">
+                    <ItemsRepeater ItemsSource="{Binding Days}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="timeline:TimelineDay">
+                                <StackPanel Margin="0,0,0,16" Spacing="8">
+                                    <TextBlock Text="{Binding Header}" FontSize="16" FontWeight="SemiBold" />
+                                    <ItemsRepeater ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}"
+                                                   ElementPrepared="OnTilePrepared" ElementClearing="OnTileClearing">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                                        </ItemsRepeater.Layout>
+                                    </ItemsRepeater>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsDayLevel}">
+                    <ItemsRepeater x:Name="BucketGrid" ItemsSource="{Binding Buckets}" ElementPrepared="OnBucketPrepared" ElementClearing="OnBucketClearing">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="180" MinItemHeight="220" MinRowSpacing="8" MinColumnSpacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="timeline:TimelineBucketTile">
+                                <Button Width="180" Height="220" Padding="4" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((timeline:TimelineViewModel)DataContext).OpenBucketCommand}"
+                                        AutomationProperties.Name="{Binding Label}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding CountText}" Opacity="0.75" />
+                                        </StackPanel>
+                                        <Panel>
+                                            <Image Source="{Binding Cover.Thumbnail}" Stretch="UniformToFill" />
+                                            <TextBlock IsVisible="{Binding Cover.NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                                        </Panel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+            </Panel>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

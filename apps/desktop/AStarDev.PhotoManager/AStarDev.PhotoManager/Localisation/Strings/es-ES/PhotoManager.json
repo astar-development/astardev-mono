@@ -159,5 +159,21 @@
   "PhotoManager.SearchSummary": "Coincidencias: {count}",
   "PhotoManager.SearchSummaryTaken": "Se muestran las coincidencias tomadas en las fechas elegidas.",
   "PhotoManager.SearchEmpty": "Ninguna foto coincide.",
-  "PhotoManager.SearchFailed": "La búsqueda ha fallado: {reason}"
+  "PhotoManager.SearchFailed": "La búsqueda ha fallado: {reason}",
+  "PhotoManager.TimelineTitle": "Cronología",
+  "PhotoManager.TimelineYears": "Años",
+  "PhotoManager.TimelineMonths": "Meses",
+  "PhotoManager.TimelineDays": "Días",
+  "PhotoManager.TimelineJumpDate": "Ir a la fecha",
+  "PhotoManager.TimelineJump": "Ir",
+  "PhotoManager.TimelineHideNeverShown": "Ocultar las que no se muestran nunca",
+  "PhotoManager.TimelineDayFormat": "dddd, d 'de' MMMM 'de' yyyy",
+  "PhotoManager.TimelineMonthFormat": "MMMM 'de' yyyy",
+  "PhotoManager.TimelineScrubberMonthFormat": "MMM",
+  "PhotoManager.TimelineHeaderOne": "{date}, 1 foto",
+  "PhotoManager.TimelineHeader": "{date}, {count} fotos",
+  "PhotoManager.TimelineCountOne": "1 foto",
+  "PhotoManager.TimelineCount": "{count} fotos",
+  "PhotoManager.TimelineEmpty": "No hay fotos en la cronología.",
+  "PhotoManager.TimelineFailed": "No se pudo leer la cronología: {reason}"
 }
