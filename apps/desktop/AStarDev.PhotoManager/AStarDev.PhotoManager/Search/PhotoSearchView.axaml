@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             xmlns:search="using:AStarDev.PhotoManager.Search"
+             x:Class="AStarDev.PhotoManager.Search.PhotoSearchView"
+             x:DataType="search:PhotoSearchViewModel">
+    <Panel>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">
+                <TextBox Text="{Binding NameFilter}" MinWidth="220" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchNameHint}}"
+                         AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchNameHint}}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <CheckBox IsChecked="{Binding IncludeFolders}" Content="{loc:Loc {x:Static loc:PhotoManagerText.SearchIncludeFolders}}" />
+                <TextBox Text="{Binding TermFilter}" MinWidth="180" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTermHint}}"
+                         AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTermHint}}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <CheckBox IsChecked="{Binding TermInsideWords}" Content="{loc:Loc {x:Static loc:PhotoManagerText.SearchTermInsideWords}}" />
+                <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="200"
+                          AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AllAccounts}}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CalendarDatePicker SelectedDate="{Binding TakenFrom}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenFrom}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenFrom}}" />
+                <CalendarDatePicker SelectedDate="{Binding TakenTo}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}" />
+                <CheckBox IsChecked="{Binding ImagesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ImagesOnly}}" />
+                <ItemsControl ItemsSource="{Binding Categories}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="search:SearchCategoryOption">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <ComboBox ItemsSource="{Binding Terms}" SelectedItem="{Binding SelectedTerm}" MinWidth="140" AutomationProperties.Name="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Command="{Binding SearchCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.SearchRun}}" />
+                <TextBlock VerticalAlignment="Center" Text="{Binding SummaryText}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

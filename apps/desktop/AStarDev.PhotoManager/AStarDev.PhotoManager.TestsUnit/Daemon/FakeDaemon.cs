@@ -27,6 +27,18 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>Every statistics query asked, oldest first.</summary>
     public List<GetFileStatistics> StatisticsAsked { get; } = [];
 
+    /// <summary>What <see cref="GetSearchCategories"/> answers.</summary>
+    public SearchCategoriesView SearchCategories { get; set; } = new([]);
+
+    /// <summary>The files <see cref="SearchFiles"/> pages through, in order; the filters are only recorded.</summary>
+    public List<FileSearchResultView> SearchResults { get; } = [];
+
+    /// <summary>When set, <see cref="SearchFiles"/> fails with this message.</summary>
+    public string? SearchFailure { get; set; }
+
+    /// <summary>Every search asked, oldest first.</summary>
+    public List<SearchFiles> SearchAsked { get; } = [];
+
     /// <summary>The image files <see cref="ListImageFiles"/> pages through.</summary>
     public FakeImageLibrary Images { get; } = new();
 
@@ -45,6 +57,14 @@ internal sealed class FakeDaemon : IIpcClient
             if (StatisticsFailure is { } failure) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failure)));
         }
 
+        if (query is SearchFiles search)
+        {
+            SearchAsked.Add(search);
+            if (SearchFailure is { } failed) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failed)));
+
+            return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)new FileSearchView(SearchResults.Count, [.. SearchResults.Skip(search.Skip).Take(search.Take)])));
+        }
+
         if (query is ListImageFiles listing) return Task.FromResult((Result<TResult, IpcError>)(object)Images.List(listing));
 
         object answer = query switch
@@ -52,6 +72,7 @@ internal sealed class FakeDaemon : IIpcClient
             GetDaemonStatus => new DaemonStatusView(State, "test", DateTimeOffset.UnixEpoch),
             GetAccounts => new AccountsView([.. Accounts]),
             GetFileStatistics => Statistics,
+            GetSearchCategories => SearchCategories,
             _ => throw new NotSupportedException(query.GetType().Name)
         };
 

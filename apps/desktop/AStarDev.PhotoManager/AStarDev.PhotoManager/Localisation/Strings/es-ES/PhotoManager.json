@@ -146,5 +146,18 @@
   "PhotoManager.ScheduleInstall": "Ejecutar también con la aplicación cerrada",
   "PhotoManager.ScheduleRemove": "Dejar de ejecutar con la aplicación cerrada",
   "PhotoManager.ScheduleInstalled": "Se ejecuta también con la aplicación cerrada, mediante un temporizador de usuario de systemd.",
-  "PhotoManager.ScheduleFailed": "No se pudo cambiar la programación: {reason}"
+  "PhotoManager.ScheduleFailed": "No se pudo cambiar la programación: {reason}",
+  "PhotoManager.SearchTitle": "Buscar",
+  "PhotoManager.SearchNameHint": "El nombre del archivo contiene",
+  "PhotoManager.SearchIncludeFolders": "Incluir carpetas",
+  "PhotoManager.SearchTermHint": "El término contiene",
+  "PhotoManager.SearchTermInsideWords": "Coincidir dentro de palabras",
+  "PhotoManager.SearchAnyTerm": "Cualquiera",
+  "PhotoManager.SearchTakenFrom": "Tomada desde",
+  "PhotoManager.SearchTakenTo": "Tomada hasta",
+  "PhotoManager.SearchRun": "Buscar",
+  "PhotoManager.SearchSummary": "Coincidencias: {count}",
+  "PhotoManager.SearchSummaryTaken": "Se muestran las coincidencias tomadas en las fechas elegidas.",
+  "PhotoManager.SearchEmpty": "Ninguna foto coincide.",
+  "PhotoManager.SearchFailed": "La búsqueda ha fallado: {reason}"
 }

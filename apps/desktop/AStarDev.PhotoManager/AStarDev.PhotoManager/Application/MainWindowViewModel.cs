@@ -4,13 +4,14 @@ using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Search;
 using AStarDev.PhotoManager.Wallpaper;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.PhotoManager.Application;
 
 /// <summary>
-/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, the duplicate review and the wallpaper settings.
+/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, photo search, the duplicate review and the wallpaper settings.
 /// It opens on the memories; <see cref="ShowMemories"/> goes back to them, such as from a notification.
 /// </summary>
 /// <param name="daemon">The CloudSync link status.</param>
@@ -19,6 +20,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="photoMetadata">The metadata worker's progress and its pause button.</param>
 /// <param name="perceptualHashes">The perceptual hash worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
+/// <param name="search">Photo search.</param>
 /// <param name="duplicates">The duplicate review.</param>
 /// <param name="memories">The day's memories.</param>
 /// <param name="wallpaper">The rotating desktop wallpaper.</param>
@@ -30,6 +32,7 @@ internal sealed partial class MainWindowViewModel(
     PhotoWorkerViewModel photoMetadata,
     PhotoWorkerViewModel perceptualHashes,
     PhotoGridViewModel photos,
+    PhotoSearchViewModel search,
     DuplicateReviewViewModel duplicates,
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
@@ -44,8 +47,11 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The index of the photo grid tab.</summary>
     public const int PhotosTab = 2;
 
+    /// <summary>The index of the photo search tab.</summary>
+    public const int SearchTab = 3;
+
     /// <summary>The index of the duplicate review tab.</summary>
-    public const int DuplicatesTab = 3;
+    public const int DuplicatesTab = 4;
 
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -64,6 +70,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The photo grid and viewer.</summary>
     public PhotoGridViewModel Photos { get; } = photos;
+
+    /// <summary>Photo search.</summary>
+    public PhotoSearchViewModel Search { get; } = search;
 
     /// <summary>The duplicate review.</summary>
     public DuplicateReviewViewModel Duplicates { get; } = duplicates;

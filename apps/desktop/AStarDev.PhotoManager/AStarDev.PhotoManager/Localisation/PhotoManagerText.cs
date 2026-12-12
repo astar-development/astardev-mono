@@ -301,4 +301,30 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ScheduleInstalled = LocalisationKey.From("PhotoManager.ScheduleInstalled");
     /// <summary>Localisation key for <c>PhotoManager.ScheduleFailed</c>.</summary>
     public static readonly LocalisationKey ScheduleFailed = LocalisationKey.From("PhotoManager.ScheduleFailed");
+    /// <summary>Localisation key for <c>PhotoManager.SearchTitle</c>.</summary>
+    public static readonly LocalisationKey SearchTitle = LocalisationKey.From("PhotoManager.SearchTitle");
+    /// <summary>Localisation key for <c>PhotoManager.SearchNameHint</c>.</summary>
+    public static readonly LocalisationKey SearchNameHint = LocalisationKey.From("PhotoManager.SearchNameHint");
+    /// <summary>Localisation key for <c>PhotoManager.SearchIncludeFolders</c>.</summary>
+    public static readonly LocalisationKey SearchIncludeFolders = LocalisationKey.From("PhotoManager.SearchIncludeFolders");
+    /// <summary>Localisation key for <c>PhotoManager.SearchTermHint</c>.</summary>
+    public static readonly LocalisationKey SearchTermHint = LocalisationKey.From("PhotoManager.SearchTermHint");
+    /// <summary>Localisation key for <c>PhotoManager.SearchTermInsideWords</c>.</summary>
+    public static readonly LocalisationKey SearchTermInsideWords = LocalisationKey.From("PhotoManager.SearchTermInsideWords");
+    /// <summary>Localisation key for <c>PhotoManager.SearchAnyTerm</c>.</summary>
+    public static readonly LocalisationKey SearchAnyTerm = LocalisationKey.From("PhotoManager.SearchAnyTerm");
+    /// <summary>Localisation key for <c>PhotoManager.SearchTakenFrom</c>.</summary>
+    public static readonly LocalisationKey SearchTakenFrom = LocalisationKey.From("PhotoManager.SearchTakenFrom");
+    /// <summary>Localisation key for <c>PhotoManager.SearchTakenTo</c>.</summary>
+    public static readonly LocalisationKey SearchTakenTo = LocalisationKey.From("PhotoManager.SearchTakenTo");
+    /// <summary>Localisation key for <c>PhotoManager.SearchRun</c>.</summary>
+    public static readonly LocalisationKey SearchRun = LocalisationKey.From("PhotoManager.SearchRun");
+    /// <summary>Localisation key for <c>PhotoManager.SearchSummary</c>.</summary>
+    public static readonly LocalisationKey SearchSummary = LocalisationKey.From("PhotoManager.SearchSummary");
+    /// <summary>Localisation key for <c>PhotoManager.SearchSummaryTaken</c>.</summary>
+    public static readonly LocalisationKey SearchSummaryTaken = LocalisationKey.From("PhotoManager.SearchSummaryTaken");
+    /// <summary>Localisation key for <c>PhotoManager.SearchEmpty</c>.</summary>
+    public static readonly LocalisationKey SearchEmpty = LocalisationKey.From("PhotoManager.SearchEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.SearchFailed</c>.</summary>
+    public static readonly LocalisationKey SearchFailed = LocalisationKey.From("PhotoManager.SearchFailed");
 }
