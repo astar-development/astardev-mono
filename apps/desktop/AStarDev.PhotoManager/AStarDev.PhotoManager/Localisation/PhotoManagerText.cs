@@ -521,4 +521,62 @@ public static class PhotoManagerText
     public static readonly LocalisationKey VideoUpToDate = LocalisationKey.From("PhotoManager.VideoUpToDate");
     /// <summary>Localisation key for <c>PhotoManager.VideoFailed</c>.</summary>
     public static readonly LocalisationKey VideoFailed = LocalisationKey.From("PhotoManager.VideoFailed");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupTitle</c>.</summary>
+    public static readonly LocalisationKey CleanupTitle = LocalisationKey.From("PhotoManager.CleanupTitle");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupKind</c>.</summary>
+    public static readonly LocalisationKey CleanupKind = LocalisationKey.From("PhotoManager.CleanupKind");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupScreenshots</c>.</summary>
+    public static readonly LocalisationKey CleanupScreenshots = LocalisationKey.From("PhotoManager.CleanupScreenshots");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupBlurry</c>.</summary>
+    public static readonly LocalisationKey CleanupBlurry = LocalisationKey.From("PhotoManager.CleanupBlurry");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupLargeVideos</c>.</summary>
+    public static readonly LocalisationKey CleanupLargeVideos = LocalisationKey.From("PhotoManager.CleanupLargeVideos");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupSharpnessBelow</c>.</summary>
+    public static readonly LocalisationKey CleanupSharpnessBelow = LocalisationKey.From("PhotoManager.CleanupSharpnessBelow");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupExposurePercent</c>.</summary>
+    public static readonly LocalisationKey CleanupExposurePercent = LocalisationKey.From("PhotoManager.CleanupExposurePercent");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupVideoMegabytes</c>.</summary>
+    public static readonly LocalisationKey CleanupVideoMegabytes = LocalisationKey.From("PhotoManager.CleanupVideoMegabytes");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupVideoMegabytesPerMinute</c>.</summary>
+    public static readonly LocalisationKey CleanupVideoMegabytesPerMinute = LocalisationKey.From("PhotoManager.CleanupVideoMegabytesPerMinute");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupTotals</c>.</summary>
+    public static readonly LocalisationKey CleanupTotals = LocalisationKey.From("PhotoManager.CleanupTotals");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupEmpty</c>.</summary>
+    public static readonly LocalisationKey CleanupEmpty = LocalisationKey.From("PhotoManager.CleanupEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupFailed</c>.</summary>
+    public static readonly LocalisationKey CleanupFailed = LocalisationKey.From("PhotoManager.CleanupFailed");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupSaveFailed</c>.</summary>
+    public static readonly LocalisationKey CleanupSaveFailed = LocalisationKey.From("PhotoManager.CleanupSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupSelectAll</c>.</summary>
+    public static readonly LocalisationKey CleanupSelectAll = LocalisationKey.From("PhotoManager.CleanupSelectAll");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupKeep</c>.</summary>
+    public static readonly LocalisationKey CleanupKeep = LocalisationKey.From("PhotoManager.CleanupKeep");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupList</c>.</summary>
+    public static readonly LocalisationKey CleanupList = LocalisationKey.From("PhotoManager.CleanupList");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupUnlist</c>.</summary>
+    public static readonly LocalisationKey CleanupUnlist = LocalisationKey.From("PhotoManager.CleanupUnlist");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupListed</c>.</summary>
+    public static readonly LocalisationKey CleanupListed = LocalisationKey.From("PhotoManager.CleanupListed");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupExportTotals</c>.</summary>
+    public static readonly LocalisationKey CleanupExportTotals = LocalisationKey.From("PhotoManager.CleanupExportTotals");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupExportTitle</c>.</summary>
+    public static readonly LocalisationKey CleanupExportTitle = LocalisationKey.From("PhotoManager.CleanupExportTitle");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonScreenshotName</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonScreenshotName = LocalisationKey.From("PhotoManager.CleanupReasonScreenshotName");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonScreenshotFolder</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonScreenshotFolder = LocalisationKey.From("PhotoManager.CleanupReasonScreenshotFolder");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonScreenshotSize</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonScreenshotSize = LocalisationKey.From("PhotoManager.CleanupReasonScreenshotSize");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonScreenshotTag</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonScreenshotTag = LocalisationKey.From("PhotoManager.CleanupReasonScreenshotTag");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonBlurry</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonBlurry = LocalisationKey.From("PhotoManager.CleanupReasonBlurry");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonTooDark</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonTooDark = LocalisationKey.From("PhotoManager.CleanupReasonTooDark");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonTooBright</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonTooBright = LocalisationKey.From("PhotoManager.CleanupReasonTooBright");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonLargeVideo</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonLargeVideo = LocalisationKey.From("PhotoManager.CleanupReasonLargeVideo");
+    /// <summary>Localisation key for <c>PhotoManager.CleanupReasonHighBitrateVideo</c>.</summary>
+    public static readonly LocalisationKey CleanupReasonHighBitrateVideo = LocalisationKey.From("PhotoManager.CleanupReasonHighBitrateVideo");
 }

@@ -7,14 +7,14 @@ using AStarDev.PhotoManager.PhotoIndex;
 
 namespace AStarDev.PhotoManager.Duplicates;
 
-/// <summary>One photo the duplicate review would remove, and the photo kept in its place.</summary>
+/// <summary>One file a review would remove: a duplicate with the photo kept in its place, or clutter from the clean-up review with no keeper.</summary>
 /// <param name="Path">The photo's absolute path.</param>
 /// <param name="Account">The account that holds it.</param>
 /// <param name="Size">Its size in bytes.</param>
-/// <param name="SetType">The kind of set it is a duplicate in.</param>
-/// <param name="KeeperPath">The absolute path of the set's keeper.</param>
-/// <param name="Reason">Why the keeper is kept.</param>
-internal sealed record RemovalEntry(string Path, string Account, long Size, DuplicateKind SetType, string KeeperPath, KeeperReason Reason);
+/// <param name="SetType">The kind of set it is a duplicate in, a <see cref="DuplicateKind"/>; or the kind of clutter it is, a <c>CleanupKind</c>.</param>
+/// <param name="KeeperPath">The absolute path of the set's keeper; empty for clutter.</param>
+/// <param name="Reason">Why the keeper is kept, a <see cref="KeeperReason"/>; or why it is clutter, a <c>CleanupReason</c>.</param>
+internal sealed record RemovalEntry(string Path, string Account, long Size, string SetType, string KeeperPath, string Reason);
 
 /// <summary>
 /// Every photo but the keeper of each set the duplicate review lists, of every kind and ignoring the screen's filters, as CSV (RFC 4180) or JSON.
@@ -72,7 +72,7 @@ internal sealed record RemovalList(IReadOnlyList<RemovalEntry> Entries)
         [
             .. sets.Where(set => !set.NotDuplicates)
                 .SelectMany(set => set.Photos.Where(photo => !kept.Contains(photo.ItemId) && listed.Add(photo.ItemId))
-                    .Select(photo => new RemovalEntry(PathOf(photo), photo.AccountName, photo.Size, set.Kind, PathOf(set.Keeper), set.Reason)))
+                    .Select(photo => new RemovalEntry(PathOf(photo), photo.AccountName, photo.Size, set.Kind.ToString(), PathOf(set.Keeper), set.Reason.ToString())))
         ]);
     }
 
