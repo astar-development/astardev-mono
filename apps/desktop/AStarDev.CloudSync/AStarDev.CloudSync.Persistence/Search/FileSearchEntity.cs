@@ -14,6 +14,15 @@ internal sealed class FileSearchEntity
     /// <summary>The size on disk, otherwise at the provider; negative when the file is stored in neither place.</summary>
     public long Size { get; set; }
 
+    /// <summary>The account whose sync job holds the file.</summary>
+    public AccountId AccountId { get; set; }
+
+    /// <summary>When the file was last modified: locally when its size is read from disk, otherwise at the provider; the minimum when it is stored in neither place.</summary>
+    public DateTimeOffset ModifiedUtc { get; set; }
+
+    /// <summary>The lower-cased text after the last dot of <see cref="Name"/>; empty when the name has no dot.</summary>
+    public string Extension { get; set; } = string.Empty;
+
     /// <summary>Whether no active term gives the file a category.</summary>
     public bool Uncategorised { get; set; }
 

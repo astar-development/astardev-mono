@@ -23,7 +23,13 @@ internal sealed class FileSearchQuery(IFileSearchStore files)
         };
 
     private static FileSearchCriteria Criteria(SearchFiles query)
-        => new(Capped(query.Name), query.LargerThan, query.SmallerThan, [.. query.TermIds.Select(id => new TermId(id))], Order(query.Sort), query.Descending, Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxTake), Capped(query.Term));
+        => new(Capped(query.Name), query.LargerThan, query.SmallerThan, [.. query.TermIds.Select(id => new TermId(id))], Order(query.Sort), query.Descending, Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxTake), Capped(query.Term))
+        {
+            Account = query.AccountId is { } account ? Option.Some(new AccountId(account)) : Option.None<AccountId>(),
+            ModifiedFrom = Option.FromNullable(query.ModifiedFrom),
+            ModifiedBefore = Option.FromNullable(query.ModifiedBefore),
+            Extensions = query.ImagesOnly ? ImageExtensions.All : []
+        };
 
     private static string Capped(string text) => text.Length > MaxTextLength ? text[..MaxTextLength] : text;
 

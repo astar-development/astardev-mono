@@ -172,6 +172,84 @@ public sealed class FileSearchStoreShould
         Paths(page).ShouldBe(["match.txt"]);
     }
 
+    [Fact]
+    public async Task filter_by_account()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var first = await JobAsync(host);
+        var second = await SecondAccountJobAsync(host);
+        await AddAsync(host, first, "mine.jpg", local: 1);
+        await AddAsync(host, second, "theirs.jpg", local: 1);
+
+        Paths(await SearchAsync(host, criteria => criteria with { Account = Option.Some(second.AccountId) })).ShouldBe(["theirs.jpg"]);
+        Paths(await SearchAsync(host, criteria => criteria with { Account = Option.Some(new AccountId(Guid.NewGuid())) })).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task filter_by_the_modified_time_from_on_or_after_to_before_using_the_local_time_when_stored_locally()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var day = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        await AddAsync(host, job, "start", local: 1, modified: day);
+        await AddAsync(host, job, "end", local: 1, modified: day.AddDays(1));
+        await AddAsync(host, job, "before", local: 1, modified: day.AddTicks(-1));
+        await AddAsync(host, job, "local-wins", local: 1, remote: 1, modified: day.AddHours(1), remoteModified: day.AddYears(-1));
+        await AddAsync(host, job, "online", remote: 1, modified: day.AddHours(2));
+
+        var page = await SearchAsync(host, criteria => criteria with { ModifiedFrom = Option.Some(day), ModifiedBefore = Option.Some(day.AddDays(1)) });
+
+        Paths(page).ShouldBe(["local-wins", "online", "start"]);
+        Paths(await SearchAsync(host, criteria => criteria with { ModifiedFrom = Option.Some(day.AddDays(1)) })).ShouldBe(["end"]);
+        Paths(await SearchAsync(host, criteria => criteria with { ModifiedBefore = Option.Some(day) })).ShouldBe(["before"]);
+    }
+
+    [Fact]
+    public async Task filter_by_extension_ignoring_case()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        foreach (var path in new[] { "Pictures/a.JPG", "b.heic", "c.jpg.txt", "jpg", "Docs.jpg/readme", "d.png" })
+            await AddAsync(host, job, path, local: 1);
+
+        var page = await SearchAsync(host, criteria => criteria with { Extensions = ["jpg", "heic"] });
+
+        Paths(page).ShouldBe(["Pictures/a.JPG", "b.heic"]);
+    }
+
+    [Fact]
+    public async Task combine_the_account_modified_time_and_extension_filters_with_the_others()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var other = await SecondAccountJobAsync(host);
+        var day = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        await AddAsync(host, job, "beach.jpg", local: 1, modified: day);
+        await AddAsync(host, job, "beach.txt", local: 1, modified: day);
+        await AddAsync(host, job, "beach-old.jpg", local: 1, modified: day.AddYears(-1));
+        await AddAsync(host, other, "beach-other.jpg", local: 1, modified: day);
+
+        var page = await SearchAsync(host, criteria => criteria with { Name = "beach", Account = Option.Some(job.AccountId), ModifiedFrom = Option.Some(day), Extensions = ["jpg"] });
+
+        Paths(page).ShouldBe(["beach.jpg"]);
+    }
+
+    [Fact]
+    public async Task follow_changes_to_the_modified_time()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var day = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        var item = await AddAsync(host, job, "a", local: 1, modified: day.AddYears(-1));
+        await using (var context = await ContextAsync(host))
+        {
+            (await context.ItemSnapshots.SingleAsync(row => row.ItemId == item, Token)).ModifiedUtc = day;
+            await context.SaveChangesAsync(Token);
+        }
+
+        Paths(await SearchAsync(host, criteria => criteria with { ModifiedFrom = Option.Some(day) })).ShouldBe(["a"]);
+    }
+
     [Theory]
     [InlineData(FileSearchSort.Name, false, new[] { "z/Apple", "a/banana", "m/Cherry", "date" })]
     [InlineData(FileSearchSort.Name, true, new[] { "date", "m/Cherry", "a/banana", "z/Apple" })]
@@ -257,7 +335,8 @@ public sealed class FileSearchStoreShould
         Directory.CreateDirectory(Path.GetDirectoryName(host.DatabasePath)!);
         await using (var context = await ContextAsync(host))
             await context.GetService<IMigrator>().MigrateAsync(PreviousMigration, Token);
-        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id.Value.ToString().ToUpperInvariant();
+        var stored = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        var job = stored.Id.Value.ToString().ToUpperInvariant();
         var item = Guid.NewGuid().ToString().ToUpperInvariant();
         var category = Guid.NewGuid().ToString().ToUpperInvariant();
         var term = Guid.NewGuid().ToString().ToUpperInvariant();
@@ -275,9 +354,26 @@ public sealed class FileSearchStoreShould
         var found = (await SearchAsync(host, name: "old")).Files.ShouldHaveSingleItem();
         found.Size.ShouldBe(12);
         found.Categories.ShouldBe(["Colour"]);
+        (await SearchAsync(host, criteria => criteria with { Account = Option.Some(stored.AccountId), Extensions = ["txt"], ModifiedBefore = Option.Some(new DateTimeOffset(1, 1, 2, 0, 0, 0, TimeSpan.Zero)) })).Total.ShouldBe(1);
     }
 
     private static IEnumerable<string> Paths(FileSearchPage page) => page.Files.Select(file => file.Path.Value);
+
+    private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, Func<FileSearchCriteria, FileSearchCriteria> change)
+        => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(change(new FileSearchCriteria("", null, null, [], FileSearchSort.Name, false, 0, 100)), Token))
+            .ShouldBeOfType<Ok<FileSearchPage, StoreError>>().Value;
+
+    private static async Task<SyncJob> SecondAccountJobAsync(PersistenceTestHost host)
+    {
+        var account = new Account(new AccountId(Guid.NewGuid()), "OneDrive", "bob@example.com", "acct-2", DateTimeOffset.UnixEpoch);
+        Stored(await host.Services.GetRequiredService<IAccountStore>().AddAsync(account, Token));
+        var job = SyncJobStoreShould.NewJob(account.Id, BootstrapMode.Merge);
+        Stored(await host.Services.GetRequiredService<ISyncJobStore>().AddAsync(job, Token));
+
+        return job;
+    }
+
+    private static void Stored(Result<Unit, StoreError> result) => result.ShouldBeOfType<Ok<Unit, StoreError>>();
 
     private static async Task<FileSearchPage> SearchAsync(PersistenceTestHost host, string name = "", long? larger = null, long? smaller = null, IReadOnlyList<TermId>? terms = null, FileSearchSort sort = FileSearchSort.Name, bool descending = false, int skip = 0, int take = 100, string term = "")
         => (await host.Services.GetRequiredService<IFileSearchStore>().SearchAsync(new FileSearchCriteria(name, larger, smaller, terms ?? [], sort, descending, skip, take, term), Token))
@@ -288,14 +384,15 @@ public sealed class FileSearchStoreShould
 
     private static async Task<SyncJob> JobAsync(PersistenceTestHost host) => await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
 
-    private static async Task<ItemId> AddAsync(PersistenceTestHost host, SyncJob job, string path, long? local = null, long? remote = null, ItemType type = ItemType.File)
+    private static async Task<ItemId> AddAsync(PersistenceTestHost host, SyncJob job, string path, long? local = null, long? remote = null, ItemType type = ItemType.File, DateTimeOffset? modified = null, DateTimeOffset? remoteModified = null)
     {
         var id = new ItemId(Guid.NewGuid());
         var now = DateTimeOffset.UtcNow;
         await using var context = await ContextAsync(host);
         context.Items.Add(new ItemEntity { Id = id, SyncJobId = job.Id, ItemType = type, RemoteItemId = new RemoteItemId(id.Value.ToString()), LocalPath = new RelativePath(path), IsOnDisk = local >= 0, CreatedUtc = now, UpdatedUtc = now });
         foreach (var (size, source) in new[] { (local, SnapshotSource.Local), (remote, SnapshotSource.Remote) })
-            if (size is { } bytes) context.ItemSnapshots.Add(new ItemSnapshotEntity { Id = new SnapshotId(Guid.NewGuid()), ItemId = id, Size = bytes, SnapshotSource = source, ModifiedUtc = now, ObservedUtc = now });
+            if (size is { } bytes)
+                context.ItemSnapshots.Add(new ItemSnapshotEntity { Id = new SnapshotId(Guid.NewGuid()), ItemId = id, Size = bytes, SnapshotSource = source, ModifiedUtc = (source == SnapshotSource.Remote ? remoteModified : null) ?? modified ?? now, ObservedUtc = now });
         await context.SaveChangesAsync(Token);
 
         return id;

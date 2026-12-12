@@ -16,7 +16,7 @@ public sealed class FileSearchVolumeShould
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task search_a_million_files_by_name_term_and_category_on_the_first_and_a_deep_page()
+    public async Task search_a_million_files_by_each_filter_on_the_first_and_a_deep_page()
     {
         var library = await LargeLibraryDatabase.GetOrBuildAsync(LargeLibraryDatabase.Key(LargeTreeSize), Token);
         await using var host = DaemonTestHost.Create(seedDatabase: path =>
@@ -33,6 +33,10 @@ public sealed class FileSearchVolumeShould
         var name = await TimeAsync(host, "name 'img_1'", new SearchFiles("img_1", null, null, []));
         var termText = await TimeAsync(host, "term text 'term-3'", new SearchFiles("", null, null, [], Term: "term-3"));
         var category = await TimeAsync(host, "category term 'term-3'", new SearchFiles("", null, null, [term.Id]));
+        var account = await TimeAsync(host, "account", new SearchFiles("", null, null, [], AccountId: Guid.Parse("A0000000-0000-0000-0000-000000000001")));
+        var images = await TimeAsync(host, "images only", new SearchFiles("", null, null, [], ImagesOnly: true));
+        var seeded = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var modified = await TimeAsync(host, "modified on the seeded day", new SearchFiles("", null, null, [], ModifiedFrom: seeded, ModifiedBefore: seeded.AddDays(1)));
         await TimeAsync(host, "everything by size", new SearchFiles("", null, null, [], FileSearchOrder.Size));
         await TimeAsync(host, "everything by category", new SearchFiles("", null, null, [], FileSearchOrder.Category));
 
@@ -40,6 +44,9 @@ public sealed class FileSearchVolumeShould
         name.ShouldBeGreaterThan(0);
         termText.ShouldBe(term.FileCount);
         category.ShouldBe(term.FileCount);
+        account.ShouldBe(LargeTreeSize / 2);
+        images.ShouldBe(LargeTreeSize);
+        modified.ShouldBe(LargeTreeSize);
     }
 
     private static async Task<int> TimeAsync(DaemonTestHost host, string label, SearchFiles query)

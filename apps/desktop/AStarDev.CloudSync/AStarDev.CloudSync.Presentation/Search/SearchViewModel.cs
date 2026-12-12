@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>
-/// The Search screen: files of every account filtered by classification terms, name, term text and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
+/// The Search screen: files of every account, or one, filtered by classification terms, name, term text and size, ordered by name, size or category. The daemon filters, orders and pages them; the screen holds one page.
 /// With thumbnails on, each UI renders a local image when available and otherwise shows its first term. The daemon remembers the toggle.
 /// With <see cref="DuplicatesOnly"/> on, it shows groups of identical files instead, filtered the same way, and moves chosen copies to the trash.
 /// </summary>
@@ -28,6 +28,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
     private bool searched;
     private bool showThumbnails = true;
     private string? errorMessage;
+    private SearchAccountChoice? selectedAccount;
 
     /// <summary>Creates the screen with no results until a search runs.</summary>
     /// <param name="localisation">Supplies every text.</param>
@@ -81,6 +82,19 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 
     /// <summary>The units a size can be typed in.</summary>
     public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
+
+    /// <summary>Every account, after one entry for all of them, to filter by.</summary>
+    public ObservableCollection<SearchAccountChoice> Accounts { get; } = [];
+
+    /// <summary>The account whose files are searched; the first entry searches every account.</summary>
+    public SearchAccountChoice? SelectedAccount
+    {
+        get => selectedAccount;
+        set => SetProperty(ref selectedAccount, value);
+    }
+
+    /// <summary>Label of the account dropdown.</summary>
+    public string AccountLabel => localisation.Get(SearchText.Account);
 
     /// <summary>One dropdown of terms per category to filter by.</summary>
     public ObservableCollection<SearchCategoryFilterViewModel> Categories { get; } = [];
@@ -201,6 +215,8 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
                 break;
         }
 
+        if (await QueryAsync(new GetAccounts(), cancellationToken) is Ok<AccountsView, ConnectFailure> accounts) ShowAccounts(accounts.Value);
+
         var categories = await QueryAsync(new GetSearchCategories(), cancellationToken);
         await ReadRemovalSupportAsync(cancellationToken);
         if (categories is Ok<SearchCategoriesView, ConnectFailure> ok) ShowCategories(ok.Value);
@@ -218,7 +234,7 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
 
         if (duplicatesOnly) return SearchGroupsAsync(larger, smaller, cancellationToken);
 
-        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), Skip = 0 }, cancellationToken);
+        return LoadAsync(applied with { Name = NameFilter.Trim(), Term = TermFilter.Trim(), LargerThan = larger, SmallerThan = smaller, TermIds = SearchCategoryFilterViewModel.SelectedTermIds(Categories), AccountId = SelectedAccount?.Id, Skip = 0 }, cancellationToken);
     }
 
     private Task SortAsync(FileSearchOrder order)
@@ -285,6 +301,17 @@ internal sealed partial class SearchViewModel : ViewModelBase, IScreen
         OnPropertyChanged(nameof(UnhashedText));
         OnPropertyChanged(nameof(CanGoNext));
         OnPropertyChanged(nameof(CanGoPrevious));
+    }
+
+    // The chosen account stays chosen while it is listed; otherwise every account is searched.
+    private void ShowAccounts(AccountsView view)
+    {
+        var chosen = SelectedAccount?.Id;
+        Accounts.Clear();
+        Accounts.Add(new SearchAccountChoice(null, localisation.Get(SearchText.Account_All)));
+        foreach (var account in view.Accounts) Accounts.Add(new SearchAccountChoice(account.Id, account.DisplayName));
+
+        SelectedAccount = Accounts.FirstOrDefault(account => account.Id == chosen) ?? Accounts[0];
     }
 
     // A term no longer listed is dropped from the ticked terms and from the next page or sort of the last search.

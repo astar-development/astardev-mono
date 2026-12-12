@@ -125,6 +125,31 @@ public sealed class SearchPageShould : WebComponentContext
     }
 
     [Fact]
+    public void search_the_account_chosen_in_the_dropdown()
+    {
+        var asked = new List<SearchFiles>();
+        var work = Guid.NewGuid();
+        var client = new FakeIpcClient([], available: true)
+        {
+            AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([new AccountView(work, "work@example.com", "OneDrive", AccountState.Connected)])),
+            SearchReply = query =>
+            {
+                asked.Add(query);
+
+                return new Ok<FileSearchView, IpcError>(new FileSearchView(0, []));
+            }
+        };
+        UseClient(client);
+        var page = Render<SearchPage>();
+        page.WaitForAssertion(() => page.FindAll(".search-filters select option").Select(option => option.TextContent).ShouldContain("work@example.com"));
+
+        page.Find(".search-filters select").Change(work.ToString());
+        page.Find(".search-filters button[type=submit]").Click();
+
+        page.WaitForAssertion(() => asked.ShouldHaveSingleItem().AccountId.ShouldBe(work));
+    }
+
+    [Fact]
     public void show_duplicate_groups_and_ask_before_removing_chosen_copies()
     {
         var client = new FakeIpcClient([], available: true)

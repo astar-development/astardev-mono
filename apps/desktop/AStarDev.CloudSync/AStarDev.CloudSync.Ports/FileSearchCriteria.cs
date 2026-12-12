@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.Domain;
+using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Ports;
 
@@ -14,6 +15,18 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="Term">The file must be linked to an active term whose text contains this, ignoring case. Empty matches every file.</param>
 public sealed record FileSearchCriteria(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<TermId> TermIds, FileSearchSort Sort, bool Descending, int Skip, int Take, string Term = "")
 {
+    /// <summary>Only the files of this account; none for every account.</summary>
+    public Option<AccountId> Account { get; init; } = Option.None<AccountId>();
+
+    /// <summary>The file must have been modified at or after this time; none for no lower bound. The modified time is the local one when the file is stored on disk, otherwise the provider's.</summary>
+    public Option<DateTimeOffset> ModifiedFrom { get; init; } = Option.None<DateTimeOffset>();
+
+    /// <summary>The file must have been modified before this time; none for no upper bound.</summary>
+    public Option<DateTimeOffset> ModifiedBefore { get; init; } = Option.None<DateTimeOffset>();
+
+    /// <summary>The file name must end in a dot and one of these extensions, given in lower case without the dot, ignoring case. Empty matches every file.</summary>
+    public IReadOnlyList<string> Extensions { get; init; } = [];
+
     /// <summary>Returns a redacted form, because the name and term come from the user.</summary>
     public override string ToString() => "FileSearchCriteria(redacted)";
 }

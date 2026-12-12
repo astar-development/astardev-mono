@@ -48,6 +48,40 @@ public sealed class SearchViewModelShould
     }
 
     [Fact]
+    public async Task offer_every_account_after_all_accounts_and_search_the_chosen_one()
+    {
+        var asked = new List<SearchFiles>();
+        var work = Guid.NewGuid();
+        var client = Client(asked);
+        client.AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([new AccountView(work, "work@example.com", "OneDrive", AccountState.Connected), new AccountView(Guid.NewGuid(), "home@example.com", "OneDrive", AccountState.Connected)]));
+        using var fixture = Create(client);
+        await fixture.Screen.OpenAsync(Token);
+
+        fixture.Screen.Accounts.Select(account => account.Name).ShouldBe(["All accounts", "work@example.com", "home@example.com"]);
+        fixture.Screen.SelectedAccount.ShouldBe(fixture.Screen.Accounts[0]);
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+        fixture.Screen.SelectedAccount = fixture.Screen.Accounts[1];
+        await fixture.Screen.SearchCommand.ExecuteAsync(null);
+
+        asked.Select(query => query.AccountId).ShouldBe([null, work]);
+    }
+
+    [Fact]
+    public async Task keep_the_chosen_account_when_opened_again()
+    {
+        var work = Guid.NewGuid();
+        var client = Client([]);
+        client.AccountsReply = new Ok<AccountsView, IpcError>(new AccountsView([new AccountView(work, "work@example.com", "OneDrive", AccountState.Connected)]));
+        using var fixture = Create(client);
+        await fixture.Screen.OpenAsync(Token);
+        fixture.Screen.SelectedAccount = fixture.Screen.Accounts[1];
+
+        await fixture.Screen.OpenAsync(Token);
+
+        fixture.Screen.SelectedAccount.Id.ShouldBe(work);
+    }
+
+    [Fact]
     public async Task keep_the_last_results_when_opened_again_without_searching()
     {
         var asked = new List<SearchFiles>();

@@ -1106,6 +1106,10 @@ public static class QueueText
 
 public static class SearchText
 {
+    /// <summary>Localisation key for <c>Search.Account</c>.</summary>
+    public static readonly LocalisationKey Account = LocalisationKey.From("Search.Account");
+    /// <summary>Localisation key for <c>Search.Account.All</c>.</summary>
+    public static readonly LocalisationKey Account_All = LocalisationKey.From("Search.Account.All");
     /// <summary>Localisation key for <c>Search.Categories</c>.</summary>
     public static readonly LocalisationKey Categories = LocalisationKey.From("Search.Categories");
     /// <summary>Localisation key for <c>Search.Categories.Note</c>.</summary>

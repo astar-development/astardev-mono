@@ -13,7 +13,7 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Result<RemoteRootSummaryView, IpcError> SummaryReply { get; init; } = new Ok<RemoteRootSummaryView, IpcError>(new RemoteRootSummaryView(0));
 
-    public Result<AccountsView, IpcError> AccountsReply { get; init; } = new Ok<AccountsView, IpcError>(new AccountsView([]));
+    public Result<AccountsView, IpcError> AccountsReply { get; set; } = new Ok<AccountsView, IpcError>(new AccountsView([]));
 
     public Func<GetRemoteFolders, Result<RemoteFoldersView, IpcError>> FoldersReply { get; init; } = _ => new Ok<RemoteFoldersView, IpcError>(new RemoteFoldersView(0, []));
 

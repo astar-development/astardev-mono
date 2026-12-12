@@ -17,6 +17,25 @@ public sealed class FileSearchMessagesShould
     }
 
     [Fact]
+    public void carry_the_account_modified_time_and_images_only_filters_across_the_wire()
+    {
+        var account = Guid.NewGuid();
+        var from = new DateTimeOffset(2024, 6, 1, 0, 0, 0, TimeSpan.FromHours(1));
+
+        var read = IpcJson.FromElement<SearchFiles>(IpcJson.ToElement(new SearchFiles("", null, null, [], AccountId: account, ModifiedFrom: from, ModifiedBefore: from.AddDays(1), ImagesOnly: true)).ShouldSucceed()).ShouldSucceed();
+
+        (read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly).ShouldBe((account, from, from.AddDays(1), true));
+    }
+
+    [Fact]
+    public void read_a_search_from_an_older_client_with_no_new_filters()
+    {
+        var read = IpcJson.FromElement<SearchFiles>(System.Text.Json.JsonDocument.Parse("""{"name":"a","largerThan":null,"smallerThan":null,"termIds":[]}""").RootElement).ShouldSucceed();
+
+        (read.Name, read.AccountId, read.ModifiedFrom, read.ModifiedBefore, read.ImagesOnly).ShouldBe(("a", null, null, null, false));
+    }
+
+    [Fact]
     public void carry_each_category_with_its_terms_and_their_file_counts()
     {
         var category = Guid.NewGuid();

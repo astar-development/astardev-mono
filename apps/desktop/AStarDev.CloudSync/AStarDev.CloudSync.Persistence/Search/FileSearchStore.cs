@@ -53,6 +53,14 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
         var files = NamedLike(context, criteria.Name).AsNoTracking().Where(file => file.Size >= 0);
         if (criteria.LargerThan is { } larger) files = files.Where(file => file.Size > larger);
         if (criteria.SmallerThan is { } smaller) files = files.Where(file => file.Size < smaller);
+        if (criteria.Account is Option<AccountId>.Some account) files = files.Where(file => file.AccountId == account.Value);
+        if (criteria.ModifiedFrom is Option<DateTimeOffset>.Some from) files = files.Where(file => file.ModifiedUtc >= from.Value);
+        if (criteria.ModifiedBefore is Option<DateTimeOffset>.Some before) files = files.Where(file => file.ModifiedUtc < before.Value);
+        if (criteria.Extensions.Count > 0)
+        {
+            var extensions = criteria.Extensions.Select(extension => extension.ToLowerInvariant()).ToList();
+            files = files.Where(file => extensions.Contains(file.Extension));
+        }
 
         return files;
     }

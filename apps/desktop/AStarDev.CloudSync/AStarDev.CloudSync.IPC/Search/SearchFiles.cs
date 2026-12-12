@@ -13,12 +13,17 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Skip">How many matching files to skip, in the chosen order. Zero or more.</param>
 /// <param name="Take">The most files to return. At least one; the daemon returns at most 100.</param>
 /// <param name="Term">The file must be linked to an active classification term whose text contains this, ignoring case. Empty matches every file; the daemon reads at most 255 characters.</param>
+/// <param name="AccountId">Only the files of this account; <see langword="null"/> for every account.</param>
+/// <param name="ModifiedFrom">The file must have been modified at or after this time; <see langword="null"/> for no lower bound. The modified time is the local one when the file is on disk, otherwise the provider's.</param>
+/// <param name="ModifiedBefore">The file must have been modified before this time; <see langword="null"/> for no upper bound.</param>
+/// <param name="ImagesOnly"><see langword="true"/> for only files whose extension marks them as images, as <see cref="GetFileStatistics.ImagesOnly"/> counts them.</param>
 /// <example>
 /// <code>
 /// var page = await client.QueryAsync(new SearchFiles("holiday", null, 1048576, [], FileSearchOrder.Size, true, 0, 100), cancellationToken);
 /// </code>
 /// </example>
-public sealed record SearchFiles(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<Guid> TermIds, FileSearchOrder Sort = FileSearchOrder.Name, bool Descending = false, int Skip = 0, int Take = 100, string Term = "") : IQuery<FileSearchView>
+public sealed record SearchFiles(string Name, long? LargerThan, long? SmallerThan, IReadOnlyList<Guid> TermIds, FileSearchOrder Sort = FileSearchOrder.Name, bool Descending = false, int Skip = 0, int Take = 100, string Term = "",
+    Guid? AccountId = null, DateTimeOffset? ModifiedFrom = null, DateTimeOffset? ModifiedBefore = null, bool ImagesOnly = false) : IQuery<FileSearchView>
 {
     /// <summary>Returns a redacted form, because the name and term come from the user.</summary>
     public override string ToString() => "SearchFiles(redacted)";
