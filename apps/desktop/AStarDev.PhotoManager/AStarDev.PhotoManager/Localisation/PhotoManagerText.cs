@@ -209,4 +209,20 @@ public static class PhotoManagerText
     public static readonly LocalisationKey KeeperReasonFirstPath = LocalisationKey.From("PhotoManager.KeeperReasonFirstPath");
     /// <summary>Localisation key for <c>PhotoManager.KeeperReasonChosenByUser</c>.</summary>
     public static readonly LocalisationKey KeeperReasonChosenByUser = LocalisationKey.From("PhotoManager.KeeperReasonChosenByUser");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExport</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExport = LocalisationKey.From("PhotoManager.DuplicatesExport");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportTotals</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportTotals = LocalisationKey.From("PhotoManager.DuplicatesExportTotals");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportSave</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportSave = LocalisationKey.From("PhotoManager.DuplicatesExportSave");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportCancel</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportCancel = LocalisationKey.From("PhotoManager.DuplicatesExportCancel");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportTitle</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportTitle = LocalisationKey.From("PhotoManager.DuplicatesExportTitle");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportSaved</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportSaved = LocalisationKey.From("PhotoManager.DuplicatesExportSaved");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportFailed</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportFailed = LocalisationKey.From("PhotoManager.DuplicatesExportFailed");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportSaveFailed</c>.</summary>
+    public static readonly LocalisationKey DuplicatesExportSaveFailed = LocalisationKey.From("PhotoManager.DuplicatesExportSaveFailed");
 }

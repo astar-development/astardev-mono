@@ -55,8 +55,14 @@
                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesFolderFilter}}" />
             <CheckBox IsChecked="{Binding ShowNotDuplicates}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesShowNotDuplicates}}" />
             <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+            <Button Command="{Binding PrepareExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExport}}" />
         </StackPanel>
         <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding TotalsText}" AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,0" IsVisible="{Binding ExportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding ExportText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Margin="0,0,8,0" IsVisible="{Binding ExportReady}" Command="{Binding SaveExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExportSave}}" />
+            <Button IsVisible="{Binding ExportReady}" Command="{Binding CancelExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExportCancel}}" />
+        </WrapPanel>
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Opacity="0.75" Text="{Binding NotHashedText}"
                    IsVisible="{Binding NotHashedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"

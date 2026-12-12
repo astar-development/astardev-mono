@@ -27,7 +27,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
     /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
-    /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index) and the main window's view model. The photo manager never opens CloudSync's database.
+    /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog) and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -70,6 +70,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<ExactDuplicates>()
             .AddSingleton<DuplicateReview>()
+            .AddSingleton<ISaveFilePicker, AvaloniaSaveFilePicker>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new MainWindowViewModel(

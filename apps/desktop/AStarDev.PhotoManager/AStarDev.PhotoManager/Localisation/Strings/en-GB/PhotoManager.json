@@ -100,5 +100,13 @@
   "PhotoManager.KeeperReasonEarliestTaken": "taken first",
   "PhotoManager.KeeperReasonShortestPath": "shortest path",
   "PhotoManager.KeeperReasonFirstPath": "first path in order",
-  "PhotoManager.KeeperReasonChosenByUser": "chosen by you"
+  "PhotoManager.KeeperReasonChosenByUser": "chosen by you",
+  "PhotoManager.DuplicatesExport": "Export removal list",
+  "PhotoManager.DuplicatesExportTotals": "Photos to remove: {files} · Space freed: {bytes}. Nothing is moved or deleted; the list only names them.",
+  "PhotoManager.DuplicatesExportSave": "Save list…",
+  "PhotoManager.DuplicatesExportCancel": "Cancel",
+  "PhotoManager.DuplicatesExportTitle": "Save the duplicate removal list",
+  "PhotoManager.DuplicatesExportSaved": "Removal list saved to {path}",
+  "PhotoManager.DuplicatesExportFailed": "The removal list could not be read: {reason}",
+  "PhotoManager.DuplicatesExportSaveFailed": "The removal list could not be saved: {reason}"
 }

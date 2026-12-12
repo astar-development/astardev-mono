@@ -100,5 +100,13 @@
   "PhotoManager.KeeperReasonEarliestTaken": "la primera en tomarse",
   "PhotoManager.KeeperReasonShortestPath": "la ruta más corta",
   "PhotoManager.KeeperReasonFirstPath": "la primera ruta por orden",
-  "PhotoManager.KeeperReasonChosenByUser": "elegida por ti"
+  "PhotoManager.KeeperReasonChosenByUser": "elegida por ti",
+  "PhotoManager.DuplicatesExport": "Exportar lista de eliminación",
+  "PhotoManager.DuplicatesExportTotals": "Fotos para eliminar: {files} · Espacio liberado: {bytes}. No se mueve ni se elimina nada; la lista solo las nombra.",
+  "PhotoManager.DuplicatesExportSave": "Guardar lista…",
+  "PhotoManager.DuplicatesExportCancel": "Cancelar",
+  "PhotoManager.DuplicatesExportTitle": "Guardar la lista de eliminación de duplicados",
+  "PhotoManager.DuplicatesExportSaved": "Lista de eliminación guardada en {path}",
+  "PhotoManager.DuplicatesExportFailed": "No se pudo leer la lista de eliminación: {reason}",
+  "PhotoManager.DuplicatesExportSaveFailed": "No se pudo guardar la lista de eliminación: {reason}"
 }
