@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Photos;
@@ -115,6 +116,7 @@ internal sealed partial class ReviewSetViewModel : ObservableObject
 /// The duplicate review screen: exact copies, similar photos or bursts, narrowed to an account and a folder, most wasted space first, one page at a time as the list scrolls.
 /// Each set shows its photos side by side with the suggested keeper and why; the user can keep another photo or mark the set not duplicates, and both are remembered.
 /// A set marked not duplicates stays in view, marked, until the next refresh, and leaves the totals at once.
+/// The removal list export shows how many photos and bytes it names before asking where to save it, as CSV or JSON; it never moves or deletes a photo.
 /// </summary>
 /// <param name="review">Reads the sets and keeps the decisions.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
@@ -122,6 +124,7 @@ internal sealed partial class ReviewSetViewModel : ObservableObject
 /// <param name="culture">Formats dates, numbers and sizes.</param>
 /// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
 /// <param name="post">Runs an action on the UI thread.</param>
+/// <param name="saveFilePicker">Asks where to save the removal list.</param>
 /// <param name="pageSize">How many sets one page holds.</param>
 internal sealed partial class DuplicateReviewViewModel(
     DuplicateReview review,
@@ -130,6 +133,7 @@ internal sealed partial class DuplicateReviewViewModel(
     CultureInfo culture,
     Func<Stream, IImage> images,
     Action<Action> post,
+    ISaveFilePicker saveFilePicker,
     int pageSize = DuplicateReviewViewModel.DefaultPageSize) : ObservableObject
 {
     /// <summary>How many sets one page holds unless told otherwise.</summary>
@@ -140,6 +144,7 @@ internal sealed partial class DuplicateReviewViewModel(
     private bool showingAccounts;
     private int generation;
     private ReviewTotals? totals;
+    private RemovalList? removals;
 
     /// <summary>The kinds of duplicates to choose from.</summary>
     public IReadOnlyList<DuplicateKindOption> Kinds { get; } =
@@ -187,6 +192,14 @@ internal sealed partial class DuplicateReviewViewModel(
     /// <summary>That there are no duplicates, or why they could not be loaded or a decision saved; empty otherwise.</summary>
     [ObservableProperty]
     public partial string MessageText { get; private set; } = string.Empty;
+
+    /// <summary>Whether the removal list is read and waits for the user to save or cancel it.</summary>
+    [ObservableProperty]
+    public partial bool ExportReady { get; private set; }
+
+    /// <summary>How many photos and bytes the removal list names, where it was saved, or why it could not be read or saved; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string ExportText { get; private set; } = string.Empty;
 
     private DuplicateKind Kind => SelectedKind?.Kind ?? DuplicateKind.Exact;
 
@@ -276,6 +289,40 @@ internal sealed partial class DuplicateReviewViewModel(
             },
             SaveFailed);
     }
+
+    /// <summary>Reads the removal list for every kind of set, ignoring the filters so it is complete, and shows its totals; nothing is saved yet.</summary>
+    [RelayCommand]
+    private async Task PrepareExportAsync(CancellationToken cancellationToken)
+    {
+        CancelExport();
+        _ = (await RemovalList.ReadAsync(review, cancellationToken)).Tap(
+            list =>
+            {
+                (removals, ExportReady) = (list, true);
+                ExportText = localisation.Format(PhotoManagerText.DuplicatesExportTotals, ("files", list.Files.ToString("N0", culture)), ("bytes", ByteSize.Format(list.Bytes, culture)));
+            },
+            reason => ExportText = localisation.Format(PhotoManagerText.DuplicatesExportFailed, ("reason", reason)));
+    }
+
+    /// <summary>Asks where to save the removal list read last, then saves it there; closing the dialog saves nothing and keeps the list ready.</summary>
+    [RelayCommand]
+    private async Task SaveExportAsync(CancellationToken cancellationToken)
+    {
+        if (removals is not { } list) return;
+        if (await saveFilePicker.PickSaveFileAsync(localisation.Get(PhotoManagerText.DuplicatesExportTitle), "duplicate-removal-list.csv", cancellationToken) is not { } path) return;
+
+        _ = (await list.SaveAsync(path, cancellationToken)).Tap(
+            _ =>
+            {
+                CancelExport();
+                ExportText = localisation.Format(PhotoManagerText.DuplicatesExportSaved, ("path", path));
+            },
+            reason => ExportText = localisation.Format(PhotoManagerText.DuplicatesExportSaveFailed, ("reason", reason)));
+    }
+
+    /// <summary>Forgets the removal list without saving it.</summary>
+    [RelayCommand]
+    private void CancelExport() => (removals, ExportReady, ExportText) = (null, false, string.Empty);
 
     partial void OnSelectedKindChanged(DuplicateKindOption? value) => RefreshCommand.Execute(null);
 

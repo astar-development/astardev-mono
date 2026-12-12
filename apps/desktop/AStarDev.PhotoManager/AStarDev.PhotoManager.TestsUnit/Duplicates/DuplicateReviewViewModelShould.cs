@@ -1,4 +1,5 @@
 using System.Globalization;
+using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -16,6 +17,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
     private static readonly Guid Bob = Guid.Parse("00000000-0000-0000-0000-00000000000b");
 
     private readonly TemporaryPhotoDatabase temporary = new();
+    private readonly RecordingSaveFilePicker picker = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -138,6 +140,55 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         review.HasMore.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task show_the_files_and_bytes_to_remove_before_asking_where_to_save_the_removal_list()
+    {
+        _ = await SeedAsync("/home/ada/Pictures/a.jpg", 400, "a");
+        _ = await SeedAsync("/home/ada/Downloads/a.jpg", 400, "a");
+        _ = await SeedAsync("/home/ada/Pictures/b.jpg", 100, "b");
+        _ = await SeedAsync("/home/ada/Downloads/b.jpg", 100, "b");
+        var review = await ReviewAsync();
+
+        await review.PrepareExportCommand.ExecuteAsync(null);
+
+        (review.ExportReady, review.ExportText).ShouldBe((true, "Photos to remove: 2 · Space freed: 500 B. Nothing is moved or deleted; the list only names them."));
+        picker.Asked.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task save_the_removal_list_where_the_user_chooses()
+    {
+        _ = await SeedAsync("/home/ada/Pictures/a.jpg", 400, "a");
+        _ = await SeedAsync("/home/ada/Downloads/a.jpg", 400, "a");
+        var path = Path.Combine(Path.GetDirectoryName((await temporary.MigratedAsync()).Path)!, "removal.csv");
+        picker.Chosen = path;
+        var review = await ReviewAsync();
+        await review.PrepareExportCommand.ExecuteAsync(null);
+
+        await review.SaveExportCommand.ExecuteAsync(null);
+
+        picker.Asked.ShouldBe([("Save the duplicate removal list", "duplicate-removal-list.csv")]);
+        (await File.ReadAllTextAsync(path, Token)).ShouldBe(
+            "Path,Account,Size,SetType,KeeperPath,Reason\r\n/home/ada/Downloads/a.jpg,Ada,400,Exact,/home/ada/Pictures/a.jpg,NotInDownloadsFolder\r\n");
+        (review.ExportReady, review.ExportText).ShouldBe((false, $"Removal list saved to {path}"));
+    }
+
+    [Fact]
+    public async Task save_nothing_when_the_user_closes_the_picker_or_cancels_the_export()
+    {
+        _ = await SeedAsync("/home/ada/Pictures/a.jpg", 400, "a");
+        _ = await SeedAsync("/home/ada/Downloads/a.jpg", 400, "a");
+        var review = await ReviewAsync();
+        await review.PrepareExportCommand.ExecuteAsync(null);
+
+        await review.SaveExportCommand.ExecuteAsync(null);
+        var afterPicker = (review.ExportReady, review.ExportText);
+        review.CancelExportCommand.Execute(null);
+
+        afterPicker.ShouldBe((true, "Photos to remove: 1 · Space freed: 400 B. Nothing is moved or deleted; the list only names them."));
+        (review.ExportReady, review.ExportText).ShouldBe((false, string.Empty));
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private async Task<DuplicateReviewViewModel> ReviewAsync(int pageSize = DuplicateReviewViewModel.DefaultPageSize)
@@ -146,7 +197,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var review = new DuplicateReviewViewModel(
             new DuplicateReview(database, new ExactDuplicates(database), new SimilarPhotos(database)), thumbnails, English, CultureInfo.GetCultureInfo("en-GB"),
-            _ => new FakeImage(), action => action(), pageSize);
+            _ => new FakeImage(), action => action(), picker, pageSize);
         await review.RefreshCommand.ExecuteAsync(null);
 
         return review;
@@ -167,6 +218,20 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
 
         return photo;
+    }
+
+    private sealed class RecordingSaveFilePicker : ISaveFilePicker
+    {
+        public List<(string Title, string SuggestedName)> Asked { get; } = [];
+
+        public string? Chosen { get; set; }
+
+        public Task<string?> PickSaveFileAsync(string title, string suggestedName, CancellationToken cancellationToken)
+        {
+            Asked.Add((title, suggestedName));
+
+            return Task.FromResult(Chosen);
+        }
     }
 
     private sealed class FakeImage : IImage
