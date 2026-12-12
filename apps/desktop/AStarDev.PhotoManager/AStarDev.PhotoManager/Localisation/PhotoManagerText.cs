@@ -413,4 +413,28 @@ public static class PhotoManagerText
 
     /// <summary>Localisation key for <c>PhotoManager.MapAttribution</c>.</summary>
     public static readonly LocalisationKey MapAttribution = LocalisationKey.From("PhotoManager.MapAttribution");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerPreparing</c>.</summary>
+    public static readonly LocalisationKey WorkerPreparing = LocalisationKey.From("PhotoManager.WorkerPreparing");
+    /// <summary>Localisation key for <c>PhotoManager.SettingsTitle</c>.</summary>
+    public static readonly LocalisationKey SettingsTitle = LocalisationKey.From("PhotoManager.SettingsTitle");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelsHeading</c>.</summary>
+    public static readonly LocalisationKey AiModelsHeading = LocalisationKey.From("PhotoManager.AiModelsHeading");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelsHint</c>.</summary>
+    public static readonly LocalisationKey AiModelsHint = LocalisationKey.From("PhotoManager.AiModelsHint");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelName</c>.</summary>
+    public static readonly LocalisationKey AiModelName = LocalisationKey.From("PhotoManager.AiModelName");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelSize</c>.</summary>
+    public static readonly LocalisationKey AiModelSize = LocalisationKey.From("PhotoManager.AiModelSize");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelLicence</c>.</summary>
+    public static readonly LocalisationKey AiModelLicence = LocalisationKey.From("PhotoManager.AiModelLicence");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelStatus</c>.</summary>
+    public static readonly LocalisationKey AiModelStatus = LocalisationKey.From("PhotoManager.AiModelStatus");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelDownloaded</c>.</summary>
+    public static readonly LocalisationKey AiModelDownloaded = LocalisationKey.From("PhotoManager.AiModelDownloaded");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelNotDownloaded</c>.</summary>
+    public static readonly LocalisationKey AiModelNotDownloaded = LocalisationKey.From("PhotoManager.AiModelNotDownloaded");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelDownloading</c>.</summary>
+    public static readonly LocalisationKey AiModelDownloading = LocalisationKey.From("PhotoManager.AiModelDownloading");
+    /// <summary>Localisation key for <c>PhotoManager.AiModelFailed</c>.</summary>
+    public static readonly LocalisationKey AiModelFailed = LocalisationKey.From("PhotoManager.AiModelFailed");
 }

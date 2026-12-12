@@ -1,0 +1,58 @@
+using System.Globalization;
+using AStarDev.PhotoManager.Ai;
+using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Settings;
+using AStarDev.PhotoManager.TestsUnit.Ai;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AStarDev.PhotoManager.TestsUnit.Settings;
+
+public sealed class SettingsViewModelShould : IDisposable
+{
+    private static readonly LocalisationService English = LocalisationService.Load(typeof(LocalisationService).Assembly, LocalisationService.DefaultLanguage);
+    private static readonly CultureInfo British = CultureInfo.GetCultureInfo("en-GB");
+
+    private readonly string folder = Directory.CreateTempSubdirectory("settings-").FullName;
+
+    [Fact]
+    public void list_every_ai_model_with_its_size_licence_and_whether_it_is_downloaded()
+    {
+        var store = new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance);
+        var downloaded = store.PathOf(AiModels.FaceDetector);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
+        File.WriteAllBytes(downloaded, [1]);
+
+        var settings = new SettingsViewModel(store, English, British, action => action());
+
+        settings.Models.Select(row => row.Name).ShouldBe(AiModels.All.Select(model => model.Name));
+        var clip = settings.Models[0];
+        (clip.Size, clip.Licence, clip.Status).ShouldBe(("89 MB", "MIT", "Not downloaded yet"));
+        var faces = settings.Models.Single(row => row.Model == AiModels.FaceDetector);
+        (faces.Licence, faces.Status).ShouldBe(("MIT", "Downloaded"));
+        settings.Models.Single(row => row.Model == AiModels.FaceRecogniser).Licence.ShouldBe("Apache-2.0");
+    }
+
+    [Fact]
+    public async Task follow_a_download_as_it_goes()
+    {
+        var server = new FakeModelServer();
+        var model = server.Serve("tiny", new byte[3_000_000]);
+        var row = new ModelRowViewModel(model, 0, English, British);
+        var store = new ModelStore(folder, server.Client(), NullLogger<ModelStore>.Instance);
+        var statuses = new List<string>();
+        store.Progress += download =>
+        {
+            row.Show(download, British);
+            statuses.Add(row.Status);
+        };
+
+        _ = await store.EnsureAsync(model, TestContext.Current.CancellationToken);
+
+        statuses.ShouldContain("Downloading: 35%");
+        statuses[^1].ShouldBe("Downloaded");
+        row.Show(new ModelDownload(model, 10, "No connection."), British);
+        row.Status.ShouldBe("Not downloaded: No connection.");
+    }
+
+    public void Dispose() => Directory.Delete(folder, true);
+}

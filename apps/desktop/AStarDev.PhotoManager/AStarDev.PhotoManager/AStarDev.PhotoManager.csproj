@@ -31,6 +31,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" />
     <PackageReference Include="MetadataExtractor" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="Mapsui.Avalonia12" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>

@@ -6,6 +6,9 @@ internal enum PhotoWorkerState
     /// <summary>Not run yet.</summary>
     Starting,
 
+    /// <summary>Getting ready before the first batch, such as downloading a model.</summary>
+    Preparing,
+
     /// <summary>Working through the photos still to do.</summary>
     Working,
 

@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Search;
+using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Map;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
@@ -13,7 +14,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace AStarDev.PhotoManager.Application;
 
 /// <summary>
-/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, the timeline, photo search, the duplicate review and the wallpaper settings.
+/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, the timeline, photo search, the duplicate review, the wallpaper settings and the settings page.
 /// It opens on the memories; <see cref="ShowMemories"/> goes back to them, such as from a notification.
 /// </summary>
 /// <param name="daemon">The CloudSync link status.</param>
@@ -29,6 +30,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="memories">The day's memories.</param>
 /// <param name="wallpaper">The rotating desktop wallpaper.</param>
 /// <param name="memoriesNotification">The daily memories notification; the composition root wires its click to <see cref="ShowMemories"/>.</param>
+/// <param name="settings">The settings page, with the AI models.</param>
 internal sealed partial class MainWindowViewModel(
     DaemonLinkViewModel daemon,
     DashboardViewModel dashboard,
@@ -42,7 +44,8 @@ internal sealed partial class MainWindowViewModel(
     DuplicateReviewViewModel duplicates,
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
-    MemoriesNotificationViewModel memoriesNotification) : ObservableObject
+    MemoriesNotificationViewModel memoriesNotification,
+    SettingsViewModel settings) : ObservableObject
 {
     /// <summary>The index of the memories tab.</summary>
     public const int MemoriesTab = 0;
@@ -103,6 +106,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The daily memories notification's settings and in-app check.</summary>
     public MemoriesNotificationViewModel MemoriesNotification { get; } = memoriesNotification;
+
+    /// <summary>The settings page, with the AI models.</summary>
+    public SettingsViewModel Settings { get; } = settings;
 
     /// <summary>Raised by <see cref="ShowMemories"/>, so the window comes to the front.</summary>
     public event EventHandler? ShowRequested;

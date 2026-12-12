@@ -196,5 +196,17 @@
   "PhotoManager.MapSelectionOne": "{count} foto aquí",
   "PhotoManager.MapFailed": "El mapa no pudo cargar las fotos: {reason}",
   "PhotoManager.MapBoxHint": "Haz clic en un marcador para ver sus fotos, o mantén Mayús y arrastra para ver las fotos de una zona.",
-  "PhotoManager.MapAttribution": "© colaboradores de OpenStreetMap"
+  "PhotoManager.MapAttribution": "© colaboradores de OpenStreetMap",
+  "PhotoManager.WorkerPreparing": "Descargando modelos de IA…",
+  "PhotoManager.SettingsTitle": "Ajustes",
+  "PhotoManager.AiModelsHeading": "Modelos de IA",
+  "PhotoManager.AiModelsHint": "Cada modelo se descarga una vez, la primera vez que hace falta, y se comprueba antes de usarlo. Las fotos nunca salen de este equipo.",
+  "PhotoManager.AiModelName": "Modelo",
+  "PhotoManager.AiModelSize": "Tamaño",
+  "PhotoManager.AiModelLicence": "Licencia",
+  "PhotoManager.AiModelStatus": "Estado",
+  "PhotoManager.AiModelDownloaded": "Descargado",
+  "PhotoManager.AiModelNotDownloaded": "Aún no descargado",
+  "PhotoManager.AiModelDownloading": "Descargando: {percent}",
+  "PhotoManager.AiModelFailed": "No descargado: {reason}"
 }

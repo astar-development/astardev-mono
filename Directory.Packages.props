@@ -27,6 +27,7 @@
     <PackageVersion Include="Mapsui.Avalonia12" Version="5.2.0" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
