@@ -39,6 +39,17 @@ public sealed class ImageFilesQueryShould
     }
 
     [Fact]
+    public async Task AddTheVideoExtensionsWhenVideosAreAskedFor()
+    {
+        var store = new StubStore([]);
+
+        _ = await PageAsync(Query(store), new ListImageFiles(IncludeVideos: true));
+
+        store.Criteria.ShouldNotBeNull().Extensions.ShouldBe([.. ImageExtensions.All, .. VideoExtensions.All]);
+        store.Criteria.Extensions.ShouldContain("mp4");
+    }
+
+    [Fact]
     public async Task PassTheItemCursorTheChangeCursorTheImageExtensionsAndABoundedTakeToTheStore()
     {
         var store = new StubStore([]);

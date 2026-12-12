@@ -208,7 +208,7 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var excluded = settings.ExcludedCategories.ToList();
 
         return context.Photos.AsNoTracking()
-            .Where(photo => photo.LocalPath != null && photo.Width != null && photo.Height != null && (long)photo.Width.Value * photo.Height.Value >= minimumPixels)
+            .Where(photo => photo.LocalPath != null && !photo.IsVideo && photo.Width != null && photo.Height != null && (long)photo.Width.Value * photo.Height.Value >= minimumPixels)
             .Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow))
             .Where(photo => !EF.Functions.Like(photo.LocalPath!, ScreenshotsFolder))
             .Where(photo => !photo.Categories.Any(category => excluded.Contains(category)))

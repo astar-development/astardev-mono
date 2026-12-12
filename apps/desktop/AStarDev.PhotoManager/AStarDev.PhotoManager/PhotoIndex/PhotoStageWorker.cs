@@ -94,6 +94,11 @@ internal abstract class PhotoStageWorker : BackgroundService
     /// <returns>Writes the outcome into the photo's tracked row, and any rows of its own through the context, at commit and says whether the stage succeeded.</returns>
     protected abstract Func<Photo, PhotoIndexDbContext, bool> Process(Photo photo);
 
+    /// <summary>Processes one photo's file like <see cref="Process"/>, for a stage that waits on something else, such as another program; calls <see cref="Process"/> unless overridden.</summary>
+    /// <param name="photo">A detached copy of the photo's row.</param>
+    /// <param name="cancellationToken">Stops the work when the app closes.</param>
+    protected virtual Task<Func<Photo, PhotoIndexDbContext, bool>> ProcessAsync(Photo photo, CancellationToken cancellationToken) => Task.FromResult(Process(photo));
+
     /// <summary>Logs a committed batch.</summary>
     /// <param name="done">How many photos the stage did.</param>
     /// <param name="notDone">How many failed or were skipped.</param>
@@ -146,12 +151,7 @@ internal abstract class PhotoStageWorker : BackgroundService
 
             _ = Report(new PhotoWorkerStatus(PhotoWorkerState.Working, count));
             var outcomes = new Func<Photo, PhotoIndexDbContext, bool>[batch.Count];
-            await Parallel.ForAsync(0, batch.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = cancellationToken }, (index, _) =>
-            {
-                outcomes[index] = Process(batch[index]);
-
-                return ValueTask.CompletedTask;
-            });
+            await Parallel.ForAsync(0, batch.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = cancellationToken }, async (index, token) => outcomes[index] = await ProcessAsync(batch[index], token));
             await CommitAsync(batch, outcomes, cancellationToken);
         }
     }

@@ -14,7 +14,7 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="gazetteer">Names the town, region and country of a photo's GPS position.</param>
 /// <param name="logger">Receives counts and failures, never paths.</param>
 internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, TimeProvider time, Gazetteer gazetteer, ILogger<PhotoMetadataWorker> logger)
-    : PhotoStageWorker(database, threads, time, photo => photo.MetadataState == ProcessingState.Pending)
+    : PhotoStageWorker(database, threads, time, photo => !photo.IsVideo && photo.MetadataState == ProcessingState.Pending)
 {
     /// <summary>The configuration key that sets how many threads read files: 1 or 2.</summary>
     public const string ThreadsKey = "PhotoIndex:MetadataThreads";

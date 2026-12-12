@@ -32,7 +32,8 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
         if (databaseState.Mode == DatabaseMode.Recovery) return new Fail<ImageFilePage, IpcError>(new HandlerFailed(RecoveryMessage));
 
         var criteria = new ImageFileCriteria(query.AfterItemId is { } after ? Option.Some(new ItemId(after)) : Option.None<ItemId>(),
-            query.SinceChange is { } since ? Option.Some(since) : Option.None<long>(), ImageExtensions.All, Math.Clamp(query.Take, 1, MaxTake));
+            query.SinceChange is { } since ? Option.Some(since) : Option.None<long>(), query.IncludeVideos ? [.. ImageExtensions.All, .. VideoExtensions.All] : ImageExtensions.All,
+            Math.Clamp(query.Take, 1, MaxTake));
 
         return await store.ListAsync(criteria, cancellationToken) switch
         {

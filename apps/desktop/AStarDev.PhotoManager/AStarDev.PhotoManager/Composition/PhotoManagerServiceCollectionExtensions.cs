@@ -18,6 +18,7 @@ using AStarDev.PhotoManager.Search;
 using AStarDev.PhotoManager.People;
 using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Tags;
+using AStarDev.PhotoManager.Videos;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
@@ -103,7 +104,14 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => new ThumbnailCache(
                 ThumbnailCache.DefaultFolder(Environment.GetEnvironmentVariable("XDG_CACHE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
                 provider.GetRequiredService<IConfiguration>().GetValue(ThumbnailCache.CapacityKey, ThumbnailCache.DefaultCapacity),
-                provider.GetRequiredService<TimeProvider>()))
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<VideoFrames>()))
+            .AddSingleton<VideoFrames>()
+            .AddSingleton<VideoProbe>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<VideoMetadataWorker>(provider,
+                Math.Clamp(provider.GetRequiredService<IConfiguration>().GetValue(VideoMetadataWorker.ThreadsKey, 1), 1, 2)))
+            .AddHostedService(provider => provider.GetRequiredService<VideoMetadataWorker>())
+            .AddKeyedSingleton(PhotoWorkerTexts.Videos, (provider, _) => WorkerView<VideoMetadataWorker>(provider, PhotoWorkerTexts.Videos))
             .AddSingleton<PhotoMarkStore>()
             .AddSingleton(provider => new MemoryPicker(provider.GetRequiredService<PhotoDatabase>(), provider.GetRequiredService<TimeProvider>(), Random.Shared))
             .AddSingleton<IFolderOpener, XdgFolderOpener>()
@@ -178,6 +186,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.ClipEmbeddings),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Faces),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Quality),
+                provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Videos),
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<TimelineViewModel>(),
                 provider.GetRequiredService<MapViewModel>(),

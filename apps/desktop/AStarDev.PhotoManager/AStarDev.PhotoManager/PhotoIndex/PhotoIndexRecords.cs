@@ -206,6 +206,15 @@ internal sealed class Photo
 
     /// <summary>Whether the photo was checked for a screenshot since it, or its AI tags, last changed.</summary>
     public bool ScreenshotChecked { get; set; }
+
+    /// <summary>Whether the file is a video rather than a photo, by its extension; videos are read by the video worker and skip every photo stage.</summary>
+    public bool IsVideo { get; set; }
+
+    /// <summary>How long the video runs, in seconds; none for a photo, or until it is read.</summary>
+    public double? DurationSeconds { get; set; }
+
+    /// <summary>The video's codec, such as <c>h264</c>; none for a photo, or until it is read.</summary>
+    public string? VideoCodec { get; set; }
 }
 
 /// <summary>What the user said about an AI tag.</summary>

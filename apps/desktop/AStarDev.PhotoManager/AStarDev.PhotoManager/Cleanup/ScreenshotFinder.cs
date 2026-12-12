@@ -35,7 +35,7 @@ internal sealed class ScreenshotFinder(PhotoDatabase database, TagSettings tags,
         {
             var batch = await database.ReadAsync(async (context, token) =>
             {
-                var photos = await context.Photos.Where(photo => !photo.ScreenshotChecked && photo.MetadataState != ProcessingState.Pending).OrderBy(photo => photo.ItemId).Take(BatchSize).ToListAsync(token);
+                var photos = await context.Photos.Where(photo => !photo.ScreenshotChecked && !photo.IsVideo && photo.MetadataState != ProcessingState.Pending).OrderBy(photo => photo.ItemId).Take(BatchSize).ToListAsync(token);
                 var ids = photos.Select(photo => photo.ItemId).ToList();
                 var tagged = (await context.PhotoTags.Where(tag => ids.Contains(tag.ItemId) && tag.Term == AiTerm && tag.Score > 0
                         && (tag.Review == TagReview.Accepted || (tag.Review == null && tag.Score >= threshold)))

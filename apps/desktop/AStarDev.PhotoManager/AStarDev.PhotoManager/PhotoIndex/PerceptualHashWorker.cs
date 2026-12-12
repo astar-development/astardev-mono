@@ -13,7 +13,7 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="time">Drives the idle interval.</param>
 /// <param name="logger">Receives counts and failures, never paths.</param>
 internal sealed class PerceptualHashWorker(PhotoDatabase database, int threads, TimeProvider time, ILogger<PerceptualHashWorker> logger)
-    : PhotoStageWorker(database, threads, time, photo => photo.MetadataState != ProcessingState.Pending
+    : PhotoStageWorker(database, threads, time, photo => !photo.IsVideo && photo.MetadataState != ProcessingState.Pending
         && (photo.PerceptualHashState == ProcessingState.Pending || (photo.PerceptualHashState == ProcessingState.Done && photo.HashVersion != PerceptualHash.Version)))
 {
     /// <summary>The configuration key that sets how many threads hash files: 1 or 2.</summary>

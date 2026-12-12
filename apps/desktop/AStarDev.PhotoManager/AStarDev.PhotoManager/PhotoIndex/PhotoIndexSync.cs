@@ -83,7 +83,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, total));
         while (true)
         {
-            var answer = await client.QueryAsync(new ListImageFiles(run.AfterItemId, run.SinceChange, PageSize), cancellationToken);
+            var answer = await client.QueryAsync(new ListImageFiles(run.AfterItemId, run.SinceChange, PageSize, IncludeVideos: true), cancellationToken);
             if (answer is Fail<ImageFilePage, IpcError> failed) return Unreachable(failed.Error, indexed, total);
 
             var page = ((Ok<ImageFilePage, IpcError>)answer).Value;
@@ -165,6 +165,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         (photo.AccountId, photo.AccountName, photo.RelativePath, photo.LocalPath, photo.Size) = (file.AccountId, file.AccountName, file.RelativePath, file.LocalPath, file.Size);
         (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.TermIds, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, [.. file.TermIds], run);
         (photo.Categories, photo.Places) = ([.. file.Categories], [.. file.Places]);
+        photo.IsVideo = VideoExtensions.IsVideo(file.RelativePath);
     }
 
     private PhotoIndexStatus Unreachable(IpcError error, long indexed, long? total)

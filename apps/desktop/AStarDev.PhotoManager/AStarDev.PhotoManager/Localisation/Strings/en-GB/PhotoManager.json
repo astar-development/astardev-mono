@@ -245,5 +245,10 @@
   "PhotoManager.QualityWorking": "Scoring blur and exposure: {pending} left",
   "PhotoManager.QualityPaused": "Scoring blur and exposure is paused: {pending} left",
   "PhotoManager.QualityUpToDate": "Blur and exposure scores are up to date",
-  "PhotoManager.QualityFailed": "Blur and exposure could not be scored: {reason}"
+  "PhotoManager.QualityFailed": "Blur and exposure could not be scored: {reason}",
+  "PhotoManager.VideoStarting": "Videos: starting…",
+  "PhotoManager.VideoWorking": "Reading video details: {pending} left",
+  "PhotoManager.VideoPaused": "Reading video details is paused: {pending} left",
+  "PhotoManager.VideoUpToDate": "Video details are up to date",
+  "PhotoManager.VideoFailed": "Video details could not be read: {reason}"
 }

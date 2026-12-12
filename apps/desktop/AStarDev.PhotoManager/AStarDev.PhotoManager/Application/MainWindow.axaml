@@ -84,6 +84,11 @@
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
             <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
         </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
+                    DataContext="{Binding Videos}" x:DataType="index:PhotoWorkerViewModel">
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+        </StackPanel>
         <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedTab}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesTitle}}">
                 <DockPanel>

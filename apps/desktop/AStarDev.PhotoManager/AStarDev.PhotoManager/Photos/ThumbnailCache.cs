@@ -1,4 +1,6 @@
+using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Videos;
 
 namespace AStarDev.PhotoManager.Photos;
 
@@ -10,7 +12,8 @@ namespace AStarDev.PhotoManager.Photos;
 /// <param name="folder">The cache folder; created on first write.</param>
 /// <param name="capacityBytes">The most the folder may hold.</param>
 /// <param name="time">Stamps each use, for least-recently-used eviction.</param>
-internal sealed class ThumbnailCache(string folder, long capacityBytes, TimeProvider time)
+/// <param name="frames">Grabs a frame of a video for its thumbnail; without it a video gets none, so a placeholder is shown.</param>
+internal sealed class ThumbnailCache(string folder, long capacityBytes, TimeProvider time, VideoFrames? frames = null)
 {
     /// <summary>The configuration key for the cap in bytes.</summary>
     public const string CapacityKey = "PhotoIndex:ThumbnailCacheBytes";
@@ -51,7 +54,20 @@ internal sealed class ThumbnailCache(string folder, long capacityBytes, TimeProv
         await makers.WaitAsync(cancellationToken);
         try
         {
-            return await Task.Run(() => Make(path, localPath, orientation, cancellationToken), cancellationToken);
+            if (!VideoExtensions.IsVideo(localPath)) return await Task.Run(() => Make(path, localPath, orientation, cancellationToken), cancellationToken);
+            if (frames is null) return Option.None<string>();
+
+            var frame = Path.Combine(Path.GetTempPath(), $"astardev-photomanager-frame-{Guid.NewGuid():N}.jpg");
+            try
+            {
+                return await frames.GrabAsync(localPath, frame, EdgePixels * 2, cancellationToken) is Ok<Unit, string>
+                    ? await Task.Run(() => Make(path, frame, null, cancellationToken), cancellationToken)
+                    : Option.None<string>();
+            }
+            finally
+            {
+                File.Delete(frame);
+            }
         }
         finally
         {

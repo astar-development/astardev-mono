@@ -27,6 +27,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="clipEmbeddings">The CLIP embedding worker's progress and its pause button.</param>
 /// <param name="faces">The face worker's progress and its pause button.</param>
 /// <param name="quality">The photo quality worker's progress and its pause button.</param>
+/// <param name="videos">The video worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
 /// <param name="timeline">The timeline.</param>
 /// <param name="map">The map of photos by where they were taken.</param>
@@ -47,6 +48,7 @@ internal sealed partial class MainWindowViewModel(
     PhotoWorkerViewModel clipEmbeddings,
     PhotoWorkerViewModel faces,
     PhotoWorkerViewModel quality,
+    PhotoWorkerViewModel videos,
     PhotoGridViewModel photos,
     TimelineViewModel timeline,
     MapViewModel map,
@@ -103,6 +105,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The photo quality worker's progress and its pause button.</summary>
     public PhotoWorkerViewModel Quality { get; } = quality;
+
+    /// <summary>The video worker's progress and its pause button.</summary>
+    public PhotoWorkerViewModel Videos { get; } = videos;
 
     /// <summary>The photo grid and viewer.</summary>
     public PhotoGridViewModel Photos { get; } = photos;
