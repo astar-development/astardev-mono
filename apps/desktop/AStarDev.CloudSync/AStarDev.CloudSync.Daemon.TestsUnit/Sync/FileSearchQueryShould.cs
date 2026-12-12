@@ -32,6 +32,33 @@ public sealed class FileSearchQueryShould
     }
 
     [Fact]
+    public async Task pass_the_account_modified_time_and_image_extensions_to_the_store()
+    {
+        var store = new StubStore(new Ok<FileSearchPage, StoreError>(new FileSearchPage(0, [])));
+        var account = Guid.NewGuid();
+        var from = DateTimeOffset.UnixEpoch;
+
+        await new FileSearchQuery(store).HandleAsync(new SearchFiles("", null, null, [], AccountId: account, ModifiedFrom: from, ModifiedBefore: from.AddDays(1), ImagesOnly: true), Token);
+
+        var asked = store.Asked.ShouldNotBeNull();
+        asked.Account.ShouldBe(Option.Some(new AccountId(account)));
+        (asked.ModifiedFrom, asked.ModifiedBefore).ShouldBe((Option.Some(from), Option.Some(from.AddDays(1))));
+        asked.Extensions.ShouldBe(ImageExtensions.All);
+    }
+
+    [Fact]
+    public async Task leave_the_new_filters_off_when_not_asked()
+    {
+        var store = new StubStore(new Ok<FileSearchPage, StoreError>(new FileSearchPage(0, [])));
+
+        await new FileSearchQuery(store).HandleAsync(new SearchFiles("", null, null, []), Token);
+
+        var asked = store.Asked.ShouldNotBeNull();
+        (asked.Account, asked.ModifiedFrom, asked.ModifiedBefore).ShouldBe((Option.None<AccountId>(), Option.None<DateTimeOffset>(), Option.None<DateTimeOffset>()));
+        asked.Extensions.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task word_a_store_failure_for_the_user()
     {
         var store = new StubStore(new Fail<FileSearchPage, StoreError>(new StorageFailed("boom")));

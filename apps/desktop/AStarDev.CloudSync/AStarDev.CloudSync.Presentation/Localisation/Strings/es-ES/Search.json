@@ -5,6 +5,8 @@
   "Search.Term.Hint": "El término contiene",
   "Search.Size.LargerThan": "Mayor que",
   "Search.Size.SmallerThan": "Menor que",
+  "Search.Account": "Cuenta",
+  "Search.Account.All": "Todas las cuentas",
   "Search.Size.Invalid": "Introduce cada tamaño como un número igual o mayor que cero.",
   "Search.Categories": "Categorías",
   "Search.Categories.Note": "Solo se muestran las categorías con archivos vinculados a sus términos.",

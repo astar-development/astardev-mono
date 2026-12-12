@@ -74,18 +74,22 @@ internal sealed partial class AddFileSearch : Migration
             name: "FileSearch");
     }
 
-    private static string NameOf(string path) => $"substr({path}, length(rtrim({path}, replace({path}, '/', ''))) + 1)";
+    /// <summary>The last segment of a path.</summary>
+    internal static string NameOf(string path) => $"substr({path}, length(rtrim({path}, replace({path}, '/', ''))) + 1)";
 
-    private static string SizeOf(string itemId) => $"coalesce((SELECT Size FROM ItemSnapshots WHERE ItemId = {itemId} AND SnapshotSource = 'Local' AND Size >= 0), (SELECT Size FROM ItemSnapshots WHERE ItemId = {itemId} AND SnapshotSource = 'Remote'), -1)";
+    /// <summary>The size on disk, otherwise at the provider, otherwise -1.</summary>
+    internal static string SizeOf(string itemId) => $"coalesce((SELECT Size FROM ItemSnapshots WHERE ItemId = {itemId} AND SnapshotSource = 'Local' AND Size >= 0), (SELECT Size FROM ItemSnapshots WHERE ItemId = {itemId} AND SnapshotSource = 'Remote'), -1)";
 
     private static string CategoryOf(string itemId) => $"ifnull((SELECT c.Name FROM FileLinks l JOIN Terms t ON t.Id = l.TermId AND t.Status = 'Active' JOIN Categories c ON c.Id = t.CategoryId WHERE l.ItemId = {itemId} ORDER BY c.Name COLLATE NOCASE LIMIT 1), '')";
 
     /// <summary>Refills the category of the rows matched by the condition that follows. <see cref="MarkUncategorised"/> runs after it, from the new category.</summary>
     private static string Recategorise => $"UPDATE FileSearch SET Category = {CategoryOf("FileSearch.ItemId")} WHERE ";
 
-    private static string Refresh(string itemId) => $"{Recategorise}ItemId = {itemId}; {MarkUncategorised}ItemId = {itemId};";
+    /// <summary>Refills the category of one file.</summary>
+    internal static string Refresh(string itemId) => $"{Recategorise}ItemId = {itemId}; {MarkUncategorised}ItemId = {itemId};";
 
-    private static void CreateItemTriggers(MigrationBuilder migrationBuilder)
+    /// <summary>Creates the item and snapshot triggers as this migration made them.</summary>
+    internal static void CreateItemTriggers(MigrationBuilder migrationBuilder)
     {
         var add = $"{Columns} SELECT NEW.Id, {NameOf("NEW.LocalPath")}, {SizeOf("NEW.Id")}, 1, '' WHERE NEW.ItemType = 'File';";
         migrationBuilder.Sql($"CREATE TRIGGER FileSearch_ItemAdded AFTER INSERT ON Items BEGIN {add} END");

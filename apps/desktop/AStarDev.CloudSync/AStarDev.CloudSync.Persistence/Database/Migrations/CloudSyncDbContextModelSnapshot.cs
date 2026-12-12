@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211173011_AddChangeTracking";
+    public override string LastMigrationId => "20261212154444_AddFileSearchFilters";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -193,10 +193,20 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ItemId")
                     .HasColumnType("TEXT");
 
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Category")
                     .IsRequired()
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
+
+                b.Property<string>("Extension")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("ModifiedUtc")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Name")
                     .IsRequired()

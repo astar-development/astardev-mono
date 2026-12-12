@@ -21,6 +21,18 @@
         <span>@ViewModel.TermHint</span>
         <input @bind="ViewModel.TermFilter" @bind:event="oninput" />
     </label>
+    @if (!ViewModel.DuplicatesOnly)
+    {
+        <label>
+            <span>@ViewModel.AccountLabel</span>
+            <select value="@ViewModel.SelectedAccount?.Key" @onchange="ChooseAccount">
+                @foreach (var account in ViewModel.Accounts)
+                {
+                    <option value="@account.Key">@account.Name</option>
+                }
+            </select>
+        </label>
+    }
     <label>
         <span>@ViewModel.LargerThanLabel</span>
         <span class="search-size-filter">
@@ -194,9 +206,13 @@ else
     {
         Observe(ViewModel);
         Observe(ViewModel.ThumbnailSize);
+        ObserveList(ViewModel.Accounts);
         ObserveList(ViewModel.Categories);
         ObserveList(ViewModel.Results);
         ObserveList(ViewModel.Groups);
         ViewModel.OnNavigatedTo(null);
     }
+
+    private void ChooseAccount(ChangeEventArgs change)
+        => ViewModel.SelectedAccount = ViewModel.Accounts.FirstOrDefault(account => account.Key == (string?)change.Value) ?? ViewModel.SelectedAccount;
 }
