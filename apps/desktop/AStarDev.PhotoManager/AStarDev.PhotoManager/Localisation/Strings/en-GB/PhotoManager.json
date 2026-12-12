@@ -124,5 +124,15 @@
   "PhotoManager.MemoriesHeadingWithPlace": "{when}, {place}",
   "PhotoManager.MemoriesEmpty": "No memories to show today. They appear once the photo index holds photos from earlier years.",
   "PhotoManager.MemoriesFailed": "The memories could not be loaded: {reason}",
-  "PhotoManager.MemoriesAttribution": "Place names from GeoNames (geonames.org), licensed under CC BY 4.0."
+  "PhotoManager.MemoriesAttribution": "Place names from GeoNames (geonames.org), licensed under CC BY 4.0.",
+  "PhotoManager.WallpaperTitle": "Wallpaper",
+  "PhotoManager.WallpaperEnabled": "Change the desktop wallpaper to a photo from the library",
+  "PhotoManager.WallpaperInterval": "Minutes between changes",
+  "PhotoManager.WallpaperChangeNow": "Next wallpaper",
+  "PhotoManager.WallpaperShowPhoto": "Show me this photo",
+  "PhotoManager.WallpaperCurrent": "Current wallpaper",
+  "PhotoManager.WallpaperHint": "Landscape photos at least as large as your largest screen, from the same pool as the memories. A copy is kept in the photo manager's data folder.",
+  "PhotoManager.WallpaperUnsupportedDesktop": "The wallpaper can only be set on GNOME or Cinnamon; XDG_CURRENT_DESKTOP is \"{desktop}\".",
+  "PhotoManager.WallpaperNoPhoto": "No photo fits as wallpaper: it takes a landscape photo of at least {size} pixels that has not been shown lately.",
+  "PhotoManager.WallpaperFailed": "The wallpaper could not be changed: {reason}"
 }

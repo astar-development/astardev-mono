@@ -23,6 +23,15 @@ public sealed class PhotoManagerCompositionShould
         main.Photos.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Photos.PhotoGridViewModel>());
         main.Duplicates.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.DuplicateReviewViewModel>());
         main.Memories.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoriesViewModel>());
+        main.Wallpaper.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperViewModel>());
+    }
+
+    [Fact]
+    public void keep_the_wallpaper_copies_beside_the_photo_index()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperChanger>().Folder.ShouldEndWith(Path.Combine("astardev-photomanager", "wallpaper"));
     }
 
     [Fact]

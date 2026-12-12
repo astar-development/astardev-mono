@@ -124,5 +124,15 @@
   "PhotoManager.MemoriesHeadingWithPlace": "{when}, {place}",
   "PhotoManager.MemoriesEmpty": "Hoy no hay recuerdos que mostrar. Aparecerán cuando el índice de fotos tenga fotos de años anteriores.",
   "PhotoManager.MemoriesFailed": "No se pudieron cargar los recuerdos: {reason}",
-  "PhotoManager.MemoriesAttribution": "Nombres de lugares de GeoNames (geonames.org), con licencia CC BY 4.0."
+  "PhotoManager.MemoriesAttribution": "Nombres de lugares de GeoNames (geonames.org), con licencia CC BY 4.0.",
+  "PhotoManager.WallpaperTitle": "Fondo de escritorio",
+  "PhotoManager.WallpaperEnabled": "Cambiar el fondo de escritorio por una foto de la biblioteca",
+  "PhotoManager.WallpaperInterval": "Minutos entre cambios",
+  "PhotoManager.WallpaperChangeNow": "Siguiente fondo",
+  "PhotoManager.WallpaperShowPhoto": "Mostrarme esta foto",
+  "PhotoManager.WallpaperCurrent": "Fondo actual",
+  "PhotoManager.WallpaperHint": "Fotos apaisadas al menos tan grandes como tu pantalla más grande, del mismo conjunto que los recuerdos. Se guarda una copia en la carpeta de datos del gestor de fotos.",
+  "PhotoManager.WallpaperUnsupportedDesktop": "El fondo solo se puede cambiar en GNOME o Cinnamon; XDG_CURRENT_DESKTOP es \"{desktop}\".",
+  "PhotoManager.WallpaperNoPhoto": "Ninguna foto sirve de fondo: hace falta una foto apaisada de al menos {size} píxeles que no se haya mostrado últimamente.",
+  "PhotoManager.WallpaperFailed": "No se pudo cambiar el fondo: {reason}"
 }

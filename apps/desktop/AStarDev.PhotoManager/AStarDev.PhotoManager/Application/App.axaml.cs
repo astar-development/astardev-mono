@@ -4,6 +4,7 @@ using AStarDev.PhotoManager.Composition;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -13,7 +14,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace AStarDev.PhotoManager.Application;
 
-/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link and refreshing the dashboard.</summary>
+/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link, refreshing the dashboard and rotating the wallpaper.</summary>
 public partial class App : Avalonia.Application
 {
     /// <summary>Loads the styles declared in <c>App.axaml</c>.</summary>
@@ -70,6 +71,9 @@ public partial class App : Avalonia.Application
 
             return Unit.Instance;
         }, cancellationToken);
-        await Task.WhenAll(host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken), host.Services.GetRequiredService<DashboardViewModel>().RunAsync(cancellationToken));
+        await Task.WhenAll(
+            host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken),
+            host.Services.GetRequiredService<DashboardViewModel>().RunAsync(cancellationToken),
+            host.Services.GetRequiredService<WallpaperViewModel>().RunAsync(cancellationToken));
     }
 }

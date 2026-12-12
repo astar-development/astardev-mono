@@ -257,4 +257,24 @@ public static class PhotoManagerText
     public static readonly LocalisationKey MemoriesFailed = LocalisationKey.From("PhotoManager.MemoriesFailed");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesAttribution</c>.</summary>
     public static readonly LocalisationKey MemoriesAttribution = LocalisationKey.From("PhotoManager.MemoriesAttribution");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperTitle</c>.</summary>
+    public static readonly LocalisationKey WallpaperTitle = LocalisationKey.From("PhotoManager.WallpaperTitle");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperEnabled</c>.</summary>
+    public static readonly LocalisationKey WallpaperEnabled = LocalisationKey.From("PhotoManager.WallpaperEnabled");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperInterval</c>.</summary>
+    public static readonly LocalisationKey WallpaperInterval = LocalisationKey.From("PhotoManager.WallpaperInterval");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperChangeNow</c>.</summary>
+    public static readonly LocalisationKey WallpaperChangeNow = LocalisationKey.From("PhotoManager.WallpaperChangeNow");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperShowPhoto</c>.</summary>
+    public static readonly LocalisationKey WallpaperShowPhoto = LocalisationKey.From("PhotoManager.WallpaperShowPhoto");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperCurrent</c>.</summary>
+    public static readonly LocalisationKey WallpaperCurrent = LocalisationKey.From("PhotoManager.WallpaperCurrent");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperHint</c>.</summary>
+    public static readonly LocalisationKey WallpaperHint = LocalisationKey.From("PhotoManager.WallpaperHint");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperUnsupportedDesktop</c>.</summary>
+    public static readonly LocalisationKey WallpaperUnsupportedDesktop = LocalisationKey.From("PhotoManager.WallpaperUnsupportedDesktop");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperNoPhoto</c>.</summary>
+    public static readonly LocalisationKey WallpaperNoPhoto = LocalisationKey.From("PhotoManager.WallpaperNoPhoto");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperFailed</c>.</summary>
+    public static readonly LocalisationKey WallpaperFailed = LocalisationKey.From("PhotoManager.WallpaperFailed");
 }

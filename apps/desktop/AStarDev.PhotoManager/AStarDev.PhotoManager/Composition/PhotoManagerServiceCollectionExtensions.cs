@@ -8,11 +8,13 @@ using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoManager.Composition;
 
@@ -29,7 +31,8 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
-    /// the day's memories (place names from the embedded GeoNames gazetteer) and the main window's view model. The photo manager never opens CloudSync's database.
+    /// the day's memories (place names from the embedded GeoNames gazetteer), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
+    /// and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -80,6 +83,16 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ISaveFilePicker, AvaloniaSaveFilePicker>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<IProcessRunner, ProcessRunner>()
+            .AddSingleton(provider => new WallpaperChanger(
+                provider.GetRequiredService<PhotoDatabase>(),
+                provider.GetRequiredService<MemoryPicker>(),
+                provider.GetRequiredService<IProcessRunner>(),
+                provider.GetRequiredService<TimeProvider>(),
+                Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"),
+                provider.GetRequiredService<ILogger<WallpaperChanger>>()))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<WallpaperViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new MainWindowViewModel(
                 provider.GetRequiredService<DaemonLinkViewModel>(),
                 provider.GetRequiredService<DashboardViewModel>(),
@@ -88,7 +101,8 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
-                provider.GetRequiredService<MemoriesViewModel>()));
+                provider.GetRequiredService<MemoriesViewModel>(),
+                provider.GetRequiredService<WallpaperViewModel>()));
 
     private static PhotoWorkerViewModel WorkerView<TWorker>(IServiceProvider provider, PhotoWorkerTexts texts)
         where TWorker : PhotoStageWorker

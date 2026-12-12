@@ -1,0 +1,160 @@
+using System.Globalization;
+using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Photos;
+using Avalonia;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AStarDev.PhotoManager.Wallpaper;
+
+/// <summary>
+/// The wallpaper settings: switched on or off, the interval, a button to change it now and the current wallpaper's photo, which opens in the shared viewer.
+/// While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper once the interval has passed since the last change.
+/// </summary>
+/// <param name="changer">Changes the wallpaper and keeps its settings.</param>
+/// <param name="time">Measures the interval.</param>
+/// <param name="marks">Stores the favourites and the photos never to be shown.</param>
+/// <param name="thumbnails">Makes and keeps the thumbnails.</param>
+/// <param name="folders">Opens the folder that holds a photo.</param>
+/// <param name="localisation">The texts.</param>
+/// <param name="culture">Formats dates, numbers and sizes.</param>
+/// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
+/// <param name="post">Runs an action on the UI thread.</param>
+internal sealed partial class WallpaperViewModel(
+    WallpaperChanger changer,
+    TimeProvider time,
+    PhotoMarkStore marks,
+    ThumbnailCache thumbnails,
+    IFolderOpener folders,
+    LocalisationService localisation,
+    CultureInfo culture,
+    Func<Stream, IImage> images,
+    Action<Action> post) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post)
+{
+    /// <summary>How often <see cref="RunAsync"/> checks whether the interval has passed.</summary>
+    public static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
+
+    private readonly List<PhotoTile> current = [];
+    private DateTimeOffset lastChanged = time.GetUtcNow();
+    private bool loaded;
+
+    /// <summary>Whether the wallpaper changes every <see cref="IntervalMinutes"/>; saved as it changes.</summary>
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; } = WallpaperSettings.Default.Enabled;
+
+    /// <summary>Minutes between changes, 1 to 1,440; saved as it changes. Decimal for the number box.</summary>
+    [ObservableProperty]
+    public partial decimal? IntervalMinutes { get; set; } = WallpaperSettings.Default.IntervalMinutes;
+
+    /// <summary>The photo last set as wallpaper; <see langword="null"/> when none has been set.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowPhotoCommand))]
+    public partial PhotoTile? CurrentPhoto { get; private set; }
+
+    /// <summary>The settings being saved, one after another; done once the last change is saved.</summary>
+    public Task Saving { get; private set; } = Task.CompletedTask;
+
+    /// <inheritdoc/>
+    protected override IList<PhotoTile> ViewerPhotos => current;
+
+    /// <summary>Loads the settings, then changes the wallpaper each time the interval has passed while the rotation is on, until <paramref name="cancellationToken"/> is cancelled.</summary>
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await LoadAsync(cancellationToken);
+            using var timer = new PeriodicTimer(Tick, time);
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (IsEnabled && time.GetUtcNow() - lastChanged >= Interval()) await ChangeNowAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The app is closing.
+        }
+    }
+
+    /// <summary>Remembers the largest of <paramref name="screens"/>, in pixels, as the size wallpaper photos must be at least.</summary>
+    /// <param name="screens">The sizes of the screens the app sees.</param>
+    public async Task RememberScreenAsync(IEnumerable<PixelSize> screens, CancellationToken cancellationToken)
+    {
+        if (screens.MaxBy(screen => (long)screen.Width * screen.Height) is { Width: > 0, Height: > 0 } largest) _ = await changer.SaveScreenAsync(largest.Width, largest.Height, cancellationToken);
+    }
+
+    [RelayCommand]
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        var settings = await changer.SettingsAsync(cancellationToken);
+        var shown = await changer.CurrentAsync(cancellationToken);
+        _ = settings.Tap(saved => (IsEnabled, IntervalMinutes) = (saved.Enabled, saved.IntervalMinutes), Failed);
+        _ = await shown.TapAsync(photo => ShowAsync(photo.ToNullable(), cancellationToken));
+        _ = shown.TapError(Failed);
+        loaded = true;
+    }
+
+    [RelayCommand]
+    private async Task ChangeNowAsync(CancellationToken cancellationToken)
+    {
+        var changed = await changer.NextAsync(cancellationToken);
+
+        // A failure waits for the next interval too, rather than being retried every tick.
+        lastChanged = time.GetUtcNow();
+        if (changed is Ok<Photo, WallpaperError> ok) await ShowAsync(ok.Value, cancellationToken);
+        MessageText = changed.Match(_ => string.Empty, Describe);
+    }
+
+    private bool CanShowPhoto() => CurrentPhoto is not null;
+
+    [RelayCommand(CanExecute = nameof(CanShowPhoto))]
+    private void ShowPhoto() => OpenCommand.Execute(CurrentPhoto);
+
+    partial void OnIsEnabledChanged(bool value)
+    {
+        if (value) lastChanged = time.GetUtcNow();
+        Save();
+    }
+
+    partial void OnIntervalMinutesChanged(decimal? value) => Save();
+
+    private TimeSpan Interval() => TimeSpan.FromMinutes((double)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes));
+
+    private void Save()
+    {
+        if (!loaded) return;
+
+        var (previous, settings) = (Saving, new WallpaperSettings(IsEnabled, (int)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes)));
+        Saving = SaveAsync(previous, settings);
+    }
+
+    private async Task SaveAsync(Task previous, WallpaperSettings settings)
+    {
+        await previous;
+        _ = (await changer.SaveSettingsAsync(settings, CancellationToken.None)).TapError(Failed);
+    }
+
+    private async Task ShowAsync(Photo? photo, CancellationToken cancellationToken)
+    {
+        Close();
+        foreach (var tile in current) tile.Release();
+        current.Clear();
+        var favourites = await Marks.FavouritesAsync(cancellationToken);
+        CurrentPhoto = photo is null ? null : new PhotoTile(photo) { IsFavourite = favourites is Ok<IReadOnlySet<Guid>, string> { Value: var starred } && starred.Contains(photo.ItemId) };
+        if (CurrentPhoto is null) return;
+
+        current.Add(CurrentPhoto);
+        _ = ShowThumbnailAsync(CurrentPhoto);
+    }
+
+    private void Failed(string reason) => MessageText = Localisation.Format(PhotoManagerText.WallpaperFailed, ("reason", reason));
+
+    private string Describe(WallpaperError error) => error.Problem switch
+    {
+        WallpaperProblem.UnsupportedDesktop => Localisation.Format(PhotoManagerText.WallpaperUnsupportedDesktop, ("desktop", error.Detail)),
+        WallpaperProblem.NoPhoto => Localisation.Format(PhotoManagerText.WallpaperNoPhoto, ("size", error.Detail)),
+        _ => Localisation.Format(PhotoManagerText.WallpaperFailed, ("reason", error.Detail))
+    };
+}
