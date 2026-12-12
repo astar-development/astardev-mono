@@ -10,4 +10,10 @@ internal static partial class CleanupLog
 
     [LoggerMessage(EventId = 191, Level = LogLevel.Warning, Message = "Photo quality worker failed: {Reason}")]
     public static partial void QualityFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 192, Level = LogLevel.Information, Message = "Screenshots checked: {Checked} photos, {Found} screenshots")]
+    public static partial void ScreenshotsChecked(ILogger logger, int @checked, int found);
+
+    [LoggerMessage(EventId = 193, Level = LogLevel.Warning, Message = "Screenshots could not be checked: {Reason}")]
+    public static partial void ScreenshotsFailed(ILogger logger, string reason);
 }

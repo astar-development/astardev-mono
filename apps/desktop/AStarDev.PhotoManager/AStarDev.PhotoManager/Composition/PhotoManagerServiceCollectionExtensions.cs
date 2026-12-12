@@ -90,6 +90,8 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoQualityWorker>(provider,
                 Math.Clamp(provider.GetRequiredService<IConfiguration>().GetValue(PhotoQualityWorker.ThreadsKey, 1), 1, 2)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoQualityWorker>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ScreenshotFinder>(provider, (PhotoStageWorker)provider.GetRequiredService<PhotoMetadataWorker>()))
+            .AddHostedService(provider => provider.GetRequiredService<ScreenshotFinder>())
             .AddSingleton<SimilarPhotos>()
             .AddHostedService<SimilarPhotosRefresher>()
             .AddKeyedSingleton(PhotoWorkerTexts.Metadata, (provider, _) => WorkerView<PhotoMetadataWorker>(provider, PhotoWorkerTexts.Metadata))

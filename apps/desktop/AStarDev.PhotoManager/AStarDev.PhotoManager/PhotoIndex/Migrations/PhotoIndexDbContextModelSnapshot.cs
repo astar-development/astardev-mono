@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212223808_AddPhotoQuality";
+    public override string LastMigrationId => "20261212224324_AddScreenshots";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -210,6 +210,12 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<bool>("ScreenshotChecked")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ScreenshotRule")
+                    .HasColumnType("TEXT");
+
                 b.Property<double?>("Sharpness")
                     .HasColumnType("REAL");
 
@@ -250,6 +256,10 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("MetadataState");
 
                 b.HasIndex("PairsFound");
+
+                b.HasIndex("ScreenshotChecked");
+
+                b.HasIndex("ScreenshotRule");
 
                 b.HasIndex("ClipState", "ClipVersion");
 

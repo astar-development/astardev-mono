@@ -154,6 +154,7 @@ internal sealed class PhotoTagger(
             {
                 Merge(context, row.Photo.ItemId, Best(Embedding.FromBytes(row.Vector), labels, vectors), existing[row.Photo.ItemId]);
                 row.Photo.TagVocabulary = key;
+                row.Photo.ScreenshotChecked = false;
             }
 
             _ = await context.SaveChangesAsync(cancellationToken);
