@@ -213,5 +213,10 @@
   "PhotoManager.ClipWorking": "Analizando lo que muestran las fotos: quedan {pending}",
   "PhotoManager.ClipPaused": "El análisis de lo que muestran las fotos está en pausa: quedan {pending}",
   "PhotoManager.ClipUpToDate": "El contenido de las fotos está al día",
-  "PhotoManager.ClipFailed": "No se pudo analizar el contenido de las fotos: {reason}"
+  "PhotoManager.ClipFailed": "No se pudo analizar el contenido de las fotos: {reason}",
+  "PhotoManager.FaceStarting": "Caras: iniciando…",
+  "PhotoManager.FaceWorking": "Buscando caras: quedan {pending}",
+  "PhotoManager.FacePaused": "La búsqueda de caras está en pausa: quedan {pending}",
+  "PhotoManager.FaceUpToDate": "Las caras están al día",
+  "PhotoManager.FaceFailed": "No se pudieron buscar las caras: {reason}"
 }

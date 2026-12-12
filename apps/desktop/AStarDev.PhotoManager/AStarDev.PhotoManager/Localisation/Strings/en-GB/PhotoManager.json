@@ -213,5 +213,10 @@
   "PhotoManager.ClipWorking": "Looking at what photos show: {pending} left",
   "PhotoManager.ClipPaused": "Looking at what photos show is paused: {pending} left",
   "PhotoManager.ClipUpToDate": "Photo contents are up to date",
-  "PhotoManager.ClipFailed": "Photo contents could not be worked out: {reason}"
+  "PhotoManager.ClipFailed": "Photo contents could not be worked out: {reason}",
+  "PhotoManager.FaceStarting": "Faces: starting…",
+  "PhotoManager.FaceWorking": "Finding faces: {pending} left",
+  "PhotoManager.FacePaused": "Finding faces is paused: {pending} left",
+  "PhotoManager.FaceUpToDate": "Faces are up to date",
+  "PhotoManager.FaceFailed": "Faces could not be found: {reason}"
 }

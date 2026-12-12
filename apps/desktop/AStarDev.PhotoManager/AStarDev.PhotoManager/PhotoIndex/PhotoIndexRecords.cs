@@ -170,6 +170,52 @@ internal sealed class Photo
 
     /// <summary>The model version that made the photo's CLIP embedding; a photo embedded by another is done again.</summary>
     public string? ClipVersion { get; set; }
+
+    /// <summary>How far finding the photo's faces has got; the faces themselves are <see cref="PhotoFace"/> rows.</summary>
+    public ProcessingState FaceState { get; set; }
+
+    /// <summary>Why finding faces failed or was skipped.</summary>
+    public string? FaceFailure { get; set; }
+
+    /// <summary>The models and settings that found the photo's faces; a photo done by others is done again.</summary>
+    public string? FaceVersion { get; set; }
+}
+
+/// <summary>
+/// A face found in a photo, clear and large enough to recognise. Positions are fractions of the upright photo's width and height, so they hold at any size.
+/// Deleted with its photo, and replaced when the photo's faces are found again.
+/// </summary>
+internal sealed class PhotoFace
+{
+    /// <summary>The face's own id.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>CloudSync's item id of the photo.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>The left edge of the face's box.</summary>
+    public float Left { get; set; }
+
+    /// <summary>The top edge of the face's box.</summary>
+    public float Top { get; set; }
+
+    /// <summary>The width of the face's box.</summary>
+    public float Width { get; set; }
+
+    /// <summary>The height of the face's box.</summary>
+    public float Height { get; set; }
+
+    /// <summary>The right eye, left eye, nose tip, right and left mouth corners as ten floats, x then y for each.</summary>
+    public byte[] Landmarks { get; set; } = [];
+
+    /// <summary>How sure the detector is that it is a face, 0 to 1.</summary>
+    public float Score { get; set; }
+
+    /// <summary>How sharp the face is: the variance of the Laplacian of its aligned crop.</summary>
+    public float Sharpness { get; set; }
+
+    /// <summary>The face's embedding as half-precision floats, see <c>Embedding.ToBytes</c>; close for faces of the same person.</summary>
+    public byte[] Embedding { get; set; } = [];
 }
 
 /// <summary>A photo's CLIP embedding: what it shows, as a unit-length vector a label's embedding can be compared with. Deleted with its photo.</summary>

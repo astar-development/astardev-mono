@@ -24,6 +24,10 @@ internal sealed record PhotoWorkerTexts(LocalisationKey Starting, LocalisationKe
     /// <summary>The CLIP embedding worker's texts, such as "Looking at what photos show: 12,500 left".</summary>
     public static readonly PhotoWorkerTexts ClipEmbeddings = new(
         PhotoManagerText.ClipStarting, PhotoManagerText.ClipWorking, PhotoManagerText.ClipPaused, PhotoManagerText.ClipUpToDate, PhotoManagerText.ClipFailed);
+
+    /// <summary>The face worker's texts, such as "Finding faces: 12,500 left".</summary>
+    public static readonly PhotoWorkerTexts Faces = new(
+        PhotoManagerText.FaceStarting, PhotoManagerText.FaceWorking, PhotoManagerText.FacePaused, PhotoManagerText.FaceUpToDate, PhotoManagerText.FaceFailed);
 }
 
 /// <summary>Shows one background photo worker's progress, such as "Reading photo details: 12,500 left", and lets the user pause and resume it.</summary>

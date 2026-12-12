@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212210721_AddClipEmbeddings";
+    public override string LastMigrationId => "20261212211753_AddFaces";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -90,6 +90,16 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("DateTakenOffsetMinutes")
                     .HasColumnType("INTEGER");
+
+                b.Property<string>("FaceFailure")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FaceState")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FaceVersion")
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("FirstSeenUtc")
                     .HasColumnType("INTEGER");
@@ -195,6 +205,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DateTaken", "ItemId")
                     .IsDescending(true, false);
 
+                b.HasIndex("FaceState", "FaceVersion");
+
                 b.HasIndex("PerceptualHashState", "HashVersion");
 
                 b.HasIndex("Size", "LocalHash");
@@ -217,6 +229,47 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("ItemId");
 
                 b.ToTable("PhotoEmbeddings");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoFace", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.Property<float>("Height")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("Landmarks")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.Property<float>("Left")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("Score")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("Sharpness")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("Top")
+                    .HasColumnType("REAL");
+
+                b.Property<float>("Width")
+                    .HasColumnType("REAL");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ItemId");
+
+                b.ToTable("Faces");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoIndexSetting", b =>
@@ -297,6 +350,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
                     .WithOne()
                     .HasForeignKey("AStarDev.PhotoManager.PhotoIndex.PhotoEmbedding", "ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoFace", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
