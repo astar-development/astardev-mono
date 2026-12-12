@@ -38,6 +38,10 @@ internal sealed partial class PhotoTile(Photo photo, PhotoMark? mark = null) : O
     [ObservableProperty]
     public partial bool IsNeverShown { get; set; } = mark?.NeverShow ?? false;
 
+    /// <summary>Whether the photo is one of several the user picked to act on together, such as setting their date.</summary>
+    [ObservableProperty]
+    public partial bool IsPicked { get; set; }
+
     /// <summary>Whether this is the photo the user picked.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }

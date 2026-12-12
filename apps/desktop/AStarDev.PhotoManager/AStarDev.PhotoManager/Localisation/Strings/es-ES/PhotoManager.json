@@ -175,5 +175,14 @@
   "PhotoManager.TimelineCountOne": "1 foto",
   "PhotoManager.TimelineCount": "{count} fotos",
   "PhotoManager.TimelineEmpty": "No hay fotos en la cronología.",
-  "PhotoManager.TimelineFailed": "No se pudo leer la cronología: {reason}"
+  "PhotoManager.TimelineFailed": "No se pudo leer la cronología: {reason}",
+  "PhotoManager.TimelineUndated": "Sin fecha",
+  "PhotoManager.TimelineUndatedCount": "Sin fecha ({count})",
+  "PhotoManager.TimelinePick": "Elegir fotos",
+  "PhotoManager.TimelineNewDate": "Nueva fecha",
+  "PhotoManager.TimelineSetDate": "Fijar fecha",
+  "PhotoManager.TimelineClearDate": "Quitar la fecha fijada",
+  "PhotoManager.TimelineDateInFuture": "La fecha no puede ser posterior a hoy.",
+  "PhotoManager.TimelineNothingPicked": "Elige fotos, o abre una, para fijar su fecha.",
+  "PhotoManager.TimelineDateFailed": "No se pudo fijar la fecha: {reason}"
 }

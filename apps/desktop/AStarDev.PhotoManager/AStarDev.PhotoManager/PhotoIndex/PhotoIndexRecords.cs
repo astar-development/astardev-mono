@@ -73,8 +73,14 @@ internal sealed class Photo
     public DateTime? DateTaken { get; set; }
 
     /// <summary>
-    /// When the photo goes on the timeline: <see cref="DateTaken"/> when the photo recorded it, <see langword="null"/> when that is only a fallback or not read yet.
-    /// The database works it out; it is never written.
+    /// The date taken the user set because the photo's own is missing or wrong, as local wall-clock time; <see langword="null"/> when none is set.
+    /// Kept apart from <see cref="DateTaken"/>, so reading the metadata again does not undo it, and never written to the file.
+    /// </summary>
+    public DateTime? DateOverride { get; set; }
+
+    /// <summary>
+    /// When the photo goes on the timeline: <see cref="DateOverride"/> when set, otherwise <see cref="DateTaken"/> when the photo recorded it on or after 1 January 1990;
+    /// <see langword="null"/> when that is only a fallback, earlier, or not read yet. The database works it out; it is never written.
     /// </summary>
     public DateTime? TimelineDate { get; private set; }
 

@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using AStarDev.PhotoManager.Timeline;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AStarDev.PhotoManager.TestsUnit.Timeline;
 
@@ -12,6 +13,7 @@ public sealed class PhotoTimelineShould : IDisposable
     private static readonly Guid Work = new("0000000b-0000-0000-0000-000000000000");
 
     private readonly TemporaryPhotoDatabase temporary = new();
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -53,7 +55,7 @@ public sealed class PhotoTimelineShould : IDisposable
     public async Task count_photos_with_only_a_fallback_date_or_no_date_apart_from_the_buckets()
     {
         await SeedAsync(Row(1, new DateTime(2019, 6, 14)), Row(2, new DateTime(2019, 6, 14), estimated: true), Row(3, null));
-        var timeline = new PhotoTimeline(temporary.Database);
+        var timeline = Timeline();
 
         var buckets = await BucketsAsync(TimelineLevel.Day);
         var undated = (await timeline.UndatedCountAsync(new TimelineFilter(), Token)).ShouldBeOfType<Ok<int, string>>().Value;
@@ -118,7 +120,62 @@ public sealed class PhotoTimelineShould : IDisposable
         (await PageAsync(new TimelineRange(), null, 10)).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task treat_photos_dated_before_1990_or_after_today_as_undated()
+    {
+        await SeedAsync(Row(1, new DateTime(1990, 1, 1)), Row(2, new DateTime(1989, 12, 31, 23, 0, 0)), Row(3, new DateTime(2026, 12, 12, 23, 0, 0)), Row(4, new DateTime(2026, 12, 13)));
+
+        var buckets = await BucketsAsync(TimelineLevel.Day);
+        var undated = await UndatedAsync(null, 10);
+
+        buckets.Select(bucket => bucket.CoverItemId).ShouldBe([Id(3), Id(1)]);
+        undated.Select(photo => photo.Photo.ItemId).ShouldBe([Id(2), Id(4)]);
+        (await Timeline().UndatedCountAsync(new TimelineFilter(), Token)).ShouldBeOfType<Ok<int, string>>().Value.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task page_the_undated_photos_by_item_id_with_the_filters()
+    {
+        await SeedAsync(Row(3, null), Row(1, new DateTime(2019, 6, 14), estimated: true), Row(2, new DateTime(1970, 1, 1), account: Work), Row(4, new DateTime(2019, 6, 14)));
+
+        var first = await UndatedAsync(null, 2);
+        var second = await UndatedAsync(first[^1].Photo.ItemId, 2);
+        var work = await UndatedAsync(null, 10, new TimelineFilter(Work));
+
+        first.Select(photo => photo.Photo.ItemId).ShouldBe([Id(1), Id(2)]);
+        second.Select(photo => photo.Photo.ItemId).ShouldBe([Id(3)]);
+        work.Select(photo => photo.Photo.ItemId).ShouldBe([Id(2)]);
+    }
+
+    [Fact]
+    public async Task put_a_photo_on_the_timeline_at_the_date_set_for_it_whatever_the_file_says_and_take_it_off_when_cleared()
+    {
+        await SeedAsync(Row(1, new DateTime(2019, 6, 14), estimated: true), Row(2, new DateTime(1970, 1, 1)), Row(3, null));
+        var timeline = Timeline();
+
+        (await timeline.SetDatesAsync(new Dictionary<Guid, DateTime?> { [Id(1)] = new DateTime(2019, 6, 1, 12, 0, 0), [Id(2)] = new DateTime(1985, 7, 1, 9, 0, 0) }, Token))
+            .ShouldBeOfType<Ok<Unit, string>>();
+        await using (var context = temporary.Database.CreateContext())
+        {
+            // Reading the metadata again changes DateTaken, not the date set.
+            (await context.Photos.FindAsync([Id(1)], Token))!.DateTaken = new DateTime(2020, 1, 1);
+            _ = await context.SaveChangesAsync(Token);
+        }
+
+        var set = await BucketsAsync(TimelineLevel.Day);
+        _ = await timeline.SetDatesAsync(new Dictionary<Guid, DateTime?> { [Id(1)] = null }, Token);
+        var cleared = await UndatedAsync(null, 10);
+
+        set.Select(bucket => (bucket.Start, bucket.CoverItemId)).ShouldBe([(new DateOnly(2019, 6, 1), Id(1)), (new DateOnly(1985, 7, 1), Id(2))]);
+        cleared.Select(photo => photo.Photo.ItemId).ShouldBe([Id(1), Id(3)]);
+    }
+
     public void Dispose() => temporary.Dispose();
+
+    private PhotoTimeline Timeline() => new(temporary.Database, clock);
+
+    private async Task<IReadOnlyList<TimelinePhoto>> UndatedAsync(Guid? after, int take, TimelineFilter? filter = null)
+        => (await Timeline().UndatedPageAsync(after, take, filter ?? new TimelineFilter(), Token)).ShouldBeOfType<Ok<IReadOnlyList<TimelinePhoto>, string>>().Value;
 
     private static Guid Id(int number) => new($"00000000-0000-0000-0000-{number:D12}");
 
@@ -142,16 +199,16 @@ public sealed class PhotoTimelineShould : IDisposable
     }
 
     private async Task<IReadOnlyList<TimelineBucket>> BucketsAsync(TimelineLevel level, TimelineFilter? filter = null)
-        => (await new PhotoTimeline(temporary.Database).BucketsAsync(level, filter ?? new TimelineFilter(), Token)).ShouldBeOfType<Ok<IReadOnlyList<TimelineBucket>, string>>().Value;
+        => (await Timeline().BucketsAsync(level, filter ?? new TimelineFilter(), Token)).ShouldBeOfType<Ok<IReadOnlyList<TimelineBucket>, string>>().Value;
 
     private async Task<IReadOnlyList<TimelinePhoto>> PageAsync(TimelineRange range, TimelineCursor? after, int take, TimelineFilter? filter = null)
-        => (await new PhotoTimeline(temporary.Database).PageAsync(range, after, take, filter ?? new TimelineFilter(), Token)).ShouldBeOfType<Ok<IReadOnlyList<TimelinePhoto>, string>>().Value;
+        => (await Timeline().PageAsync(range, after, take, filter ?? new TimelineFilter(), Token)).ShouldBeOfType<Ok<IReadOnlyList<TimelinePhoto>, string>>().Value;
 
     private async Task<string> FilteredAsync(TimelineFilter filter)
     {
         var page = await PageAsync(new TimelineRange(), null, 10, filter);
         var counted = (await BucketsAsync(TimelineLevel.Day, filter)).Sum(bucket => bucket.Count);
-        var undated = (await new PhotoTimeline(temporary.Database).UndatedCountAsync(filter, Token)).ShouldBeOfType<Ok<int, string>>().Value;
+        var undated = (await Timeline().UndatedCountAsync(filter, Token)).ShouldBeOfType<Ok<int, string>>().Value;
 
         return $"{string.Join(' ', page.Select(photo => int.Parse(photo.Photo.ItemId.ToString()[^12..], CultureInfo.InvariantCulture)))} | {counted} | {undated}";
     }

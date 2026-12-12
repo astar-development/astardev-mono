@@ -6,7 +6,7 @@
     <Styles.Resources>
         <DataTemplate x:Key="PhotoTileTemplate" x:DataType="photos:PhotoTile">
             <Panel>
-                <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.hidden="{Binding IsNeverShown}" CommandParameter="{Binding}"
+                <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.picked="{Binding IsPicked}" Classes.hidden="{Binding IsNeverShown}" CommandParameter="{Binding}"
                         Command="{Binding $parent[UserControl].((photos:PhotoListViewModel)DataContext).OpenCommand}"
                         ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
                     <Panel>
@@ -39,6 +39,10 @@
     </Style>
     <Style Selector="Button.tile.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="Button.tile.picked">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        <Setter Property="BorderThickness" Value="4" />
     </Style>
     <Style Selector="Button.tile.hidden Image">
         <Setter Property="Opacity" Value="0.4" />
