@@ -5,6 +5,7 @@
         xmlns:dup="using:AStarDev.PhotoManager.Duplicates"
         xmlns:loc="using:AStarDev.PhotoManager.Localisation"
         xmlns:index="using:AStarDev.PhotoManager.PhotoIndex"
+        xmlns:memories="using:AStarDev.PhotoManager.Memories"
         xmlns:photos="using:AStarDev.PhotoManager.Photos"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
@@ -60,7 +61,10 @@
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
             <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
         </StackPanel>
-        <TabControl Margin="0,8,0,0">
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedTab}">
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesTitle}}">
+                <memories:MemoriesView DataContext="{Binding Memories}" />
+            </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DashboardTitle}}">
                 <DockPanel DataContext="{Binding Dashboard}" x:DataType="dash:DashboardViewModel">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">

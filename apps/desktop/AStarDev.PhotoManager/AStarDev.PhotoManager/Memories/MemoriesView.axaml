@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:memories="using:AStarDev.PhotoManager.Memories"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             x:Class="AStarDev.PhotoManager.Memories.MemoriesView"
+             x:DataType="memories:MemoriesViewModel">
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.tiles ContentPresenter">
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesRefresh}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                       Text="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesAttribution}}" />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Sections}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="memories:MemorySection">
+                            <StackPanel Margin="0,0,0,16">
+                                <TextBlock Text="{Binding Heading}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                <ItemsControl Classes="tiles" ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

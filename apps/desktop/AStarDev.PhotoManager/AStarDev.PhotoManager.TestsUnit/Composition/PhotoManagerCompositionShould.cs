@@ -22,6 +22,20 @@ public sealed class PhotoManagerCompositionShould
         main.PerceptualHashes.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes));
         main.Photos.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Photos.PhotoGridViewModel>());
         main.Duplicates.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.DuplicateReviewViewModel>());
+        main.Memories.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoriesViewModel>());
+    }
+
+    [Fact]
+    public void open_on_the_memories_and_go_back_to_them_when_asked()
+    {
+        using var host = App.CreateHost();
+        var main = host.Services.GetRequiredService<MainWindowViewModel>();
+        var opened = main.SelectedTab;
+
+        main.SelectedTab = MainWindowViewModel.DuplicatesTab;
+        main.ShowMemories();
+
+        (opened, main.SelectedTab).ShouldBe((MainWindowViewModel.MemoriesTab, MainWindowViewModel.MemoriesTab));
     }
 
     [Fact]

@@ -112,5 +112,17 @@
   "PhotoManager.DuplicatesExportTitle": "Save the duplicate removal list",
   "PhotoManager.DuplicatesExportSaved": "Removal list saved to {path}",
   "PhotoManager.DuplicatesExportFailed": "The removal list could not be read: {reason}",
-  "PhotoManager.DuplicatesExportSaveFailed": "The removal list could not be saved: {reason}"
+  "PhotoManager.DuplicatesExportSaveFailed": "The removal list could not be saved: {reason}",
+  "PhotoManager.MemoriesTitle": "Memories",
+  "PhotoManager.MemoriesRefresh": "Another selection",
+  "PhotoManager.MemoriesYearAgo": "A year ago",
+  "PhotoManager.MemoriesYearsAgo": "{years} years ago",
+  "PhotoManager.MemoriesFavourites": "Favourites",
+  "PhotoManager.MemoriesFavouritesFrom": "Favourites from {year}",
+  "PhotoManager.MemoriesForgotten": "Rediscovered",
+  "PhotoManager.MemoriesForgottenFrom": "Rediscovered from {year}",
+  "PhotoManager.MemoriesHeadingWithPlace": "{when}, {place}",
+  "PhotoManager.MemoriesEmpty": "No memories to show today. They appear once the photo index holds photos from earlier years.",
+  "PhotoManager.MemoriesFailed": "The memories could not be loaded: {reason}",
+  "PhotoManager.MemoriesAttribution": "Place names from GeoNames (geonames.org), licensed under CC BY 4.0."
 }
