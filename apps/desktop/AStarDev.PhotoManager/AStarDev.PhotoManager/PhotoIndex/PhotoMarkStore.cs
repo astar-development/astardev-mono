@@ -39,7 +39,7 @@ internal sealed class PhotoMarkStore(PhotoDatabase database)
         {
             var mark = await context.PhotoMarks.SingleOrDefaultAsync(row => row.ItemId == itemId, token) ?? context.PhotoMarks.Add(new PhotoMark { ItemId = itemId }).Entity;
             change(mark);
-            if (mark is { Favourite: false, NeverShow: false }) _ = context.PhotoMarks.Remove(mark);
+            if (mark is { Favourite: false, NeverShow: false, NotClutter: false, OnCleanupList: false }) _ = context.PhotoMarks.Remove(mark);
             _ = await context.SaveChangesAsync(token);
 
             return Unit.Instance;

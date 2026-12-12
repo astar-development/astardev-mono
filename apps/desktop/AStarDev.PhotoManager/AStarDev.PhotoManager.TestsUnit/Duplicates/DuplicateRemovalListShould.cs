@@ -18,7 +18,7 @@ public sealed class DuplicateRemovalListShould : IDisposable
     [Fact]
     public void write_one_csv_row_per_photo_to_remove_under_a_header()
     {
-        var list = new RemovalList([new RemovalEntry("/home/ada/Downloads/a.jpg", "Ada", 2_500_000, DuplicateKind.Exact, "/home/ada/Pictures/a.jpg", KeeperReason.NotInDownloadsFolder)]);
+        var list = new RemovalList([new RemovalEntry("/home/ada/Downloads/a.jpg", "Ada", 2_500_000, nameof(DuplicateKind.Exact), "/home/ada/Pictures/a.jpg", nameof(KeeperReason.NotInDownloadsFolder))]);
 
         list.ToCsv().ShouldBe("Path,Account,Size,SetType,KeeperPath,Reason\r\n/home/ada/Downloads/a.jpg,Ada,2500000,Exact,/home/ada/Pictures/a.jpg,NotInDownloadsFolder\r\n");
     }
@@ -26,7 +26,7 @@ public sealed class DuplicateRemovalListShould : IDisposable
     [Fact]
     public void quote_csv_fields_with_commas_quotes_or_line_breaks_and_double_their_quotes()
     {
-        var list = new RemovalList([new RemovalEntry("/p/Smith, \"Jo\".jpg", "Ada, \"home\"", 1, DuplicateKind.Burst, "/p/line\nbreak.jpg", KeeperReason.Sharpest)]);
+        var list = new RemovalList([new RemovalEntry("/p/Smith, \"Jo\".jpg", "Ada, \"home\"", 1, nameof(DuplicateKind.Burst), "/p/line\nbreak.jpg", nameof(KeeperReason.Sharpest))]);
 
         list.ToCsv().ShouldBe("Path,Account,Size,SetType,KeeperPath,Reason\r\n\"/p/Smith, \"\"Jo\"\".jpg\",\"Ada, \"\"home\"\"\",1,Burst,\"/p/line\nbreak.jpg\",Sharpest\r\n");
     }
@@ -34,7 +34,7 @@ public sealed class DuplicateRemovalListShould : IDisposable
     [Fact]
     public void write_the_same_fields_as_json()
     {
-        var list = new RemovalList([new RemovalEntry("/p/\"a\".jpg", "Ada", 100, DuplicateKind.Similar, "/p/b.jpg", KeeperReason.ChosenByUser)]);
+        var list = new RemovalList([new RemovalEntry("/p/\"a\".jpg", "Ada", 100, nameof(DuplicateKind.Similar), "/p/b.jpg", nameof(KeeperReason.ChosenByUser))]);
 
         using var json = JsonDocument.Parse(list.ToJson());
 
@@ -59,8 +59,8 @@ public sealed class DuplicateRemovalListShould : IDisposable
         var list = RemovalList.From([Set(DuplicateKind.Exact, keeper, KeeperReason.NotInDownloadsFolder, copy, keeper, other)]);
 
         list.Entries.ShouldBe([
-            new RemovalEntry("/p/Downloads/keep.jpg", "Ada", 300, DuplicateKind.Exact, "/p/keep.jpg", KeeperReason.NotInDownloadsFolder),
-            new RemovalEntry("/p/other.jpg", "Ada", 200, DuplicateKind.Exact, "/p/keep.jpg", KeeperReason.NotInDownloadsFolder)
+            new RemovalEntry("/p/Downloads/keep.jpg", "Ada", 300, nameof(DuplicateKind.Exact), "/p/keep.jpg", nameof(KeeperReason.NotInDownloadsFolder)),
+            new RemovalEntry("/p/other.jpg", "Ada", 200, nameof(DuplicateKind.Exact), "/p/keep.jpg", nameof(KeeperReason.NotInDownloadsFolder))
         ]);
         (list.Files, list.Bytes).ShouldBe((2, 500L));
     }
@@ -76,7 +76,7 @@ public sealed class DuplicateRemovalListShould : IDisposable
             Set(DuplicateKind.Burst, d, KeeperReason.Sharpest, c, d) with { NotDuplicates = true }
         ]);
 
-        list.Entries.Select(entry => (entry.Path, entry.SetType)).ShouldBe([("/p/b.jpg", DuplicateKind.Exact)]);
+        list.Entries.Select(entry => (entry.Path, entry.SetType)).ShouldBe([("/p/b.jpg", nameof(DuplicateKind.Exact))]);
     }
 
     [Fact]
@@ -92,13 +92,13 @@ public sealed class DuplicateRemovalListShould : IDisposable
 
         var list = (await RemovalList.ReadAsync(review, Token)).ShouldBeOfType<Ok<RemovalList, string>>().Value;
 
-        list.Entries.ShouldBe([new RemovalEntry("/home/ada/Downloads/a.jpg", "Ada", 400, DuplicateKind.Exact, "/home/ada/Pictures/a.jpg", KeeperReason.NotInDownloadsFolder)]);
+        list.Entries.ShouldBe([new RemovalEntry("/home/ada/Downloads/a.jpg", "Ada", 400, nameof(DuplicateKind.Exact), "/home/ada/Pictures/a.jpg", nameof(KeeperReason.NotInDownloadsFolder))]);
     }
 
     [Fact]
     public async Task save_csv_or_json_by_the_files_extension()
     {
-        var list = new RemovalList([new RemovalEntry("/p/a.jpg", "Ada", 1, DuplicateKind.Exact, "/p/b.jpg", KeeperReason.FirstPath)]);
+        var list = new RemovalList([new RemovalEntry("/p/a.jpg", "Ada", 1, nameof(DuplicateKind.Exact), "/p/b.jpg", nameof(KeeperReason.FirstPath))]);
         var (csv, json) = (Path.Combine(folder, "list.csv"), Path.Combine(folder, "list.JSON"));
 
         (await list.SaveAsync(csv, Token)).ShouldBeOfType<Ok<Unit, string>>();

@@ -381,6 +381,12 @@ internal sealed class PhotoMark
 
     /// <summary>Whether the photo must never be shown as wallpaper or in memories.</summary>
     public bool NeverShow { get; set; }
+
+    /// <summary>Whether the user said the file is not clutter, so the clean-up review leaves it out.</summary>
+    public bool NotClutter { get; set; }
+
+    /// <summary>Whether the user put the file on the clean-up removal list.</summary>
+    public bool OnCleanupList { get; set; }
 }
 
 /// <summary>One photo manager setting.</summary>

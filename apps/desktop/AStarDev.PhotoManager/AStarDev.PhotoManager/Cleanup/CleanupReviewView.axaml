@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:clean="using:AStarDev.PhotoManager.Cleanup"
+             x:Class="AStarDev.PhotoManager.Cleanup.CleanupReviewView"
+             x:DataType="clean:CleanupReviewViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.item">
+            <Setter Property="Width" Value="220" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+        </Style>
+        <Style Selector="Border.item.listed">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        </Style>
+        <Style Selector="TextBlock.detail">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" MinWidth="220" Margin="0,0,12,8"
+                      PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.CleanupScreenshots}}"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.CleanupKind}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="clean:CleanupKindOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,8">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.CleanupSharpnessBelow}}" />
+                <NumericUpDown Value="{Binding SharpnessBelow}" Minimum="0" Maximum="1000" Increment="5" FormatString="0" MinWidth="110"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.CleanupSharpnessBelow}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,8">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.CleanupExposurePercent}}" />
+                <NumericUpDown Value="{Binding ExposurePercent}" Minimum="50" Maximum="100" Increment="1" FormatString="0" MinWidth="110"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.CleanupExposurePercent}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,8">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.CleanupVideoMegabytes}}" />
+                <NumericUpDown Value="{Binding VideoMegabytes}" Minimum="1" Maximum="100000" Increment="50" FormatString="0" MinWidth="120"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.CleanupVideoMegabytes}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,8">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.CleanupVideoMegabytesPerMinute}}" />
+                <NumericUpDown Value="{Binding VideoMegabytesPerMinute}" Minimum="1" Maximum="100000" Increment="25" FormatString="0" MinWidth="120"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.CleanupVideoMegabytesPerMinute}}" />
+            </StackPanel>
+        </WrapPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button Margin="0,0,8,0" Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+            <Button Margin="0,0,8,0" Command="{Binding SelectAllCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.CleanupSelectAll}}" />
+            <Button Margin="0,0,8,0" Command="{Binding KeepSelectedCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.CleanupKeep}}" />
+            <Button Margin="0,0,8,0" Command="{Binding ListSelectedCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.CleanupList}}" />
+            <Button Margin="0,0,8,0" Command="{Binding UnlistSelectedCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.CleanupUnlist}}" />
+            <Button Command="{Binding PrepareExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExport}}" />
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding TotalsText}" AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,0" IsVisible="{Binding ExportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding ExportText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Margin="0,0,8,0" IsVisible="{Binding ExportReady}" Command="{Binding SaveExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExportSave}}" />
+            <Button IsVisible="{Binding ExportReady}" Command="{Binding CancelExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesExportCancel}}" />
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ScrollViewer x:Name="Scroller" Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
+            <ItemsRepeater x:Name="ItemList" ItemsSource="{Binding Items}">
+                <ItemsRepeater.Layout>
+                    <WrapLayout />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="clean:CleanupItemViewModel">
+                        <Border Classes="item" Classes.listed="{Binding Listed}">
+                            <StackPanel Spacing="2">
+                                <Panel Height="160">
+                                    <Image Source="{Binding Tile.Thumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Tile.Name}" />
+                                    <TextBlock IsVisible="{Binding Tile.NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                                </Panel>
+                                <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Tile.Name}" AutomationProperties.Name="{Binding Tile.Name}" />
+                                <TextBlock IsVisible="{Binding Listed}" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColor}"
+                                           Text="{loc:Loc {x:Static loc:PhotoManagerText.CleanupListed}}" />
+                                <TextBlock Classes="detail" Text="{Binding Reason}" />
+                                <TextBlock Classes="detail" Text="{Binding Details}" />
+                                <SelectableTextBlock FontSize="12" Opacity="0.75" TextWrapping="Wrap" Text="{Binding Path}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

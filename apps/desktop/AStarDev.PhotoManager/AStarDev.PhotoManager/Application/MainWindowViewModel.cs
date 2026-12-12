@@ -1,5 +1,6 @@
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -33,6 +34,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="map">The map of photos by where they were taken.</param>
 /// <param name="search">Photo search.</param>
 /// <param name="duplicates">The duplicate review.</param>
+/// <param name="cleanup">The clean-up review.</param>
 /// <param name="memories">The day's memories.</param>
 /// <param name="wallpaper">The rotating desktop wallpaper.</param>
 /// <param name="memoriesNotification">The daily memories notification; the composition root wires its click to <see cref="ShowMemories"/>.</param>
@@ -54,6 +56,7 @@ internal sealed partial class MainWindowViewModel(
     MapViewModel map,
     PhotoSearchViewModel search,
     DuplicateReviewViewModel duplicates,
+    CleanupReviewViewModel cleanup,
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
     MemoriesNotificationViewModel memoriesNotification,
@@ -123,6 +126,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The duplicate review.</summary>
     public DuplicateReviewViewModel Duplicates { get; } = duplicates;
+
+    /// <summary>The clean-up review.</summary>
+    public CleanupReviewViewModel Cleanup { get; } = cleanup;
 
     /// <summary>The day's memories.</summary>
     public MemoriesViewModel Memories { get; } = memories;
