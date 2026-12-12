@@ -41,6 +41,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => new { row.Size, row.LocalHash });
             // Serves the photo grid's keyset pages: newest taken first, item id breaking ties.
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
+            // A virtual generated column, so every writer of DateTaken keeps it right; its index serves the timeline's buckets and pages.
+            _ = photo.Property(row => row.TimelineDate).HasComputedColumnSql("CASE WHEN DateTakenEstimated = 0 THEN DateTaken END", stored: false);
+            _ = photo.HasIndex(row => new { row.TimelineDate, row.ItemId }).IsDescending(true, false);
             // Lets the similar photos refresh find the few photos to pair again without reading every row.
             _ = photo.HasIndex(row => row.PairsFound);
         });
