@@ -208,5 +208,10 @@
   "PhotoManager.AiModelDownloaded": "Descargado",
   "PhotoManager.AiModelNotDownloaded": "Aún no descargado",
   "PhotoManager.AiModelDownloading": "Descargando: {percent}",
-  "PhotoManager.AiModelFailed": "No descargado: {reason}"
+  "PhotoManager.AiModelFailed": "No descargado: {reason}",
+  "PhotoManager.ClipStarting": "Contenido de las fotos: iniciando…",
+  "PhotoManager.ClipWorking": "Analizando lo que muestran las fotos: quedan {pending}",
+  "PhotoManager.ClipPaused": "El análisis de lo que muestran las fotos está en pausa: quedan {pending}",
+  "PhotoManager.ClipUpToDate": "El contenido de las fotos está al día",
+  "PhotoManager.ClipFailed": "No se pudo analizar el contenido de las fotos: {reason}"
 }

@@ -161,6 +161,25 @@ internal sealed class Photo
 
     /// <summary>When the photo was last shown, for example as wallpaper.</summary>
     public DateTimeOffset? LastShownUtc { get; set; }
+
+    /// <summary>How far computing the photo's CLIP embedding has got; the embedding itself is a <see cref="PhotoEmbedding"/>.</summary>
+    public ProcessingState ClipState { get; set; }
+
+    /// <summary>Why the CLIP embedding failed or was skipped.</summary>
+    public string? ClipFailure { get; set; }
+
+    /// <summary>The model version that made the photo's CLIP embedding; a photo embedded by another is done again.</summary>
+    public string? ClipVersion { get; set; }
+}
+
+/// <summary>A photo's CLIP embedding: what it shows, as a unit-length vector a label's embedding can be compared with. Deleted with its photo.</summary>
+internal sealed class PhotoEmbedding
+{
+    /// <summary>CloudSync's item id of the photo.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>The vector as half-precision floats, see <c>Embedding.ToBytes</c>.</summary>
+    public byte[] Vector { get; set; } = [];
 }
 
 /// <summary>Two photos whose perceptual hashes are close: within the similarity threshold, or within the burst threshold for shots of a burst.</summary>

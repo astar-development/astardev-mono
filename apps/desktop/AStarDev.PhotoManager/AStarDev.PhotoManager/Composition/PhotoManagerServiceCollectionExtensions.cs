@@ -35,7 +35,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
     /// the statistics dashboard, the photo index (its own database under <c>$XDG_DATA_HOME/astardev-photomanager/</c>, synced from the Daemon in the background
     /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
-    /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
+    /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle), the CLIP embedding worker (<c>Ai:ClipThreads</c> photos at once, 1 by default, at most 2)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the map (OpenStreetMap tiles cached under <c>$XDG_CACHE_HOME/astardev-photomanager/tiles</c>, capped at <c>Map:TileCacheBytes</c>, 500 MiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
@@ -74,10 +74,14 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PerceptualHashWorker>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PerceptualHashWorker.ThreadsKey, 1)))
             .AddHostedService(provider => provider.GetRequiredService<PerceptualHashWorker>())
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClipEmbeddingWorker>(provider,
+                provider.GetRequiredService<IConfiguration>().GetValue(ClipEmbeddingWorker.ThreadsKey, 1)))
+            .AddHostedService(provider => provider.GetRequiredService<ClipEmbeddingWorker>())
             .AddSingleton<SimilarPhotos>()
             .AddHostedService<SimilarPhotosRefresher>()
             .AddKeyedSingleton(PhotoWorkerTexts.Metadata, (provider, _) => WorkerView<PhotoMetadataWorker>(provider, PhotoWorkerTexts.Metadata))
             .AddKeyedSingleton(PhotoWorkerTexts.PerceptualHashes, (provider, _) => WorkerView<PerceptualHashWorker>(provider, PhotoWorkerTexts.PerceptualHashes))
+            .AddKeyedSingleton(PhotoWorkerTexts.ClipEmbeddings, (provider, _) => WorkerView<ClipEmbeddingWorker>(provider, PhotoWorkerTexts.ClipEmbeddings))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new ThumbnailCache(
                 ThumbnailCache.DefaultFolder(Environment.GetEnvironmentVariable("XDG_CACHE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
@@ -138,6 +142,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<PhotoIndexViewModel>(),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Metadata),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
+                provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.ClipEmbeddings),
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<TimelineViewModel>(),
                 provider.GetRequiredService<MapViewModel>(),

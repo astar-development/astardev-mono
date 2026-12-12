@@ -10,4 +10,10 @@ internal static partial class AiLog
 
     [LoggerMessage(EventId = 161, Level = LogLevel.Warning, Message = "AI model not downloaded: {Model}: {Reason}")]
     public static partial void DownloadFailed(ILogger logger, string model, string reason);
+
+    [LoggerMessage(EventId = 162, Level = LogLevel.Debug, Message = "CLIP embedding batch committed: {Embedded} embedded, {NotEmbedded} failed or skipped")]
+    public static partial void ClipBatchCommitted(ILogger logger, int embedded, int notEmbedded);
+
+    [LoggerMessage(EventId = 163, Level = LogLevel.Warning, Message = "CLIP embeddings could not be computed: {Reason}")]
+    public static partial void ClipFailed(ILogger logger, string reason);
 }
