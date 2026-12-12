@@ -32,6 +32,7 @@ public sealed class PhotoWorkerViewModelShould
     [InlineData("Starting", 0, false, null, "Similarity fingerprints: starting…")]
     [InlineData("Working", 12_500, false, null, "Fingerprinting photos for similarity: 12,500 left")]
     [InlineData("Working", 12_500, true, null, "Fingerprinting photos is paused: 12,500 left")]
+    [InlineData("Preparing", 12_500, false, null, "Downloading AI models…")]
     [InlineData("Idle", 0, false, null, "Similarity fingerprints are up to date")]
     [InlineData("Failed", 3, false, "The database is locked.", "Similarity fingerprints could not be made: The database is locked.")]
     public void word_the_hashing_progress_for_the_user(string state, long pending, bool paused, string? reason, string expected)

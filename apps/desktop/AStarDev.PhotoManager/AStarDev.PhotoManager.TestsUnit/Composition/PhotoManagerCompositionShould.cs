@@ -24,6 +24,16 @@ public sealed class PhotoManagerCompositionShould
         main.Duplicates.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.DuplicateReviewViewModel>());
         main.Memories.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoriesViewModel>());
         main.Wallpaper.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperViewModel>());
+        main.Settings.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Settings.SettingsViewModel>());
+    }
+
+    [Fact]
+    public void keep_the_ai_models_beside_the_photo_index_and_run_them_on_a_quarter_of_the_processors()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.ModelStore>().Folder.ShouldEndWith(Path.Combine("astardev-photomanager", "models"));
+        host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.InferenceHost>().Threads.ShouldBe(AStarDev.PhotoManager.Ai.InferenceHost.DefaultThreads);
     }
 
     [Fact]

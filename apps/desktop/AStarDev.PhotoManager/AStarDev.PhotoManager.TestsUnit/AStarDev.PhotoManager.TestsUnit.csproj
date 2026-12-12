@@ -9,6 +9,7 @@
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="PhotoIndex\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Ai\Fixtures\*.onnx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

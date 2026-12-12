@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:settings="using:AStarDev.PhotoManager.Settings"
+             x:Class="AStarDev.PhotoManager.Settings.SettingsView"
+             x:DataType="settings:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel Spacing="12" Margin="0,12,0,0">
+            <TextBlock FontSize="18" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelsHeading}}" />
+            <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelsHint}}" />
+            <Grid ColumnDefinitions="2*,*,*,2*" Margin="0,4,0,0">
+                <TextBlock Grid.Column="0" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelName}}" />
+                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelSize}}" />
+                <TextBlock Grid.Column="2" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelLicence}}" />
+                <TextBlock Grid.Column="3" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.AiModelStatus}}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Models}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="settings:ModelRowViewModel">
+                        <Grid ColumnDefinitions="2*,*,*,2*" Margin="0,4">
+                            <TextBlock Grid.Column="0" TextWrapping="Wrap" Text="{Binding Name}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Size}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Licence}" />
+                            <TextBlock Grid.Column="3" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

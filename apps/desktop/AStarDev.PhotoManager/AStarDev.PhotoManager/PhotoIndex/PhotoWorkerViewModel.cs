@@ -58,6 +58,7 @@ internal sealed partial class PhotoWorkerViewModel : ObservableObject
         StatusText = status switch
         {
             { Paused: true } => localisation.Format(texts.Paused, pending),
+            { State: PhotoWorkerState.Preparing } => localisation.Get(PhotoManagerText.WorkerPreparing),
             { State: PhotoWorkerState.Working } => localisation.Format(texts.Working, pending),
             { State: PhotoWorkerState.Idle } => localisation.Get(texts.UpToDate),
             { State: PhotoWorkerState.Failed } => localisation.Format(texts.Failed, ("reason", status.Reason)),

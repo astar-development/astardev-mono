@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
@@ -12,6 +13,7 @@ using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.Search;
+using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Media;
@@ -40,7 +42,8 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// each photo's country and town sent to CloudSync's Place category every <c>PhotoIndex:SyncInterval</c>
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
-    /// and the main window's view model. The photo manager never opens CloudSync's database.
+    /// the AI models (downloaded on first use under <c>$XDG_DATA_HOME/astardev-photomanager/models</c> and run on the CPU with <c>Ai:Threads</c> threads, a quarter of the processors by default)
+    /// the settings page, and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -120,6 +123,12 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<ILogger<WallpaperChanger>>()))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<WallpaperViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton(provider => new ModelStore(
+                ModelStore.DefaultFolder(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                ModelDownloads,
+                provider.GetRequiredService<ILogger<ModelStore>>()))
+            .AddSingleton(provider => new InferenceHost(provider.GetRequiredService<IConfiguration>().GetValue(InferenceHost.ThreadsKey, InferenceHost.DefaultThreads)))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<SettingsViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IDesktopNotifier, NotifySendNotifier>()
             .AddSingleton<MemoriesNotifier>()
             .AddSingleton<MemoriesNotificationViewModel>()
@@ -136,7 +145,11 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),
                 provider.GetRequiredService<WallpaperViewModel>(),
-                provider.GetRequiredService<MemoriesNotificationViewModel>())));
+                provider.GetRequiredService<MemoriesNotificationViewModel>(),
+                provider.GetRequiredService<SettingsViewModel>())));
+
+    // A model download can take minutes, so no overall timeout: the read loop stops on cancellation instead.
+    private static readonly HttpClient ModelDownloads = new() { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "AStarDev.PhotoManager" } } };
 
     private static MainWindowViewModel ShowingMemoriesOnClick(MainWindowViewModel main)
     {

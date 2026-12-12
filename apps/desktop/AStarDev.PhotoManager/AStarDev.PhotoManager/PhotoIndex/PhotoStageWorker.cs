@@ -26,6 +26,7 @@ internal abstract class PhotoStageWorker : BackgroundService
     private readonly Lock gate = new();
     private TaskCompletionSource resumed = Released();
     private bool migrated;
+    private bool prepared;
 
     /// <summary>Creates the worker.</summary>
     /// <param name="database">The photo index database.</param>
@@ -84,6 +85,10 @@ internal abstract class PhotoStageWorker : BackgroundService
         return Report(outcome.Match(status => status, exception => Failed(exception.Message)));
     }
 
+    /// <summary>Gets ready to process photos, such as by downloading a model; runs once, before the first batch, and again on the next run when it fails.</summary>
+    /// <returns><see cref="Unit"/>; or why the stage cannot work, shown to the user. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    protected virtual Task<Result<Unit, string>> PrepareAsync(CancellationToken cancellationToken) => Task.FromResult<Result<Unit, string>>(Unit.Instance);
+
     /// <summary>Processes one photo's file, on a worker thread.</summary>
     /// <param name="photo">A detached copy of the photo's row.</param>
     /// <returns>Writes the outcome into the photo's tracked row at commit and says whether the stage succeeded.</returns>
@@ -130,6 +135,14 @@ internal abstract class PhotoStageWorker : BackgroundService
             var (batch, count) = await NextBatchAsync(cancellationToken);
             if (IsPaused) return new PhotoWorkerStatus(PhotoWorkerState.Working, count, Paused: true);
             if (batch.Count == 0) return new PhotoWorkerStatus(PhotoWorkerState.Idle, 0);
+
+            if (!prepared)
+            {
+                _ = Report(new PhotoWorkerStatus(PhotoWorkerState.Preparing, count));
+                if (await PrepareAsync(cancellationToken) is Fail<Unit, string> notPrepared) return Failed(notPrepared.Error);
+
+                prepared = true;
+            }
 
             _ = Report(new PhotoWorkerStatus(PhotoWorkerState.Working, count));
             var outcomes = new Func<Photo, bool>[batch.Count];
