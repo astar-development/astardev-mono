@@ -3,6 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
@@ -24,7 +25,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
     /// the statistics dashboard, the photo index (its own database under <c>$XDG_DATA_HOME/astardev-photomanager/</c>, synced from the Daemon in the background
     /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
-    /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2)
+    /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
@@ -55,6 +56,8 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PerceptualHashWorker>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PerceptualHashWorker.ThreadsKey, 1)))
             .AddHostedService(provider => provider.GetRequiredService<PerceptualHashWorker>())
+            .AddSingleton<SimilarPhotos>()
+            .AddHostedService<SimilarPhotosRefresher>()
             .AddKeyedSingleton(PhotoWorkerTexts.Metadata, (provider, _) => WorkerView<PhotoMetadataWorker>(provider, PhotoWorkerTexts.Metadata))
             .AddKeyedSingleton(PhotoWorkerTexts.PerceptualHashes, (provider, _) => WorkerView<PerceptualHashWorker>(provider, PhotoWorkerTexts.PerceptualHashes))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

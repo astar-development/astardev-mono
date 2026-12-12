@@ -74,10 +74,10 @@ public sealed class PhotoIndexSyncShould : IDisposable
 
         var photos = (await temporary.PhotosAsync()).ToDictionary(photo => photo.ItemId);
         var reprocessed = photos[edited.ItemId];
-        (reprocessed.LocalHash, reprocessed.MetadataState, reprocessed.MetadataFailure, reprocessed.PerceptualHashState, reprocessed.PerceptualHashFailure)
-            .ShouldBe(("hash-3", ProcessingState.Pending, null, ProcessingState.Pending, null));
+        (reprocessed.LocalHash, reprocessed.MetadataState, reprocessed.MetadataFailure, reprocessed.PerceptualHashState, reprocessed.PerceptualHashFailure, reprocessed.PairsFound)
+            .ShouldBe(("hash-3", ProcessingState.Pending, null, ProcessingState.Pending, null, false));
         var kept = photos[moved.ItemId];
-        (kept.RelativePath, kept.MetadataState, kept.PerceptualHashState).ShouldBe(("Pictures/moved-again.jpg", ProcessingState.Failed, ProcessingState.Done));
+        (kept.RelativePath, kept.MetadataState, kept.PerceptualHashState, kept.PairsFound).ShouldBe(("Pictures/moved-again.jpg", ProcessingState.Failed, ProcessingState.Done, true));
     }
 
     [Fact]
@@ -205,6 +205,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
         foreach (var photo in context.Photos)
         {
             (photo.MetadataState, photo.MetadataFailure, photo.PerceptualHashState, photo.PerceptualHashFailure) = (ProcessingState.Failed, "Unreadable.", ProcessingState.Done, null);
+            photo.PairsFound = true;
         }
 
         _ = await context.SaveChangesAsync(Token);

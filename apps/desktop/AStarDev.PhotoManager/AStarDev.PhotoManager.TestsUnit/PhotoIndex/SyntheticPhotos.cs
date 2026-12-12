@@ -55,6 +55,40 @@ internal static class SyntheticPhotos
         return Jpeg(resized, quality);
     }
 
+    /// <summary>The image as decoded from a JPEG, brightened, with more contrast and a caption box in a corner, saved again as a JPEG of the given quality.</summary>
+    public static byte[] EditedJpeg(byte[] jpeg, int quality)
+    {
+        using var decoded = SKBitmap.Decode(jpeg);
+        using var edited = new SKBitmap(decoded.Width, decoded.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(edited))
+        {
+            // Contrast 1.15 about mid-grey, then 12 levels brighter.
+            using var paint = new SKPaint();
+            paint.ColorFilter = SKColorFilter.CreateColorMatrix([1.15f, 0, 0, 0, -7f / 255, 0, 1.15f, 0, 0, -7f / 255, 0, 0, 1.15f, 0, -7f / 255, 0, 0, 0, 1, 0]);
+            canvas.DrawBitmap(decoded, 0, 0, paint);
+            using var caption = new SKPaint { Color = SKColors.White.WithAlpha(200) };
+            canvas.DrawRect(decoded.Width * 0.72f, decoded.Height * 0.88f, decoded.Width * 0.25f, decoded.Height * 0.08f, caption);
+        }
+
+        return Jpeg(edited, quality);
+    }
+
+    /// <summary>
+    /// Shot <paramref name="shot"/> of a burst of scene <paramref name="seed"/>: the camera pans a little between shots and a ball crosses the frame,
+    /// so neighbouring shots are alike but not the same.
+    /// </summary>
+    public static SKBitmap BurstShot(int seed, int shot, int width, int height)
+    {
+        using var scene = Scene(seed, width * 11 / 10, height * 11 / 10);
+        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.DrawBitmap(scene, -shot * width / 60f, -shot * height / 120f);
+        using var ball = new SKPaint { Color = SKColors.OrangeRed, IsAntialias = true };
+        canvas.DrawCircle(width * (0.2f + (shot * 0.12f)), height * 0.6f, height * 0.08f, ball);
+
+        return bitmap;
+    }
+
     /// <summary>The pixels as a camera that stored them sideways would: turned a quarter anticlockwise, so EXIF orientation 6 stands them upright again.</summary>
     public static SKBitmap StoredSideways(SKBitmap upright)
     {

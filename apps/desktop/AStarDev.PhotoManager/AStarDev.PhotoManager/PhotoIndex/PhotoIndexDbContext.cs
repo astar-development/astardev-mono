@@ -13,6 +13,8 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<PhotoIndexSyncState> SyncState => Set<PhotoIndexSyncState>();
 
+    public DbSet<SimilarPair> SimilarPairs => Set<SimilarPair>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -35,6 +37,13 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => new { row.Size, row.LocalHash });
             // Serves the photo grid's keyset pages: newest taken first, item id breaking ties.
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
+            // Lets the similar photos refresh find the few photos to pair again without reading every row.
+            _ = photo.HasIndex(row => row.PairsFound);
+        });
+        _ = modelBuilder.Entity<SimilarPair>(pair =>
+        {
+            _ = pair.ToTable("SimilarPairs").HasKey(row => new { row.FirstItemId, row.SecondItemId });
+            _ = pair.HasIndex(row => row.SecondItemId);
         });
         _ = modelBuilder.Entity<PhotoIndexSetting>().ToTable("Settings").HasKey(row => row.Key);
         _ = modelBuilder.Entity<PhotoIndexSyncState>(state =>

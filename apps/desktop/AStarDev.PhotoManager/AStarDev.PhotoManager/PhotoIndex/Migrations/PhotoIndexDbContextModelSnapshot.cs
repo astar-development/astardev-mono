@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211210650_AddSizeLocalHashIndex";
+    public override string LastMigrationId => "20261212031447_AddSimilarPairs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -101,6 +101,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("PHash")
                     .HasColumnType("INTEGER");
 
+                b.Property<bool>("PairsFound")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("PerceptualHashFailure")
                     .HasColumnType("TEXT");
 
@@ -130,6 +133,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ListedInRun");
 
                 b.HasIndex("MetadataState");
+
+                b.HasIndex("PairsFound");
 
                 b.HasIndex("DateTaken", "ItemId")
                     .IsDescending(true, false);
@@ -178,6 +183,24 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("SyncState");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.SimilarPair", b =>
+            {
+                b.Property<Guid>("FirstItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("SecondItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Distance")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("FirstItemId", "SecondItemId");
+
+                b.HasIndex("SecondItemId");
+
+                b.ToTable("SimilarPairs");
             });
 #pragma warning restore 612, 618
     }

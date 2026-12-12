@@ -28,7 +28,7 @@ public sealed class PerceptualHashWorkerShould : IDisposable
         status.ShouldBe(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
         var expected = PerceptualHashShould.Hash(scene);
         (await PhotosAsync()).Values.ShouldAllBe(photo => photo.PerceptualHashState == ProcessingState.Done && photo.PerceptualHashFailure == null
-            && photo.DHash == expected.DHash && photo.PHash == expected.PHash && photo.HashVersion == PerceptualHash.Version);
+            && photo.DHash == expected.DHash && photo.PHash == expected.PHash && photo.HashVersion == PerceptualHash.Version && !photo.PairsFound);
         photos.Count.ShouldBe(PerceptualHashWorker.BatchSize + 1);
     }
 
@@ -65,7 +65,7 @@ public sealed class PerceptualHashWorkerShould : IDisposable
         (photos[vector].PerceptualHashState, photos[vector].PerceptualHashFailure).ShouldBe((ProcessingState.Skipped, "SVG files are not hashed."));
         photos[heic].PerceptualHashState.ShouldBe(ProcessingState.Skipped);
         photos[heic].PerceptualHashFailure.ShouldNotBeNull().ShouldStartWith("Similarity is unavailable for this file");
-        new[] { photos[missing], photos[broken], photos[vector], photos[heic] }.ShouldAllBe(photo => photo.DHash == null && photo.PHash == null && photo.HashVersion == null);
+        new[] { photos[missing], photos[broken], photos[vector], photos[heic] }.ShouldAllBe(photo => photo.DHash == null && photo.PHash == null && photo.HashVersion == null && !photo.PairsFound);
         photos[readable].PerceptualHashState.ShouldBe(ProcessingState.Done);
     }
 
@@ -228,7 +228,7 @@ public sealed class PerceptualHashWorkerShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), RelativePath = $"Pictures/{Guid.NewGuid():N}", LocalPath = localPath, LocalHash = "hash-1", ModifiedUtc = Modified, FirstSeenUtc = Modified,
-            Orientation = orientation, MetadataState = metadata
+            Orientation = orientation, MetadataState = metadata, PairsFound = true
         };
         if (hashed is var (version, dHash, pHash)) (photo.PerceptualHashState, photo.HashVersion, photo.DHash, photo.PHash) = (ProcessingState.Done, version, dHash, pHash);
         _ = context.Photos.Add(photo);

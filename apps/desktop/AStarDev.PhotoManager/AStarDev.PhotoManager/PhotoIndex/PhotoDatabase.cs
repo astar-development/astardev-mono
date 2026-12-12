@@ -12,6 +12,8 @@ internal sealed class PhotoDatabase(string path)
 
     private const string FileName = "photos.db";
 
+    private bool migrated;
+
     /// <summary>The database file.</summary>
     public string Path { get; } = path;
 
@@ -36,6 +38,23 @@ internal sealed class PhotoDatabase(string path)
 
             return Unit.Instance;
         }, cancellationToken).ToResultAsync(exception => exception.Message);
+
+    /// <summary>Migrates the database on first use, then runs <paramref name="read"/> on a new context.</summary>
+    /// <param name="read">The work to do with the context.</param>
+    /// <returns>What <paramref name="read"/> returned; or why the database could not be migrated or read.</returns>
+    public async Task<Result<T, string>> ReadAsync<T>(Func<PhotoIndexDbContext, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+    {
+        if (!migrated && await MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated) return notMigrated.Error;
+
+        migrated = true;
+
+        return await Try.RunAsync(async token =>
+        {
+            await using var context = CreateContext();
+
+            return await read(context, token);
+        }, cancellationToken).ToResultAsync(exception => exception.Message);
+    }
 }
 
 /// <summary>Lets <c>dotnet ef</c> build the model without starting the app.</summary>

@@ -61,12 +61,10 @@ internal sealed class ExactDuplicates(PhotoDatabase database)
             GROUP BY p.Size, p.LocalHash, p.LocalPath)
         """;
 
-    private bool migrated;
-
     /// <summary>The totals over every set, and how many photos are not hashed yet.</summary>
     /// <returns>The totals; or why the photo index could not be read.</returns>
     public Task<Result<ExactDuplicateTotals, string>> TotalsAsync(CancellationToken cancellationToken)
-        => ReadAsync(async (context, token) =>
+        => database.ReadAsync(async (context, token) =>
         {
             var totals = await Sets(context, null).GroupBy(_ => 1)
                 .Select(all => new { Sets = all.Count(), Redundant = all.Sum(set => (long)set.Copies - 1), Wasted = all.Sum(set => set.WastedBytes) })
@@ -81,7 +79,7 @@ internal sealed class ExactDuplicates(PhotoDatabase database)
     /// <param name="take">The most sets to return.</param>
     /// <returns>The sets with their photos, fewer than <paramref name="take"/> on the last page; or why the photo index could not be read.</returns>
     public Task<Result<IReadOnlyList<ExactDuplicateSet>, string>> PageAsync(ExactDuplicateSetKey? after, int take, CancellationToken cancellationToken)
-        => ReadAsync<IReadOnlyList<ExactDuplicateSet>>(async (context, token) =>
+        => database.ReadAsync<IReadOnlyList<ExactDuplicateSet>>(async (context, token) =>
         {
             var keys = await Sets(context, after).OrderByDescending(set => set.WastedBytes).ThenByDescending(set => set.Size).ThenBy(set => set.LocalHash)
                 .Take(take).Select(set => new ExactDuplicateSetKey(set.WastedBytes, set.Size, set.LocalHash)).ToListAsync(token);
@@ -96,20 +94,6 @@ internal sealed class ExactDuplicates(PhotoDatabase database)
     /// <summary>Every set after <paramref name="after"/>, unordered. Internal so a test can check its query plan.</summary>
     internal static IQueryable<ExactDuplicateSetRow> Sets(PhotoIndexDbContext context, ExactDuplicateSetKey? after)
         => context.Database.SqlQueryRaw<ExactDuplicateSetRow>(SetsSql, after?.WastedBytes ?? long.MaxValue, after?.Size ?? long.MaxValue, after?.LocalHash ?? string.Empty);
-
-    private async Task<Result<T, string>> ReadAsync<T>(Func<PhotoIndexDbContext, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
-    {
-        if (!migrated && await database.MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated) return notMigrated.Error;
-
-        migrated = true;
-
-        return await Try.RunAsync(async token =>
-        {
-            await using var context = database.CreateContext();
-
-            return await read(context, token);
-        }, cancellationToken).ToResultAsync(exception => exception.Message);
-    }
 
     /// <summary>One set of exact duplicates as SQL returns it.</summary>
     internal sealed class ExactDuplicateSetRow
