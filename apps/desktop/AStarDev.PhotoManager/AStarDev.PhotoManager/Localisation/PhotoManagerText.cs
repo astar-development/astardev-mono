@@ -447,4 +447,14 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ClipUpToDate = LocalisationKey.From("PhotoManager.ClipUpToDate");
     /// <summary>Localisation key for <c>PhotoManager.ClipFailed</c>.</summary>
     public static readonly LocalisationKey ClipFailed = LocalisationKey.From("PhotoManager.ClipFailed");
+    /// <summary>Localisation key for <c>PhotoManager.FaceStarting</c>.</summary>
+    public static readonly LocalisationKey FaceStarting = LocalisationKey.From("PhotoManager.FaceStarting");
+    /// <summary>Localisation key for <c>PhotoManager.FaceWorking</c>.</summary>
+    public static readonly LocalisationKey FaceWorking = LocalisationKey.From("PhotoManager.FaceWorking");
+    /// <summary>Localisation key for <c>PhotoManager.FacePaused</c>.</summary>
+    public static readonly LocalisationKey FacePaused = LocalisationKey.From("PhotoManager.FacePaused");
+    /// <summary>Localisation key for <c>PhotoManager.FaceUpToDate</c>.</summary>
+    public static readonly LocalisationKey FaceUpToDate = LocalisationKey.From("PhotoManager.FaceUpToDate");
+    /// <summary>Localisation key for <c>PhotoManager.FaceFailed</c>.</summary>
+    public static readonly LocalisationKey FaceFailed = LocalisationKey.From("PhotoManager.FaceFailed");
 }

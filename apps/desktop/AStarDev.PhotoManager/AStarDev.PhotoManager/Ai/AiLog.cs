@@ -16,4 +16,10 @@ internal static partial class AiLog
 
     [LoggerMessage(EventId = 163, Level = LogLevel.Warning, Message = "CLIP embeddings could not be computed: {Reason}")]
     public static partial void ClipFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 164, Level = LogLevel.Debug, Message = "Face batch committed: {Done} photos done, {NotDone} failed or skipped")]
+    public static partial void FaceBatchCommitted(ILogger logger, int done, int notDone);
+
+    [LoggerMessage(EventId = 165, Level = LogLevel.Warning, Message = "Faces could not be found: {Reason}")]
+    public static partial void FaceFailed(ILogger logger, string reason);
 }

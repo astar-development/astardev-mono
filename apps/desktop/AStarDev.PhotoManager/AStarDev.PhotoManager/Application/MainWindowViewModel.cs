@@ -23,6 +23,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="photoMetadata">The metadata worker's progress and its pause button.</param>
 /// <param name="perceptualHashes">The perceptual hash worker's progress and its pause button.</param>
 /// <param name="clipEmbeddings">The CLIP embedding worker's progress and its pause button.</param>
+/// <param name="faces">The face worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
 /// <param name="timeline">The timeline.</param>
 /// <param name="map">The map of photos by where they were taken.</param>
@@ -39,6 +40,7 @@ internal sealed partial class MainWindowViewModel(
     PhotoWorkerViewModel photoMetadata,
     PhotoWorkerViewModel perceptualHashes,
     PhotoWorkerViewModel clipEmbeddings,
+    PhotoWorkerViewModel faces,
     PhotoGridViewModel photos,
     TimelineViewModel timeline,
     MapViewModel map,
@@ -87,6 +89,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The CLIP embedding worker's progress and its pause button.</summary>
     public PhotoWorkerViewModel ClipEmbeddings { get; } = clipEmbeddings;
+
+    /// <summary>The face worker's progress and its pause button.</summary>
+    public PhotoWorkerViewModel Faces { get; } = faces;
 
     /// <summary>The photo grid and viewer.</summary>
     public PhotoGridViewModel Photos { get; } = photos;

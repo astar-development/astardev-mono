@@ -24,6 +24,8 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<PhotoEmbedding> PhotoEmbeddings => Set<PhotoEmbedding>();
 
+    public DbSet<PhotoFace> Faces => Set<PhotoFace>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -52,6 +54,14 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             // Lets the similar photos refresh find the few photos to pair again without reading every row.
             _ = photo.HasIndex(row => row.PairsFound);
             _ = photo.HasIndex(row => new { row.ClipState, row.ClipVersion });
+            _ = photo.HasIndex(row => new { row.FaceState, row.FaceVersion });
+        });
+        _ = modelBuilder.Entity<PhotoFace>(face =>
+        {
+            _ = face.ToTable("Faces").HasKey(row => row.Id);
+            _ = face.Property(row => row.Id).ValueGeneratedNever();
+            _ = face.HasIndex(row => row.ItemId);
+            _ = face.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
         _ = modelBuilder.Entity<PhotoEmbedding>(embedding =>
         {

@@ -24,6 +24,8 @@ public sealed class PhotoManagerCompositionShould
         main.Duplicates.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Duplicates.DuplicateReviewViewModel>());
         main.Memories.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoriesViewModel>());
         main.Wallpaper.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperViewModel>());
+        main.ClipEmbeddings.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.ClipEmbeddings));
+        main.Faces.ShouldBeSameAs(host.Services.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Faces));
         main.Settings.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Settings.SettingsViewModel>());
     }
 
@@ -34,6 +36,9 @@ public sealed class PhotoManagerCompositionShould
 
         host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.ModelStore>().Folder.ShouldEndWith(Path.Combine("astardev-photomanager", "models"));
         host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.InferenceHost>().Threads.ShouldBe(AStarDev.PhotoManager.Ai.InferenceHost.DefaultThreads);
+        var hosted = host.Services.GetServices<IHostedService>().ToList();
+        hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.ClipEmbeddingWorker>()));
+        hosted.ShouldContain(service => ReferenceEquals(service, host.Services.GetRequiredService<AStarDev.PhotoManager.Ai.FaceWorker>()));
     }
 
     [Fact]

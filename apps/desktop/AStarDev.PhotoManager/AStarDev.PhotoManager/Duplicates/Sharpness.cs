@@ -22,7 +22,13 @@ internal static class Sharpness
 
         using var image = decoded.Value;
 
-        return Try.Run(() =>
+        return Measure(image);
+    }
+
+    /// <summary>The variance of the Laplacian of <paramref name="image"/>, such as a face cut out of a photo.</summary>
+    /// <returns>The variance; none when the image cannot be read.</returns>
+    public static Option<double> Measure(SKImage image)
+        => Try.Run(() =>
         {
             var (width, height) = (image.Width, image.Height);
             using var grey = new SKBitmap(new SKImageInfo(width, height, SKColorType.Gray8, SKAlphaType.Opaque));
@@ -47,5 +53,4 @@ internal static class Sharpness
 
             return Option.Some((squares / count) - (mean * mean));
         }).Match(variance => variance, _ => Option.None<double>());
-    }
 }
