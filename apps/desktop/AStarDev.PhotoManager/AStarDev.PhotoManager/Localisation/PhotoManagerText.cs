@@ -359,4 +359,22 @@ public static class PhotoManagerText
     public static readonly LocalisationKey TimelineEmpty = LocalisationKey.From("PhotoManager.TimelineEmpty");
     /// <summary>Localisation key for <c>PhotoManager.TimelineFailed</c>.</summary>
     public static readonly LocalisationKey TimelineFailed = LocalisationKey.From("PhotoManager.TimelineFailed");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineUndated</c>.</summary>
+    public static readonly LocalisationKey TimelineUndated = LocalisationKey.From("PhotoManager.TimelineUndated");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineUndatedCount</c>.</summary>
+    public static readonly LocalisationKey TimelineUndatedCount = LocalisationKey.From("PhotoManager.TimelineUndatedCount");
+    /// <summary>Localisation key for <c>PhotoManager.TimelinePick</c>.</summary>
+    public static readonly LocalisationKey TimelinePick = LocalisationKey.From("PhotoManager.TimelinePick");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineNewDate</c>.</summary>
+    public static readonly LocalisationKey TimelineNewDate = LocalisationKey.From("PhotoManager.TimelineNewDate");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineSetDate</c>.</summary>
+    public static readonly LocalisationKey TimelineSetDate = LocalisationKey.From("PhotoManager.TimelineSetDate");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineClearDate</c>.</summary>
+    public static readonly LocalisationKey TimelineClearDate = LocalisationKey.From("PhotoManager.TimelineClearDate");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineDateInFuture</c>.</summary>
+    public static readonly LocalisationKey TimelineDateInFuture = LocalisationKey.From("PhotoManager.TimelineDateInFuture");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineNothingPicked</c>.</summary>
+    public static readonly LocalisationKey TimelineNothingPicked = LocalisationKey.From("PhotoManager.TimelineNothingPicked");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineDateFailed</c>.</summary>
+    public static readonly LocalisationKey TimelineDateFailed = LocalisationKey.From("PhotoManager.TimelineDateFailed");
 }

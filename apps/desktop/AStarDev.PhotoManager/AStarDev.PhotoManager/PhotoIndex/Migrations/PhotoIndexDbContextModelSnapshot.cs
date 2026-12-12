@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212164418_AddTimelineDate";
+    public override string LastMigrationId => "20261212170548_AddDateOverride";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -65,6 +65,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long?>("DHash")
                     .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("DateOverride")
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("DateTaken")
                     .HasColumnType("TEXT");
@@ -149,7 +152,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("TimelineDate")
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("TEXT")
-                    .HasComputedColumnSql("CASE WHEN DateTakenEstimated = 0 THEN DateTaken END", false);
+                    .HasComputedColumnSql("COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)", false);
 
                 b.Property<int?>("Width")
                     .HasColumnType("INTEGER");

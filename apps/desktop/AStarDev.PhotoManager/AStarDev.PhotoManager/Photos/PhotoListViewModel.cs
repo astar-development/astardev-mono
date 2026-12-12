@@ -95,9 +95,16 @@ internal abstract partial class PhotoListViewModel(
         if (newValue is not null) newValue.IsSelected = true;
     }
 
+    /// <summary>Lets a derived screen take a click on a tile, such as to pick it rather than open it.</summary>
+    /// <param name="tile">The tile clicked.</param>
+    /// <returns>Whether the click was taken, so the viewer stays closed.</returns>
+    protected virtual bool Pick(PhotoTile tile) => false;
+
     [RelayCommand]
     private void Open(PhotoTile tile)
     {
+        if (Pick(tile)) return;
+
         (SelectedPhoto, ViewedPhoto) = (tile, tile);
         Details = Describe(tile.Photo);
         ShowViewedImage(tile);
@@ -166,12 +173,12 @@ internal abstract partial class PhotoListViewModel(
     private List<PhotoDetail> Describe(Photo photo)
     {
         var unknown = localisation.Get(PhotoManagerText.DetailUnknown);
-        var taken = photo.DateTaken?.ToString("G", culture);
+        var taken = (photo.DateOverride ?? photo.DateTaken)?.ToString("G", culture);
         var camera = photo.CameraModel is { } model && photo.CameraMake is { } make && !model.StartsWith(make, StringComparison.OrdinalIgnoreCase) ? $"{make} {model}" : photo.CameraModel ?? photo.CameraMake;
 
         return
         [
-            new(localisation.Get(PhotoManagerText.DetailDateTaken), taken is null ? unknown : photo.DateTakenEstimated == true ? localisation.Format(PhotoManagerText.DetailDateEstimated, ("date", taken)) : taken),
+            new(localisation.Get(PhotoManagerText.DetailDateTaken), taken is null ? unknown : photo is { DateOverride: null, DateTakenEstimated: true } ? localisation.Format(PhotoManagerText.DetailDateEstimated, ("date", taken)) : taken),
             new(localisation.Get(PhotoManagerText.DetailSize), ByteSize.Format(photo.Size, culture)),
             new(localisation.Get(PhotoManagerText.DetailDimensions), photo is { Width: { } width, Height: { } height }
                 ? localisation.Format(PhotoManagerText.DetailDimensionsValue, ("width", width.ToString("N0", culture)), ("height", height.ToString("N0", culture)))

@@ -175,5 +175,14 @@
   "PhotoManager.TimelineCountOne": "1 photo",
   "PhotoManager.TimelineCount": "{count} photos",
   "PhotoManager.TimelineEmpty": "No photos on the timeline.",
-  "PhotoManager.TimelineFailed": "The timeline could not be read: {reason}"
+  "PhotoManager.TimelineFailed": "The timeline could not be read: {reason}",
+  "PhotoManager.TimelineUndated": "Undated",
+  "PhotoManager.TimelineUndatedCount": "Undated ({count})",
+  "PhotoManager.TimelinePick": "Pick photos",
+  "PhotoManager.TimelineNewDate": "New date",
+  "PhotoManager.TimelineSetDate": "Set date",
+  "PhotoManager.TimelineClearDate": "Clear set date",
+  "PhotoManager.TimelineDateInFuture": "The date cannot be after today.",
+  "PhotoManager.TimelineNothingPicked": "Pick photos, or open one, to set its date.",
+  "PhotoManager.TimelineDateFailed": "The date could not be set: {reason}"
 }

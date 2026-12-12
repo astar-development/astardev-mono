@@ -7,6 +7,9 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="options">The SQLite connection options.</param>
 internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> options) : DbContext(options)
 {
+    /// <summary>How the database works out <see cref="Photo.TimelineDate"/>; dates are stored as <c>yyyy-MM-dd HH:mm:ss</c> text, so they compare as text.</summary>
+    internal const string TimelineDateSql = "COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)";
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoIndexSetting> Settings => Set<PhotoIndexSetting>();
@@ -42,7 +45,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             // Serves the photo grid's keyset pages: newest taken first, item id breaking ties.
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
             // A virtual generated column, so every writer of DateTaken keeps it right; its index serves the timeline's buckets and pages.
-            _ = photo.Property(row => row.TimelineDate).HasComputedColumnSql("CASE WHEN DateTakenEstimated = 0 THEN DateTaken END", stored: false);
+            _ = photo.Property(row => row.TimelineDate).HasComputedColumnSql(PhotoIndexDbContext.TimelineDateSql, stored: false);
             _ = photo.HasIndex(row => new { row.TimelineDate, row.ItemId }).IsDescending(true, false);
             // Lets the similar photos refresh find the few photos to pair again without reading every row.
             _ = photo.HasIndex(row => row.PairsFound);

@@ -26,6 +26,7 @@
                     <ToggleButton IsChecked="{Binding IsDayLevel, Mode=OneWay}" Command="{Binding ShowLevelCommand}" CommandParameter="{x:Static timeline:TimelineLevel.Day}"
                                   Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineDays}}" />
                 </StackPanel>
+                <ToggleButton IsChecked="{Binding IsUndated, Mode=OneWay}" Command="{Binding ShowUndatedCommand}" Content="{Binding UndatedText}" />
                 <CalendarDatePicker SelectedDate="{Binding JumpDate}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJumpDate}}"
                                     AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJumpDate}}" />
                 <Button Command="{Binding JumpCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineJump}}" />
@@ -40,6 +41,13 @@
                 <CheckBox IsChecked="{Binding FavouritesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.FavouritesOnly}}" />
                 <CheckBox IsChecked="{Binding HideNeverShown}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineHideNeverShown}}" />
                 <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ToggleButton IsChecked="{Binding IsPicking}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelinePick}}" />
+                    <CalendarDatePicker SelectedDate="{Binding NewDate}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.TimelineNewDate}}"
+                                        AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TimelineNewDate}}" />
+                    <Button Command="{Binding SetDateCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineSetDate}}" />
+                    <Button Command="{Binding ClearDateCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineClearDate}}" />
+                </StackPanel>
                 <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                            IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </WrapPanel>

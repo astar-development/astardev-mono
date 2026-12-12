@@ -37,10 +37,12 @@ internal sealed record ScrubberEntry(DateOnly Start, string Label, bool IsYear);
 /// <summary>
 /// The timeline: the photo index by when each photo was taken (see <see cref="PhotoTimeline"/>), zooming from years to months to days.
 /// At day level the photos page in newest first under day headers; a jump, the scrubber or a month starts the list at a date. Zoomed out, each year or month shows its newest photo.
-/// The viewer steps through the photos in timeline order, loading the next page when it reaches the end. Photos with only a fallback date are not on the timeline.
+/// The viewer steps through the photos in timeline order, loading the next page when it reaches the end.
+/// Photos with a missing or doubtful date are listed apart as undated; the user can set a date for them, or for any photo, kept in the photo index only.
 /// </summary>
 /// <param name="timeline">Counts and pages the photo index by date.</param>
 /// <param name="database">The photo index, for the accounts and the cover photos.</param>
+/// <param name="clock">Says what today is, as a set date cannot be after it.</param>
 /// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens the folder that holds a photo.</param>
@@ -52,6 +54,7 @@ internal sealed record ScrubberEntry(DateOnly Start, string Label, bool IsYear);
 internal sealed partial class TimelineViewModel(
     PhotoTimeline timeline,
     PhotoDatabase database,
+    TimeProvider clock,
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
@@ -68,6 +71,7 @@ internal sealed partial class TimelineViewModel(
     private Dictionary<DateOnly, int> dayCounts = [];
     private TimelineFilter filter = new();
     private DateTime? before;
+    private int undatedCount;
     private bool loading;
     private int generation;
 
@@ -122,6 +126,22 @@ internal sealed partial class TimelineViewModel(
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial bool HasMore { get; private set; } = true;
 
+    /// <summary>Whether the days list holds the undated photos rather than the timeline.</summary>
+    [ObservableProperty]
+    public partial bool IsUndated { get; private set; }
+
+    /// <summary>The undated button's text, with how many photos are undated, such as "Undated (12)".</summary>
+    [ObservableProperty]
+    public partial string UndatedText { get; private set; } = string.Empty;
+
+    /// <summary>Whether a click on a tile picks it, for setting the date of several photos at once, rather than opening it.</summary>
+    [ObservableProperty]
+    public partial bool IsPicking { get; set; }
+
+    /// <summary>The date <see cref="SetDateCommand"/> sets.</summary>
+    [ObservableProperty]
+    public partial DateTime? NewDate { get; set; }
+
     /// <inheritdoc/>
     protected override IList<PhotoTile> ViewerPhotos => ordered;
 
@@ -168,9 +188,17 @@ internal sealed partial class TimelineViewModel(
             return;
         }
 
-        dayCounts = dayBuckets.ToDictionary(bucket => bucket.Start, bucket => bucket.Count);
+        var undated = await timeline.UndatedCountAsync(filter, cancellationToken);
+        if (undated is not Ok<int, string> { Value: var count })
+        {
+            Failed(Reason(undated));
+            return;
+        }
+
+        (dayCounts, undatedCount) = (dayBuckets.ToDictionary(bucket => bucket.Start, bucket => bucket.Count), count);
+        UndatedText = Localisation.Format(PhotoManagerText.TimelineUndatedCount, ("count", count.ToString("N0", Culture)));
         ShowScrubber(monthBuckets);
-        if (Level == TimelineLevel.Day) await StartDaysAsync(null, cancellationToken);
+        if (Level == TimelineLevel.Day) await StartDaysAsync(IsUndated ? null : before, IsUndated, cancellationToken);
         else await ShowLevelAsync(Level, cancellationToken);
     }
 
@@ -183,7 +211,7 @@ internal sealed partial class TimelineViewModel(
         ScrollTarget = null;
         if (level == TimelineLevel.Day)
         {
-            if (Days.Count == 0) await StartDaysAsync(before, cancellationToken);
+            if (Days.Count == 0 || IsUndated) await StartDaysAsync(before, cancellationToken);
             return;
         }
 
@@ -250,8 +278,9 @@ internal sealed partial class TimelineViewModel(
         var started = generation;
         try
         {
-            var after = ordered.Count == 0 ? null : TimelineCursor.After(ordered[^1].Photo);
-            var page = await timeline.PageAsync(new TimelineRange(Before: before), after, pageSize, filter, cancellationToken);
+            var page = IsUndated
+                ? await timeline.UndatedPageAsync(ordered.Count == 0 ? null : ordered[^1].ItemId, pageSize, filter, cancellationToken)
+                : await timeline.PageAsync(new TimelineRange(Before: before), ordered.Count == 0 ? null : TimelineCursor.After(ordered[^1].Photo), pageSize, filter, cancellationToken);
             if (started != generation) return;
 
             _ = page.Tap(photos =>
@@ -268,11 +297,72 @@ internal sealed partial class TimelineViewModel(
         }
     }
 
+    /// <summary>Lists the photos with a missing or doubtful date under one header.</summary>
+    [RelayCommand]
+    private Task ShowUndatedAsync(CancellationToken cancellationToken) => StartDaysAsync(null, undated: true, cancellationToken);
+
+    /// <summary>Sets <see cref="NewDate"/> on the picked photos, or on the photo opened last when none is picked, keeping each one's time of day, then lists again.</summary>
+    [RelayCommand]
+    private async Task SetDateAsync(CancellationToken cancellationToken)
+    {
+        if (NewDate is not { } date) return;
+
+        if (date.Date >= clock.GetLocalNow().Date.AddDays(1))
+        {
+            MessageText = Localisation.Get(PhotoManagerText.TimelineDateInFuture);
+            return;
+        }
+
+        // A photo with no time of day goes at noon, so it does not land on the day before or after in any reading.
+        await ChangeDatesAsync(photo => date.Date + ((photo.DateOverride ?? photo.DateTaken)?.TimeOfDay ?? TimeSpan.FromHours(12)), cancellationToken);
+    }
+
+    /// <summary>Clears the date set on the picked photos, or on the photo opened last when none is picked, then lists again.</summary>
+    [RelayCommand]
+    private Task ClearDateAsync(CancellationToken cancellationToken) => ChangeDatesAsync(_ => null, cancellationToken);
+
+    /// <inheritdoc/>
+    protected override bool Pick(PhotoTile tile)
+    {
+        if (!IsPicking) return false;
+
+        tile.IsPicked = !tile.IsPicked;
+
+        return true;
+    }
+
+    partial void OnIsPickingChanged(bool value)
+    {
+        if (!value) foreach (var tile in ordered) tile.IsPicked = false;
+    }
+
+    private async Task ChangeDatesAsync(Func<Photo, DateTime?> date, CancellationToken cancellationToken)
+    {
+        List<PhotoTile> targets = [.. ordered.Where(tile => tile.IsPicked)];
+        if (targets.Count == 0 && SelectedPhoto is { } selected) targets.Add(selected);
+        if (targets.Count == 0)
+        {
+            MessageText = Localisation.Get(PhotoManagerText.TimelineNothingPicked);
+            return;
+        }
+
+        var saved = await timeline.SetDatesAsync(targets.ToDictionary(tile => tile.ItemId, tile => date(tile.Photo)), cancellationToken);
+        if (saved is Fail<Unit, string> failed)
+        {
+            MessageText = Localisation.Format(PhotoManagerText.TimelineDateFailed, ("reason", failed.Error));
+            return;
+        }
+
+        await RefreshAsync(cancellationToken);
+    }
+
     // shortcut: a jump lists from the chosen date back only; scrolling up does not load newer photos again. Use the scrubber or Refresh to go newer.
-    private async Task StartDaysAsync(DateTime? from, CancellationToken cancellationToken)
+    private async Task StartDaysAsync(DateTime? from, CancellationToken cancellationToken) => await StartDaysAsync(from, undated: false, cancellationToken);
+
+    private async Task StartDaysAsync(DateTime? from, bool undated, CancellationToken cancellationToken)
     {
         generation++;
-        (loading, HasMore, SelectedPhoto, before, Level, ScrollTarget) = (false, true, null, from, TimelineLevel.Day, null);
+        (loading, HasMore, SelectedPhoto, before, Level, ScrollTarget, IsUndated) = (false, true, null, from, TimelineLevel.Day, null, undated);
         Close();
         foreach (var tile in ordered) tile.Release();
         ordered.Clear();
@@ -282,11 +372,11 @@ internal sealed partial class TimelineViewModel(
 
     private void Add(PhotoTile tile)
     {
-        var date = DateOnly.FromDateTime(tile.Photo.TimelineDate!.Value);
+        var date = IsUndated ? DateOnly.MinValue : DateOnly.FromDateTime(tile.Photo.TimelineDate!.Value);
         if (Days.Count == 0 || Days[^1].Date != date)
         {
-            var count = dayCounts.GetValueOrDefault(date);
-            var day = date.ToString(Localisation.Get(PhotoManagerText.TimelineDayFormat), Culture);
+            var count = IsUndated ? undatedCount : dayCounts.GetValueOrDefault(date);
+            var day = IsUndated ? Localisation.Get(PhotoManagerText.TimelineUndated) : date.ToString(Localisation.Get(PhotoManagerText.TimelineDayFormat), Culture);
             Days.Add(new TimelineDay(date, count == 1
                 ? Localisation.Format(PhotoManagerText.TimelineHeaderOne, ("date", day))
                 : Localisation.Format(PhotoManagerText.TimelineHeader, ("date", day), ("count", count.ToString("N0", Culture)))));

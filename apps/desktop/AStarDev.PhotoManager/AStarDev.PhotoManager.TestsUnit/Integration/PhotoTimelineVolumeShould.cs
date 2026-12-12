@@ -24,7 +24,7 @@ public sealed class PhotoTimelineVolumeShould : IDisposable
     public async Task count_and_page_half_a_million_photos_by_date()
     {
         await SeedAsync();
-        var timeline = new PhotoTimeline(temporary.Database);
+        var timeline = new PhotoTimeline(temporary.Database, TimeProvider.System);
         var everything = new TimelineFilter();
         var lines = new List<string>();
 

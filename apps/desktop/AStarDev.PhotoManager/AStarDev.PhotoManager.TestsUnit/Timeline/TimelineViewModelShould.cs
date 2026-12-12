@@ -6,6 +6,7 @@ using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using AStarDev.PhotoManager.Timeline;
 using Avalonia;
 using Avalonia.Media;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AStarDev.PhotoManager.TestsUnit.Timeline;
 
@@ -16,6 +17,7 @@ public sealed class TimelineViewModelShould : IDisposable
     private static readonly Guid Work = new("0000000b-0000-0000-0000-000000000000");
 
     private readonly TemporaryPhotoDatabase temporary = new();
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -149,6 +151,80 @@ public sealed class TimelineViewModelShould : IDisposable
         timeline.ViewedPhoto?.ItemId.ShouldBe(Id(2));
     }
 
+    [Fact]
+    public async Task list_the_undated_photos_in_a_bucket_of_their_own()
+    {
+        await SeedAsync(Row(1, new DateTime(2019, 6, 15)), Row(2, null), Row(3, new DateTime(1970, 1, 1)), Row(4, new DateTime(2019, 6, 14), estimated: true));
+        var timeline = await OpenedAsync(pageSize: 2);
+
+        timeline.UndatedText.ShouldBe("Undated (3)");
+        await timeline.ShowUndatedCommand.ExecuteAsync(null);
+        await timeline.LoadMoreCommand.ExecuteAsync(null);
+
+        Layout(timeline).ShouldBe("Undated, 3 photos: 2 3 4");
+        (timeline.IsUndated, timeline.HasMore).ShouldBe((true, false));
+    }
+
+    [Fact]
+    public async Task set_a_date_for_the_picked_photos_keeping_their_time_of_day_and_move_them_onto_the_timeline()
+    {
+        await SeedAsync(Row(1, new DateTime(2019, 6, 15)), Row(2, new DateTime(1970, 1, 1, 8, 30, 0)), Row(3, null), Row(4, new DateTime(2019, 6, 14), estimated: true));
+        var timeline = await OpenedAsync();
+        await timeline.ShowUndatedCommand.ExecuteAsync(null);
+
+        timeline.IsPicking = true;
+        timeline.OpenCommand.Execute(timeline.Days[0].Photos[0]);
+        timeline.OpenCommand.Execute(timeline.Days[0].Photos[1]);
+        timeline.NewDate = new DateTime(2018, 3, 4);
+        await timeline.SetDateCommand.ExecuteAsync(null);
+
+        timeline.IsViewerOpen.ShouldBeFalse();
+        Layout(timeline).ShouldBe("Undated, 1 photo: 4");
+        timeline.UndatedText.ShouldBe("Undated (1)");
+        await timeline.ShowLevelCommand.ExecuteAsync(TimelineLevel.Day);
+        Layout(timeline).ShouldBe("Saturday 15 June 2019, 1 photo: 1 | Sunday 4 March 2018, 2 photos: 3 2");
+        timeline.Days[1].Photos[1].Photo.TimelineDate.ShouldBe(new DateTime(2018, 3, 4, 8, 30, 0));
+        timeline.Days[1].Photos[0].Photo.TimelineDate.ShouldBe(new DateTime(2018, 3, 4, 12, 0, 0));
+    }
+
+    [Fact]
+    public async Task set_and_clear_the_date_of_the_photo_opened_last_when_none_is_picked()
+    {
+        await SeedAsync(Row(1, new DateTime(2019, 6, 15, 18, 0, 0)), Row(2, new DateTime(2019, 6, 14)));
+        var timeline = await OpenedAsync();
+        timeline.OpenCommand.Execute(timeline.Days[0].Photos[0]);
+        timeline.CloseCommand.Execute(null);
+
+        timeline.NewDate = new DateTime(2001, 1, 1);
+        await timeline.SetDateCommand.ExecuteAsync(null);
+        var set = Layout(timeline);
+        timeline.OpenCommand.Execute(timeline.Days[1].Photos[0]);
+        await timeline.ClearDateCommand.ExecuteAsync(null);
+
+        set.ShouldBe("Friday 14 June 2019, 1 photo: 2 | Monday 1 January 2001, 1 photo: 1");
+        Layout(timeline).ShouldBe("Saturday 15 June 2019, 1 photo: 1 | Friday 14 June 2019, 1 photo: 2");
+    }
+
+    [Fact]
+    public async Task refuse_a_date_in_the_future_or_with_nothing_to_set_it_on()
+    {
+        await SeedAsync(Row(1, null));
+        var timeline = await OpenedAsync();
+        await timeline.ShowUndatedCommand.ExecuteAsync(null);
+
+        timeline.NewDate = new DateTime(2026, 12, 12);
+        await timeline.SetDateCommand.ExecuteAsync(null);
+        timeline.MessageText.ShouldBe("Pick photos, or open one, to set its date.");
+
+        timeline.IsPicking = true;
+        timeline.OpenCommand.Execute(timeline.Days[0].Photos[0]);
+        timeline.NewDate = new DateTime(2026, 12, 13);
+        await timeline.SetDateCommand.ExecuteAsync(null);
+
+        timeline.MessageText.ShouldBe("The date cannot be after today.");
+        Layout(timeline).ShouldBe("Undated, 1 photo: 1");
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private static Guid Id(int number) => new($"00000000-0000-0000-0000-{number:D12}");
@@ -161,14 +237,14 @@ public sealed class TimelineViewModelShould : IDisposable
     private static string Buckets(TimelineViewModel timeline)
         => string.Join(" | ", timeline.Buckets.Select(bucket => $"{bucket.Label}, {bucket.CountText}, cover {Number(bucket.Cover.ItemId)}"));
 
-    private static Photo Row(int number, DateTime? taken, Guid? account = null) => new()
+    private static Photo Row(int number, DateTime? taken, Guid? account = null, bool estimated = false) => new()
     {
         ItemId = Id(number),
         AccountId = account ?? Home,
         AccountName = account == Work ? "Work" : "Home",
         RelativePath = $"Pictures/IMG_{number}.jpg",
         DateTaken = taken,
-        DateTakenEstimated = taken is null ? null : false
+        DateTakenEstimated = taken is null ? null : estimated
     };
 
     private async Task SeedAsync(params Photo[] photos)
@@ -183,7 +259,7 @@ public sealed class TimelineViewModelShould : IDisposable
     {
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var timeline = new TimelineViewModel(
-            new PhotoTimeline(temporary.Database), temporary.Database, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
+            new PhotoTimeline(temporary.Database, clock), temporary.Database, clock, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action(), pageSize);
         await timeline.StartCommand.ExecuteAsync(null);
 
