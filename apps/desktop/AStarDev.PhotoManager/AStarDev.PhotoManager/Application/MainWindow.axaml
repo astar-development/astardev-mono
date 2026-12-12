@@ -10,6 +10,7 @@
         xmlns:schedule="using:AStarDev.PhotoManager.Schedule"
         xmlns:search="using:AStarDev.PhotoManager.Search"
         xmlns:timeline="using:AStarDev.PhotoManager.Timeline"
+        xmlns:map="using:AStarDev.PhotoManager.Map"
         xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
@@ -228,6 +229,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.TimelineTitle}}">
                 <timeline:TimelineView DataContext="{Binding Timeline}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.MapTitle}}">
+                <map:MapView DataContext="{Binding Map}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.SearchTitle}}">
                 <search:PhotoSearchView DataContext="{Binding Search}" />

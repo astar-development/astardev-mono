@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             xmlns:map="using:AStarDev.PhotoManager.Map"
+             xmlns:mapsui="clr-namespace:Mapsui.UI.Avalonia;assembly=Mapsui.UI.Avalonia"
+             x:Class="AStarDev.PhotoManager.Map.MapView"
+             x:DataType="map:MapViewModel">
+    <Panel>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">
+                <CalendarDatePicker SelectedDate="{Binding TakenFrom}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenFrom}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenFrom}}" />
+                <CalendarDatePicker SelectedDate="{Binding TakenTo}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}" />
+                <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="200"
+                          AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AllAccounts}}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox IsChecked="{Binding FavouritesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.FavouritesOnly}}" />
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <TextBlock VerticalAlignment="Center" Text="{Binding UnlocatedText}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Opacity="0.75" Text="{loc:Loc {x:Static loc:PhotoManagerText.MapBoxHint}}" />
+            <DockPanel DockPanel.Dock="Right" Width="380" Margin="8,0,0,0">
+                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="SemiBold" Text="{Binding SelectionText}" AutomationProperties.LiveSetting="Polite" />
+                <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </ScrollViewer>
+            </DockPanel>
+            <Panel x:Name="MapHost" ClipToBounds="True">
+                <mapsui:MapControl x:Name="MapControl" />
+                <Canvas IsHitTestVisible="False">
+                    <Border x:Name="Box" IsVisible="False" BorderThickness="2" BorderBrush="{DynamicResource SystemControlHighlightAccentBrush}" Background="#33888888" />
+                </Canvas>
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Padding="4,1" FontSize="11" Background="#CCFFFFFF" Foreground="Black"
+                           Text="{loc:Loc {x:Static loc:PhotoManagerText.MapAttribution}}" />
+            </Panel>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

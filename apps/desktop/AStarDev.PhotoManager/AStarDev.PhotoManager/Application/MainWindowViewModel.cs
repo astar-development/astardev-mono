@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Search;
+using AStarDev.PhotoManager.Map;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,6 +23,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="perceptualHashes">The perceptual hash worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
 /// <param name="timeline">The timeline.</param>
+/// <param name="map">The map of photos by where they were taken.</param>
 /// <param name="search">Photo search.</param>
 /// <param name="duplicates">The duplicate review.</param>
 /// <param name="memories">The day's memories.</param>
@@ -35,6 +37,7 @@ internal sealed partial class MainWindowViewModel(
     PhotoWorkerViewModel perceptualHashes,
     PhotoGridViewModel photos,
     TimelineViewModel timeline,
+    MapViewModel map,
     PhotoSearchViewModel search,
     DuplicateReviewViewModel duplicates,
     MemoriesViewModel memories,
@@ -53,11 +56,14 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The index of the timeline tab.</summary>
     public const int TimelineTab = 3;
 
+    /// <summary>The index of the map tab.</summary>
+    public const int MapTab = 4;
+
     /// <summary>The index of the photo search tab.</summary>
-    public const int SearchTab = 4;
+    public const int SearchTab = 5;
 
     /// <summary>The index of the duplicate review tab.</summary>
-    public const int DuplicatesTab = 5;
+    public const int DuplicatesTab = 6;
 
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -79,6 +85,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The timeline.</summary>
     public TimelineViewModel Timeline { get; } = timeline;
+
+    /// <summary>The map of photos by where they were taken.</summary>
+    public MapViewModel Map { get; } = map;
 
     /// <summary>Photo search.</summary>
     public PhotoSearchViewModel Search { get; } = search;

@@ -383,4 +383,34 @@ public static class PhotoManagerText
     public static readonly LocalisationKey TimelineNothingPicked = LocalisationKey.From("PhotoManager.TimelineNothingPicked");
     /// <summary>Localisation key for <c>PhotoManager.TimelineDateFailed</c>.</summary>
     public static readonly LocalisationKey TimelineDateFailed = LocalisationKey.From("PhotoManager.TimelineDateFailed");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapTitle</c>.</summary>
+    public static readonly LocalisationKey MapTitle = LocalisationKey.From("PhotoManager.MapTitle");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapAllLocated</c>.</summary>
+    public static readonly LocalisationKey MapAllLocated = LocalisationKey.From("PhotoManager.MapAllLocated");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapUnlocated</c>.</summary>
+    public static readonly LocalisationKey MapUnlocated = LocalisationKey.From("PhotoManager.MapUnlocated");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapUnlocatedOne</c>.</summary>
+    public static readonly LocalisationKey MapUnlocatedOne = LocalisationKey.From("PhotoManager.MapUnlocatedOne");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapEmpty</c>.</summary>
+    public static readonly LocalisationKey MapEmpty = LocalisationKey.From("PhotoManager.MapEmpty");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapSelection</c>.</summary>
+    public static readonly LocalisationKey MapSelection = LocalisationKey.From("PhotoManager.MapSelection");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapSelectionOne</c>.</summary>
+    public static readonly LocalisationKey MapSelectionOne = LocalisationKey.From("PhotoManager.MapSelectionOne");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapFailed</c>.</summary>
+    public static readonly LocalisationKey MapFailed = LocalisationKey.From("PhotoManager.MapFailed");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapBoxHint</c>.</summary>
+    public static readonly LocalisationKey MapBoxHint = LocalisationKey.From("PhotoManager.MapBoxHint");
+
+    /// <summary>Localisation key for <c>PhotoManager.MapAttribution</c>.</summary>
+    public static readonly LocalisationKey MapAttribution = LocalisationKey.From("PhotoManager.MapAttribution");
 }

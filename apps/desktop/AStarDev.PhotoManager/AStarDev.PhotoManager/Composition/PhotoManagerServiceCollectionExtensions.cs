@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Map;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Places;
@@ -34,6 +35,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
     /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
+    /// the map (OpenStreetMap tiles cached under <c>$XDG_CACHE_HOME/astardev-photomanager/tiles</c>, capped at <c>Map:TileCacheBytes</c>, 500 MiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
@@ -86,6 +88,12 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<PhotoTimeline>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<TimelineViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<PhotoMap>()
+            .AddSingleton(provider => new MapTiles(
+                TileCache.DefaultPath(Environment.GetEnvironmentVariable("XDG_CACHE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                provider.GetRequiredService<IConfiguration>().GetValue(TileCache.CapacityKey, TileCache.DefaultCapacity)))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<MapViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoSearchViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<ExactDuplicates>()
@@ -120,6 +128,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<TimelineViewModel>(),
+                provider.GetRequiredService<MapViewModel>(),
                 provider.GetRequiredService<PhotoSearchViewModel>(),
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),
