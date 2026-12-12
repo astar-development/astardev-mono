@@ -18,6 +18,7 @@ public sealed class AppHostShould
         names.ShouldContain("CloudSyncDaemon");
         names.ShouldContain("CloudSync");
         names.ShouldContain("WallhavenScraper");
+        names.ShouldContain("PhotoManager");
         names.ShouldContain("CloudSyncWeb");
     }
 
@@ -32,6 +33,7 @@ public sealed class AppHostShould
         var ui = builder.Resources.Single(static resource => resource.Name == "CloudSync");
         ui.Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
         builder.Resources.Single(static resource => resource.Name == "CloudSyncWeb").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+        builder.Resources.Single(static resource => resource.Name == "PhotoManager").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
     }
 
     [Fact]
@@ -64,6 +66,7 @@ public sealed class AppHostShould
         daemonPath.ShouldNotBeNullOrWhiteSpace();
         uiPath.ShouldBe(daemonPath);
         (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "WallhavenScraper"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
+        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "PhotoManager"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
     }
 
     [Fact]
@@ -74,7 +77,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "CloudSyncWeb", "WallhavenScraper" })
+        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "CloudSyncWeb", "WallhavenScraper", "PhotoManager" })
         {
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "OpenTelemetry__OtlpEndpoint", cancellationToken)).ShouldBe("http://localhost:19213");
@@ -129,6 +132,7 @@ public sealed class AppHostShould
         names.ShouldContain("CloudSyncWeb");
         names.ShouldNotContain("CloudSync");
         names.ShouldNotContain("WallhavenScraper");
+        names.ShouldNotContain("PhotoManager");
     }
 
     private static async Task<string?> EnvironmentValue(DistributedApplicationExecutionContext executionContext, IResource resource, string name, CancellationToken cancellationToken)

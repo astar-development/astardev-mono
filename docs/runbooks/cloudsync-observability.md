@@ -10,7 +10,7 @@ the single source for the expected names is `TelemetryContract.cs` there.
 dotnet run --project apps/Aspire/AStarDev.AppHost
 ```
 
-- AppHost starts the daemon (resource `CloudSyncDaemon`) and then the UI (resource `CloudSync`).
+- AppHost starts the daemon (resource `CloudSyncDaemon`) and then the UI (resource `CloudSync`), the web UI (`CloudSyncWeb`) and the photo manager (`PhotoManager`); the Wallhaven scraper (`WallhavenScraper`) starts alongside.
 - The dashboard opens at `http://localhost:15144` (profile `http`) or `https://localhost:17274` (profile `https`); the login link is printed in the console.
 - AppHost passes its dashboard OTLP address to both processes as `OpenTelemetry__OtlpEndpoint`, and Aspire adds `OTEL_SERVICE_NAME`,
   `OTEL_RESOURCE_ATTRIBUTES` and the OTLP API key header. The processes take their resource name and instance id from those, so telemetry

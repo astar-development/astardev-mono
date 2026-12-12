@@ -6,7 +6,7 @@ public static class AppHostSettings
     /// <summary>Overrides the socket path every resource is given; <see cref="DefaultSocketPath"/> when unset.</summary>
     public const string SocketPathKey = "Ipc:SocketPath";
 
-    /// <summary>When <see langword="true"/>, the Avalonia UI and WallhavenScraper resources are not added.</summary>
+    /// <summary>When <see langword="true"/>, the Avalonia UI, WallhavenScraper and PhotoManager resources are not added.</summary>
     public const string SkipDesktopAppsKey = "CloudSync:SkipDesktopApps";
 
     /// <summary>Settings passed to the daemon only when set: each configuration key with the environment variable it becomes.</summary>

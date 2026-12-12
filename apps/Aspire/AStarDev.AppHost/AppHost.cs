@@ -42,6 +42,11 @@ if (!builder.Configuration.GetValue<bool>(AppHostSettings.SkipDesktopAppsKey))
         .WithEnvironment("Ipc__SocketPath", socketPath)
         .WithEnvironment("ApplicationInsights__ConnectionString", "")
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
+
+    builder.AddDotnetProject("PhotoManager", Project("../../desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj"))
+        .WithEnvironment("Ipc__SocketPath", socketPath)
+        .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
+        .WaitFor(daemon);
 }
 
 builder.AddDotnetProject("CloudSyncWeb", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web/AStarDev.CloudSync.Web.csproj"))
