@@ -125,7 +125,7 @@ ImportClassification
 AssignTerm, PromoteSuggestion, IgnoreSuggestion
 CreateCategory, RenameCategory, DeleteCategory
 CreateTerm, UpdateTerm, DeleteTerm
-TagFilesByPath
+TagFilesByPath, UntagFilesByPath
 ```
 
 ---
@@ -237,6 +237,7 @@ ResolveAllDeadLetters  (retries or ignores every dead-lettered operation in one 
 SetSetting
 RemoveDuplicateCopies  (moves the chosen copies of duplicate groups to the desktop trash; see GetDuplicateRemoval)
 TagFilesByPath         (attaches tags, each a term text and a category name, to files named by absolute local path; see GetFileTagging)
+UntagFilesByPath       (removes such tags from files named by absolute local path, keeping the terms; see GetFileTagging)
 ```
 
 ### Queries
@@ -339,6 +340,12 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   The command is `Rejected` in recovery mode or when a store fails (nothing is held back, so it can be sent again), and `ValidationError` when it names no file.
   `GetFileTagging` returns, for the latest tagging only and in the order sent, each path with `Tagged` (tags attached, ignored terms skipped), `NotYetKnown` (inside a scope, but the daemon has not recorded the file yet; send it again later) or `OutsideScope` (outside every scope, or not an absolute
   path; it can never be tagged).
+- `UntagFilesByPath` undoes `TagFilesByPath`, for example when a photo's location changed or an automatic tag was wrong, with the same shape and the same path rules.
+  Each tag's category and term are found as `TagFilesByPath` finds them, whatever the term's status, but nothing is created: a tag with no stored term is skipped.
+  Only the link between each file and the term is removed, whether the user or classification made it; the term stays, so other files keep it.
+  Each removed link is recorded in the audit trail as `FileTagRemoved`, with the item as aggregate and the term's id, text and category as details.
+  Sending the same command twice is safe: the second finds nothing to remove and records nothing.
+  It is `Rejected` and `ValidationError` like `TagFilesByPath`, and `GetFileTagging` reads its result, with `Untagged` in place of `Tagged`.
 - `ExportClassification` and `ImportClassification` move the classification file (document 25) in parts of at most 512 KiB, so it fits the 1 MiB frame.
   Export part zero builds the file and the later parts, under the same `ExportId`, are cut from it.
   Import parts are sent in order under one `ImportId`, up to 64 MiB in all, and nothing is written until the last arrives.

@@ -25,5 +25,19 @@ public sealed class TagFilesByPathMessagesShould
         path.ToString().ShouldNotContain("beach");
     }
 
+    [Fact]
+    public void RoundTripAnUntagging()
+    {
+        var tagging = Guid.NewGuid();
+
+        var command = Wire(new UntagFilesByPath(tagging, [new PathTags("/home/ada/Pictures/beach.jpg", [new PathTag("Spain", "Place")])]));
+        var view = Wire(new FileTaggingView([new PathTaggingView("/home/ada/Pictures/beach.jpg", PathTaggingOutcome.Untagged)]));
+
+        command.TaggingId.ShouldBe(tagging);
+        var tag = command.Files.ShouldHaveSingleItem().Tags.ShouldHaveSingleItem();
+        (tag.Text, tag.Category).ShouldBe(("Spain", "Place"));
+        view.Files.ShouldHaveSingleItem().Outcome.ShouldBe(PathTaggingOutcome.Untagged);
+    }
+
     private static T Wire<T>(T message) => IpcJson.FromElement<T>(IpcJson.ToElement(message).ShouldSucceed()).ShouldSucceed();
 }

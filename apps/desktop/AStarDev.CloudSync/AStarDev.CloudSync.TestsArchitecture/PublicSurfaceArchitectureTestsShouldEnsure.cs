@@ -50,7 +50,8 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
              "ListImageFiles", "ImageFilePage", "ImageFileView",
              "GetFileStatistics", "FileStatisticsView", "NewFilesView", "DailyNewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
              "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
-             "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport", "TagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",
+             "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport",
+             "TagFilesByPath", "UntagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",
              "TracesView", "UnixSocketIpc"]);
 
     [Fact]

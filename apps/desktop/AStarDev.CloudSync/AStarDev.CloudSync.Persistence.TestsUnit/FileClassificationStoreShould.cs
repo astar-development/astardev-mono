@@ -133,6 +133,27 @@ public sealed class FileClassificationStoreShould
     }
 
     [Fact]
+    public async Task remove_only_the_named_link_and_report_whether_there_was_one()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var colour = await AddCategoryAsync(host, "Colour", Token);
+        var red = await AddTermAsync(host, colour.Id, "red", Token);
+        var blue = await AddTermAsync(host, colour.Id, "blue", Token);
+        var items = await AddItemsAsync(host, 2, Token);
+        var store = host.Services.GetRequiredService<IFileClassificationStore>();
+        await store.AssignUserLinkAsync(items[0], red.Id, Token);
+        await store.AssignUserLinkAsync(items[0], blue.Id, Token);
+        await store.AssignUserLinkAsync(items[1], red.Id, Token);
+
+        var first = Ok(await store.RemoveLinkAsync(items[0], red.Id, Token));
+        var second = Ok(await store.RemoveLinkAsync(items[0], red.Id, Token));
+
+        (first, second).ShouldBe((true, false));
+        Ok(await store.GetTermsForItemAsync(items[0], Token)).ShouldBe([blue.Id]);
+        Ok(await store.GetTermsForItemAsync(items[1], Token)).ShouldBe([red.Id]);
+    }
+
+    [Fact]
     public async Task assign_a_user_link_twice_without_a_duplicate()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

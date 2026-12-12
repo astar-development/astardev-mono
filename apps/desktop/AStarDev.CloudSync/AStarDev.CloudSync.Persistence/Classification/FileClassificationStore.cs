@@ -53,6 +53,11 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
         }, null, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<Result<bool, ClassificationError>> RemoveLinkAsync(ItemId itemId, TermId termId, CancellationToken cancellationToken)
+        => ClassificationStore.RunAsync<bool>(contextFactory, async (context, token) =>
+            new Ok<bool, ClassificationError>(await context.FileLinks.Where(row => row.ItemId == itemId && row.TermId == termId).ExecuteDeleteAsync(token).ConfigureAwait(false) > 0), null, cancellationToken);
+
+    /// <inheritdoc/>
     public Task<Result<IReadOnlyList<TermId>, ClassificationError>> GetTermsForItemAsync(ItemId itemId, CancellationToken cancellationToken)
         => ClassificationStore.RunAsync<IReadOnlyList<TermId>>(contextFactory, async (context, token) =>
             new Ok<IReadOnlyList<TermId>, ClassificationError>(await context.FileLinks.AsNoTracking().Where(link => link.ItemId == itemId).Select(link => link.TermId).ToListAsync(token).ConfigureAwait(false)), null, cancellationToken);

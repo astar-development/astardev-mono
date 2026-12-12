@@ -21,6 +21,7 @@ internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery 
         server.MapCommand<UpdateTerm>(classification.UpdateTermAsync);
         server.MapCommand<DeleteTerm>(classification.DeleteTermAsync);
         server.MapCommand<TagFilesByPath>(tagging.HandleAsync);
+        server.MapCommand<UntagFilesByPath>(tagging.HandleAsync);
         server.MapQuery<GetFileTagging, FileTaggingView>(tagging.HandleAsync);
     }
 }

@@ -29,6 +29,13 @@ public interface IFileClassificationStore
     /// <returns>Success, <see cref="ItemNotFound"/>, <see cref="TermNotFound"/>, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, ClassificationError>> AssignUserLinkAsync(ItemId itemId, TermId termId, CancellationToken cancellationToken);
 
+    /// <summary>Removes the link between an item and a term, whether the user or classification made it. The term and the item's other links stay. Safe to call twice.</summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="termId">The term.</param>
+    /// <param name="cancellationToken">Cancelling before the write completes leaves the links unchanged.</param>
+    /// <returns>Whether there was a link to remove; fails only with <see cref="StorageFailed"/>.</returns>
+    Task<Result<bool, ClassificationError>> RemoveLinkAsync(ItemId itemId, TermId termId, CancellationToken cancellationToken);
+
     /// <summary>Reads the terms linked to an item.</summary>
     /// <param name="itemId">The item.</param>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
