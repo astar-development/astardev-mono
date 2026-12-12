@@ -112,5 +112,17 @@
   "PhotoManager.DuplicatesExportTitle": "Guardar la lista de eliminación de duplicados",
   "PhotoManager.DuplicatesExportSaved": "Lista de eliminación guardada en {path}",
   "PhotoManager.DuplicatesExportFailed": "No se pudo leer la lista de eliminación: {reason}",
-  "PhotoManager.DuplicatesExportSaveFailed": "No se pudo guardar la lista de eliminación: {reason}"
+  "PhotoManager.DuplicatesExportSaveFailed": "No se pudo guardar la lista de eliminación: {reason}",
+  "PhotoManager.MemoriesTitle": "Recuerdos",
+  "PhotoManager.MemoriesRefresh": "Otra selección",
+  "PhotoManager.MemoriesYearAgo": "Hace un año",
+  "PhotoManager.MemoriesYearsAgo": "Hace {years} años",
+  "PhotoManager.MemoriesFavourites": "Favoritas",
+  "PhotoManager.MemoriesFavouritesFrom": "Favoritas de {year}",
+  "PhotoManager.MemoriesForgotten": "Redescubiertas",
+  "PhotoManager.MemoriesForgottenFrom": "Redescubiertas de {year}",
+  "PhotoManager.MemoriesHeadingWithPlace": "{when}, {place}",
+  "PhotoManager.MemoriesEmpty": "Hoy no hay recuerdos que mostrar. Aparecerán cuando el índice de fotos tenga fotos de años anteriores.",
+  "PhotoManager.MemoriesFailed": "No se pudieron cargar los recuerdos: {reason}",
+  "PhotoManager.MemoriesAttribution": "Nombres de lugares de GeoNames (geonames.org), con licencia CC BY 4.0."
 }

@@ -28,7 +28,8 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// every <c>PhotoIndex:SyncInterval</c>, five minutes by default), the photo metadata worker (<c>PhotoIndex:MetadataThreads</c> threads, 1 by default, at most 2)
     /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
-    /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog) and the main window's view model. The photo manager never opens CloudSync's database.
+    /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
+    /// the day's memories (place names from the embedded GeoNames gazetteer) and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
     /// <code>
@@ -69,6 +70,9 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<PhotoMarkStore>()
             .AddSingleton(provider => new MemoryPicker(provider.GetRequiredService<PhotoDatabase>(), provider.GetRequiredService<TimeProvider>(), Random.Shared))
             .AddSingleton<IFolderOpener, XdgFolderOpener>()
+            .AddSingleton<Gazetteer>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<MemoriesViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoGridViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<ExactDuplicates>()
@@ -83,7 +87,8 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.Metadata),
                 provider.GetRequiredKeyedService<PhotoWorkerViewModel>(PhotoWorkerTexts.PerceptualHashes),
                 provider.GetRequiredService<PhotoGridViewModel>(),
-                provider.GetRequiredService<DuplicateReviewViewModel>()));
+                provider.GetRequiredService<DuplicateReviewViewModel>(),
+                provider.GetRequiredService<MemoriesViewModel>()));
 
     private static PhotoWorkerViewModel WorkerView<TWorker>(IServiceProvider provider, PhotoWorkerTexts texts)
         where TWorker : PhotoStageWorker

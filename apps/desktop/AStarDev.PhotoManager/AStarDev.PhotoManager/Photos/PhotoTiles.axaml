@@ -1,0 +1,50 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+        xmlns:photos="using:AStarDev.PhotoManager.Photos">
+    <!-- The photo tile of the photo grid and the memories view; its buttons call the commands of the enclosing view's PhotoListViewModel. -->
+    <Styles.Resources>
+        <DataTemplate x:Key="PhotoTileTemplate" x:DataType="photos:PhotoTile">
+            <Panel>
+                <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.hidden="{Binding IsNeverShown}" CommandParameter="{Binding}"
+                        Command="{Binding $parent[UserControl].((photos:PhotoListViewModel)DataContext).OpenCommand}"
+                        ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                    <Panel>
+                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                        <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.7" />
+                    </Panel>
+                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="2" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <ToggleButton Classes="mark" Content="★" IsChecked="{Binding IsFavourite, Mode=OneWay}" CommandParameter="{Binding}"
+                                  Command="{Binding $parent[UserControl].((photos:PhotoListViewModel)DataContext).ToggleFavouriteCommand}"
+                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}"
+                                  AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}" />
+                    <ToggleButton Classes="mark" Content="⊘" IsChecked="{Binding IsNeverShown, Mode=OneWay}" CommandParameter="{Binding}"
+                                  Command="{Binding $parent[UserControl].((photos:PhotoListViewModel)DataContext).ToggleNeverShowCommand}"
+                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.NeverShowHint}}"
+                                  AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.NeverShow}}" />
+                </StackPanel>
+            </Panel>
+        </DataTemplate>
+    </Styles.Resources>
+    <Style Selector="Button.tile">
+        <Setter Property="Width" Value="160" />
+        <Setter Property="Height" Value="160" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tile.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="Button.tile.hidden Image">
+        <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="ToggleButton.mark">
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="MinWidth" Value="28" />
+    </Style>
+</Styles>

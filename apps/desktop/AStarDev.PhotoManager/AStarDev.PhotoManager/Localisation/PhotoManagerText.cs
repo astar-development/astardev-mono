@@ -233,4 +233,28 @@ public static class PhotoManagerText
     public static readonly LocalisationKey DuplicatesExportFailed = LocalisationKey.From("PhotoManager.DuplicatesExportFailed");
     /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportSaveFailed</c>.</summary>
     public static readonly LocalisationKey DuplicatesExportSaveFailed = LocalisationKey.From("PhotoManager.DuplicatesExportSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesTitle</c>.</summary>
+    public static readonly LocalisationKey MemoriesTitle = LocalisationKey.From("PhotoManager.MemoriesTitle");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesRefresh</c>.</summary>
+    public static readonly LocalisationKey MemoriesRefresh = LocalisationKey.From("PhotoManager.MemoriesRefresh");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesYearAgo</c>.</summary>
+    public static readonly LocalisationKey MemoriesYearAgo = LocalisationKey.From("PhotoManager.MemoriesYearAgo");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesYearsAgo</c>.</summary>
+    public static readonly LocalisationKey MemoriesYearsAgo = LocalisationKey.From("PhotoManager.MemoriesYearsAgo");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesFavourites</c>.</summary>
+    public static readonly LocalisationKey MemoriesFavourites = LocalisationKey.From("PhotoManager.MemoriesFavourites");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesFavouritesFrom</c>.</summary>
+    public static readonly LocalisationKey MemoriesFavouritesFrom = LocalisationKey.From("PhotoManager.MemoriesFavouritesFrom");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesForgotten</c>.</summary>
+    public static readonly LocalisationKey MemoriesForgotten = LocalisationKey.From("PhotoManager.MemoriesForgotten");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesForgottenFrom</c>.</summary>
+    public static readonly LocalisationKey MemoriesForgottenFrom = LocalisationKey.From("PhotoManager.MemoriesForgottenFrom");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesHeadingWithPlace</c>.</summary>
+    public static readonly LocalisationKey MemoriesHeadingWithPlace = LocalisationKey.From("PhotoManager.MemoriesHeadingWithPlace");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesEmpty</c>.</summary>
+    public static readonly LocalisationKey MemoriesEmpty = LocalisationKey.From("PhotoManager.MemoriesEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesFailed</c>.</summary>
+    public static readonly LocalisationKey MemoriesFailed = LocalisationKey.From("PhotoManager.MemoriesFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesAttribution</c>.</summary>
+    public static readonly LocalisationKey MemoriesAttribution = LocalisationKey.From("PhotoManager.MemoriesAttribution");
 }

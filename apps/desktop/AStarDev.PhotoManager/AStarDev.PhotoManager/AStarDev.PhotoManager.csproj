@@ -16,6 +16,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
     <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Memories\GeoNames\cities.tsv.gz;Memories\GeoNames\countries.tsv" LogicalName="Memories/GeoNames/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

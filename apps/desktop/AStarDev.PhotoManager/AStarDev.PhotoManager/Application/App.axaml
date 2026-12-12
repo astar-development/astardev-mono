@@ -4,5 +4,6 @@
              RequestedThemeVariant="Default">
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="/Photos/PhotoTiles.axaml" />
     </Application.Styles>
 </Application>

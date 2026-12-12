@@ -1,12 +1,17 @@
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
+using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.PhotoManager.Application;
 
-/// <summary>The main window: the CloudSync link and photo index status above the statistics dashboard, the photo grid and the duplicate review.</summary>
+/// <summary>
+/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid and the duplicate review.
+/// It opens on the memories; <see cref="ShowMemories"/> goes back to them, such as from a notification.
+/// </summary>
 /// <param name="daemon">The CloudSync link status.</param>
 /// <param name="dashboard">The statistics dashboard.</param>
 /// <param name="photoIndex">The photo index's progress.</param>
@@ -14,15 +19,29 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="perceptualHashes">The perceptual hash worker's progress and its pause button.</param>
 /// <param name="photos">The photo grid and viewer.</param>
 /// <param name="duplicates">The duplicate review.</param>
-internal sealed class MainWindowViewModel(
+/// <param name="memories">The day's memories.</param>
+internal sealed partial class MainWindowViewModel(
     DaemonLinkViewModel daemon,
     DashboardViewModel dashboard,
     PhotoIndexViewModel photoIndex,
     PhotoWorkerViewModel photoMetadata,
     PhotoWorkerViewModel perceptualHashes,
     PhotoGridViewModel photos,
-    DuplicateReviewViewModel duplicates)
+    DuplicateReviewViewModel duplicates,
+    MemoriesViewModel memories) : ObservableObject
 {
+    /// <summary>The index of the memories tab.</summary>
+    public const int MemoriesTab = 0;
+
+    /// <summary>The index of the dashboard tab.</summary>
+    public const int DashboardTab = 1;
+
+    /// <summary>The index of the photo grid tab.</summary>
+    public const int PhotosTab = 2;
+
+    /// <summary>The index of the duplicate review tab.</summary>
+    public const int DuplicatesTab = 3;
+
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
 
@@ -43,4 +62,14 @@ internal sealed class MainWindowViewModel(
 
     /// <summary>The duplicate review.</summary>
     public DuplicateReviewViewModel Duplicates { get; } = duplicates;
+
+    /// <summary>The day's memories.</summary>
+    public MemoriesViewModel Memories { get; } = memories;
+
+    /// <summary>The index of the tab shown; <see cref="MemoriesTab"/> when the window opens.</summary>
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; } = MemoriesTab;
+
+    /// <summary>Shows the day's memories.</summary>
+    public void ShowMemories() => SelectedTab = MemoriesTab;
 }
