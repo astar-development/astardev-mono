@@ -153,6 +153,12 @@ public static class PhotoManagerText
     public static readonly LocalisationKey DetailDimensionsValue = LocalisationKey.From("PhotoManager.DetailDimensionsValue");
     /// <summary>Localisation key for <c>PhotoManager.DetailCamera</c>.</summary>
     public static readonly LocalisationKey DetailCamera = LocalisationKey.From("PhotoManager.DetailCamera");
+    /// <summary>Localisation key for <c>PhotoManager.DetailPlace</c>.</summary>
+    public static readonly LocalisationKey DetailPlace = LocalisationKey.From("PhotoManager.DetailPlace");
+
+    /// <summary>Localisation key for <c>PhotoManager.TimelinePlace</c>.</summary>
+    public static readonly LocalisationKey TimelinePlace = LocalisationKey.From("PhotoManager.TimelinePlace");
+
     /// <summary>Localisation key for <c>PhotoManager.DetailLocation</c>.</summary>
     public static readonly LocalisationKey DetailLocation = LocalisationKey.From("PhotoManager.DetailLocation");
     /// <summary>Localisation key for <c>PhotoManager.DetailAccount</c>.</summary>

@@ -184,6 +184,9 @@ internal abstract partial class PhotoListViewModel(
                 ? localisation.Format(PhotoManagerText.DetailDimensionsValue, ("width", width.ToString("N0", culture)), ("height", height.ToString("N0", culture)))
                 : unknown),
             new(localisation.Get(PhotoManagerText.DetailCamera), camera ?? unknown),
+            new(localisation.Get(PhotoManagerText.DetailPlace), photo.Country is null
+                ? unknown
+                : string.Join(", ", new[] { photo.Town, photo.Region, photo.Country }.Where(name => !string.IsNullOrEmpty(name)))),
             new(localisation.Get(PhotoManagerText.DetailLocation), photo is { Latitude: { } latitude, Longitude: { } longitude }
                 ? string.Join(culture.TextInfo.ListSeparator + " ", latitude.ToString("F5", culture), longitude.ToString("F5", culture))
                 : unknown),

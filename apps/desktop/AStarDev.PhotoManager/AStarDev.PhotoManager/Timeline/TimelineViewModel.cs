@@ -90,6 +90,13 @@ internal sealed partial class TimelineViewModel(
     [ObservableProperty]
     public partial bool HideNeverShown { get; set; }
 
+    /// <summary>Every town, region and country a photo was taken in, for the place filter's suggestions.</summary>
+    public ObservableCollection<string> Places { get; } = [];
+
+    /// <summary>The town, region or country whose photos to show; blank for anywhere. <see cref="RefreshCommand"/> applies a change.</summary>
+    [ObservableProperty]
+    public partial string? Place { get; set; }
+
     /// <summary>How finely the timeline groups the photos.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDayLevel), nameof(IsYearLevel), nameof(IsMonthLevel))]
@@ -170,6 +177,10 @@ internal sealed partial class TimelineViewModel(
             Accounts.Add(new AccountOption(null, Localisation.Get(PhotoManagerText.AllAccounts)));
             foreach (var account in accounts.OrderBy(account => account.Name, StringComparer.CurrentCultureIgnoreCase)) Accounts.Add(account);
             SelectedAccount = Accounts[0];
+            if (await timeline.PlacesAsync(cancellationToken) is Ok<IReadOnlyList<string>, string> { Value: var places })
+            {
+                foreach (var place in places) Places.Add(place);
+            }
         }
 
         await RefreshAsync(cancellationToken);
@@ -179,7 +190,7 @@ internal sealed partial class TimelineViewModel(
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        filter = new TimelineFilter(SelectedAccount?.Id, FavouritesOnly, HideNeverShown);
+        filter = new TimelineFilter(SelectedAccount?.Id, FavouritesOnly, HideNeverShown, Place);
         var days = await timeline.BucketsAsync(TimelineLevel.Day, filter, cancellationToken);
         var months = await timeline.BucketsAsync(TimelineLevel.Month, filter, cancellationToken);
         if (days is not Ok<IReadOnlyList<TimelineBucket>, string> { Value: var dayBuckets } || months is not Ok<IReadOnlyList<TimelineBucket>, string> { Value: var monthBuckets })

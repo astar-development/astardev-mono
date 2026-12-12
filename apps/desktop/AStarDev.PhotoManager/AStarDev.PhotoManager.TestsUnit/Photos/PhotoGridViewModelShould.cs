@@ -190,6 +190,7 @@ public sealed class PhotoGridViewModelShould : IDisposable
         var photo = Row(1, new DateTime(2024, 7, 14, 18, 30, 5), "/photos/Pictures/a.jpg");
         (photo.DateTakenEstimated, photo.Size, photo.Width, photo.Height, photo.CameraMake, photo.CameraModel) = (true, 2_500_000, 4032, 3024, "Apple", "iPhone 15 Pro");
         (photo.Latitude, photo.Longitude, photo.AccountName) = (51.5007, -0.1246, "Personal");
+        (photo.Town, photo.Region, photo.Country) = ("London", "England", "United Kingdom");
         await SeedAsync(photo, Row(2, null));
         var grid = await GridAsync();
 
@@ -199,9 +200,9 @@ public sealed class PhotoGridViewModelShould : IDisposable
 
         described.ShouldBe([
             ("Date taken", "14/07/2024 18:30:05 (estimated)"), ("Size", "2.5 MB"), ("Dimensions", "4,032 × 3,024"), ("Camera", "Apple iPhone 15 Pro"),
-            ("Location", "51.50070, -0.12460"), ("Account", "Personal"), ("Path", "/photos/Pictures/a.jpg")
+            ("Place", "London, England, United Kingdom"), ("Location", "51.50070, -0.12460"), ("Account", "Personal"), ("Path", "/photos/Pictures/a.jpg")
         ]);
-        grid.Details.Where(detail => detail.Label is "Date taken" or "Dimensions" or "Camera" or "Location").ShouldAllBe(detail => detail.Value == "Unknown");
+        grid.Details.Where(detail => detail.Label is "Date taken" or "Dimensions" or "Camera" or "Place" or "Location").ShouldAllBe(detail => detail.Value == "Unknown");
     }
 
     [Fact]

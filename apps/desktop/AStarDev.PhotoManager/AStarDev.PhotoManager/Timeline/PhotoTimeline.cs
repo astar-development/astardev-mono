@@ -22,7 +22,11 @@ internal enum TimelineLevel
 /// <param name="AccountId">Only photos in this account; <see langword="null"/> for every account.</param>
 /// <param name="FavouritesOnly">Only starred photos.</param>
 /// <param name="HideNeverShown">Leave out photos marked never to be shown.</param>
-internal sealed record TimelineFilter(Guid? AccountId = null, bool FavouritesOnly = false, bool HideNeverShown = false);
+/// <param name="Place">
+/// Only photos taken in this town, region or country, ignoring the case of A to Z; <see langword="null"/> or blank for anywhere.
+/// shortcut: SQLite's NOCASE folds only A to Z, so <c>ÎLE-DE-FRANCE</c> misses <c>Île-de-France</c>; fold in .NET if users type names in capitals.
+/// </param>
+internal sealed record TimelineFilter(Guid? AccountId = null, bool FavouritesOnly = false, bool HideNeverShown = false, string? Place = null);
 
 /// <summary>The photos taken in one year, month or day.</summary>
 /// <param name="Start">The first day of the bucket.</param>
@@ -110,6 +114,17 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
             return Unit.Instance;
         }, cancellationToken);
 
+    /// <summary>Lists every town, region and country a photo was taken in, once each, for the place filter.</summary>
+    /// <returns>The names in alphabetical order; or why they could not be read.</returns>
+    public Task<Result<IReadOnlyList<string>, string>> PlacesAsync(CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyList<string>>(async (context, token) =>
+        {
+            var photos = context.Photos.AsNoTracking();
+            var names = await photos.Select(photo => photo.Town).Union(photos.Select(photo => photo.Region)).Union(photos.Select(photo => photo.Country)).ToListAsync(token);
+
+            return [.. names.OfType<string>().Where(name => name.Length > 0).Order(StringComparer.InvariantCulture)];
+        }, cancellationToken);
+
     /// <summary>Reads one page of the photos taken in a range, newest first with the item id breaking ties.</summary>
     /// <param name="range">When they were taken.</param>
     /// <param name="after">Carry on after this photo; <see langword="null"/> for the first page.</param>
@@ -152,6 +167,11 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
         if (filter.AccountId is { } account) photos = photos.Where(photo => photo.AccountId == account);
         if (filter.FavouritesOnly) photos = photos.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite));
         if (filter.HideNeverShown) photos = photos.Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow));
+        if (Place(filter) is { } place)
+        {
+            photos = photos.Where(photo => EF.Functions.Collate(photo.Town, "NOCASE") == place || EF.Functions.Collate(photo.Region, "NOCASE") == place
+                                           || EF.Functions.Collate(photo.Country, "NOCASE") == place);
+        }
 
         return photos;
     }
@@ -169,9 +189,17 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
 
         if (filter.FavouritesOnly) conditions.Add("EXISTS (SELECT 1 FROM PhotoMarks m WHERE m.ItemId = p.ItemId AND m.Favourite)");
         if (filter.HideNeverShown) conditions.Add("NOT EXISTS (SELECT 1 FROM PhotoMarks m WHERE m.ItemId = p.ItemId AND m.NeverShow)");
+        if (Place(filter) is { } place)
+        {
+            var index = parameters.Count;
+            conditions.Add($"(p.Town = {{{index}}} COLLATE NOCASE OR p.Region = {{{index}}} COLLATE NOCASE OR p.Country = {{{index}}} COLLATE NOCASE)");
+            parameters.Add(place);
+        }
 
         return ($"WHERE {string.Join(" AND ", conditions)}", [.. parameters]);
     }
+
+    private static string? Place(TimelineFilter filter) => string.IsNullOrWhiteSpace(filter.Place) ? null : filter.Place.Trim();
 
     private static DateOnly Start(string bucket) => DateOnly.ParseExact(bucket.Length switch { 4 => bucket + "-01-01", 7 => bucket + "-01", _ => bucket }, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 

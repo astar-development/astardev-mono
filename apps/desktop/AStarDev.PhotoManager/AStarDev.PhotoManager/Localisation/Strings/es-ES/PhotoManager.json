@@ -73,6 +73,8 @@
   "PhotoManager.DetailDimensions": "Dimensiones",
   "PhotoManager.DetailDimensionsValue": "{width} × {height}",
   "PhotoManager.DetailCamera": "Cámara",
+  "PhotoManager.DetailPlace": "Lugar",
+  "PhotoManager.TimelinePlace": "Lugar",
   "PhotoManager.DetailLocation": "Ubicación",
   "PhotoManager.DetailAccount": "Cuenta",
   "PhotoManager.DetailPath": "Ruta",

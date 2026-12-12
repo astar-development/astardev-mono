@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212170548_AddDateOverride";
+    public override string LastMigrationId => "20261212192613_AddPlaceNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +61,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.PrimitiveCollection<string>("Categories")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Country")
                     .HasColumnType("TEXT");
 
                 b.Property<long?>("DHash")
@@ -135,6 +138,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Region")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("RelativePath")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -153,6 +159,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("TEXT")
                     .HasComputedColumnSql("COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)", false);
+
+                b.Property<string>("Town")
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("Width")
                     .HasColumnType("INTEGER");

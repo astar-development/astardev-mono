@@ -38,6 +38,10 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <AutoCompleteBox Text="{Binding Place}" ItemsSource="{Binding Places}" FilterMode="StartsWith" MinWidth="180"
+                                 Watermark="{loc:Loc {x:Static loc:PhotoManagerText.TimelinePlace}}"
+                                 AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TimelinePlace}}"
+                                 ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesAttribution}}" />
                 <CheckBox IsChecked="{Binding FavouritesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.FavouritesOnly}}" />
                 <CheckBox IsChecked="{Binding HideNeverShown}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineHideNeverShown}}" />
                 <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
