@@ -91,8 +91,8 @@ internal abstract class PhotoStageWorker : BackgroundService
 
     /// <summary>Processes one photo's file, on a worker thread.</summary>
     /// <param name="photo">A detached copy of the photo's row.</param>
-    /// <returns>Writes the outcome into the photo's tracked row at commit and says whether the stage succeeded.</returns>
-    protected abstract Func<Photo, bool> Process(Photo photo);
+    /// <returns>Writes the outcome into the photo's tracked row, and any rows of its own through the context, at commit and says whether the stage succeeded.</returns>
+    protected abstract Func<Photo, PhotoIndexDbContext, bool> Process(Photo photo);
 
     /// <summary>Logs a committed batch.</summary>
     /// <param name="done">How many photos the stage did.</param>
@@ -145,7 +145,7 @@ internal abstract class PhotoStageWorker : BackgroundService
             }
 
             _ = Report(new PhotoWorkerStatus(PhotoWorkerState.Working, count));
-            var outcomes = new Func<Photo, bool>[batch.Count];
+            var outcomes = new Func<Photo, PhotoIndexDbContext, bool>[batch.Count];
             await Parallel.ForAsync(0, batch.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = cancellationToken }, (index, _) =>
             {
                 outcomes[index] = Process(batch[index]);
@@ -165,7 +165,7 @@ internal abstract class PhotoStageWorker : BackgroundService
         return (batch, await waiting.LongCountAsync(cancellationToken));
     }
 
-    private async Task CommitAsync(List<Photo> batch, Func<Photo, bool>[] outcomes, CancellationToken cancellationToken)
+    private async Task CommitAsync(List<Photo> batch, Func<Photo, PhotoIndexDbContext, bool>[] outcomes, CancellationToken cancellationToken)
     {
         await using var context = database.CreateContext();
         var ids = batch.Select(work => work.ItemId).ToList();
@@ -178,7 +178,7 @@ internal abstract class PhotoStageWorker : BackgroundService
             // The sync changed or dropped the photo while it was being processed: the outcome belongs to the old file, so leave the row for the next batch.
             if (!photos.TryGetValue(work.ItemId, out var photo) || !isPending(photo) || photo.LocalHash != work.LocalHash || photo.LocalPath != work.LocalPath) continue;
 
-            if (outcomes[index](photo)) done++;
+            if (outcomes[index](photo, context)) done++;
             else notDone++;
         }
 

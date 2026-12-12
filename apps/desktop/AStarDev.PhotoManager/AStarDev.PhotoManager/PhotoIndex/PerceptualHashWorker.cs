@@ -20,16 +20,16 @@ internal sealed class PerceptualHashWorker(PhotoDatabase database, int threads, 
     public const string ThreadsKey = "PhotoIndex:HashThreads";
 
     /// <inheritdoc/>
-    protected override Func<Photo, bool> Process(Photo photo)
+    protected override Func<Photo, PhotoIndexDbContext, bool> Process(Photo photo)
         => PerceptualHash.Compute(photo.LocalPath!, photo.Orientation).Match(
-            hashes => (Func<Photo, bool>)(row =>
+            hashes => (Func<Photo, PhotoIndexDbContext, bool>)((row, _) =>
             {
                 (row.PerceptualHashState, row.PerceptualHashFailure) = (ProcessingState.Done, null);
                 (row.DHash, row.PHash, row.HashVersion, row.PairsFound) = (hashes.DHash, hashes.PHash, PerceptualHash.Version, false);
 
                 return true;
             }),
-            problem => row =>
+            problem => (row, _) =>
             {
                 (row.PerceptualHashState, row.PerceptualHashFailure) = (problem.State, problem.Reason);
                 (row.DHash, row.PHash, row.HashVersion, row.PairsFound) = (null, null, null, false);

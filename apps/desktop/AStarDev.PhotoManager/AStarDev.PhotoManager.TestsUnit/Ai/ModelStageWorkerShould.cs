@@ -124,11 +124,11 @@ public sealed class ModelStageWorkerShould : IDisposable
             return Unit.Instance;
         }
 
-        protected override Func<Photo, bool> Process(Photo photo)
+        protected override Func<Photo, PhotoIndexDbContext, bool> Process(Photo photo)
         {
             var doubled = (int)InferenceHostShould.Double(Host, [photo.Width!.Value])[0];
 
-            return row =>
+            return (row, _) =>
             {
                 (row.Width, row.MetadataState) = (doubled, ProcessingState.Done);
 

@@ -83,6 +83,13 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Cache the photo manager's AI models
+        if: matrix.name == 'everything else'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/astardev-photomanager-tests/models
+          key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/Ai/AiModel.cs') }}
+
       - name: Build web integration tests for Playwright
         if: matrix.name == 'web pages'
         run: dotnet build ${WEB_TESTS_PROJECT} --configuration Debug

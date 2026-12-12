@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212194847_AddPlaceTags";
+    public override string LastMigrationId => "20261212210721_AddClipEmbeddings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +61,16 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.PrimitiveCollection<string>("Categories")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClipFailure")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClipState")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClipVersion")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Country")
@@ -180,6 +190,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PairsFound");
 
+                b.HasIndex("ClipState", "ClipVersion");
+
                 b.HasIndex("DateTaken", "ItemId")
                     .IsDescending(true, false);
 
@@ -191,6 +203,20 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsDescending(true, false);
 
                 b.ToTable("Photos");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoEmbedding", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("Vector")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.HasKey("ItemId");
+
+                b.ToTable("PhotoEmbeddings");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoIndexSetting", b =>
@@ -264,6 +290,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SecondItemId");
 
                 b.ToTable("SimilarPairs");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoEmbedding", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithOne()
+                    .HasForeignKey("AStarDev.PhotoManager.PhotoIndex.PhotoEmbedding", "ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

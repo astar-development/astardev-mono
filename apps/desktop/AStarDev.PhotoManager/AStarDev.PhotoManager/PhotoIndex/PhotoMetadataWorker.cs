@@ -20,15 +20,15 @@ internal sealed class PhotoMetadataWorker(PhotoDatabase database, int threads, T
     public const string ThreadsKey = "PhotoIndex:MetadataThreads";
 
     /// <inheritdoc/>
-    protected override Func<Photo, bool> Process(Photo photo)
+    protected override Func<Photo, PhotoIndexDbContext, bool> Process(Photo photo)
         => PhotoMetadataReader.Read(photo.LocalPath!, photo.ModifiedUtc, Time.LocalTimeZone).Match(
             metadata =>
             {
                 var place = metadata is { Latitude: { } latitude, Longitude: { } longitude } ? gazetteer.Locate(latitude, longitude).ToNullable() : null;
 
-                return (Func<Photo, bool>)(row => Apply(row, metadata, place));
+                return (Func<Photo, PhotoIndexDbContext, bool>)((row, _) => Apply(row, metadata, place));
             },
-            problem => row =>
+            problem => (row, _) =>
             {
                 (row.MetadataState, row.MetadataFailure) = (problem.State, problem.Reason);
 
