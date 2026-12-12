@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Schedule;
 using Avalonia;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,10 +12,12 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.PhotoManager.Wallpaper;
 
 /// <summary>
-/// The wallpaper settings: switched on or off, the interval, a button to change it now and the current wallpaper's photo, which opens in the shared viewer.
-/// While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper once the interval has passed since the last change.
+/// The wallpaper settings: switched on or off, the interval, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
+/// and the <see cref="Schedule"/> that changes it while the app is closed. While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper
+/// once the interval has passed since the last change, its own or a headless run's.
 /// </summary>
 /// <param name="changer">Changes the wallpaper and keeps its settings.</param>
+/// <param name="installer">Installs the systemd user timer.</param>
 /// <param name="time">Measures the interval.</param>
 /// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
@@ -25,6 +28,7 @@ namespace AStarDev.PhotoManager.Wallpaper;
 /// <param name="post">Runs an action on the UI thread.</param>
 internal sealed partial class WallpaperViewModel(
     WallpaperChanger changer,
+    ScheduleInstaller installer,
     TimeProvider time,
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
@@ -40,6 +44,9 @@ internal sealed partial class WallpaperViewModel(
     private readonly List<PhotoTile> current = [];
     private DateTimeOffset lastChanged = time.GetUtcNow();
     private bool loaded;
+
+    /// <summary>The systemd user timer that changes the wallpaper while the app is closed, rewritten when the interval changes.</summary>
+    public ScheduleViewModel Schedule => field ??= new ScheduleViewModel(installer, ScheduledJob.Wallpaper, () => ScheduleUnits.WallpaperTimer(Minutes()), Localisation);
 
     /// <summary>Whether the wallpaper changes every <see cref="IntervalMinutes"/>; saved as it changes.</summary>
     [ObservableProperty]
@@ -69,7 +76,7 @@ internal sealed partial class WallpaperViewModel(
             using var timer = new PeriodicTimer(Tick, time);
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
-                if (IsEnabled && time.GetUtcNow() - lastChanged >= Interval()) await ChangeNowAsync(cancellationToken);
+                if (IsEnabled && time.GetUtcNow() - lastChanged >= Interval()) await ChangeIfDueAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -107,6 +114,16 @@ internal sealed partial class WallpaperViewModel(
         MessageText = changed.Match(_ => string.Empty, Describe);
     }
 
+    // The timer's change: skipped when a headless run changed the wallpaper within the interval.
+    private async Task ChangeIfDueAsync(CancellationToken cancellationToken)
+    {
+        var changed = await changer.NextIfDueAsync(cancellationToken);
+
+        lastChanged = time.GetUtcNow();
+        if (changed is Ok<Option<Photo>, WallpaperError> { Value: Option<Photo>.Some { Value: var photo } }) await ShowAsync(photo, cancellationToken);
+        MessageText = changed.Match(_ => string.Empty, Describe);
+    }
+
     private bool CanShowPhoto() => CurrentPhoto is not null;
 
     [RelayCommand(CanExecute = nameof(CanShowPhoto))]
@@ -120,13 +137,15 @@ internal sealed partial class WallpaperViewModel(
 
     partial void OnIntervalMinutesChanged(decimal? value) => Save();
 
-    private TimeSpan Interval() => TimeSpan.FromMinutes((double)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes));
+    private TimeSpan Interval() => TimeSpan.FromMinutes(Minutes());
+
+    private int Minutes() => (int)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes);
 
     private void Save()
     {
         if (!loaded) return;
 
-        var (previous, settings) = (Saving, new WallpaperSettings(IsEnabled, (int)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes)));
+        var (previous, settings) = (Saving, new WallpaperSettings(IsEnabled, Minutes()));
         Saving = SaveAsync(previous, settings);
     }
 
@@ -134,6 +153,7 @@ internal sealed partial class WallpaperViewModel(
     {
         await previous;
         _ = (await changer.SaveSettingsAsync(settings, CancellationToken.None)).TapError(Failed);
+        await Schedule.UpdateAsync(CancellationToken.None);
     }
 
     private async Task ShowAsync(Photo? photo, CancellationToken cancellationToken)

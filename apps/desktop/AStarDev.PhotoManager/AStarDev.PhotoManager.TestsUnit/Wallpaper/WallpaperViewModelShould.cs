@@ -4,6 +4,7 @@ using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Schedule;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia;
@@ -139,6 +140,10 @@ public sealed class WallpaperViewModelShould : IDisposable
 
     public void Dispose() => temporary.Dispose();
 
+    // A unit folder beside the temporary photo index and a fake systemctl, so no test installs a timer on this machine.
+    private ScheduleInstaller Installer()
+        => new(runner, Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "systemd-user"), ["/opt/astardev/AStarDev.PhotoManager"], null, NullLogger<ScheduleInstaller>.Instance);
+
     private WallpaperChanger Changer(string currentDesktop)
         => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), runner, time, currentDesktop, NullLogger<WallpaperChanger>.Instance);
 
@@ -147,7 +152,7 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var wallpaper = new WallpaperViewModel(
-            Changer(currentDesktop), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(), action => action());
+            Changer(currentDesktop), Installer(), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(), action => action());
         await wallpaper.LoadCommand.ExecuteAsync(null);
 
         return wallpaper;

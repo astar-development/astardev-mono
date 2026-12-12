@@ -1,0 +1,105 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Schedule;
+using AStarDev.PhotoManager.TestsUnit.Wallpaper;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AStarDev.PhotoManager.TestsUnit.Schedule;
+
+/// <summary>Writes units to a temp folder and fakes <c>systemctl</c>, so no test ever installs a timer on this machine.</summary>
+public sealed class ScheduleInstallerShould : IDisposable
+{
+    private static readonly string[] Program = ["/opt/astardev/AStarDev.PhotoManager"];
+
+    private readonly string folder = Path.Combine(Path.GetTempPath(), $"systemd-user-{Guid.NewGuid():N}");
+    private readonly FakeProcessRunner runner = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void find_the_user_units_under_the_xdg_config_home_or_the_home_config_folder()
+        => (ScheduleInstaller.DefaultFolder("/xdg/config", "/home/ada"), ScheduleInstaller.DefaultFolder(" ", "/home/ada"))
+            .ShouldBe(("/xdg/config/systemd/user", "/home/ada/.config/systemd/user"));
+
+    [Fact]
+    public async Task write_the_units_then_reload_systemd_and_enable_and_start_the_timer()
+    {
+        var installer = Installer();
+
+        (await installer.InstallAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(30), Token)).ShouldBeOfType<Ok<Unit, string>>();
+
+        File.ReadAllText(Path.Combine(folder, "astardev-photomanager-wallpaper.service")).ShouldBe(ScheduleUnits.Service(ScheduledJob.Wallpaper, Program, null));
+        File.ReadAllText(Path.Combine(folder, "astardev-photomanager-wallpaper.timer")).ShouldBe(ScheduleUnits.WallpaperTimer(30));
+        Runs().ShouldBe(["systemctl --user daemon-reload", "systemctl --user enable --now astardev-photomanager-wallpaper.timer"]);
+        installer.IsInstalled(ScheduledJob.Wallpaper).ShouldBeTrue();
+        installer.IsInstalled(ScheduledJob.Memories).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task rewrite_the_timer_and_restart_it_when_the_schedule_changes()
+    {
+        var installer = Installer();
+        _ = await installer.InstallAsync(ScheduledJob.Memories, ScheduleUnits.MemoriesTimer(new TimeOnly(9, 0)), Token);
+        runner.Runs.Clear();
+
+        (await installer.InstallAsync(ScheduledJob.Memories, ScheduleUnits.MemoriesTimer(new TimeOnly(7, 30)), Token)).ShouldBeOfType<Ok<Unit, string>>();
+
+        File.ReadAllText(Path.Combine(folder, "astardev-photomanager-memories.timer")).ShouldContain("OnCalendar=*-*-* 07:30:00");
+        Runs().ShouldBe(["systemctl --user daemon-reload", "systemctl --user restart astardev-photomanager-memories.timer"]);
+    }
+
+    [Fact]
+    public async Task run_nothing_when_the_units_are_already_as_asked()
+    {
+        var installer = Installer();
+        _ = await installer.InstallAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(30), Token);
+        runner.Runs.Clear();
+
+        (await installer.InstallAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(30), Token)).ShouldBeOfType<Ok<Unit, string>>();
+
+        runner.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task update_only_a_schedule_that_is_installed()
+    {
+        var installer = Installer();
+
+        (await installer.UpdateAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(45), Token)).ShouldBeOfType<Ok<Unit, string>>();
+
+        installer.IsInstalled(ScheduledJob.Wallpaper).ShouldBeFalse();
+        runner.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task stop_and_disable_the_timer_then_delete_the_units_and_reload_systemd()
+    {
+        var installer = Installer();
+        _ = await installer.InstallAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(30), Token);
+        runner.Runs.Clear();
+
+        (await installer.RemoveAsync(ScheduledJob.Wallpaper, Token)).ShouldBeOfType<Ok<Unit, string>>();
+
+        Runs().ShouldBe(["systemctl --user disable --now astardev-photomanager-wallpaper.timer", "systemctl --user daemon-reload"]);
+        Directory.EnumerateFiles(folder).ShouldBeEmpty();
+        installer.IsInstalled(ScheduledJob.Wallpaper).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task say_why_systemctl_failed()
+    {
+        runner.FailWith = "systemctl exited with code 1: Failed to connect to bus";
+
+        (await Installer().InstallAsync(ScheduledJob.Wallpaper, ScheduleUnits.WallpaperTimer(30), Token))
+            .ShouldBeOfType<Fail<Unit, string>>().Error.ShouldBe("systemctl exited with code 1: Failed to connect to bus");
+        runner.Runs.Count.ShouldBe(1);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+    }
+
+    private ScheduleInstaller Installer() => new(runner, folder, Program, null, NullLogger<ScheduleInstaller>.Instance);
+
+    private List<string> Runs() => [.. runner.Runs.Select(run => $"{run.Program} {string.Join(' ', run.Arguments)}")];
+}

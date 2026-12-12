@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
 - `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`). Read relevant one before changing CloudSync behaviour; they are spec.
-- `docs/runbooks/` — manual procedures (fake provider, observability).
+- `docs/runbooks/` — manual procedures (fake provider, observability, photo manager schedule).
 
 ## Commands
 

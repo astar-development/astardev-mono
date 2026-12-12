@@ -7,11 +7,26 @@ public sealed class MemoriesLaunchShould
     [Fact]
     public void start_the_photo_manager_on_the_memories_with_an_argument_list_and_no_shell()
     {
-        var start = MemoriesLaunch.StartInfo("/opt/astardev/astardev-photomanager");
+        var start = MemoriesLaunch.StartInfo(["/opt/astardev/astardev-photomanager"]);
 
         (start.FileName, start.UseShellExecute).ShouldBe(("/opt/astardev/astardev-photomanager", false));
         start.ArgumentList.ShouldBe(["--show", "memories"]);
     }
+
+    [Fact]
+    public void start_the_assembly_through_dotnet_when_run_by_dotnet()
+    {
+        var start = MemoriesLaunch.StartInfo(["/usr/lib64/dotnet/dotnet", "/opt/astardev/AStarDev.PhotoManager.dll"]);
+
+        start.FileName.ShouldBe("/usr/lib64/dotnet/dotnet");
+        start.ArgumentList.ShouldBe(["/opt/astardev/AStarDev.PhotoManager.dll", "--show", "memories"]);
+    }
+
+    [Theory]
+    [InlineData("/opt/astardev/AStarDev.PhotoManager", new[] { "/opt/astardev/AStarDev.PhotoManager" })]
+    [InlineData("/usr/lib64/dotnet/dotnet", new[] { "/usr/lib64/dotnet/dotnet", "/opt/astardev/AStarDev.PhotoManager.dll" })]
+    public void run_itself_as_the_app_host_or_as_dotnet_with_the_assembly(string processPath, string[] command)
+        => MemoriesLaunch.SelfCommand(processPath, "/opt/astardev/AStarDev.PhotoManager.dll").ShouldBe(command);
 
     [Theory]
     [InlineData(new[] { "--show", "memories" }, true)]

@@ -17,11 +17,25 @@ internal static class MemoriesLaunch
     public static bool ShowsMemories(IReadOnlyList<string> args)
         => args.Zip(args.Skip(1)).Any(pair => pair.First == ShowOption && pair.Second == MemoriesValue);
 
-    /// <summary>How to start <paramref name="program"/> on the memories.</summary>
-    /// <param name="program">The photo manager's executable.</param>
-    public static ProcessStartInfo StartInfo(string program)
+    /// <summary>
+    /// The command that runs this photo manager: <paramref name="processPath"/>, its executable; or, when that is <c>dotnet</c>, as with <c>dotnet AStarDev.PhotoManager.dll</c>,
+    /// <c>dotnet</c> and <paramref name="assemblyPath"/>.
+    /// </summary>
+    /// <param name="processPath">The running process's executable, <see cref="Environment.ProcessPath"/>.</param>
+    /// <param name="assemblyPath">The photo manager's assembly.</param>
+    public static IReadOnlyList<string> SelfCommand(string processPath, string assemblyPath)
+        => Path.GetFileNameWithoutExtension(processPath) == "dotnet" ? [processPath, assemblyPath] : [processPath];
+
+    /// <summary><see cref="SelfCommand"/> for this process.</summary>
+    public static IReadOnlyList<string> CurrentCommand()
+        => SelfCommand(Environment.ProcessPath ?? throw new InvalidOperationException("The photo manager's executable is unknown."), typeof(MemoriesLaunch).Assembly.Location);
+
+    /// <summary>How to start <paramref name="command"/> on the memories.</summary>
+    /// <param name="command">The photo manager's command, from <see cref="SelfCommand"/>.</param>
+    public static ProcessStartInfo StartInfo(IReadOnlyList<string> command)
     {
-        var start = new ProcessStartInfo(program) { UseShellExecute = false };
+        var start = new ProcessStartInfo(command[0]) { UseShellExecute = false };
+        foreach (var word in command.Skip(1)) start.ArgumentList.Add(word);
         start.ArgumentList.Add(ShowOption);
         start.ArgumentList.Add(MemoriesValue);
 
@@ -33,7 +47,7 @@ internal static class MemoriesLaunch
     public static Result<Unit, string> Start()
         => Try.Run(() =>
         {
-            using var process = Process.Start(StartInfo(Environment.ProcessPath ?? throw new InvalidOperationException("The photo manager's executable is unknown.")));
+            using var process = Process.Start(StartInfo(CurrentCommand()));
 
             return Unit.Instance;
         }).ToResult(exception => exception.Message);

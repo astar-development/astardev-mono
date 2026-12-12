@@ -143,6 +143,28 @@ public sealed class WallpaperChangerShould : IDisposable
     public async Task refuse_an_interval_outside_a_minute_to_a_day(int minutes)
         => (await Changer("GNOME").SaveSettingsAsync(new WallpaperSettings(true, minutes), Token)).ShouldBeOfType<Fail<WallpaperSettings, string>>();
 
+    [Fact]
+    public async Task change_when_due_only_once_the_interval_has_passed_since_any_change_and_the_rotation_is_on()
+    {
+        _ = await SeedAsync("first", 2000, 1200);
+        _ = await SeedAsync("second", 2000, 1200, seed: 2);
+        var changer = Changer("GNOME");
+        var off = await changer.NextIfDueAsync(Token);
+        _ = await changer.SaveSettingsAsync(new WallpaperSettings(true, 30), Token);
+        _ = await changer.NextAsync(Token);
+
+        time.Advance(TimeSpan.FromMinutes(28));
+        var early = await Changer("GNOME").NextIfDueAsync(Token);
+        // A timer may fire a little before the interval has passed since the last change was written.
+        time.Advance(TimeSpan.FromSeconds(90));
+        var due = await Changer("GNOME").NextIfDueAsync(Token);
+
+        off.ShouldBeOfType<Ok<Option<Photo>, WallpaperError>>().Value.ShouldBe(Option.None<Photo>());
+        early.ShouldBeOfType<Ok<Option<Photo>, WallpaperError>>().Value.ShouldBe(Option.None<Photo>());
+        due.ShouldBeOfType<Ok<Option<Photo>, WallpaperError>>().Value.ShouldBeOfType<Option<Photo>.Some>();
+        runner.Runs.Count.ShouldBe(4);
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private WallpaperChanger Changer(string currentDesktop)

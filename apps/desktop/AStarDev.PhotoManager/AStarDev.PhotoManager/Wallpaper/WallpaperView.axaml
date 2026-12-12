@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:AStarDev.PhotoManager.Localisation"
              xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             xmlns:schedule="using:AStarDev.PhotoManager.Schedule"
              xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
              x:Class="AStarDev.PhotoManager.Wallpaper.WallpaperView"
              x:DataType="wallpaper:WallpaperViewModel">
@@ -15,6 +16,13 @@
                 <Button Command="{Binding ChangeNowCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperChangeNow}}" />
             </StackPanel>
             <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperHint}}" />
+            <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
+                <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
+                <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsInstalled}" Text="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstalled}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
             <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <StackPanel Spacing="8" IsVisible="{Binding CurrentPhoto, Converter={x:Static ObjectConverters.IsNotNull}}">
