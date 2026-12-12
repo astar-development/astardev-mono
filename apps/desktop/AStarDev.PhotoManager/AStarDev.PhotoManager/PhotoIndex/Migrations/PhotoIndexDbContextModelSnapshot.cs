@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211202913_AddPerceptualHashIndex";
+    public override string LastMigrationId => "20261211210650_AddSizeLocalHashIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -135,6 +135,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsDescending(true, false);
 
                 b.HasIndex("PerceptualHashState", "HashVersion");
+
+                b.HasIndex("Size", "LocalHash");
 
                 b.ToTable("Photos");
             });
