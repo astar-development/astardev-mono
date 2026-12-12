@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.Domain;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Ports;
@@ -13,4 +14,9 @@ public interface IFileSearchStore
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>The page and how many files match in all. Fails only with <see cref="StorageFailed"/>.</returns>
     Task<Result<FileSearchPage, StoreError>> SearchAsync(FileSearchCriteria criteria, CancellationToken cancellationToken);
+
+    /// <summary>Counts, for each term, the linked files that search can return, so a count shown beside a term matches what filtering by it finds.</summary>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The count of each term linked to at least one such file, whatever the term's status. Fails only with <see cref="StorageFailed"/>.</returns>
+    Task<Result<IReadOnlyDictionary<TermId, int>, StoreError>> CountFilesByTermAsync(CancellationToken cancellationToken);
 }

@@ -53,5 +53,7 @@ public sealed class FileSearchQueryShould
 
             return Task.FromResult(reply);
         }
+
+        public Task<Result<IReadOnlyDictionary<TermId, int>, StoreError>> CountFilesByTermAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
