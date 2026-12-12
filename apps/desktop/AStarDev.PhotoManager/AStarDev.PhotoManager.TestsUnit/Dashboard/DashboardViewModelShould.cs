@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
@@ -169,6 +170,28 @@ public sealed class DashboardViewModelShould
         await stop.CancelAsync();
 
         await running;
+    }
+
+    [Fact]
+    public async Task try_again_soon_while_cloudsync_is_not_running()
+    {
+        var daemon = Daemon(Empty());
+        daemon.Reachable = false;
+        var time = new FakeTimeProvider();
+        var dashboard = Dashboard(daemon, time);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var running = dashboard.RunAsync(stop.Token);
+        await WaitForAsync(() => dashboard.State == DashboardState.Unavailable);
+        daemon.Reachable = true;
+        time.Advance(DaemonConnection.RetryInterval);
+        await WaitForAsync(() => dashboard.State == DashboardState.Ready);
+        time.Advance(DaemonConnection.RetryInterval);
+        await Task.Delay(50, Token);
+        await stop.CancelAsync();
+        await running;
+
+        daemon.StatisticsAsked.Count.ShouldBe(1);
     }
 
     private static FakeDaemon Daemon(FileStatisticsView statistics) => new() { Statistics = statistics };

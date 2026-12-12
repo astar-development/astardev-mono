@@ -10,6 +10,9 @@ internal static class DaemonConnection
     /// <summary>The configuration key that overrides the socket path; Aspire sets it as <c>Ipc__SocketPath</c>.</summary>
     public const string SocketPathKey = "Ipc:SocketPath";
 
+    /// <summary>How soon to try again while the Daemon is not reachable, so a CloudSync that starts later is picked up within seconds.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(15);
+
     /// <summary>
     /// The Daemon's socket: <see cref="SocketPathKey"/> when set, else <c>$XDG_RUNTIME_DIR/astardev-cloudsync/daemon.sock</c>, with
     /// <c>/tmp/{user}</c> in place of a missing <c>XDG_RUNTIME_DIR</c>. A copy of the CloudSync UI's rule, which the photo manager may not reference.

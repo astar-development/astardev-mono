@@ -114,7 +114,7 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
     [ObservableProperty]
     public partial BarChart CategoryChart { get; private set; } = BarChart.Empty(true, ChartPalette.Light);
 
-    /// <summary>Refreshes now and then every <see cref="Interval"/> until <paramref name="cancellationToken"/> is cancelled.</summary>
+    /// <summary>Refreshes now and then every <see cref="Interval"/>, or every <see cref="DaemonConnection.RetryInterval"/> while CloudSync is not running, until <paramref name="cancellationToken"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(Interval, time);
@@ -122,7 +122,7 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
         {
             do
             {
-                await RefreshAsync(cancellationToken);
+                timer.Period = await ReadAsync(cancellationToken) ? Interval : DaemonConnection.RetryInterval;
             }
             while (await timer.WaitForNextTickAsync(cancellationToken));
         }
@@ -134,7 +134,10 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
 
     /// <summary>Reads the accounts and the statistics for the chosen filters and shows them; an answer that arrives after a newer refresh started is dropped.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    public async Task RefreshAsync(CancellationToken cancellationToken)
+    public Task RefreshAsync(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
+
+    // True when the Daemon answered, so the caller knows whether to try again soon.
+    private async Task<bool> ReadAsync(CancellationToken cancellationToken)
     {
         var request = Interlocked.Increment(ref latestRequest);
         var query = new GetFileStatistics(SelectedAccount?.Id, ImagesOnly, LargestCount);
@@ -142,7 +145,7 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
         if (opened is not Ok<IIpcClient, IpcError> connected)
         {
             post(() => Fail(localisation.Get(PhotoManagerText.Unavailable)));
-            return;
+            return false;
         }
 
         await using var client = connected.Value;
@@ -164,6 +167,8 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
                     break;
             }
         });
+
+        return true;
     }
 
     partial void OnSelectedAccountChanged(AccountOption? oldValue, AccountOption? newValue)

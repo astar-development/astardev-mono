@@ -12,7 +12,7 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// The first run lists every image file; later runs ask only for what changed since the first page of the last complete run, and drop the items the daemon says were removed.
 /// When the daemon asks for a full resync, the run lists everything again and drops every photo it did not see.
 /// Each page is committed with the run's progress, so a run cut short by a stop or a failure carries on where it was. A photo whose hash changed is queued for processing again.
-/// Each run opens its own connection and closes it again; when the daemon is down the run reports it and the next interval tries again.
+/// Each run opens its own connection and closes it again; when the daemon is down the run reports it and tries again after <see cref="DaemonConnection.RetryInterval"/>.
 /// </summary>
 /// <param name="database">The photo index database.</param>
 /// <param name="create">Creates a new, unconnected IPC client.</param>
@@ -58,7 +58,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         {
             do
             {
-                _ = await RunAsync(stoppingToken);
+                timer.Period = (await RunAsync(stoppingToken)).State == PhotoIndexState.Unavailable ? DaemonConnection.RetryInterval : interval;
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }

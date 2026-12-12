@@ -16,7 +16,7 @@ namespace AStarDev.PhotoManager.Daemon;
 internal sealed partial class DaemonLinkViewModel(Func<IIpcClient> create, LocalisationService localisation, TimeProvider time, Action<Action> post) : ObservableObject
 {
     /// <summary>How long between checks.</summary>
-    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan Interval = DaemonConnection.RetryInterval;
 
     /// <summary>Whether the Daemon was reachable at the last check.</summary>
     [ObservableProperty]
