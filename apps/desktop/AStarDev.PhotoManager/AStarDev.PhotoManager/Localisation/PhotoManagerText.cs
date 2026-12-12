@@ -457,4 +457,22 @@ public static class PhotoManagerText
     public static readonly LocalisationKey FaceUpToDate = LocalisationKey.From("PhotoManager.FaceUpToDate");
     /// <summary>Localisation key for <c>PhotoManager.FaceFailed</c>.</summary>
     public static readonly LocalisationKey FaceFailed = LocalisationKey.From("PhotoManager.FaceFailed");
+    /// <summary>Localisation key for <c>PhotoManager.TagReviewTitle</c>.</summary>
+    public static readonly LocalisationKey TagReviewTitle = LocalisationKey.From("PhotoManager.TagReviewTitle");
+    /// <summary>Localisation key for <c>PhotoManager.TagReviewHint</c>.</summary>
+    public static readonly LocalisationKey TagReviewHint = LocalisationKey.From("PhotoManager.TagReviewHint");
+    /// <summary>Localisation key for <c>PhotoManager.TagReviewEmpty</c>.</summary>
+    public static readonly LocalisationKey TagReviewEmpty = LocalisationKey.From("PhotoManager.TagReviewEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.TagReviewFailed</c>.</summary>
+    public static readonly LocalisationKey TagReviewFailed = LocalisationKey.From("PhotoManager.TagReviewFailed");
+    /// <summary>Localisation key for <c>PhotoManager.TagAccept</c>.</summary>
+    public static readonly LocalisationKey TagAccept = LocalisationKey.From("PhotoManager.TagAccept");
+    /// <summary>Localisation key for <c>PhotoManager.TagReject</c>.</summary>
+    public static readonly LocalisationKey TagReject = LocalisationKey.From("PhotoManager.TagReject");
+    /// <summary>Localisation key for <c>PhotoManager.TagThreshold</c>.</summary>
+    public static readonly LocalisationKey TagThreshold = LocalisationKey.From("PhotoManager.TagThreshold");
+    /// <summary>Localisation key for <c>PhotoManager.TagThresholdHint</c>.</summary>
+    public static readonly LocalisationKey TagThresholdHint = LocalisationKey.From("PhotoManager.TagThresholdHint");
+    /// <summary>Localisation key for <c>PhotoManager.TagThresholdFailed</c>.</summary>
+    public static readonly LocalisationKey TagThresholdFailed = LocalisationKey.From("PhotoManager.TagThresholdFailed");
 }

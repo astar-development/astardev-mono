@@ -39,6 +39,12 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>Every search asked, oldest first.</summary>
     public List<SearchFiles> SearchAsked { get; } = [];
 
+    /// <summary>The classification terms <see cref="GetClassificationTerms"/> pages through: category name, text and whether the user ignored it.</summary>
+    public List<(string Category, string Text, bool Ignored)> Terms { get; } = [];
+
+    /// <summary>Every classification terms page asked, oldest first.</summary>
+    public List<GetClassificationTerms> TermsAsked { get; } = [];
+
     /// <summary>The image files <see cref="ListImageFiles"/> pages through.</summary>
     public FakeImageLibrary Images { get; } = new();
 
@@ -90,6 +96,15 @@ internal sealed class FakeDaemon : IIpcClient
             return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)new FileSearchView(SearchResults.Count, [.. SearchResults.Skip(search.Skip).Take(search.Take)])));
         }
 
+        if (query is GetClassificationTerms terms)
+        {
+            TermsAsked.Add(terms);
+            var categories = Terms.Select(term => term.Category).Distinct().Select(name => new ClassificationCategoryView(NameId(name), name)).ToList();
+            var page = Terms.Skip(terms.Skip).Take(terms.Take).Select(term => new ClassificationTermView(NameId(term.Category + "/" + term.Text), term.Text, NameId(term.Category), "seed", term.Ignored, 0)).ToList();
+
+            return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)new ClassificationTermsView(categories, page, Terms.Count)));
+        }
+
         if (query is GetFileTagging tagging) return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)taggings[tagging.TaggingId]));
 
         if (query is ListImageFiles listing) return Task.FromResult((Result<TResult, IpcError>)(object)Images.List(listing));
@@ -116,4 +131,6 @@ internal sealed class FakeDaemon : IIpcClient
 
         return ValueTask.CompletedTask;
     }
+
+    private static Guid NameId(string name) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(name)));
 }

@@ -2,6 +2,8 @@ using System.Globalization;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Settings;
+using AStarDev.PhotoManager.Tags;
+using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.Ai;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,6 +15,7 @@ public sealed class SettingsViewModelShould : IDisposable
     private static readonly CultureInfo British = CultureInfo.GetCultureInfo("en-GB");
 
     private readonly string folder = Directory.CreateTempSubdirectory("settings-").FullName;
+    private readonly TemporaryPhotoDatabase temporary = new();
 
     [Fact]
     public void list_every_ai_model_with_its_size_licence_and_whether_it_is_downloaded()
@@ -22,7 +25,7 @@ public sealed class SettingsViewModelShould : IDisposable
         _ = Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
         File.WriteAllBytes(downloaded, [1]);
 
-        var settings = new SettingsViewModel(store, English, British, action => action());
+        var settings = new SettingsViewModel(store, new TagSettings(temporary.Database), English, British, action => action());
 
         settings.Models.Select(row => row.Name).ShouldBe(AiModels.All.Select(model => model.Name));
         var clip = settings.Models[0];
@@ -54,5 +57,29 @@ public sealed class SettingsViewModelShould : IDisposable
         row.Status.ShouldBe("Not downloaded: No connection.");
     }
 
-    public void Dispose() => Directory.Delete(folder, true);
+    [Fact]
+    public async Task show_the_saved_tag_threshold_and_save_each_change_within_bounds()
+    {
+        var tags = new TagSettings(temporary.Database);
+        _ = await tags.SaveThresholdAsync(0.65f, TestContext.Current.CancellationToken);
+        var settings = new SettingsViewModel(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), tags, English, British, action => action());
+        settings.TagThreshold.ShouldBe(0.50m);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+        settings.TagThreshold.ShouldBe(0.65m);
+
+        settings.TagThreshold = 0.75m;
+        await settings.Saving;
+        (await tags.ThresholdAsync(TestContext.Current.CancellationToken)).ShouldBe(0.75f);
+
+        settings.TagThreshold = 1.2m;
+        await settings.Saving;
+        (await tags.ThresholdAsync(TestContext.Current.CancellationToken)).ShouldBe(TagSettings.MaximumThreshold);
+    }
+
+    public void Dispose()
+    {
+        temporary.Dispose();
+        Directory.Delete(folder, true);
+    }
 }

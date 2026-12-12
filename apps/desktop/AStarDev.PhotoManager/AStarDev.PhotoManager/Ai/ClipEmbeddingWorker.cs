@@ -55,7 +55,7 @@ internal sealed class ClipEmbeddingWorker(PhotoDatabase database, ModelStore sto
 
         return (row, context) =>
         {
-            (row.ClipState, row.ClipFailure, row.ClipVersion) = (ProcessingState.Done, null, Version);
+            (row.ClipState, row.ClipFailure, row.ClipVersion, row.TagVocabulary) = (ProcessingState.Done, null, Version, null);
             var stored = context.PhotoEmbeddings.Find(row.ItemId);
             if (stored is null) _ = context.PhotoEmbeddings.Add(new PhotoEmbedding { ItemId = row.ItemId, Vector = vector });
             else stored.Vector = vector;
@@ -73,7 +73,7 @@ internal sealed class ClipEmbeddingWorker(PhotoDatabase database, ModelStore sto
     private static Func<Photo, PhotoIndexDbContext, bool> NotDone(ProcessingState state, string reason)
         => (row, context) =>
         {
-            (row.ClipState, row.ClipFailure, row.ClipVersion) = (state, reason, null);
+            (row.ClipState, row.ClipFailure, row.ClipVersion, row.TagVocabulary) = (state, reason, null, null);
             if (context.PhotoEmbeddings.Find(row.ItemId) is { } stale) _ = context.PhotoEmbeddings.Remove(stale);
 
             return false;

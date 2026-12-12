@@ -218,5 +218,14 @@
   "PhotoManager.FaceWorking": "Finding faces: {pending} left",
   "PhotoManager.FacePaused": "Finding faces is paused: {pending} left",
   "PhotoManager.FaceUpToDate": "Faces are up to date",
-  "PhotoManager.FaceFailed": "Faces could not be found: {reason}"
+  "PhotoManager.FaceFailed": "Faces could not be found: {reason}",
+  "PhotoManager.TagReviewTitle": "AI tags",
+  "PhotoManager.TagReviewHint": "Tags suggested by what the photos show, least certain first. Accept the right ones; a rejected tag is removed from CloudSync at the next sync.",
+  "PhotoManager.TagReviewEmpty": "No tags are waiting for review.",
+  "PhotoManager.TagReviewFailed": "The tags could not be loaded or saved: {reason}",
+  "PhotoManager.TagAccept": "Accept",
+  "PhotoManager.TagReject": "Reject",
+  "PhotoManager.TagThreshold": "Send a tag to CloudSync from this confidence (0 to 1):",
+  "PhotoManager.TagThresholdHint": "Higher sends fewer, surer tags; lower sends more. Changes reach CloudSync at the next sync.",
+  "PhotoManager.TagThresholdFailed": "The threshold could not be saved: {reason}"
 }

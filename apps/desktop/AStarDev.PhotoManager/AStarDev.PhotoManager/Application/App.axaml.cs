@@ -5,6 +5,7 @@ using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
+using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -78,6 +79,7 @@ public partial class App : Avalonia.Application
             host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken),
             host.Services.GetRequiredService<DashboardViewModel>().RunAsync(cancellationToken),
             host.Services.GetRequiredService<WallpaperViewModel>().RunAsync(cancellationToken),
-            host.Services.GetRequiredService<MemoriesNotificationViewModel>().RunAsync(cancellationToken));
+            host.Services.GetRequiredService<MemoriesNotificationViewModel>().RunAsync(cancellationToken),
+            host.Services.GetRequiredService<SettingsViewModel>().LoadAsync(cancellationToken));
     }
 }

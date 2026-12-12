@@ -218,5 +218,14 @@
   "PhotoManager.FaceWorking": "Buscando caras: quedan {pending}",
   "PhotoManager.FacePaused": "La búsqueda de caras está en pausa: quedan {pending}",
   "PhotoManager.FaceUpToDate": "Las caras están al día",
-  "PhotoManager.FaceFailed": "No se pudieron buscar las caras: {reason}"
+  "PhotoManager.FaceFailed": "No se pudieron buscar las caras: {reason}",
+  "PhotoManager.TagReviewTitle": "Etiquetas de IA",
+  "PhotoManager.TagReviewHint": "Etiquetas sugeridas por lo que muestran las fotos, las menos seguras primero. Acepta las correctas; una etiqueta rechazada se quita de CloudSync en la próxima sincronización.",
+  "PhotoManager.TagReviewEmpty": "No hay etiquetas pendientes de revisar.",
+  "PhotoManager.TagReviewFailed": "No se pudieron cargar o guardar las etiquetas: {reason}",
+  "PhotoManager.TagAccept": "Aceptar",
+  "PhotoManager.TagReject": "Rechazar",
+  "PhotoManager.TagThreshold": "Enviar una etiqueta a CloudSync a partir de esta confianza (0 a 1):",
+  "PhotoManager.TagThresholdHint": "Un valor más alto envía menos etiquetas y más seguras; uno más bajo envía más. Los cambios llegan a CloudSync en la próxima sincronización.",
+  "PhotoManager.TagThresholdFailed": "No se pudo guardar el umbral: {reason}"
 }

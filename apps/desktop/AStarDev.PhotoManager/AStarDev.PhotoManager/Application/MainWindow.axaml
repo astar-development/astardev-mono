@@ -13,6 +13,7 @@
         xmlns:map="using:AStarDev.PhotoManager.Map"
         xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:settings="using:AStarDev.PhotoManager.Settings"
+        xmlns:tags="using:AStarDev.PhotoManager.Tags"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
@@ -252,6 +253,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperTitle}}">
                 <wallpaper:WallpaperView DataContext="{Binding Wallpaper}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewTitle}}">
+                <tags:TagReviewView DataContext="{Binding Tags}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.SettingsTitle}}">
                 <settings:SettingsView DataContext="{Binding Settings}" />

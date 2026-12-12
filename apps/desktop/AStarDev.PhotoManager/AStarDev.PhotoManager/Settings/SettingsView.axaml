@@ -26,6 +26,15 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <TextBlock FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0" Text="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewTitle}}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.TagThreshold}}" />
+                <NumericUpDown Value="{Binding TagThreshold}" Minimum="{Binding MinimumTagThreshold}" Maximum="{Binding MaximumTagThreshold}" Increment="0.05" FormatString="0.00" MinWidth="140"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TagThreshold}}" />
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.TagThresholdHint}}" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>
