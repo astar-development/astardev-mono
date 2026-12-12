@@ -267,7 +267,10 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   Size is the size on disk when the file is there, otherwise at the provider; folders and files stored in neither place are left out.
   A result carries the absolute local path only when the file is on disk, which the UI reads to draw thumbnails, and the first term alphabetically, leaving out one that only repeats the extension.
   Persistence filters, orders and pages in SQL over a `FileSearch` table that database triggers keep current.
+  Term filters read the chosen terms' links through the `FileLinks` term index and keep the files whose id is in that list, which is about 20 times faster on a million files than testing each file's links in name order.
+  `FileSearchVolumeShould` measures a million files: no filter about 40 ms, name about 0.6 s, term text or chosen term about 0.15 s, with page 5,000 no slower than page 1.
   `GetSearchCategories` lists, in name order, the categories that hold an active term linked to at least one file, each with those terms in text order and their file counts; the UI shows one dropdown of terms per category.
+  A count includes only files `SearchFiles` can return, so filtering by a term finds as many files as its count says.
 - `GetFileStatistics` counts the files of every account, or of one account, optionally only those whose extension marks them as images.
   It returns the file count and total size; how many files were first seen (`Items.CreatedUtc`) since midnight today, Monday this week and the first of this month in the daemon's local time; counts per size band, largest band first, every band listed;
   the largest files (0 to 100, 20 by default); counts per lower-cased extension, most files first, at most 50; and counts per category through active terms (a file in two categories counts in both) plus how many files have no category.

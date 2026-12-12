@@ -84,6 +84,26 @@ public sealed class FileSearchStoreShould
     }
 
     [Fact]
+    public async Task count_per_term_only_the_files_search_can_return()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var place = await AddCategoryAsync(host, "Place", Token);
+        var beach = await AddTermAsync(host, place.Id, "beach", Token);
+        var lake = await AddTermAsync(host, place.Id, "lake", Token);
+        await LinkAsync(host, await AddAsync(host, job, "online", remote: 70), beach.Id);
+        await LinkAsync(host, await AddAsync(host, job, "local", local: 5), beach.Id, lake.Id);
+        await LinkAsync(host, await AddAsync(host, job, "gone", local: ILocalObservationStore.DeletedSize), beach.Id, lake.Id);
+        await LinkAsync(host, await AddAsync(host, job, "nowhere"), lake.Id);
+
+        var counts = (await host.Services.GetRequiredService<IFileSearchStore>().CountFilesByTermAsync(Token)).ShouldBeOfType<Ok<IReadOnlyDictionary<TermId, int>, StoreError>>().Value;
+
+        counts.ShouldBe(new Dictionary<TermId, int> { [beach.Id] = 2, [lake.Id] = 1 }, ignoreOrder: true);
+        (await SearchAsync(host, terms: [beach.Id])).Total.ShouldBe(counts[beach.Id]);
+        (await SearchAsync(host, terms: [lake.Id])).Total.ShouldBe(counts[lake.Id]);
+    }
+
+    [Fact]
     public async Task match_any_chosen_term_of_a_category_and_every_category_through_active_terms_only()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
