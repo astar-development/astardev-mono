@@ -111,14 +111,77 @@ public sealed class PhotoGridViewModelShould : IDisposable
     }
 
     [Fact]
-    public async Task keep_the_favourite_star_disabled_until_favourites_can_be_stored()
+    public async Task star_a_photo_and_still_show_it_starred_after_a_refresh()
+    {
+        await SeedAsync(Row(1, new DateTime(2024, 1, 1)), Row(2, new DateTime(2023, 1, 1)));
+        var grid = await GridAsync();
+
+        grid.OpenCommand.Execute(grid.Photos[0]);
+        await grid.ToggleFavouriteCommand.ExecuteAsync(grid.ViewedPhoto);
+        grid.Photos[0].IsFavourite.ShouldBeTrue();
+        await grid.RefreshCommand.ExecuteAsync(null);
+
+        grid.Photos.Select(tile => tile.IsFavourite).ShouldBe([true, false]);
+        (await new PhotoMarkStore(temporary.Database).FavouritesAsync(Token)).ShouldBeOfType<Ok<IReadOnlySet<Guid>, string>>().Value.ShouldBe([Id(1)]);
+    }
+
+    [Fact]
+    public async Task unstar_a_favourite()
+    {
+        await SeedAsync(Row(1, new DateTime(2024, 1, 1)));
+        _ = await new PhotoMarkStore(temporary.Database).SetFavouriteAsync(Id(1), true, Token);
+        var grid = await GridAsync();
+        grid.Photos[0].IsFavourite.ShouldBeTrue();
+
+        await grid.ToggleFavouriteCommand.ExecuteAsync(grid.Photos[0]);
+        await grid.RefreshCommand.ExecuteAsync(null);
+
+        grid.Photos[0].IsFavourite.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task mark_a_photo_never_show_from_the_grid_and_keep_it_after_a_refresh()
+    {
+        await SeedAsync(Row(1, new DateTime(2024, 1, 1)), Row(2, new DateTime(2023, 1, 1)));
+        var grid = await GridAsync();
+
+        await grid.ToggleNeverShowCommand.ExecuteAsync(grid.Photos[1]);
+        await grid.RefreshCommand.ExecuteAsync(null);
+
+        grid.Photos.Select(tile => (tile.IsNeverShown, tile.IsFavourite)).ShouldBe([(false, false), (true, false)]);
+        await grid.ToggleNeverShowCommand.ExecuteAsync(grid.Photos[1]);
+        await grid.RefreshCommand.ExecuteAsync(null);
+        grid.Photos[1].IsNeverShown.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task list_only_the_favourites_in_the_favourites_view()
+    {
+        await SeedAsync(Row(1, new DateTime(2024, 3, 1)), Row(2, new DateTime(2024, 2, 1)), Row(3, null), Row(4, null));
+        var store = new PhotoMarkStore(temporary.Database);
+        _ = await store.SetFavouriteAsync(Id(2), true, Token);
+        _ = await store.SetFavouriteAsync(Id(4), true, Token);
+        _ = await store.SetNeverShowAsync(Id(1), true, Token);
+        var grid = await GridAsync(pageSize: 1);
+
+        grid.FavouritesOnly = true;
+        await grid.RefreshCommand.ExecuteAsync(null);
+        while (grid.HasMore) await grid.LoadMoreCommand.ExecuteAsync(null);
+
+        grid.Photos.Select(tile => tile.ItemId).ShouldBe([Id(2), Id(4)]);
+        grid.Photos.ShouldAllBe(tile => tile.IsFavourite);
+    }
+
+    [Fact]
+    public async Task say_when_there_are_no_favourites_yet()
     {
         await SeedAsync(Row(1, new DateTime(2024, 1, 1)));
         var grid = await GridAsync();
 
-        grid.OpenCommand.Execute(grid.Photos[0]);
+        grid.FavouritesOnly = true;
+        await grid.RefreshCommand.ExecuteAsync(null);
 
-        grid.CanFavourite.ShouldBeFalse();
+        (grid.Photos.Count, grid.MessageText).ShouldBe((0, "No favourites yet. Star a photo to add it here."));
     }
 
     [Fact]
@@ -171,7 +234,7 @@ public sealed class PhotoGridViewModelShould : IDisposable
     private async Task<PhotoGridViewModel> GridAsync(int pageSize = PhotoGridViewModel.DefaultPageSize)
     {
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
-        var grid = new PhotoGridViewModel(temporary.Database, thumbnails, folders, English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(), action => action(), pageSize);
+        var grid = new PhotoGridViewModel(temporary.Database, new PhotoMarkStore(temporary.Database), thumbnails, folders, English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(), action => action(), pageSize);
         await grid.LoadMoreCommand.ExecuteAsync(null);
 
         return grid;

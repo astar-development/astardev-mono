@@ -69,7 +69,7 @@ public sealed class ExactDuplicatesVolumeShould : IDisposable
         await using var transaction = connection.BeginTransaction();
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
-            INSERT INTO Photos (ItemId, AccountId, AccountName, RelativePath, LocalPath, Size, LocalHash, ModifiedUtc, FirstSeenUtc, TermIds, ListedInRun, MetadataState, PerceptualHashState, Favourite)
+            INSERT INTO Photos (ItemId, AccountId, AccountName, RelativePath, LocalPath, Size, LocalHash, ModifiedUtc, FirstSeenUtc, TermIds, ListedInRun, MetadataState, PerceptualHashState, PairsFound)
             VALUES ($item, $account, $name, $relative, $local, $size, $hash, 0, 0, '[]', 1, 'Pending', 'Pending', 0)
             """;
         var parameters = new[] { "$item", "$account", "$name", "$relative", "$local", "$size", "$hash" }.Select(name => insert.Parameters.Add(new SqliteParameter { ParameterName = name })).ToArray();

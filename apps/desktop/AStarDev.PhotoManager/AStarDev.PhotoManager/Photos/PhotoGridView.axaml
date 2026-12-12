@@ -17,6 +17,13 @@
         <Style Selector="Button.tile.selected">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
         </Style>
+        <Style Selector="Button.tile.hidden Image">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="ToggleButton.mark">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinWidth" Value="28" />
+        </Style>
         <Style Selector="TextBlock.label">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Opacity" Value="0.75" />
@@ -26,6 +33,7 @@
         <DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
                 <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <ToggleButton IsChecked="{Binding FavouritesOnly}" Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.FavouritesOnly}}" />
                 <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                            IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
@@ -36,15 +44,27 @@
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="photos:PhotoTile">
-                            <Button Classes="tile" Classes.selected="{Binding IsSelected}" CommandParameter="{Binding}"
-                                    Command="{Binding $parent[UserControl].((photos:PhotoGridViewModel)DataContext).OpenCommand}"
-                                    ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
-                                <Panel>
-                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
-                                    <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.7" />
-                                </Panel>
-                            </Button>
+                            <Panel>
+                                <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.hidden="{Binding IsNeverShown}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((photos:PhotoGridViewModel)DataContext).OpenCommand}"
+                                        ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                    <Panel>
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                        <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.7" />
+                                    </Panel>
+                                </Button>
+                                <StackPanel Orientation="Horizontal" Spacing="2" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <ToggleButton Classes="mark" Content="★" IsChecked="{Binding IsFavourite, Mode=OneWay}" CommandParameter="{Binding}"
+                                                  Command="{Binding $parent[UserControl].((photos:PhotoGridViewModel)DataContext).ToggleFavouriteCommand}"
+                                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}"
+                                                  AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}" />
+                                    <ToggleButton Classes="mark" Content="⊘" IsChecked="{Binding IsNeverShown, Mode=OneWay}" CommandParameter="{Binding}"
+                                                  Command="{Binding $parent[UserControl].((photos:PhotoGridViewModel)DataContext).ToggleNeverShowCommand}"
+                                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.NeverShowHint}}"
+                                                  AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.NeverShow}}" />
+                                </StackPanel>
+                            </Panel>
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
@@ -62,9 +82,13 @@
                     <Button Command="{Binding PreviousCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerPrevious}}" />
                     <Button Command="{Binding NextCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerNext}}" />
                     <Button Command="{Binding OpenFolderCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerOpenFolder}}" />
-                    <ToggleButton Content="☆" IsEnabled="{Binding CanFavourite}" IsChecked="{Binding ViewedPhoto.Photo.Favourite, Mode=OneWay, FallbackValue=False}"
-                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavouriteUnavailable}}" ToolTip.ShowOnDisabled="True"
+                    <ToggleButton Content="★" IsChecked="{Binding ViewedPhoto.IsFavourite, Mode=OneWay, FallbackValue=False}"
+                                  Command="{Binding ToggleFavouriteCommand}" CommandParameter="{Binding ViewedPhoto}"
+                                  ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}"
                                   AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}" />
+                    <ToggleButton IsChecked="{Binding ViewedPhoto.IsNeverShown, Mode=OneWay, FallbackValue=False}"
+                                  Command="{Binding ToggleNeverShowCommand}" CommandParameter="{Binding ViewedPhoto}"
+                                  Content="{loc:Loc {x:Static loc:PhotoManagerText.NeverShow}}" ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.NeverShowHint}}" />
                     <Button Command="{Binding CloseCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerClose}}" />
                 </StackPanel>
                 <ScrollViewer DockPanel.Dock="Right" Width="320" Margin="12,0,0,0">

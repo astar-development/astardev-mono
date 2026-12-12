@@ -126,9 +126,6 @@ internal sealed class Photo
     /// </summary>
     public bool PairsFound { get; set; }
 
-    /// <summary>Whether the user marked the photo a favourite.</summary>
-    public bool Favourite { get; set; }
-
     /// <summary>When the photo was last shown, for example as wallpaper.</summary>
     public DateTimeOffset? LastShownUtc { get; set; }
 }
@@ -160,6 +157,23 @@ internal sealed class DuplicateDecision
 
     /// <summary>Whether the user said the photos are not duplicates.</summary>
     public bool NotDuplicates { get; set; }
+}
+
+/// <summary>
+/// What the user said about one photo: a favourite, or never to be shown as wallpaper or in memories. A row with neither is deleted.
+/// Kept apart from <see cref="Photo"/> and keyed by CloudSync's item id, which stays the same when the file moves or is renamed and when the index lists it again,
+/// so the marks outlive the sync dropping and re-adding the photo's row.
+/// </summary>
+internal sealed class PhotoMark
+{
+    /// <summary>CloudSync's item id.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Whether the user starred the photo.</summary>
+    public bool Favourite { get; set; }
+
+    /// <summary>Whether the photo must never be shown as wallpaper or in memories.</summary>
+    public bool NeverShow { get; set; }
 }
 
 /// <summary>One photo manager setting.</summary>
