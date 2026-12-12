@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -211,6 +212,24 @@ public sealed class PhotoIndexSyncShould : IDisposable
 
         sync.Status.Indexed.ShouldBe(1);
         sync.ExecuteTask.ShouldNotBeNull().IsCompletedSuccessfully.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task try_again_soon_while_the_daemon_is_down()
+    {
+        daemon.Reachable = false;
+        _ = Images.Add("Pictures/a.jpg");
+        var time = new FakeTimeProvider();
+        var sync = new PhotoIndexSync(temporary.Database, () => daemon, TimeSpan.FromMinutes(5), time, NullLogger<PhotoIndexSync>.Instance);
+
+        await sync.StartAsync(Token);
+        await WaitForAsync(() => sync.Status.State == PhotoIndexState.Unavailable);
+        daemon.Reachable = true;
+        time.Advance(DaemonConnection.RetryInterval);
+        await WaitForAsync(() => sync.Status.State == PhotoIndexState.UpToDate);
+        await sync.StopAsync(Token);
+
+        sync.Status.Indexed.ShouldBe(1);
     }
 
     public void Dispose() => temporary.Dispose();
