@@ -22,6 +22,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="duplicates">The duplicate review.</param>
 /// <param name="memories">The day's memories.</param>
 /// <param name="wallpaper">The rotating desktop wallpaper.</param>
+/// <param name="memoriesNotification">The daily memories notification; the composition root wires its click to <see cref="ShowMemories"/>.</param>
 internal sealed partial class MainWindowViewModel(
     DaemonLinkViewModel daemon,
     DashboardViewModel dashboard,
@@ -31,7 +32,8 @@ internal sealed partial class MainWindowViewModel(
     PhotoGridViewModel photos,
     DuplicateReviewViewModel duplicates,
     MemoriesViewModel memories,
-    WallpaperViewModel wallpaper) : ObservableObject
+    WallpaperViewModel wallpaper,
+    MemoriesNotificationViewModel memoriesNotification) : ObservableObject
 {
     /// <summary>The index of the memories tab.</summary>
     public const int MemoriesTab = 0;
@@ -72,10 +74,20 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The rotating desktop wallpaper.</summary>
     public WallpaperViewModel Wallpaper { get; } = wallpaper;
 
+    /// <summary>The daily memories notification's settings and in-app check.</summary>
+    public MemoriesNotificationViewModel MemoriesNotification { get; } = memoriesNotification;
+
+    /// <summary>Raised by <see cref="ShowMemories"/>, so the window comes to the front.</summary>
+    public event EventHandler? ShowRequested;
+
     /// <summary>The index of the tab shown; <see cref="MemoriesTab"/> when the window opens.</summary>
     [ObservableProperty]
     public partial int SelectedTab { get; set; } = MemoriesTab;
 
-    /// <summary>Shows the day's memories.</summary>
-    public void ShowMemories() => SelectedTab = MemoriesTab;
+    /// <summary>Shows the day's memories and asks the window to come to the front.</summary>
+    public void ShowMemories()
+    {
+        SelectedTab = MemoriesTab;
+        ShowRequested?.Invoke(this, EventArgs.Empty);
+    }
 }

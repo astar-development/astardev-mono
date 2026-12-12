@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
+    <ProjectReference Include="..\..\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
     <ProjectReference Include="..\..\..\..\nuget-packages\core\logging\AStarDev.LoggingOTel\AStarDev.LoggingOTel.csproj" />
   </ItemGroup>

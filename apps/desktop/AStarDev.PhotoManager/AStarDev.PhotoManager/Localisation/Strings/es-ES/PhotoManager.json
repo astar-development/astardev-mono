@@ -134,5 +134,13 @@
   "PhotoManager.WallpaperHint": "Fotos apaisadas al menos tan grandes como tu pantalla más grande, del mismo conjunto que los recuerdos. Se guarda una copia en la carpeta de datos del gestor de fotos.",
   "PhotoManager.WallpaperUnsupportedDesktop": "El fondo solo se puede cambiar en GNOME o Cinnamon; XDG_CURRENT_DESKTOP es \"{desktop}\".",
   "PhotoManager.WallpaperNoPhoto": "Ninguna foto sirve de fondo: hace falta una foto apaisada de al menos {size} píxeles que no se haya mostrado últimamente.",
-  "PhotoManager.WallpaperFailed": "No se pudo cambiar el fondo: {reason}"
+  "PhotoManager.WallpaperFailed": "No se pudo cambiar el fondo: {reason}",
+  "PhotoManager.MemoriesNotificationTitle": "Un día como hoy",
+  "PhotoManager.MemoriesNotificationPhoto": "{count} foto de {years}",
+  "PhotoManager.MemoriesNotificationPhotos": "{count} fotos de {years}",
+  "PhotoManager.MemoriesNotificationYears": "{years} y {last}",
+  "PhotoManager.MemoriesNotificationAction": "Ver recuerdos",
+  "PhotoManager.MemoriesNotificationEnabled": "Avisarme de los recuerdos del día a partir de las",
+  "PhotoManager.MemoriesNotificationTime": "Hora del aviso",
+  "PhotoManager.MemoriesNotificationFailed": "No se pudieron guardar los ajustes del aviso de recuerdos: {reason}"
 }
