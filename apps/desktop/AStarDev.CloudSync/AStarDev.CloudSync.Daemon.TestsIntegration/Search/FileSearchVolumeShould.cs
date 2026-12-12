@@ -31,6 +31,8 @@ public sealed class FileSearchVolumeShould
 
         var everything = await TimeAsync(host, "everything", new SearchFiles("", null, null, []));
         var name = await TimeAsync(host, "name 'img_1'", new SearchFiles("img_1", null, null, []));
+        var words = await TimeAsync(host, "name words '1 img'", new SearchFiles("1 img", null, null, []));
+        var folders = await TimeAsync(host, "name and folders 'pictures 499 img'", new SearchFiles("pictures 499 img", null, null, [], IncludeFolders: true));
         var termText = await TimeAsync(host, "term text 'term-3'", new SearchFiles("", null, null, [], Term: "term-3"));
         var category = await TimeAsync(host, "category term 'term-3'", new SearchFiles("", null, null, [term.Id]));
         var account = await TimeAsync(host, "account", new SearchFiles("", null, null, [], AccountId: Guid.Parse("A0000000-0000-0000-0000-000000000001")));
@@ -42,6 +44,8 @@ public sealed class FileSearchVolumeShould
 
         everything.ShouldBe(LargeTreeSize);
         name.ShouldBeGreaterThan(0);
+        words.ShouldBeGreaterThan(name);
+        folders.ShouldBeGreaterThan(0);
         termText.ShouldBe(term.FileCount);
         category.ShouldBe(term.FileCount);
         account.ShouldBe(LargeTreeSize / 2);

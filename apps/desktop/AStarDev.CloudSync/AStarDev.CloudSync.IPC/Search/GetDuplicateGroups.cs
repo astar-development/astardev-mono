@@ -8,17 +8,19 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Skip">How many groups to skip. Zero or more.</param>
 /// <param name="Take">The most groups to return. At least one; the daemon returns at most 20.</param>
 /// <param name="CopyTake">The most copies each group carries. At least one; the daemon returns at most 5. Read the rest with <see cref="GetDuplicateCopies"/>.</param>
-/// <param name="Name">A copy's file name must contain this, ignoring case. Empty matches every name; the daemon reads at most 255 characters.</param>
+/// <param name="Name">Every word of this, split at white space, must appear in a copy's file name in any order, ignoring case and accents. Empty matches every name; the daemon reads at most 255 characters.</param>
 /// <param name="MinimumSize">The size in bytes of each copy must be at least this; <see langword="null"/> for no lower bound.</param>
 /// <param name="TermIds">A copy must be linked to at least one of these terms, as in <see cref="SearchTermView.Id"/>, in each category they belong to: any term within a category, every category. <see langword="null"/> or empty matches every file.</param>
 /// <param name="SmallerThan">The size in bytes of each copy must be less than this; <see langword="null"/> for no upper bound.</param>
-/// <param name="Term">A copy must be linked to an active classification term whose text contains this, ignoring case. Empty matches every file; the daemon reads at most 255 characters.</param>
+/// <param name="Term">A copy must be linked to an active classification term whose text holds this as whole words, ignoring case and accents. Empty matches every file; the daemon reads at most 255 characters.</param>
+/// <param name="IncludeFolders"><see langword="true"/> to also look for the words of <paramref name="Name"/> in the folders of a copy's path.</param>
+/// <param name="TermInsideWords"><see langword="true"/> to let <paramref name="Term"/> match inside a word of a term, so "red" matches "Fred".</param>
 /// <example>
 /// <code>
 /// var page = await client.QueryAsync(new GetDuplicateGroups(0, 20, 5), cancellationToken);
 /// </code>
 /// </example>
-public sealed record GetDuplicateGroups(int Skip = 0, int Take = 20, int CopyTake = 5, string Name = "", long? MinimumSize = null, IReadOnlyList<Guid>? TermIds = null, long? SmallerThan = null, string Term = "") : IQuery<DuplicateGroupsView>
+public sealed record GetDuplicateGroups(int Skip = 0, int Take = 20, int CopyTake = 5, string Name = "", long? MinimumSize = null, IReadOnlyList<Guid>? TermIds = null, long? SmallerThan = null, string Term = "", bool IncludeFolders = false, bool TermInsideWords = false) : IQuery<DuplicateGroupsView>
 {
     /// <summary>Returns a redacted form, because the name and term come from the user.</summary>
     public override string ToString() => "GetDuplicateGroups(redacted)";

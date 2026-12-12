@@ -8,7 +8,7 @@ namespace AStarDev.CloudSync.Persistence;
 
 internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> contextFactory) : IFileSearchStore
 {
-    private const string NameContains = "name_contains";
+    private const string NameMatches = "name_matches";
 
     public async Task<Result<FileSearchPage, StoreError>> SearchAsync(FileSearchCriteria criteria, CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         var filtered = await WithTermIdsAsync(context, Filter(context, criteria), criteria.TermIds, cancellationToken).ConfigureAwait(false);
-        var matches = await WithTermAsync(context, filtered, criteria.Term, cancellationToken).ConfigureAwait(false);
+        var matches = await WithTermAsync(context, filtered, criteria.Term, criteria.TermInsideWords, cancellationToken).ConfigureAwait(false);
         var total = await matches.CountAsync(cancellationToken).ConfigureAwait(false);
         var ids = await Order(matches, criteria).Skip(criteria.Skip).Take(criteria.Take).Select(file => file.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -50,7 +50,7 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
 
     private static IQueryable<FileSearchEntity> Filter(CloudSyncDbContext context, FileSearchCriteria criteria)
     {
-        var files = NamedLike(context, criteria.Name).AsNoTracking().Where(file => file.Size >= 0);
+        var files = Named(context, criteria.Name, criteria.IncludeFolders).AsNoTracking().Where(file => file.Size >= 0);
         if (criteria.LargerThan is { } larger) files = files.Where(file => file.Size > larger);
         if (criteria.SmallerThan is { } smaller) files = files.Where(file => file.Size < smaller);
         if (criteria.Account is Option<AccountId>.Some account) files = files.Where(file => file.AccountId == account.Value);
@@ -83,25 +83,27 @@ internal sealed class FileSearchStore(IDbContextFactory<CloudSyncDbContext> cont
     private static IQueryable<FileSearchEntity> LinkedTo(CloudSyncDbContext context, IQueryable<FileSearchEntity> files, List<TermId> termIds)
         => files.Where(file => context.FileLinks.Where(link => termIds.Contains(link.TermId)).Select(link => link.ItemId).Contains(file.ItemId));
 
-    // Terms are few next to files, so matching text in .NET keeps the case folding the same as the name filter's.
-    private static async Task<IQueryable<FileSearchEntity>> WithTermAsync(CloudSyncDbContext context, IQueryable<FileSearchEntity> files, string term, CancellationToken cancellationToken)
+    // Terms are few next to files, so matching text in .NET keeps the folding the same as the name filter's.
+    private static async Task<IQueryable<FileSearchEntity>> WithTermAsync(CloudSyncDbContext context, IQueryable<FileSearchEntity> files, string term, bool insideWords, CancellationToken cancellationToken)
     {
-        if (term.Length == 0) return files;
+        var folded = TextMatch.Fold(term.Trim());
+        if (folded.Length == 0) return files;
 
         var active = await context.Terms.AsNoTracking().Where(entry => entry.Status == TermStatus.Active).Select(entry => new { entry.Id, entry.Text }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var ids = active.Where(entry => entry.Text.Contains(term, StringComparison.OrdinalIgnoreCase)).Select(entry => entry.Id).ToList();
+        var ids = active.Where(entry => TextMatch.TermMatches(entry.Text, folded, insideWords)).Select(entry => entry.Id).ToList();
 
         return LinkedTo(context, files, ids);
     }
 
-    // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET.
-    private static IQueryable<FileSearchEntity> NamedLike(CloudSyncDbContext context, string name)
+    // SQLite folds neither accents nor non-ASCII case, so the comparison is done by .NET, through a function that holds this search's words.
+    private static IQueryable<FileSearchEntity> Named(CloudSyncDbContext context, string name, bool includeFolders)
     {
-        if (name.Length == 0) return context.FileSearch;
+        var words = TextMatch.Words(name);
+        if (words.Length == 0) return context.FileSearch;
 
-        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(NameContains, (string value, string part) => value.Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        ((SqliteConnection)context.Database.GetDbConnection()).CreateFunction(NameMatches, (string value) => TextMatch.ContainsEveryWord(value, words), isDeterministic: true);
 
-        return context.FileSearch.FromSql($"SELECT * FROM FileSearch WHERE name_contains(Name, {name})");
+        return includeFolders ? context.FileSearch.FromSql($"SELECT * FROM FileSearch WHERE name_matches(Path)") : context.FileSearch.FromSql($"SELECT * FROM FileSearch WHERE name_matches(Name)");
     }
 
     private static IQueryable<FileSearchEntity> Order(IQueryable<FileSearchEntity> files, FileSearchCriteria criteria) => (criteria.Sort, criteria.Descending) switch

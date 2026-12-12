@@ -161,6 +161,21 @@ public sealed class DuplicateStoreShould
     }
 
     [Fact]
+    public async Task FilterGroupsByEveryWordOfTheNameIgnoringAccentsAndInFoldersOnlyWhenAsked()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge);
+        await AddAsync(host, job, "a/Málaga beach.jpg", 100, "beach");
+        await AddAsync(host, job, "b/copy.jpg", 100, "beach");
+        await AddAsync(host, job, "Spain/IMG_1.jpg", 50, "spain");
+        await AddAsync(host, job, "c/IMG_1.jpg", 50, "spain");
+
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Name: "beach malaga"))).Groups.Select(group => group.Key.Hash).ShouldBe(["beach"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Name: "spain img"))).Groups.ShouldBeEmpty();
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Name: "spain img", IncludeFolders: true))).Groups.Select(group => group.Key.Hash).ShouldBe(["spain"]);
+    }
+
+    [Fact]
     public async Task FilterGroupsByMinimumSize()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
@@ -206,7 +221,9 @@ public sealed class DuplicateStoreShould
         await AddAsync(host, job, "plain-1", 10, "plain");
         await AddAsync(host, job, "plain-2", 10, "plain");
 
-        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "ARI"))).Groups.Select(group => group.Key.Hash).ShouldBe(["paris"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "PÁRIS"))).Groups.Select(group => group.Key.Hash).ShouldBe(["paris"]);
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "ARI"))).Groups.ShouldBeEmpty();
+        (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "ARI", TermInsideWords: true))).Groups.Select(group => group.Key.Hash).ShouldBe(["paris"]);
         (await GroupsAsync(host, criteria: new DuplicateCriteria(0, 50, 50, Term: "nowhere"))).Groups.ShouldBeEmpty();
     }
 

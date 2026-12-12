@@ -23,6 +23,8 @@
                     <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
                 </TextBox.KeyBindings>
             </TextBox>
+            <CheckBox Content="{Binding IncludeFoldersLabel}" IsChecked="{Binding IncludeFolders}" Margin="0,0,16,8" />
+            <CheckBox Content="{Binding TermInsideWordsLabel}" IsChecked="{Binding TermInsideWords}" Margin="0,0,16,8" />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8" IsVisible="{Binding !DuplicatesOnly}">
                 <TextBlock Text="{Binding AccountLabel}" VerticalAlignment="Center" Foreground="{DynamicResource Text.Secondary.Brush}" />
                 <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" AutomationProperties.Name="{Binding AccountLabel}" MinWidth="180" />

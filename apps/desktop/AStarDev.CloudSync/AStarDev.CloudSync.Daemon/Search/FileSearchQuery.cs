@@ -28,7 +28,9 @@ internal sealed class FileSearchQuery(IFileSearchStore files)
             Account = query.AccountId is { } account ? Option.Some(new AccountId(account)) : Option.None<AccountId>(),
             ModifiedFrom = Option.FromNullable(query.ModifiedFrom),
             ModifiedBefore = Option.FromNullable(query.ModifiedBefore),
-            Extensions = query.ImagesOnly ? ImageExtensions.All : []
+            Extensions = query.ImagesOnly ? ImageExtensions.All : [],
+            IncludeFolders = query.IncludeFolders,
+            TermInsideWords = query.TermInsideWords
         };
 
     private static string Capped(string text) => text.Length > MaxTextLength ? text[..MaxTextLength] : text;

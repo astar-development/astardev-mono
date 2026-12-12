@@ -51,6 +51,21 @@ public sealed class FileSearchStoreShould
         page.Total.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task match_every_word_of_the_name_in_any_order_ignoring_accents_and_in_folders_only_when_asked()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        foreach (var path in new[] { "Holidays/beach Spain.jpg", "beach.jpg", "2019 Spain/IMG_1.jpg", "Málaga/IMG_2.jpg", "Malaga sunset.jpg" })
+            await AddAsync(host, job, path, local: 1);
+
+        Paths(await SearchAsync(host, name: "spain beach")).ShouldBe(["Holidays/beach Spain.jpg"]);
+        Paths(await SearchAsync(host, name: "spain")).ShouldBe(["Holidays/beach Spain.jpg"]);
+        Paths(await SearchAsync(host, criteria => criteria with { Name = "spain img" , IncludeFolders = true })).ShouldBe(["2019 Spain/IMG_1.jpg"]);
+        Paths(await SearchAsync(host, name: "MALAGA")).ShouldBe(["Malaga sunset.jpg"]);
+        Paths(await SearchAsync(host, criteria => criteria with { Name = "málaga", IncludeFolders = true })).ShouldBe(["Málaga/IMG_2.jpg", "Malaga sunset.jpg"], ignoreOrder: true);
+    }
+
     [Theory]
     [InlineData(10L, null, new[] { "c", "d" })]
     [InlineData(null, 20L, new[] { "a", "b" })]
@@ -145,7 +160,10 @@ public sealed class FileSearchStoreShould
         await LinkAsync(host, await AddAsync(host, job, "c", local: 1), rain.Id);
         await AddAsync(host, job, "storm.txt", local: 1);
 
-        Paths(await SearchAsync(host, term: "STOR")).ShouldBe(["a"]);
+        Paths(await SearchAsync(host, term: "STORM")).ShouldBe(["a"]);
+        Paths(await SearchAsync(host, term: "STOR")).ShouldBeEmpty();
+        Paths(await SearchAsync(host, criteria => criteria with { Term = "STOR", TermInsideWords = true })).ShouldBe(["a"]);
+        Paths(await SearchAsync(host, term: "ete")).ShouldBe(["b"]);
         Paths(await SearchAsync(host, term: "ÉTÉ")).ShouldBe(["b"]);
 
         await UpdateAsync(host, storm with { Status = TermStatus.Ignored });
@@ -167,7 +185,7 @@ public sealed class FileSearchStoreShould
         await AddAsync(host, job, "match-uncategorised.txt", local: 15);
         await LinkAsync(host, await AddAsync(host, job, "match-blue.txt", local: 15), (await AddTermAsync(host, colour.Id, "blue", Token)).Id);
 
-        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, terms: [red.Id], term: "re");
+        var page = await SearchAsync(host, name: "match", larger: 10, smaller: 20, terms: [red.Id], term: "red");
 
         Paths(page).ShouldBe(["match.txt"]);
     }
@@ -316,6 +334,7 @@ public sealed class FileSearchStoreShould
         await host.Services.GetRequiredService<ICategoryStore>().RenameAsync(other.Id, "Renamed", Token);
 
         var found = (await SearchAsync(host, name: "new")).Files.ShouldHaveSingleItem();
+        (await SearchAsync(host, criteria => criteria with { Name = "folder", IncludeFolders = true })).Total.ShouldBe(1);
         found.Size.ShouldBe(9);
         found.Categories.ShouldBe(["Renamed"]);
 
@@ -355,6 +374,7 @@ public sealed class FileSearchStoreShould
         found.Size.ShouldBe(12);
         found.Categories.ShouldBe(["Colour"]);
         (await SearchAsync(host, criteria => criteria with { Account = Option.Some(stored.AccountId), Extensions = ["txt"], ModifiedBefore = Option.Some(new DateTimeOffset(1, 1, 2, 0, 0, 0, TimeSpan.Zero)) })).Total.ShouldBe(1);
+        (await SearchAsync(host, criteria => criteria with { Name = "b a", IncludeFolders = true })).Total.ShouldBe(1);
     }
 
     private static IEnumerable<string> Paths(FileSearchPage page) => page.Files.Select(file => file.Path.Value);

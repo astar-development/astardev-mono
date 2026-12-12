@@ -46,10 +46,12 @@ internal sealed class DuplicateStore(IDbContextFactory<CloudSyncDbContext> conte
     {
         if (criteria.Name.Length == 0 && criteria.MinimumSize is null && criteria.SmallerThan is null && criteria.Term.Length == 0 && criteria.TermIds is not { Count: > 0 }) return Groups(context);
 
-        // SQLite's LIKE folds only ASCII letters, so the comparison is done by .NET, as on the Search screen.
+        // SQLite folds neither accents nor non-ASCII case, so the comparison is done by .NET, as on the Search screen.
         var connection = (SqliteConnection)context.Database.GetDbConnection();
-        connection.CreateFunction(FileNameContains, (string path, string part) => path[(path.LastIndexOf('/') + 1)..].Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
-        connection.CreateFunction(TextContains, (string text, string part) => text.Contains(part, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+        var words = TextMatch.Words(criteria.Name);
+        var term = TextMatch.Fold(criteria.Term.Trim());
+        connection.CreateFunction(FileNameContains, (string path, string _) => TextMatch.ContainsEveryWord(criteria.IncludeFolders ? path : path[(path.LastIndexOf('/') + 1)..], words), isDeterministic: true);
+        connection.CreateFunction(TextContains, (string text, string _) => TextMatch.TermMatches(text, term, criteria.TermInsideWords), isDeterministic: true);
         var terms = JsonSerializer.Serialize((criteria.TermIds ?? []).Select(id => id.Value.ToString().ToUpperInvariant()));
 
         return context.Database.SqlQueryRaw<DuplicateGroupRow>(FilteredGroupsSql, criteria.MinimumSize ?? 0, criteria.Name, terms, criteria.SmallerThan ?? long.MaxValue, criteria.Term);

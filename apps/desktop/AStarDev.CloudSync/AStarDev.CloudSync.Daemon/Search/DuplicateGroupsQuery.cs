@@ -47,7 +47,7 @@ internal sealed class DuplicateGroupsQuery(IDuplicateStore duplicates, IDatabase
     // A null name or term can arrive over the wire, so it counts as empty.
     private static DuplicateCriteria Criteria(GetDuplicateGroups query)
         => new(Math.Max(query.Skip, 0), Math.Clamp(query.Take, 1, MaxGroupTake), Math.Clamp(query.CopyTake, 1, MaxCopyTake), Bounded(query.Name),
-            query.MinimumSize, [.. (query.TermIds ?? []).Select(id => new TermId(id))], query.SmallerThan, Bounded(query.Term));
+            query.MinimumSize, [.. (query.TermIds ?? []).Select(id => new TermId(id))], query.SmallerThan, Bounded(query.Term), query.IncludeFolders, query.TermInsideWords);
 
     private static string Bounded(string? text)
     {
