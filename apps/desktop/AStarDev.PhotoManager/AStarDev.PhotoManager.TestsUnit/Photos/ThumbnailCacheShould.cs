@@ -16,6 +16,39 @@ public sealed class ThumbnailCacheShould : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task make_a_videos_thumbnail_from_a_frame_ffmpeg_grabs()
+    {
+        var frame = Image("frame.png", 640, 360);
+        var runner = new AStarDev.PhotoManager.TestsUnit.Wallpaper.FakeProcessRunner
+        {
+            Respond = (_, arguments) =>
+            {
+                File.Copy(frame, arguments[^1], true);
+
+                return AStarDev.FunctionalParadigm.Result.Success<string, string>(string.Empty);
+            }
+        };
+        var cache = new ThumbnailCache(Path.Combine(folder, "videos"), long.MaxValue, TimeProvider.System, new AStarDev.PhotoManager.Videos.VideoFrames(runner));
+
+        var made = Made(await cache.GetAsync(Guid.NewGuid(), "hash", "/home/ada/Videos/surf.mp4", null, Token));
+
+        File.Exists(made).ShouldBeTrue();
+        var (program, arguments) = runner.Runs.ShouldHaveSingleItem();
+        program.ShouldBe("ffmpeg");
+        arguments.ShouldContain("/home/ada/Videos/surf.mp4");
+        File.Exists(arguments[^1]).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task show_a_placeholder_for_a_video_without_ffmpeg()
+    {
+        var runner = new AStarDev.PhotoManager.TestsUnit.Wallpaper.FakeProcessRunner { FailWith = "No such file or directory" };
+        var cache = new ThumbnailCache(Path.Combine(folder, "videos"), long.MaxValue, TimeProvider.System, new AStarDev.PhotoManager.Videos.VideoFrames(runner));
+
+        (await cache.GetAsync(Guid.NewGuid(), "hash", "/home/ada/Videos/surf.mp4", null, Token)).ShouldBe(AStarDev.FunctionalParadigm.Option.None<string>());
+    }
+
+    [Fact]
     public void live_in_the_xdg_cache_folder_or_under_the_home_folder()
     {
         ThumbnailCache.DefaultFolder("/xdg/cache", "/home/me").ShouldBe(Path.Combine("/xdg/cache", "astardev-photomanager", "thumbs"));

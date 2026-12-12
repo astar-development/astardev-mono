@@ -10,9 +10,10 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="SinceChange">Only list files changed after this change cursor, and the items removed after it; <see langword="null"/> lists every file.
 /// Pass the <see cref="ImageFilePage.ChangeCursor"/> of the first page of the previous complete listing. It is an opaque number from the daemon, not a time.</param>
 /// <param name="Take">The most entries, files and removed items together, to return. At least one; the daemon returns at most 1,000, and fewer when they would not fit one message.</param>
+/// <param name="IncludeVideos">Also list the files whose extension is in <see cref="VideoExtensions.All"/>. A client that starts passing it needs one full listing to see the videos it was not sent before.</param>
 /// <example>
 /// <code>
 /// var page = await client.QueryAsync(new ListImageFiles(SinceChange: lastCursor), cancellationToken);
 /// </code>
 /// </example>
-public sealed record ListImageFiles(Guid? AfterItemId = null, long? SinceChange = null, int Take = 1000) : IQuery<ImageFilePage>;
+public sealed record ListImageFiles(Guid? AfterItemId = null, long? SinceChange = null, int Take = 1000, bool IncludeVideos = false) : IQuery<ImageFilePage>;

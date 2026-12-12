@@ -38,6 +38,18 @@ public sealed class PhotoIndexSyncShould : IDisposable
     }
 
     [Fact]
+    public async Task list_videos_too_and_mark_them_as_videos()
+    {
+        _ = Images.Add("Pictures/beach.jpg");
+        _ = Images.Add("Videos/surf.MOV");
+
+        _ = await (await SyncAsync()).RunAsync(Token);
+
+        Images.Asked.ShouldAllBe(query => query.IncludeVideos);
+        (await temporary.PhotosAsync()).Select(photo => (photo.RelativePath, photo.IsVideo)).ShouldBe([("Pictures/beach.jpg", false), ("Videos/surf.MOV", true)], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task store_each_photos_categories_and_places_and_follow_their_changes()
     {
         var file = Images.Add("Paris/beach.jpg");
@@ -150,7 +162,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
         var status = await restarted.RunAsync(Token);
 
         interrupted.ShouldBe(new PhotoIndexStatus(PhotoIndexState.Failed, 2, 498_000, "The listing failed."));
-        Images.Asked[0].ShouldBe(new ListImageFiles(Images.Files[1].ItemId, null));
+        Images.Asked[0].ShouldBe(new ListImageFiles(Images.Files[1].ItemId, null, IncludeVideos: true));
         status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 4, 498_000));
         (await temporary.PhotosAsync()).Count.ShouldBe(4);
         Images.Asked.Clear();

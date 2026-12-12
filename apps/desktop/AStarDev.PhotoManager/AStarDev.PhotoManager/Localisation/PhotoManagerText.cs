@@ -511,4 +511,14 @@ public static class PhotoManagerText
     public static readonly LocalisationKey QualityUpToDate = LocalisationKey.From("PhotoManager.QualityUpToDate");
     /// <summary>Localisation key for <c>PhotoManager.QualityFailed</c>.</summary>
     public static readonly LocalisationKey QualityFailed = LocalisationKey.From("PhotoManager.QualityFailed");
+    /// <summary>Localisation key for <c>PhotoManager.VideoStarting</c>.</summary>
+    public static readonly LocalisationKey VideoStarting = LocalisationKey.From("PhotoManager.VideoStarting");
+    /// <summary>Localisation key for <c>PhotoManager.VideoWorking</c>.</summary>
+    public static readonly LocalisationKey VideoWorking = LocalisationKey.From("PhotoManager.VideoWorking");
+    /// <summary>Localisation key for <c>PhotoManager.VideoPaused</c>.</summary>
+    public static readonly LocalisationKey VideoPaused = LocalisationKey.From("PhotoManager.VideoPaused");
+    /// <summary>Localisation key for <c>PhotoManager.VideoUpToDate</c>.</summary>
+    public static readonly LocalisationKey VideoUpToDate = LocalisationKey.From("PhotoManager.VideoUpToDate");
+    /// <summary>Localisation key for <c>PhotoManager.VideoFailed</c>.</summary>
+    public static readonly LocalisationKey VideoFailed = LocalisationKey.From("PhotoManager.VideoFailed");
 }

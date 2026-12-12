@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212224324_AddScreenshots";
+    public override string LastMigrationId => "20261212224958_AddVideos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -126,6 +126,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("DateTakenOffsetMinutes")
                     .HasColumnType("INTEGER");
 
+                b.Property<double?>("DurationSeconds")
+                    .HasColumnType("REAL");
+
                 b.Property<string>("FaceFailure")
                     .HasColumnType("TEXT");
 
@@ -143,6 +146,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("Height")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsVideo")
                     .HasColumnType("INTEGER");
 
                 b.Property<long?>("LastShownUtc")
@@ -246,6 +252,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Town")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("VideoCodec")
+                    .HasColumnType("TEXT");
+
                 b.Property<int?>("Width")
                     .HasColumnType("INTEGER");
 
@@ -269,6 +278,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsDescending(true, false);
 
                 b.HasIndex("FaceState", "FaceVersion");
+
+                b.HasIndex("IsVideo", "MetadataState");
 
                 b.HasIndex("PerceptualHashState", "HashVersion");
 

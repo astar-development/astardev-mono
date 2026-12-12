@@ -41,6 +41,16 @@ public sealed class ImageFilesQueriesShould
         changes.RemovedItemIds.ShouldBe([full.Files.ShouldHaveSingleItem().ItemId]);
     }
 
+    [Fact]
+    public async Task list_videos_too_only_when_asked()
+    {
+        await using var host = await SeededHostAsync(Token);
+        await SaveFilesAsync(host, Token, "Pictures/beach.jpg", "Videos/surf.MP4", "Docs/c.txt");
+
+        (await PageAsync(host, new ListImageFiles())).Files.Select(file => file.RelativePath).ShouldBe(["Pictures/beach.jpg"]);
+        (await PageAsync(host, new ListImageFiles(IncludeVideos: true))).Files.Select(file => file.RelativePath).ShouldBe(["Pictures/beach.jpg", "Videos/surf.MP4"], ignoreOrder: true);
+    }
+
     internal static async Task<ImageFilePage> PageAsync(DaemonTestHost host, ListImageFiles query)
         => (await host.Services.GetRequiredService<ImageFilesQuery>().HandleAsync(query, Token)).ShouldBeOfType<Ok<ImageFilePage, IpcError>>().Value;
 }

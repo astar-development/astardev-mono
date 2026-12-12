@@ -68,6 +68,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.Property(row => row.ScreenshotRule).HasConversion<string>();
             _ = photo.HasIndex(row => row.ScreenshotChecked);
             _ = photo.HasIndex(row => row.ScreenshotRule);
+            _ = photo.HasIndex(row => new { row.IsVideo, row.MetadataState });
             _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
         });
         _ = modelBuilder.Entity<PhotoTag>(tag =>

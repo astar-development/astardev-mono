@@ -245,5 +245,10 @@
   "PhotoManager.QualityWorking": "Puntuando desenfoque y exposición: quedan {pending}",
   "PhotoManager.QualityPaused": "La puntuación de desenfoque y exposición está en pausa: quedan {pending}",
   "PhotoManager.QualityUpToDate": "Las puntuaciones de desenfoque y exposición están al día",
-  "PhotoManager.QualityFailed": "No se pudieron puntuar el desenfoque y la exposición: {reason}"
+  "PhotoManager.QualityFailed": "No se pudieron puntuar el desenfoque y la exposición: {reason}",
+  "PhotoManager.VideoStarting": "Vídeos: iniciando…",
+  "PhotoManager.VideoWorking": "Leyendo los detalles de los vídeos: quedan {pending}",
+  "PhotoManager.VideoPaused": "La lectura de los detalles de los vídeos está en pausa: quedan {pending}",
+  "PhotoManager.VideoUpToDate": "Los detalles de los vídeos están al día",
+  "PhotoManager.VideoFailed": "No se pudieron leer los detalles de los vídeos: {reason}"
 }

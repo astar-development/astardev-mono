@@ -11,6 +11,10 @@ internal interface IProcessRunner
     /// <param name="arguments">The arguments; never parsed by a shell.</param>
     /// <returns><see cref="Unit"/> when it exits with 0; or why it could not start, or its exit code and error output.</returns>
     Task<Result<Unit, string>> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
+
+    /// <summary>Runs <paramref name="program"/> like <see cref="RunAsync"/> and returns what it wrote to its standard output.</summary>
+    /// <returns>The output when it exits with 0; or why it could not start, or its exit code and error output.</returns>
+    Task<Result<string, string>> ReadAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
 }
 
 /// <summary>Runs programs directly with an argument list, never through a shell, so no argument is split or expanded.</summary>
@@ -18,6 +22,10 @@ internal sealed class ProcessRunner : IProcessRunner
 {
     /// <inheritdoc/>
     public async Task<Result<Unit, string>> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        => (await ReadAsync(program, arguments, cancellationToken)).Map(_ => Unit.Instance);
+
+    /// <inheritdoc/>
+    public async Task<Result<string, string>> ReadAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
@@ -28,13 +36,12 @@ internal sealed class ProcessRunner : IProcessRunner
             var output = process.StandardOutput.ReadToEndAsync(token);
             var error = process.StandardError.ReadToEndAsync(token);
             await process.WaitForExitAsync(token);
-            _ = await output;
 
-            return (process.ExitCode, Error: (await error).Trim());
+            return (process.ExitCode, Output: await output, Error: (await error).Trim());
         }, cancellationToken).ToResultAsync(exception => exception.Message);
 
         return ran.Bind(exited => exited.ExitCode == 0
-            ? Result.Success<Unit, string>(Unit.Instance)
-            : Result.Failure<Unit, string>($"{program} exited with code {exited.ExitCode}: {exited.Error}"));
+            ? Result.Success<string, string>(exited.Output)
+            : Result.Failure<string, string>($"{program} exited with code {exited.ExitCode}: {exited.Error}"));
     }
 }
