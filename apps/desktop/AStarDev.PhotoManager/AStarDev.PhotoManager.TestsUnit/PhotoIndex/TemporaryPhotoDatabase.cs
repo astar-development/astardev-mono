@@ -31,6 +31,17 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        // A background task of the code under test, such as a thumbnail or wallpaper write, can add a file while the folder is deleted; try again briefly.
+        for (var attempt = 1; Directory.Exists(folder); attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, true);
+            }
+            catch (IOException) when (attempt < 10)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

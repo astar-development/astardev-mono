@@ -1,0 +1,135 @@
+using System.Globalization;
+using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.PhotoIndex;
+using Microsoft.EntityFrameworkCore;
+
+namespace AStarDev.PhotoManager.Timeline;
+
+/// <summary>How finely the timeline groups photos.</summary>
+internal enum TimelineLevel
+{
+    /// <summary>One bucket per year.</summary>
+    Year,
+
+    /// <summary>One bucket per month.</summary>
+    Month,
+
+    /// <summary>One bucket per day.</summary>
+    Day
+}
+
+/// <summary>The filters the timeline shares with the other photo screens.</summary>
+/// <param name="AccountId">Only photos in this account; <see langword="null"/> for every account.</param>
+/// <param name="FavouritesOnly">Only starred photos.</param>
+/// <param name="HideNeverShown">Leave out photos marked never to be shown.</param>
+internal sealed record TimelineFilter(Guid? AccountId = null, bool FavouritesOnly = false, bool HideNeverShown = false);
+
+/// <summary>The photos taken in one year, month or day.</summary>
+/// <param name="Start">The first day of the bucket.</param>
+/// <param name="Count">How many photos were taken in it.</param>
+/// <param name="CoverItemId">CloudSync's item id of the newest photo in it.</param>
+internal sealed record TimelineBucket(DateOnly Start, int Count, Guid CoverItemId);
+
+/// <summary>A span of time on the camera's clock; either end may be open.</summary>
+/// <param name="From">The earliest time taken, inclusive; <see langword="null"/> for no limit.</param>
+/// <param name="Before">The time taken the photos come before, exclusive; <see langword="null"/> for no limit.</param>
+internal sealed record TimelineRange(DateTime? From = null, DateTime? Before = null);
+
+/// <summary>Where a page of the timeline carries on: after this photo, newest first.</summary>
+/// <param name="Taken">The photo's <see cref="Photo.TimelineDate"/>.</param>
+/// <param name="ItemId">The photo's item id, which breaks ties.</param>
+internal sealed record TimelineCursor(DateTime Taken, Guid ItemId)
+{
+    /// <summary>The cursor after a photo that is on the timeline.</summary>
+    /// <param name="photo">The last photo of a page.</param>
+    public static TimelineCursor After(Photo photo) => new(photo.TimelineDate ?? throw new ArgumentException("The photo is not on the timeline.", nameof(photo)), photo.ItemId);
+}
+
+/// <summary>A photo on the timeline with what the user said about it.</summary>
+/// <param name="Photo">The photo's row in the photo index.</param>
+/// <param name="Mark">Its favourite and never-show marks; <see langword="null"/> when it has none.</param>
+internal sealed record TimelinePhoto(Photo Photo, PhotoMark? Mark);
+
+/// <summary>
+/// Counts and pages the photo index by when each photo was taken (<see cref="Photo.TimelineDate"/>): the date the camera recorded, as wall-clock time, so a photo
+/// stays on the day it was taken wherever that was. A photo with only a fallback date, or not read yet, is not on the timeline: it is counted as undated.
+/// </summary>
+/// <param name="database">The photo index.</param>
+internal sealed class PhotoTimeline(PhotoDatabase database)
+{
+    /// <summary>Counts the photos per year, month or day, newest first.</summary>
+    /// <param name="level">How finely to group them.</param>
+    /// <param name="filter">Which photos count.</param>
+    /// <returns>The buckets that hold photos; or why they could not be read.</returns>
+    public Task<Result<IReadOnlyList<TimelineBucket>, string>> BucketsAsync(TimelineLevel level, TimelineFilter filter, CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyList<TimelineBucket>>(async (context, token) =>
+        {
+            // TimelineDate is stored as "yyyy-MM-dd HH:mm:ss", so its first 4, 7 or 10 characters name the year, month or day.
+            // SQLite takes the bare ItemId from the row that holds MAX(TimelineDate): the newest photo in the bucket.
+            var length = level switch { TimelineLevel.Year => 4, TimelineLevel.Month => 7, _ => 10 };
+            var (where, parameters) = Where(filter, "p.TimelineDate IS NOT NULL");
+            // Only constants and placeholders go into the text; the account goes in as a parameter.
+            var sql = $"SELECT substr(p.TimelineDate, 1, {length}) AS Bucket, COUNT(*) AS Count, MAX(p.TimelineDate) AS Newest, p.ItemId AS CoverItemId FROM Photos p {where} GROUP BY Bucket ORDER BY Bucket DESC";
+            var rows = await context.Database.SqlQueryRaw<BucketRow>(sql, parameters).ToListAsync(token);
+
+            return rows.ConvertAll(row => new TimelineBucket(Start(row.Bucket), row.Count, row.CoverItemId));
+        }, cancellationToken);
+
+    /// <summary>Counts the photos that are not on the timeline: those with only a fallback date and those whose metadata is not read yet.</summary>
+    /// <param name="filter">Which photos count.</param>
+    /// <returns>How many; or why they could not be counted.</returns>
+    public Task<Result<int, string>> UndatedCountAsync(TimelineFilter filter, CancellationToken cancellationToken)
+        => database.ReadAsync((context, token) => Filtered(context, filter).CountAsync(photo => photo.TimelineDate == null, token), cancellationToken);
+
+    /// <summary>Reads one page of the photos taken in a range, newest first with the item id breaking ties.</summary>
+    /// <param name="range">When they were taken.</param>
+    /// <param name="after">Carry on after this photo; <see langword="null"/> for the first page.</param>
+    /// <param name="take">How many photos a page holds at most.</param>
+    /// <param name="filter">Which photos to list.</param>
+    /// <returns>The photos with their marks; fewer than <paramref name="take"/> at the end; or why they could not be read.</returns>
+    public Task<Result<IReadOnlyList<TimelinePhoto>, string>> PageAsync(TimelineRange range, TimelineCursor? after, int take, TimelineFilter filter, CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyList<TimelinePhoto>>(async (context, token) =>
+        {
+            var photos = Filtered(context, filter).Where(photo => photo.TimelineDate != null);
+            if (range.From is { } from) photos = photos.Where(photo => photo.TimelineDate >= from);
+            if (range.Before is { } before) photos = photos.Where(photo => photo.TimelineDate < before);
+            if (after is { } cursor) photos = photos.Where(photo => photo.TimelineDate < cursor.Taken || (photo.TimelineDate == cursor.Taken && photo.ItemId.CompareTo(cursor.ItemId) > 0));
+
+            var page = await photos.OrderByDescending(photo => photo.TimelineDate).ThenBy(photo => photo.ItemId).Take(take).ToListAsync(token);
+            var ids = page.ConvertAll(photo => photo.ItemId);
+            var marks = await context.PhotoMarks.AsNoTracking().Where(mark => ids.Contains(mark.ItemId)).ToDictionaryAsync(mark => mark.ItemId, token);
+
+            return page.ConvertAll(photo => new TimelinePhoto(photo, marks.GetValueOrDefault(photo.ItemId)));
+        }, cancellationToken);
+
+    private static IQueryable<Photo> Filtered(PhotoIndexDbContext context, TimelineFilter filter)
+    {
+        var photos = context.Photos.AsNoTracking();
+        if (filter.AccountId is { } account) photos = photos.Where(photo => photo.AccountId == account);
+        if (filter.FavouritesOnly) photos = photos.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite));
+        if (filter.HideNeverShown) photos = photos.Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow));
+
+        return photos;
+    }
+
+    private static (string Where, object[] Parameters) Where(TimelineFilter filter, string condition)
+    {
+        List<string> conditions = [condition];
+        List<object> parameters = [];
+        if (filter.AccountId is { } account)
+        {
+            // EF stores a Guid as upper-case text.
+            conditions.Add($"p.AccountId = {{{parameters.Count}}}");
+            parameters.Add(account.ToString().ToUpperInvariant());
+        }
+
+        if (filter.FavouritesOnly) conditions.Add("EXISTS (SELECT 1 FROM PhotoMarks m WHERE m.ItemId = p.ItemId AND m.Favourite)");
+        if (filter.HideNeverShown) conditions.Add("NOT EXISTS (SELECT 1 FROM PhotoMarks m WHERE m.ItemId = p.ItemId AND m.NeverShow)");
+
+        return ($"WHERE {string.Join(" AND ", conditions)}", [.. parameters]);
+    }
+
+    private static DateOnly Start(string bucket) => DateOnly.ParseExact(bucket.Length switch { 4 => bucket + "-01-01", 7 => bucket + "-01", _ => bucket }, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private sealed record BucketRow(string Bucket, int Count, string Newest, Guid CoverItemId);
+}

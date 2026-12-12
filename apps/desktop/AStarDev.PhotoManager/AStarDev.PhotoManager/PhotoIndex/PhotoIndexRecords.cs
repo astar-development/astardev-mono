@@ -72,6 +72,12 @@ internal sealed class Photo
     /// </summary>
     public DateTime? DateTaken { get; set; }
 
+    /// <summary>
+    /// When the photo goes on the timeline: <see cref="DateTaken"/> when the photo recorded it, <see langword="null"/> when that is only a fallback or not read yet.
+    /// The database works it out; it is never written.
+    /// </summary>
+    public DateTime? TimelineDate { get; private set; }
+
     /// <summary>The UTC offset of <see cref="DateTaken"/> in minutes; <see langword="null"/> when the photo records a date but no offset, so the instant is unknown.</summary>
     public int? DateTakenOffsetMinutes { get; set; }
 
