@@ -7,6 +7,7 @@
         xmlns:index="using:AStarDev.PhotoManager.PhotoIndex"
         xmlns:memories="using:AStarDev.PhotoManager.Memories"
         xmlns:photos="using:AStarDev.PhotoManager.Photos"
+        xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
         x:DataType="app:MainWindowViewModel"
@@ -207,6 +208,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesTitle}}">
                 <dup:DuplicateReviewView DataContext="{Binding Duplicates}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperTitle}}">
+                <wallpaper:WallpaperView DataContext="{Binding Wallpaper}" />
             </TabItem>
         </TabControl>
     </DockPanel>

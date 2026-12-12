@@ -4,12 +4,13 @@ using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
+using AStarDev.PhotoManager.Wallpaper;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.PhotoManager.Application;
 
 /// <summary>
-/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid and the duplicate review.
+/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, the duplicate review and the wallpaper settings.
 /// It opens on the memories; <see cref="ShowMemories"/> goes back to them, such as from a notification.
 /// </summary>
 /// <param name="daemon">The CloudSync link status.</param>
@@ -20,6 +21,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="photos">The photo grid and viewer.</param>
 /// <param name="duplicates">The duplicate review.</param>
 /// <param name="memories">The day's memories.</param>
+/// <param name="wallpaper">The rotating desktop wallpaper.</param>
 internal sealed partial class MainWindowViewModel(
     DaemonLinkViewModel daemon,
     DashboardViewModel dashboard,
@@ -28,7 +30,8 @@ internal sealed partial class MainWindowViewModel(
     PhotoWorkerViewModel perceptualHashes,
     PhotoGridViewModel photos,
     DuplicateReviewViewModel duplicates,
-    MemoriesViewModel memories) : ObservableObject
+    MemoriesViewModel memories,
+    WallpaperViewModel wallpaper) : ObservableObject
 {
     /// <summary>The index of the memories tab.</summary>
     public const int MemoriesTab = 0;
@@ -65,6 +68,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The day's memories.</summary>
     public MemoriesViewModel Memories { get; } = memories;
+
+    /// <summary>The rotating desktop wallpaper.</summary>
+    public WallpaperViewModel Wallpaper { get; } = wallpaper;
 
     /// <summary>The index of the tab shown; <see cref="MemoriesTab"/> when the window opens.</summary>
     [ObservableProperty]
