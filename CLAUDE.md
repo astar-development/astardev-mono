@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `apps/desktop/AStarDev.CloudSync/` — OneDrive sync client: headless **Daemon** + Avalonia **UI**, talk over Unix socket IPC. Most code and architecture docs cover this.
 - `apps/desktop/AStarDev.WallhavenScraper/` — Avalonia app that scrapes Wallhaven wallpapers and sends their tags to CloudSync.
 - `apps/desktop/AStarDev.PhotoManager/` — Avalonia photo manager (local only); reads CloudSync's file statistics over IPC, never its database (epic #622).
-- `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon + UI together locally, with OTLP telemetry wiring.
+- `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon, UI and Web, the Wallhaven scraper and the photo manager together locally, with OTLP telemetry wiring.
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
 - `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`). Read relevant one before changing CloudSync behaviour; they are spec.
