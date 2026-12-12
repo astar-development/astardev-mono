@@ -87,24 +87,7 @@ internal sealed partial class PhotoGridViewModel(
 
     /// <summary>Loads the thumbnail of a tile that came into view, unless it scrolls out first.</summary>
     /// <param name="tile">The tile now in view.</param>
-    public async Task ShowThumbnailAsync(PhotoTile tile)
-    {
-        var token = tile.BeginLoad();
-        try
-        {
-            var thumbnail = tile.Photo.LocalPath is { } localPath
-                ? (await thumbnails.GetAsync(tile.ItemId, Version(tile.Photo), localPath, tile.Photo.Orientation, token)).Bind(LoadImage)
-                : Option.None<IImage>();
-            post(() =>
-            {
-                if (!token.IsCancellationRequested) tile.Show(thumbnail.ToNullable());
-            });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            // The tile scrolled out of view.
-        }
-    }
+    public Task ShowThumbnailAsync(PhotoTile tile) => tile.ShowThumbnailAsync(thumbnails, images, post);
 
     /// <summary>Stops loading the thumbnail of a tile that scrolled out of view and lets go of it.</summary>
     /// <param name="tile">The tile no longer in view.</param>
@@ -192,16 +175,6 @@ internal sealed partial class PhotoGridViewModel(
     [RelayCommand(CanExecute = nameof(CanOpenFolder))]
     private void OpenFolder()
         => MessageText = folders.Open(Path.GetDirectoryName(ViewedPhoto!.Photo.LocalPath!)!).Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.OpenFolderFailed, ("reason", reason)));
-
-    // The local hash names the thumbnail; a photo not hashed yet falls back to its modified time.
-    private static string Version(Photo photo) => photo.LocalHash ?? photo.ModifiedUtc.UtcTicks.ToString(CultureInfo.InvariantCulture);
-
-    private Option<IImage> LoadImage(string path) => Try.Run(() =>
-    {
-        using var stream = File.OpenRead(path);
-
-        return images(stream);
-    }).Match(image => Option.Some(image), _ => Option.None<IImage>());
 
     private void ShowViewedImage(PhotoTile tile)
     {

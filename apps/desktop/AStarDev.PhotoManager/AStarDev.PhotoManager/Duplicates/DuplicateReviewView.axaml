@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
+             xmlns:dup="using:AStarDev.PhotoManager.Duplicates"
+             x:Class="AStarDev.PhotoManager.Duplicates.DuplicateReviewView"
+             x:DataType="dup:DuplicateReviewViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.set">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector="Border.set.dismissed">
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="Border.photo">
+            <Setter Property="Width" Value="220" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.photo.keeper">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        </Style>
+        <Style Selector="TextBlock.detail">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+            <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" MinWidth="180"
+                      PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.DuplicateKindExact}}"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKind}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="dup:DuplicateKindOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="200"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="dash:AccountOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBox Text="{Binding FolderFilter}" MinWidth="200" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesFolderFilter}}"
+                     AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesFolderFilter}}" />
+            <CheckBox IsChecked="{Binding ShowNotDuplicates}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesShowNotDuplicates}}" />
+            <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding TotalsText}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Opacity="0.75" Text="{Binding NotHashedText}"
+                   IsVisible="{Binding NotHashedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ScrollViewer x:Name="Scroller" Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
+            <ItemsRepeater x:Name="SetList" ItemsSource="{Binding Sets}">
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="dup:ReviewSetViewModel">
+                        <Border Classes="set" Classes.dismissed="{Binding NotDuplicates}">
+                            <StackPanel Spacing="8">
+                                <WrapPanel>
+                                    <TextBlock FontWeight="SemiBold" Margin="0,0,16,0" VerticalAlignment="Center" Text="{Binding WastedText}" />
+                                    <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding KeeperText}" />
+                                    <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" IsVisible="{Binding NotDuplicates}"
+                                               Text="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesMarkedNotDuplicates}}" />
+                                    <Button Content="{Binding ToggleText}" CommandParameter="{Binding}"
+                                            Command="{Binding $parent[UserControl].((dup:DuplicateReviewViewModel)DataContext).ToggleNotDuplicatesCommand}" />
+                                </WrapPanel>
+                                <ItemsControl ItemsSource="{Binding Photos}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="dup:ReviewPhoto">
+                                            <Border Classes="photo" Classes.keeper="{Binding IsKeeper}">
+                                                <StackPanel Spacing="2">
+                                                    <Panel Height="160">
+                                                        <Image Source="{Binding Tile.Thumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Tile.Name}" />
+                                                        <TextBlock IsVisible="{Binding Tile.NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                                                    </Panel>
+                                                    <TextBlock IsVisible="{Binding IsKeeper}" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColor}"
+                                                               Text="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKeeperBadge}}" />
+                                                    <TextBlock Classes="detail" Text="{Binding Resolution}" />
+                                                    <TextBlock Classes="detail" Text="{Binding Size}" />
+                                                    <TextBlock Classes="detail" Text="{Binding Date}" />
+                                                    <TextBlock Classes="detail" Text="{Binding Account}" />
+                                                    <SelectableTextBlock FontSize="12" Opacity="0.75" TextWrapping="Wrap" Text="{Binding Path}" />
+                                                    <Button IsVisible="{Binding !IsKeeper}" CommandParameter="{Binding}" Margin="0,4,0,0"
+                                                            Command="{Binding $parent[UserControl].((dup:DuplicateReviewViewModel)DataContext).KeepCommand}"
+                                                            Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKeepThis}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -15,12 +15,28 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212031447_AddSimilarPairs";
+    public override string LastMigrationId => "20261212034238_AddDuplicateDecisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.DuplicateDecision", b =>
+            {
+                b.Property<string>("SetKey")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("KeeperPath")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("NotDuplicates")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("SetKey");
+
+                b.ToTable("DuplicateDecisions");
+            });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Photo", b =>
             {

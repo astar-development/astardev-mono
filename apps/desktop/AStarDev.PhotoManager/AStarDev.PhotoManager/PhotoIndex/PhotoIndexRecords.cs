@@ -146,6 +146,22 @@ internal sealed class SimilarPair
     public int Distance { get; set; }
 }
 
+/// <summary>
+/// What the user decided about one set of duplicates, kept so it outlives paging and refreshes.
+/// <see cref="SetKey"/> names the set by its content rather than by row or page, see <c>DuplicateReview.DecisionKey</c>.
+/// </summary>
+internal sealed class DuplicateDecision
+{
+    /// <summary>The set's kind and content: <c>exact:&lt;size&gt;:&lt;hash&gt;</c>, or <c>similar:</c> or <c>burst:</c> and a SHA-256 of its members' contents.</summary>
+    public string SetKey { get; set; } = string.Empty;
+
+    /// <summary>The absolute path of the photo the user chose to keep; <see langword="null"/> to keep the suggested one.</summary>
+    public string? KeeperPath { get; set; }
+
+    /// <summary>Whether the user said the photos are not duplicates.</summary>
+    public bool NotDuplicates { get; set; }
+}
+
 /// <summary>One photo manager setting.</summary>
 internal sealed class PhotoIndexSetting
 {

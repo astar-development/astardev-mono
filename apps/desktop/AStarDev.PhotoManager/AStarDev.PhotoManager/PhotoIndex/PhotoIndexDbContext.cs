@@ -15,6 +15,8 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     public DbSet<SimilarPair> SimilarPairs => Set<SimilarPair>();
 
+    public DbSet<DuplicateDecision> DuplicateDecisions => Set<DuplicateDecision>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -45,6 +47,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = pair.ToTable("SimilarPairs").HasKey(row => new { row.FirstItemId, row.SecondItemId });
             _ = pair.HasIndex(row => row.SecondItemId);
         });
+        _ = modelBuilder.Entity<DuplicateDecision>().ToTable("DuplicateDecisions").HasKey(row => row.SetKey);
         _ = modelBuilder.Entity<PhotoIndexSetting>().ToTable("Settings").HasKey(row => row.Key);
         _ = modelBuilder.Entity<PhotoIndexSyncState>(state =>
         {
