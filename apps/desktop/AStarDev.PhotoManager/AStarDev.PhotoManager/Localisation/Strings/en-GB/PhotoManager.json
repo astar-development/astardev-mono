@@ -285,5 +285,13 @@
   "PhotoManager.ThemeSystem": "System",
   "PhotoManager.ThemeLight": "Light",
   "PhotoManager.ThemeDark": "Dark",
-  "PhotoManager.ThemeSaveFailed": "The theme could not be saved: {reason}"
+  "PhotoManager.ThemeSaveFailed": "The theme could not be saved: {reason}",
+  "PhotoManager.HomeTitle": "Home, for trips",
+  "PhotoManager.HomeHint": "Trips are runs of events more than 100 km from home. Set home here, or leave it empty to use the place your photos were taken on the most days.",
+  "PhotoManager.HomeLatitude": "Latitude",
+  "PhotoManager.HomeLongitude": "Longitude",
+  "PhotoManager.HomeSave": "Set home",
+  "PhotoManager.HomeClear": "Use the proposed home",
+  "PhotoManager.HomeProposed": "Proposed from your photos: {latitude}, {longitude}",
+  "PhotoManager.HomeSaveFailed": "Home could not be saved: {reason}"
 }

@@ -103,6 +103,8 @@ internal static class PhotoManagerServiceCollectionExtensions
                     TimeSpan.FromHours(configuration.GetValue(EventRules.GapHoursKey, EventRules.Default.Gap.TotalHours)),
                     configuration.GetValue(EventRules.JumpKilometresKey, EventRules.Default.JumpKilometres));
             })
+            .AddSingleton(provider => new TripRules(provider.GetRequiredService<IConfiguration>().GetValue(TripDetection.AwayKilometresKey, TripDetection.DefaultAwayKilometres)))
+            .AddSingleton<HomeSettings>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<EventFinder>(provider, (PhotoStageWorker)provider.GetRequiredService<PhotoMetadataWorker>()))
             .AddHostedService(provider => provider.GetRequiredService<EventFinder>())
             .AddSingleton<SimilarPhotos>()

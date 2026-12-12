@@ -430,6 +430,40 @@ internal sealed class PhotoEvent
 
     /// <summary>The name the user gave it; none until they name it.</summary>
     public string? Name { get; set; }
+
+    /// <summary>The trip it is part of; none when it is not part of one.</summary>
+    public long? TripId { get; set; }
+}
+
+/// <summary>
+/// A trip: consecutive events away from home over at least one night, with no event at home between them.
+/// Its id stays the same from one run to the next while it keeps most of its events, so the user's name survives.
+/// </summary>
+internal sealed class PhotoTrip
+{
+    /// <summary>The trip's id, stable across runs.</summary>
+    public long Id { get; set; }
+
+    /// <summary>When its first photo was taken.</summary>
+    public DateTime Start { get; set; }
+
+    /// <summary>When its last photo was taken.</summary>
+    public DateTime End { get; set; }
+
+    /// <summary>Its main places from the offline place names, such as "Málaga, Spain"; empty when its photos have none.</summary>
+    public string Places { get; set; } = string.Empty;
+
+    /// <summary>How many events it spans.</summary>
+    public int EventCount { get; set; }
+
+    /// <summary>How many photos it holds, counting copies of one photo once.</summary>
+    public int PhotoCount { get; set; }
+
+    /// <summary>The photo that stands for it: the cover of its biggest event.</summary>
+    public Guid? CoverItemId { get; set; }
+
+    /// <summary>The name the user gave it; none until they name it.</summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>One photo manager setting.</summary>

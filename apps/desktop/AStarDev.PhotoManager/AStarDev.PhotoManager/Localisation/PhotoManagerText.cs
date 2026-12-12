@@ -591,4 +591,20 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ThemeDark = LocalisationKey.From("PhotoManager.ThemeDark");
     /// <summary>Localisation key for <c>PhotoManager.ThemeSaveFailed</c>.</summary>
     public static readonly LocalisationKey ThemeSaveFailed = LocalisationKey.From("PhotoManager.ThemeSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.HomeTitle</c>.</summary>
+    public static readonly LocalisationKey HomeTitle = LocalisationKey.From("PhotoManager.HomeTitle");
+    /// <summary>Localisation key for <c>PhotoManager.HomeHint</c>.</summary>
+    public static readonly LocalisationKey HomeHint = LocalisationKey.From("PhotoManager.HomeHint");
+    /// <summary>Localisation key for <c>PhotoManager.HomeLatitude</c>.</summary>
+    public static readonly LocalisationKey HomeLatitude = LocalisationKey.From("PhotoManager.HomeLatitude");
+    /// <summary>Localisation key for <c>PhotoManager.HomeLongitude</c>.</summary>
+    public static readonly LocalisationKey HomeLongitude = LocalisationKey.From("PhotoManager.HomeLongitude");
+    /// <summary>Localisation key for <c>PhotoManager.HomeSave</c>.</summary>
+    public static readonly LocalisationKey HomeSave = LocalisationKey.From("PhotoManager.HomeSave");
+    /// <summary>Localisation key for <c>PhotoManager.HomeClear</c>.</summary>
+    public static readonly LocalisationKey HomeClear = LocalisationKey.From("PhotoManager.HomeClear");
+    /// <summary>Localisation key for <c>PhotoManager.HomeProposed</c>.</summary>
+    public static readonly LocalisationKey HomeProposed = LocalisationKey.From("PhotoManager.HomeProposed");
+    /// <summary>Localisation key for <c>PhotoManager.HomeSaveFailed</c>.</summary>
+    public static readonly LocalisationKey HomeSaveFailed = LocalisationKey.From("PhotoManager.HomeSaveFailed");
 }

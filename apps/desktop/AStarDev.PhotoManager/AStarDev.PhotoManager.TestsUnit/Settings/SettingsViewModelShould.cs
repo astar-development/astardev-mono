@@ -25,7 +25,7 @@ public sealed class SettingsViewModelShould : IDisposable
         _ = Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
         File.WriteAllBytes(downloaded, [1]);
 
-        var settings = new SettingsViewModel(store, new TagSettings(temporary.Database), new ThemeSettings(temporary.Database), _ => { }, English, British, action => action());
+        var settings = new SettingsViewModel(store, new TagSettings(temporary.Database), new ThemeSettings(temporary.Database), _ => { }, new AStarDev.PhotoManager.Events.HomeSettings(temporary.Database), English, British, action => action());
 
         settings.Models.Select(row => row.Name).ShouldBe(AiModels.All.Select(model => model.Name));
         var clip = settings.Models[0];
@@ -62,7 +62,7 @@ public sealed class SettingsViewModelShould : IDisposable
     {
         var tags = new TagSettings(temporary.Database);
         _ = await tags.SaveThresholdAsync(0.65f, TestContext.Current.CancellationToken);
-        var settings = new SettingsViewModel(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), tags, new ThemeSettings(temporary.Database), _ => { }, English, British, action => action());
+        var settings = new SettingsViewModel(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), tags, new ThemeSettings(temporary.Database), _ => { }, new AStarDev.PhotoManager.Events.HomeSettings(temporary.Database), English, British, action => action());
         settings.TagThreshold.ShouldBe(0.50m);
 
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -124,6 +124,34 @@ public sealed class SettingsViewModelShould : IDisposable
     public void start_with_the_system_theme_when_none_is_saved_or_the_index_cannot_be_read()
         => new ThemeSettings(new AStarDev.PhotoManager.PhotoIndex.PhotoDatabase(Path.Combine(folder, "missing", "index.db"))).Theme().ShouldBe("System");
 
+    [Fact]
+    public async Task propose_home_from_the_library_until_the_user_sets_one_and_clear_it_again()
+    {
+        var database = await temporary.MigratedAsync();
+        await using (var context = database.CreateContext())
+        {
+            _ = context.Photos.Add(new AStarDev.PhotoManager.PhotoIndex.Photo
+            {
+                ItemId = Guid.NewGuid(), RelativePath = "a.jpg", DateTaken = new DateTime(2024, 7, 14), DateTakenEstimated = false, Latitude = 51.5, Longitude = -0.12
+            });
+            _ = await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var homes = new AStarDev.PhotoManager.Events.HomeSettings(database);
+        var settings = Settings(new ThemeSettings(database), []);
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+        var proposed = (settings.ProposedHomeText, settings.HomeLatitude);
+
+        (settings.HomeLatitude, settings.HomeLongitude) = (36.72m, -4.42m);
+        await settings.SaveHomeCommand.ExecuteAsync(null);
+        var saved = await homes.HomeAsync(TestContext.Current.CancellationToken);
+        await settings.ClearHomeCommand.ExecuteAsync(null);
+
+        proposed.ShouldBe(("Proposed from your photos: 51.5000, -0.1200", null));
+        saved.ShouldBe(AStarDev.FunctionalParadigm.Option.Some(new AStarDev.PhotoManager.Events.GeoPoint(36.72, -4.42)));
+        (await homes.HomeAsync(TestContext.Current.CancellationToken)).ShouldBe(AStarDev.FunctionalParadigm.Option.None<AStarDev.PhotoManager.Events.GeoPoint>());
+    }
+
     public void Dispose()
     {
         temporary.Dispose();
@@ -131,5 +159,5 @@ public sealed class SettingsViewModelShould : IDisposable
     }
 
     private SettingsViewModel Settings(ThemeSettings themes, List<string> applied)
-        => new(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), new TagSettings(temporary.Database), themes, applied.Add, English, British, action => action());
+        => new(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), new TagSettings(temporary.Database), themes, applied.Add, new AStarDev.PhotoManager.Events.HomeSettings(temporary.Database), English, British, action => action());
 }
