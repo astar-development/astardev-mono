@@ -64,7 +64,17 @@
         </StackPanel>
         <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedTab}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesTitle}}">
-                <memories:MemoriesView DataContext="{Binding Memories}" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0"
+                                DataContext="{Binding MemoriesNotification}" x:DataType="memories:MemoriesNotificationViewModel">
+                        <CheckBox IsChecked="{Binding IsEnabled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationEnabled}}" />
+                        <TimePicker SelectedTime="{Binding NotifyAt}" ClockIdentifier="24HourClock" IsEnabled="{Binding IsEnabled}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationTime}}" />
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <memories:MemoriesView DataContext="{Binding Memories}" />
+                </DockPanel>
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DashboardTitle}}">
                 <DockPanel DataContext="{Binding Dashboard}" x:DataType="dash:DashboardViewModel">

@@ -4,6 +4,7 @@ using AStarDev.PhotoManager.Composition;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.Wallpaper;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -14,7 +15,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace AStarDev.PhotoManager.Application;
 
-/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link, refreshing the dashboard and rotating the wallpaper.</summary>
+/// <summary>Avalonia application root: composes the services, opens the main window and starts watching the CloudSync link, refreshing the dashboard, rotating the wallpaper and notifying the day's memories.</summary>
 public partial class App : Avalonia.Application
 {
     /// <summary>Loads the styles declared in <c>App.axaml</c>.</summary>
@@ -39,7 +40,9 @@ public partial class App : Avalonia.Application
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
             FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
-            desktop.MainWindow = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
+            var main = host.Services.GetRequiredService<MainWindowViewModel>();
+            if (MemoriesLaunch.ShowsMemories(desktop.Args ?? [])) main.ShowMemories();
+            desktop.MainWindow = new MainWindow { DataContext = main };
             _ = StartAsync(host, shutdown.Token);
         }
 
@@ -74,6 +77,7 @@ public partial class App : Avalonia.Application
         await Task.WhenAll(
             host.Services.GetRequiredService<DaemonLinkViewModel>().RunAsync(cancellationToken),
             host.Services.GetRequiredService<DashboardViewModel>().RunAsync(cancellationToken),
-            host.Services.GetRequiredService<WallpaperViewModel>().RunAsync(cancellationToken));
+            host.Services.GetRequiredService<WallpaperViewModel>().RunAsync(cancellationToken),
+            host.Services.GetRequiredService<MemoriesNotificationViewModel>().RunAsync(cancellationToken));
     }
 }

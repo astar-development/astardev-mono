@@ -31,7 +31,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the perceptual hash worker (<c>PhotoIndex:HashThreads</c> threads, 1 by default, at most 2), the similar photo and burst finder (refreshed once hashing is idle)
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
-    /// the day's memories (place names from the embedded GeoNames gazetteer), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
+    /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
@@ -93,7 +93,10 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<ILogger<WallpaperChanger>>()))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<WallpaperViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
-            .AddSingleton(provider => new MainWindowViewModel(
+            .AddSingleton<IDesktopNotifier, NotifySendNotifier>()
+            .AddSingleton<MemoriesNotifier>()
+            .AddSingleton<MemoriesNotificationViewModel>()
+            .AddSingleton(provider => ShowingMemoriesOnClick(new MainWindowViewModel(
                 provider.GetRequiredService<DaemonLinkViewModel>(),
                 provider.GetRequiredService<DashboardViewModel>(),
                 provider.GetRequiredService<PhotoIndexViewModel>(),
@@ -102,7 +105,15 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<PhotoGridViewModel>(),
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),
-                provider.GetRequiredService<WallpaperViewModel>()));
+                provider.GetRequiredService<WallpaperViewModel>(),
+                provider.GetRequiredService<MemoriesNotificationViewModel>())));
+
+    private static MainWindowViewModel ShowingMemoriesOnClick(MainWindowViewModel main)
+    {
+        main.MemoriesNotification.Clicked += (_, _) => main.ShowMemories();
+
+        return main;
+    }
 
     private static PhotoWorkerViewModel WorkerView<TWorker>(IServiceProvider provider, PhotoWorkerTexts texts)
         where TWorker : PhotoStageWorker

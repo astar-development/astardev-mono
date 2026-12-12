@@ -277,4 +277,20 @@ public static class PhotoManagerText
     public static readonly LocalisationKey WallpaperNoPhoto = LocalisationKey.From("PhotoManager.WallpaperNoPhoto");
     /// <summary>Localisation key for <c>PhotoManager.WallpaperFailed</c>.</summary>
     public static readonly LocalisationKey WallpaperFailed = LocalisationKey.From("PhotoManager.WallpaperFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationTitle</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationTitle = LocalisationKey.From("PhotoManager.MemoriesNotificationTitle");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationPhoto</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationPhoto = LocalisationKey.From("PhotoManager.MemoriesNotificationPhoto");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationPhotos</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationPhotos = LocalisationKey.From("PhotoManager.MemoriesNotificationPhotos");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationYears</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationYears = LocalisationKey.From("PhotoManager.MemoriesNotificationYears");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationAction</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationAction = LocalisationKey.From("PhotoManager.MemoriesNotificationAction");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationEnabled</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationEnabled = LocalisationKey.From("PhotoManager.MemoriesNotificationEnabled");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationTime</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationTime = LocalisationKey.From("PhotoManager.MemoriesNotificationTime");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationFailed</c>.</summary>
+    public static readonly LocalisationKey MemoriesNotificationFailed = LocalisationKey.From("PhotoManager.MemoriesNotificationFailed");
 }
