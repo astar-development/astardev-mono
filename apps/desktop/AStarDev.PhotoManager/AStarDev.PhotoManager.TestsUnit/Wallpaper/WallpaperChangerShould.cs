@@ -65,6 +65,30 @@ public sealed class WallpaperChangerShould : IDisposable
     }
 
     [Fact]
+    public async Task never_pick_a_photo_in_an_excluded_folder_or_below_it()
+    {
+        var root = Path.GetDirectoryName(temporary.Database.Path)!;
+        _ = await SeedAsync("private", 2000, 1200, subfolder: Path.Combine("Private", "2019"));
+        var sibling = await SeedAsync("sibling", 2000, 1200, subfolder: "Private Holidays");
+        var changer = Changer("GNOME");
+        (await changer.SaveExcludedFoldersAsync([Path.Combine(root, "Private") + "/"], Token)).ShouldBeOfType<Ok<IReadOnlyList<string>, string>>();
+
+        (await changer.NextAsync(Token)).ShouldBeOfType<Ok<Photo, WallpaperError>>().Value.ItemId.ShouldBe(sibling.ItemId);
+        (await changer.NextAsync(Token)).ShouldBeOfType<Fail<Photo, WallpaperError>>().Error.Problem.ShouldBe(WallpaperProblem.NoPhoto);
+    }
+
+    [Fact]
+    public async Task keep_the_excluded_folders_without_trailing_slashes_duplicates_or_blanks_sorted()
+    {
+        _ = await temporary.MigratedAsync();
+        var changer = Changer("GNOME");
+
+        (await changer.SaveExcludedFoldersAsync(["/photos/b/", "/photos/a", " ", "/photos/b"], Token)).ShouldBeOfType<Ok<IReadOnlyList<string>, string>>().Value.ShouldBe(["/photos/a", "/photos/b"]);
+
+        (await changer.ExcludedFoldersAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<string>, string>>().Value.ShouldBe(["/photos/a", "/photos/b"]);
+    }
+
+    [Fact]
     public async Task run_nothing_and_say_so_on_a_desktop_it_cannot_set()
     {
         _ = await SeedAsync("landscape", 2000, 1200);
@@ -189,10 +213,10 @@ public sealed class WallpaperChangerShould : IDisposable
     }
 
     // Width and height as stored, before the EXIF orientation; the file is drawn at that size. Taken years ago, so the photo counts as forgotten.
-    private async Task<Photo> SeedAsync(string name, int width, int height, int? orientation = null, int seed = 1)
+    private async Task<Photo> SeedAsync(string name, int width, int height, int? orientation = null, int seed = 1, string subfolder = "photos")
     {
         _ = await temporary.MigratedAsync();
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "photos")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, subfolder)).FullName;
         using var scene = SyntheticPhotos.Scene(seed, width, height);
         var localPath = SyntheticPhotos.Save(Path.Combine(folder, $"{name}.jpg"), SyntheticPhotos.Jpeg(scene, 85));
         var photo = new Photo

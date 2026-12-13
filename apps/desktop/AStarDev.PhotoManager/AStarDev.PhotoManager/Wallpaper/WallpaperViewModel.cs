@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
@@ -12,7 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.PhotoManager.Wallpaper;
 
 /// <summary>
-/// The wallpaper settings: switched on or off, the interval, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
+/// The wallpaper settings: switched on or off, the interval, the folders never used, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
 /// and the <see cref="Schedule"/> that changes it while the app is closed. While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper
 /// once the interval has passed since the last change, its own or a headless run's.
 /// </summary>
@@ -22,6 +24,7 @@ namespace AStarDev.PhotoManager.Wallpaper;
 /// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens the folder that holds a photo.</param>
+/// <param name="folderPicker">Asks for a folder to exclude.</param>
 /// <param name="localisation">The texts.</param>
 /// <param name="culture">Formats dates, numbers and sizes.</param>
 /// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
@@ -33,6 +36,7 @@ internal sealed partial class WallpaperViewModel(
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
+    IFolderPicker folderPicker,
     LocalisationService localisation,
     CultureInfo culture,
     Func<Stream, IImage> images,
@@ -55,6 +59,9 @@ internal sealed partial class WallpaperViewModel(
     /// <summary>Minutes between changes, 1 to 1,440; saved as it changes. Decimal for the number box.</summary>
     [ObservableProperty]
     public partial decimal? IntervalMinutes { get; set; } = WallpaperSettings.Default.IntervalMinutes;
+
+    /// <summary>The folders whose photos, and those of the folders below them, are never set as wallpaper; saved as they change.</summary>
+    public ObservableCollection<string> ExcludedFolders { get; } = [];
 
     /// <summary>The photo last set as wallpaper; <see langword="null"/> when none has been set.</summary>
     [ObservableProperty]
@@ -97,7 +104,9 @@ internal sealed partial class WallpaperViewModel(
     {
         var settings = await changer.SettingsAsync(cancellationToken);
         var shown = await changer.CurrentAsync(cancellationToken);
+        var excluded = await changer.ExcludedFoldersAsync(cancellationToken);
         _ = settings.Tap(saved => (IsEnabled, IntervalMinutes) = (saved.Enabled, saved.IntervalMinutes), Failed);
+        _ = excluded.Tap(ShowExcluded, Failed);
         _ = await shown.TapAsync(photo => ShowAsync(photo.ToNullable(), cancellationToken));
         _ = shown.TapError(Failed);
         loaded = true;
@@ -122,6 +131,26 @@ internal sealed partial class WallpaperViewModel(
         lastChanged = time.GetUtcNow();
         if (changed is Ok<Option<Photo>, WallpaperError> { Value: Option<Photo>.Some { Value: var photo } }) await ShowAsync(photo, cancellationToken);
         MessageText = changed.Match(_ => string.Empty, Describe);
+    }
+
+    [RelayCommand]
+    private async Task AddExcludedFolderAsync(CancellationToken cancellationToken)
+    {
+        if (await folderPicker.PickFolderAsync(Localisation.Get(PhotoManagerText.WallpaperPickExcludedFolder), cancellationToken) is not { } folder) return;
+
+        await SaveExcludedAsync([.. ExcludedFolders, folder], cancellationToken);
+    }
+
+    [RelayCommand]
+    private Task RemoveExcludedFolderAsync(string folder, CancellationToken cancellationToken) => SaveExcludedAsync([.. ExcludedFolders.Where(kept => kept != folder)], cancellationToken);
+
+    private async Task SaveExcludedAsync(IReadOnlyList<string> folders, CancellationToken cancellationToken)
+        => _ = (await changer.SaveExcludedFoldersAsync(folders, cancellationToken)).Tap(ShowExcluded, Failed);
+
+    private void ShowExcluded(IReadOnlyList<string> folders)
+    {
+        ExcludedFolders.Clear();
+        foreach (var folder in folders) ExcludedFolders.Add(folder);
     }
 
     private bool CanShowPhoto() => CurrentPhoto is not null;

@@ -80,6 +80,16 @@ internal static class MemoryFilters
     /// <summary>Photos at least <paramref name="width"/> by <paramref name="height"/> pixels as displayed, after the EXIF orientation.</summary>
     public static Expression<Func<Photo, bool>> AtLeast(int width, int height)
         => photo => photo.Orientation >= 5 && photo.Orientation <= 8 ? photo.Height >= width && photo.Width >= height : photo.Width >= width && photo.Height >= height;
+
+    /// <summary>Photos in none of <paramref name="folders"/>, nor in any folder below them; matched on whole folder names, with case.</summary>
+    /// <param name="folders">Full folder paths, with or without a trailing slash.</param>
+    public static Expression<Func<Photo, bool>> OutsideFolders(IReadOnlyList<string> folders)
+    {
+        // The slash after each folder makes /photos/Private miss /photos/Private Holidays.
+        var prefixes = folders.Select(folder => Path.TrimEndingDirectorySeparator(folder) + "/").ToList();
+
+        return photo => !prefixes.Any(prefix => photo.LocalPath!.StartsWith(prefix));
+    }
 }
 
 /// <summary>
