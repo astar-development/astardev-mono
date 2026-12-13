@@ -20,8 +20,6 @@ public static class ScrapeText
     public static readonly LocalisationKey Cancelled = LocalisationKey.From("Scrape.Cancelled");
     /// <summary>Localisation key for <c>Scrape.StartFailed</c>.</summary>
     public static readonly LocalisationKey StartFailed = LocalisationKey.From("Scrape.StartFailed");
-    /// <summary>Localisation key for <c>Scrape.ShowThumbnail</c>.</summary>
-    public static readonly LocalisationKey ShowThumbnail = LocalisationKey.From("Scrape.ShowThumbnail");
     /// <summary>Localisation key for <c>Scrape.RateLimitQueued</c>.</summary>
     public static readonly LocalisationKey RateLimitQueued = LocalisationKey.From("Scrape.RateLimitQueued");
     /// <summary>Localisation key for <c>Scrape.RateLimitRetry</c>.</summary>
@@ -34,4 +32,8 @@ public static class ScrapeText
     public static readonly LocalisationKey Counts_Ignored = LocalisationKey.From("Scrape.Counts.Ignored");
     /// <summary>Localisation key for <c>Scrape.Counts.Failed</c>.</summary>
     public static readonly LocalisationKey Counts_Failed = LocalisationKey.From("Scrape.Counts.Failed");
+    /// <summary>Localisation key for <c>Scrape.ShowGallery</c>.</summary>
+    public static readonly LocalisationKey ShowGallery = LocalisationKey.From("Scrape.ShowGallery");
+    /// <summary>Localisation key for <c>Scrape.TileSize</c>.</summary>
+    public static readonly LocalisationKey TileSize = LocalisationKey.From("Scrape.TileSize");
 }

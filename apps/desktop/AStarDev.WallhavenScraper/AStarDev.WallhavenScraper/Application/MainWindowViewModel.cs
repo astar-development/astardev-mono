@@ -19,8 +19,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <param name="tagFlags">The tag flag editor shown on the Tags page.</param>
     /// <param name="cloudSync">The save root warning.</param>
     /// <param name="localisation">The rail entries' titles.</param>
-    public MainWindowViewModel(ScrapeViewModel scrape, SettingsViewModel settings, TagFlagEditorViewModel tagFlags, CloudSyncViewModel cloudSync, LocalisationService localisation)
+    /// <param name="preferences">The gallery tile width.</param>
+    public MainWindowViewModel(ScrapeViewModel scrape, SettingsViewModel settings, TagFlagEditorViewModel tagFlags, CloudSyncViewModel cloudSync, LocalisationService localisation, UiPreferences preferences)
     {
+        Preferences = preferences;
         Scrape = scrape;
         Settings = settings;
         TagFlags = tagFlags;
@@ -46,6 +48,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>The save root warning.</summary>
     public CloudSyncViewModel CloudSync { get; }
+
+    /// <summary>The gallery tile width, remembered between runs of the app.</summary>
+    public UiPreferences Preferences { get; }
 
     /// <summary>The rail's entries, in order.</summary>
     public IReadOnlyList<NavigationDestination> Destinations { get; }

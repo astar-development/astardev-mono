@@ -13,16 +13,16 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (ToggleThumbnail(Run.ShowThumbnail, e.Key, e.KeyModifiers, e.Source)) e.Handled = true;
+        if (ToggleGallery(Run.ShowGallery, e.Key, e.KeyModifiers, e.Source)) e.Handled = true;
     }
 
-    /// <summary>Flips <paramref name="showThumbnail" /> when T (or Shift+T) is pressed outside a text box, so typing "t" still types.</summary>
+    /// <summary>Flips <paramref name="showGallery" /> when T (or Shift+T) is pressed outside a text box, so typing "t" still types.</summary>
     /// <returns><see langword="true" /> when the switch was flipped.</returns>
-    internal static bool ToggleThumbnail(ToggleSwitch showThumbnail, Key key, KeyModifiers modifiers, object? source)
+    internal static bool ToggleGallery(ToggleSwitch showGallery, Key key, KeyModifiers modifiers, object? source)
     {
         if (key != Key.T || (modifiers & ~KeyModifiers.Shift) != KeyModifiers.None || source is TextBox) return false;
 
-        showThumbnail.IsChecked = showThumbnail.IsChecked != true;
+        showGallery.IsChecked = showGallery.IsChecked != true;
         return true;
     }
 }

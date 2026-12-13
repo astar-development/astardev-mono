@@ -33,4 +33,14 @@ public sealed class ConfigurationExportShould
 
         LegacyConfigurationImport.Parse(json).ShouldBeOfType<Ok<LegacyConfigurationImportResult, ScraperError>>().Value.Configuration.Settings.ApiKey.ShouldBe(new ApiKey(Key));
     }
+
+    [Fact]
+    public void NotIncludeTheTileSize()
+    {
+        // The tile size lives in the UI preferences file beside the database, never in the configuration.
+        var json = ConfigurationExport.ToJson(configuration, ApiKeyExport.Include);
+
+        json.ShouldNotContain("tile", Case.Insensitive);
+        json.ShouldNotContain(nameof(AStarDev.WallhavenScraper.Application.UiPreferences.TileWidth), Case.Insensitive);
+    }
 }

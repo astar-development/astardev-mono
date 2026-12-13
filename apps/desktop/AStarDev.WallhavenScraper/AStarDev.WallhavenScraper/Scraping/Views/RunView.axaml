@@ -2,22 +2,21 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:AStarDev.WallhavenScraper.Application"
              xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+             xmlns:scraping="using:AStarDev.WallhavenScraper.Scraping"
              x:Class="AStarDev.WallhavenScraper.Scraping.Views.RunView"
              x:DataType="app:MainWindowViewModel">
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="DarkOrange"
                    Text="{Binding CloudSync.SaveRootWarning}" IsVisible="{Binding CloudSync.SaveRootWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <Panel DockPanel.Dock="Right" IsVisible="{Binding #ShowThumbnail.IsChecked}">
-            <Image Width="320" Stretch="Uniform" VerticalAlignment="Top" Margin="8,0,0,0"
-                   Source="{Binding Scrape.Thumbnail}" IsVisible="{Binding Scrape.Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   ToolTip.Tip="{Binding Scrape.ThumbnailName}" AutomationProperties.Name="{Binding Scrape.ThumbnailName}" />
-        </Panel>
-        <StackPanel Spacing="8" VerticalAlignment="Top">
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding Scrape.RunCommand}" />
                 <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding Scrape.CancelCommand}" />
-                <ToggleSwitch x:Name="ShowThumbnail" IsChecked="True" VerticalAlignment="Center"
-                              OnContent="{loc:Loc {x:Static loc:ScrapeText.ShowThumbnail}}" OffContent="{loc:Loc {x:Static loc:ScrapeText.ShowThumbnail}}" />
+                <ToggleSwitch x:Name="ShowGallery" IsChecked="True" VerticalAlignment="Center"
+                              OnContent="{loc:Loc {x:Static loc:ScrapeText.ShowGallery}}" OffContent="{loc:Loc {x:Static loc:ScrapeText.ShowGallery}}" />
+                <TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.TileSize}}" VerticalAlignment="Center" IsVisible="{Binding #ShowGallery.IsChecked}" />
+                <Slider Width="200" Minimum="120" Maximum="600" VerticalAlignment="Center" Value="{Binding Preferences.TileWidth}"
+                        IsVisible="{Binding #ShowGallery.IsChecked}" AutomationProperties.Name="{loc:Loc {x:Static loc:ScrapeText.TileSize}}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <ToggleButton Classes="pill" Content="{loc:Loc {x:Static loc:SettingsText.Modes_Hot}}" IsChecked="{Binding Settings.RunHot}" />
@@ -40,5 +39,44 @@
                            IsVisible="{Binding Scrape.RateLimit.RetryCountdown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
         </StackPanel>
+        <ScrollViewer Margin="0,8,0,0" IsVisible="{Binding #ShowGallery.IsChecked}">
+            <ItemsControl x:Name="Gallery" ItemsSource="{Binding Scrape.Gallery}">
+                <ItemsControl.Styles>
+                    <!-- A new tile fades and scales in once, when its container is created. -->
+                    <Style Selector="Image.tile">
+                        <Style.Animations>
+                            <Animation Duration="0:0:0.35" Easing="CubicEaseOut" FillMode="Forward">
+                                <KeyFrame Cue="0%">
+                                    <Setter Property="Opacity" Value="0" />
+                                    <Setter Property="ScaleTransform.ScaleX" Value="0.85" />
+                                    <Setter Property="ScaleTransform.ScaleY" Value="0.85" />
+                                </KeyFrame>
+                                <KeyFrame Cue="100%">
+                                    <Setter Property="Opacity" Value="1" />
+                                    <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                                    <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                                </KeyFrame>
+                            </Animation>
+                        </Style.Animations>
+                    </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="scraping:GalleryTile">
+                        <Image Classes="tile" Margin="0,0,8,8" Stretch="Uniform" VerticalAlignment="Top" Source="{Binding Image}"
+                               Width="{Binding #Gallery.((app:MainWindowViewModel)DataContext).Preferences.TileWidth, FallbackValue=240}"
+                               ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                            <Image.RenderTransform>
+                                <ScaleTransform />
+                            </Image.RenderTransform>
+                        </Image>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

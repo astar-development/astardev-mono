@@ -62,6 +62,7 @@ public sealed class MainWindowViewModelShould : IDisposable
             host.Services.GetRequiredService<SettingsViewModel>(),
             tagFlags,
             host.Services.GetRequiredService<CloudSyncViewModel>(),
-            localisation);
+            localisation,
+            host.Services.GetRequiredService<UiPreferences>());
     }
 }
