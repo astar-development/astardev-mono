@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
@@ -64,7 +65,7 @@ internal sealed partial class PhotoSearchViewModel(
     CultureInfo culture,
     Func<Stream, IImage> images,
     Action<Action> post,
-    int pageSize = PhotoSearchViewModel.DefaultPageSize) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post)
+    int pageSize = PhotoSearchViewModel.DefaultPageSize) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post), IAlbumSource
 {
     /// <summary>How many results one page holds unless told otherwise.</summary>
     public const int DefaultPageSize = 100;
@@ -130,6 +131,21 @@ internal sealed partial class PhotoSearchViewModel(
     public partial string SummaryText { get; private set; } = string.Empty;
 
     /// <inheritdoc/>
+    /// <inheritdoc/>
+    public string AlbumName => string.IsNullOrWhiteSpace(NameFilter) ? Localisation.Get(PhotoManagerText.AlbumsSavedSearch) : NameFilter.Trim();
+
+    /// <inheritdoc/>
+    /// <remarks>The name becomes a file name or folder rule, the dates a date range, the account an account rule and the first term picked a term rule; free term text has no rule.</remarks>
+    public AlbumRules AlbumRules => new(
+        From: TakenFrom is { } from ? DateOnly.FromDateTime(from) : null,
+        To: TakenTo is { } to ? DateOnly.FromDateTime(to) : null,
+        TermId: Categories.Select(category => category.SelectedTerm.Id).FirstOrDefault(id => id is not null),
+        AccountId: SelectedAccount?.Id,
+        Text: string.IsNullOrWhiteSpace(NameFilter) ? null : NameFilter.Trim());
+
+    /// <inheritdoc/>
+    public IReadOnlyList<Guid> AlbumItems => [];
+
     protected override IList<PhotoTile> ViewerPhotos => Photos;
 
     /// <inheritdoc/>

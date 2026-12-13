@@ -1,0 +1,316 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.Photos;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AStarDev.PhotoManager.Albums;
+
+/// <summary>A person to choose for a rule.</summary>
+/// <param name="Id">The person; none for anyone.</param>
+/// <param name="Name">What the list shows.</param>
+internal sealed record PersonOption(Guid? Id, string Name);
+
+/// <summary>An album as the list shows it.</summary>
+/// <param name="summary">The album.</param>
+/// <param name="countText">How many photos it holds, ready to show.</param>
+internal sealed class AlbumRowViewModel(AlbumSummary summary, string countText)
+{
+    /// <summary>The album.</summary>
+    public AlbumSummary Summary { get; } = summary;
+
+    /// <summary>Its name.</summary>
+    public string Name => Summary.Name;
+
+    /// <summary>How many photos it holds.</summary>
+    public string CountText { get; } = countText;
+
+    /// <summary>Its newest photo; none when it is empty.</summary>
+    public PhotoTile? Cover { get; } = summary.Cover is { } cover ? new PhotoTile(cover) : null;
+}
+
+/// <summary>
+/// The albums screen: the albums with cover and count, a rule editor, and the open album's photos in a grid with the viewer and its slideshow.
+/// A search or the photos picked on the timeline can be saved as an album from their screens.
+/// </summary>
+/// <param name="store">Keeps the albums.</param>
+/// <param name="marks">Keeps favourites and never-show marks.</param>
+/// <param name="thumbnails">Makes and keeps the thumbnails.</param>
+/// <param name="folders">Opens a photo's folder.</param>
+/// <param name="localisation">The texts.</param>
+/// <param name="culture">Formats numbers.</param>
+/// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
+/// <param name="post">Runs an action on the UI thread.</param>
+/// <param name="pageSize">How many photos one page holds.</param>
+internal sealed partial class AlbumsViewModel(
+    AlbumStore store,
+    PhotoMarkStore marks,
+    ThumbnailCache thumbnails,
+    IFolderOpener folders,
+    LocalisationService localisation,
+    CultureInfo culture,
+    Func<Stream, IImage> images,
+    Action<Action> post,
+    int pageSize = AlbumsViewModel.DefaultPageSize) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post)
+{
+    /// <summary>How many photos one page holds unless told otherwise.</summary>
+    public const int DefaultPageSize = 200;
+
+    private readonly PersonOption anyone = new(null, localisation.Get(PhotoManagerText.AlbumsAnyone));
+    private readonly AccountOption allAccounts = new(null, localisation.Get(PhotoManagerText.AllAccounts));
+    private bool loading;
+
+    /// <summary>The albums, by name.</summary>
+    public ObservableCollection<AlbumRowViewModel> Albums { get; } = [];
+
+    /// <summary>The album open; none while a new album is being made.</summary>
+    [ObservableProperty]
+    public partial AlbumRowViewModel? SelectedAlbum { get; set; }
+
+    /// <summary>The open album's photos loaded so far, newest first.</summary>
+    public ObservableCollection<PhotoTile> Photos { get; } = [];
+
+    /// <summary>Whether the open album may have photos beyond those loaded.</summary>
+    [ObservableProperty]
+    public partial bool HasMore { get; private set; }
+
+    /// <summary>The album's name.</summary>
+    [ObservableProperty]
+    public partial string EditName { get; set; } = string.Empty;
+
+    /// <summary>Taken on or after this day.</summary>
+    [ObservableProperty]
+    public partial DateTime? EditFrom { get; set; }
+
+    /// <summary>Taken on or before this day.</summary>
+    [ObservableProperty]
+    public partial DateTime? EditTo { get; set; }
+
+    /// <summary>Taken on today's day and month.</summary>
+    [ObservableProperty]
+    public partial bool EditOnThisDay { get; set; }
+
+    /// <summary>A town, region or country.</summary>
+    [ObservableProperty]
+    public partial string EditPlace { get; set; } = string.Empty;
+
+    /// <summary>The people to choose from, anyone first.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PersonOption> People { get; private set; } = [];
+
+    /// <summary>A person in the photo.</summary>
+    [ObservableProperty]
+    public partial PersonOption? EditPerson { get; set; }
+
+    /// <summary>A CloudSync category the photo is tagged in.</summary>
+    [ObservableProperty]
+    public partial string EditCategory { get; set; } = string.Empty;
+
+    /// <summary>Only starred photos.</summary>
+    [ObservableProperty]
+    public partial bool EditFavouritesOnly { get; set; }
+
+    /// <summary>Text in the camera make or model.</summary>
+    [ObservableProperty]
+    public partial string EditCamera { get; set; } = string.Empty;
+
+    /// <summary>The accounts to choose from, all accounts first.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<AccountOption> Accounts { get; private set; } = [];
+
+    /// <summary>The account holding the photo.</summary>
+    [ObservableProperty]
+    public partial AccountOption? EditAccount { get; set; }
+
+    /// <summary>At least this many megapixels.</summary>
+    [ObservableProperty]
+    public partial decimal? EditMinimumMegapixels { get; set; }
+
+    /// <summary>Leave out screenshots and files on the clean-up list.</summary>
+    [ObservableProperty]
+    public partial bool EditNotClutter { get; set; }
+
+    /// <summary>Text in the file name or folder.</summary>
+    [ObservableProperty]
+    public partial string EditText { get; set; } = string.Empty;
+
+    /// <inheritdoc/>
+    protected override IList<PhotoTile> ViewerPhotos => Photos;
+
+    /// <inheritdoc/>
+    protected override bool HasMorePhotos => HasMore;
+
+    private AlbumRules EditedRules => new(
+        From: EditFrom is { } from ? DateOnly.FromDateTime(from) : null,
+        To: EditTo is { } to ? DateOnly.FromDateTime(to) : null,
+        OnThisDay: EditOnThisDay,
+        Place: Blank(EditPlace),
+        PersonId: EditPerson?.Id,
+        Category: Blank(EditCategory),
+        FavouritesOnly: EditFavouritesOnly,
+        Camera: Blank(EditCamera),
+        AccountId: EditAccount?.Id,
+        MinimumMegapixels: EditMinimumMegapixels is { } megapixels ? (double)megapixels : null,
+        NotClutter: EditNotClutter,
+        EventId: SelectedAlbum?.Summary.Rules.EventId,
+        TripId: SelectedAlbum?.Summary.Rules.TripId,
+        TermId: SelectedAlbum?.Summary.Rules.TermId,
+        Text: Blank(EditText));
+
+    /// <inheritdoc/>
+    protected override Task LoadMorePhotosAsync(CancellationToken cancellationToken) => LoadMoreAsync(cancellationToken);
+
+    /// <summary>Reads the albums, people and accounts again, keeping the open album open.</summary>
+    [RelayCommand]
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        var open = SelectedAlbum?.Summary.Id;
+        _ = (await store.PeopleAsync(cancellationToken)).Tap(people => People = [anyone, .. people.Select(person => new PersonOption(person.Id, person.Name))]);
+        _ = (await store.AccountsAsync(cancellationToken)).Tap(accounts => Accounts = [allAccounts, .. accounts]);
+        var read = await store.ListAsync(cancellationToken);
+        foreach (var album in Albums) album.Cover?.Release();
+        Albums.Clear();
+        _ = read.Tap(
+            albums =>
+            {
+                foreach (var album in albums)
+                {
+                    Albums.Add(new AlbumRowViewModel(album, Localisation.Format(PhotoManagerText.EventsPhotoCount, ("count", album.Count.ToString("N0", Culture)))));
+                }
+
+                MessageText = Albums.Count == 0 ? Localisation.Get(PhotoManagerText.AlbumsEmpty) : string.Empty;
+            },
+            Failed);
+        SelectedAlbum = Albums.FirstOrDefault(album => album.Summary.Id == open);
+        if (SelectedAlbum is null) ShowRules(new AlbumRules(), string.Empty);
+    }
+
+    [RelayCommand]
+    private async Task LoadMoreAsync(CancellationToken cancellationToken)
+    {
+        if (loading || !HasMore || SelectedAlbum is not { } album) return;
+
+        loading = true;
+        try
+        {
+            _ = (await store.PhotosAsync(album.Summary.Id, Photos.Count, pageSize, cancellationToken)).Tap(
+                photos =>
+                {
+                    if (SelectedAlbum != album) return;
+
+                    foreach (var photo in photos) Photos.Add(new PhotoTile(photo));
+                    HasMore = photos.Count == pageSize;
+                },
+                Failed);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    /// <summary>Clears the editor for a new album.</summary>
+    [RelayCommand]
+    private void NewAlbum() => SelectedAlbum = null;
+
+    /// <summary>Saves the editor: a new album, or the open one's name and rules.</summary>
+    [RelayCommand]
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        var name = string.IsNullOrWhiteSpace(EditName) ? Localisation.Get(PhotoManagerText.AlbumsUntitled) : EditName;
+        if (SelectedAlbum is { } album)
+        {
+            if (await store.UpdateAsync(album.Summary.Id, name, EditedRules, cancellationToken) is Fail<Unit, string> failed) Failed(failed.Error);
+            else await RefreshAsync(cancellationToken);
+
+            return;
+        }
+
+        await CreateAsync(name, EditedRules, [], cancellationToken);
+    }
+
+    /// <summary>Deletes the open album; its photos are untouched.</summary>
+    [RelayCommand]
+    private async Task DeleteAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedAlbum is not { } album) return;
+
+        SelectedAlbum = null;
+        if (await store.DeleteAsync(album.Summary.Id, cancellationToken) is Fail<Unit, string> failed) Failed(failed.Error);
+        else await RefreshAsync(cancellationToken);
+    }
+
+    /// <summary>Leaves the selected photo out of the open album, whatever its rules say.</summary>
+    [RelayCommand]
+    private async Task RemovePhotoAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedAlbum is not { } album || SelectedPhoto is not { } photo) return;
+
+        if (await store.SetIncludedAsync(album.Summary.Id, [photo.ItemId], false, cancellationToken) is Fail<Unit, string> failed)
+        {
+            Failed(failed.Error);
+            return;
+        }
+
+        photo.Release();
+        _ = Photos.Remove(photo);
+        SelectedPhoto = null;
+    }
+
+    /// <summary>Saves a search, or the photos picked on the timeline, as a new album and opens it.</summary>
+    /// <param name="source">The screen whose view becomes the album.</param>
+    [RelayCommand]
+    private async Task SaveAsAlbumAsync(IAlbumSource source, CancellationToken cancellationToken)
+    {
+        if (!source.AlbumRules.Any && source.AlbumItems.Count == 0)
+        {
+            MessageText = Localisation.Get(PhotoManagerText.AlbumsNothingToSave);
+            return;
+        }
+
+        await CreateAsync(source.AlbumName, source.AlbumRules, source.AlbumItems, cancellationToken);
+    }
+
+    partial void OnSelectedAlbumChanged(AlbumRowViewModel? value)
+    {
+        Close();
+        foreach (var photo in Photos) photo.Release();
+        Photos.Clear();
+        (HasMore, loading) = (value is not null, false);
+        ShowRules(value?.Summary.Rules ?? new AlbumRules(), value?.Name ?? string.Empty);
+        if (value is not null) LoadMoreCommand.Execute(null);
+    }
+
+    private async Task CreateAsync(string name, AlbumRules rules, IReadOnlyCollection<Guid> items, CancellationToken cancellationToken)
+    {
+        switch (await store.CreateAsync(name, rules, items, cancellationToken))
+        {
+            case Ok<long, string> created:
+                SelectedAlbum = null;
+                await RefreshAsync(cancellationToken);
+                SelectedAlbum = Albums.FirstOrDefault(album => album.Summary.Id == created.Value);
+                break;
+            case Fail<long, string> failed:
+                Failed(failed.Error);
+                break;
+        }
+    }
+
+    private void ShowRules(AlbumRules rules, string name)
+    {
+        (EditName, EditFrom, EditTo, EditOnThisDay, EditPlace) = (name, rules.From?.ToDateTime(TimeOnly.MinValue), rules.To?.ToDateTime(TimeOnly.MinValue), rules.OnThisDay, rules.Place ?? string.Empty);
+        (EditCategory, EditFavouritesOnly, EditCamera, EditNotClutter, EditText) = (rules.Category ?? string.Empty, rules.FavouritesOnly, rules.Camera ?? string.Empty, rules.NotClutter, rules.Text ?? string.Empty);
+        EditMinimumMegapixels = rules.MinimumMegapixels is { } megapixels ? (decimal)megapixels : null;
+        EditPerson = People.FirstOrDefault(person => person.Id == rules.PersonId) ?? People.FirstOrDefault();
+        EditAccount = Accounts.FirstOrDefault(account => account.Id == rules.AccountId) ?? Accounts.FirstOrDefault();
+    }
+
+    private void Failed(string reason) => MessageText = Localisation.Format(PhotoManagerText.AlbumsFailed, ("reason", reason));
+
+    private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}

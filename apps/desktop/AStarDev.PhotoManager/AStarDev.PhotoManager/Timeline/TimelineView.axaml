@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:app="using:AStarDev.PhotoManager.Application"
              xmlns:photos="using:AStarDev.PhotoManager.Photos"
              xmlns:timeline="using:AStarDev.PhotoManager.Timeline"
              x:Class="AStarDev.PhotoManager.Timeline.TimelineView"
@@ -47,6 +48,8 @@
                 <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <ToggleButton IsChecked="{Binding IsPicking}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelinePick}}" />
+                    <Button Command="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).SaveAsAlbumCommand}" CommandParameter="{Binding}"
+                            Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsSaveAsAlbum}}" />
                     <CalendarDatePicker SelectedDate="{Binding NewDate}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.TimelineNewDate}}"
                                         AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.TimelineNewDate}}" />
                     <Button Command="{Binding SetDateCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.TimelineSetDate}}" />

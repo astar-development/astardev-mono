@@ -32,7 +32,11 @@ internal abstract partial class PhotoListViewModel(
     /// <summary>The longer side of the image the viewer shows, in pixels.</summary>
     public const int ViewerEdgePixels = 2048;
 
+    /// <summary>How long a slideshow shows each photo.</summary>
+    public static readonly TimeSpan SlideshowInterval = TimeSpan.FromSeconds(5);
+
     private CancellationTokenSource? viewing;
+    private CancellationTokenSource? slideshow;
 
     /// <summary>The photo the user picked; kept as more photos load.</summary>
     [ObservableProperty]
@@ -62,6 +66,16 @@ internal abstract partial class PhotoListViewModel(
 
     /// <summary>Whether the viewer is open.</summary>
     public bool IsViewerOpen => ViewedPhoto is not null;
+
+    /// <summary>Whether the viewer moves to the next photo by itself every <see cref="SlideshowInterval"/>.</summary>
+    [ObservableProperty]
+    public partial bool IsSlideshowRunning { get; private set; }
+
+    /// <summary>Drives the slideshow; tests replace it.</summary>
+    internal TimeProvider SlideshowClock { get; set; } = TimeProvider.System;
+
+    /// <summary>The slideshow loop, while it runs; tests await it.</summary>
+    internal Task Slideshow { get; private set; } = Task.CompletedTask;
 
     /// <summary>The texts.</summary>
     protected LocalisationService Localisation => localisation;
@@ -114,6 +128,7 @@ internal abstract partial class PhotoListViewModel(
     [RelayCommand]
     protected void Close()
     {
+        StopSlideshow();
         viewing?.Cancel();
         (ViewedPhoto, ViewedImage, ViewedNoPreview, Details) = (null, null, false, []);
     }
@@ -128,6 +143,51 @@ internal abstract partial class PhotoListViewModel(
 
     private void Marked(Result<Unit, string> saved, Action change)
         => _ = saved.Tap(_ => { change(); MessageText = string.Empty; }, reason => MessageText = localisation.Format(PhotoManagerText.MarkFailed, ("reason", reason)));
+
+    /// <summary>Starts the slideshow from the photo viewed, or stops it; it stops by itself after the last photo.</summary>
+    [RelayCommand]
+    private void ToggleSlideshow()
+    {
+        if (IsSlideshowRunning)
+        {
+            StopSlideshow();
+            return;
+        }
+
+        if (ViewedPhoto is null) return;
+
+        slideshow = new CancellationTokenSource();
+        IsSlideshowRunning = true;
+        Slideshow = RunSlideshowAsync(slideshow.Token);
+    }
+
+    private async Task RunSlideshowAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(SlideshowInterval, SlideshowClock, cancellationToken);
+                if (!CanGoNext())
+                {
+                    StopSlideshow();
+                    return;
+                }
+
+                await NextAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Stopped by the user or by closing the viewer.
+        }
+    }
+
+    private void StopSlideshow()
+    {
+        slideshow?.Cancel();
+        (slideshow, IsSlideshowRunning) = (null, false);
+    }
 
     private bool CanGoNext() => ViewedPhoto is not null && (ViewerPhotos.IndexOf(ViewedPhoto) < ViewerPhotos.Count - 1 || HasMorePhotos);
 

@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
+             xmlns:albums="using:AStarDev.PhotoManager.Albums"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             x:Class="AStarDev.PhotoManager.Albums.AlbumsView"
+             x:DataType="albums:AlbumsViewModel">
+    <Panel>
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Left" Width="280" Margin="0,0,12,0">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Margin="0,0,8,8" Command="{Binding NewAlbumCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsNew}}" />
+                    <Button Margin="0,0,8,8" Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                </WrapPanel>
+                <ListBox x:Name="AlbumList" ItemsSource="{Binding Albums}" SelectedItem="{Binding SelectedAlbum}"
+                         AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsTitle}}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="albums:AlbumRowViewModel">
+                            <DockPanel>
+                                <Panel DockPanel.Dock="Left" Width="64" Height="48" Margin="0,0,8,0">
+                                    <Image Source="{Binding Cover.Thumbnail, FallbackValue={x:Null}}" Stretch="UniformToFill" AutomationProperties.Name="{Binding Name}" />
+                                </Panel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
+                                    <TextBlock FontSize="12" Opacity="0.75" Text="{Binding CountText}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <Expander DockPanel.Dock="Top" IsExpanded="True" Margin="0,0,0,8" Header="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsRules}}">
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                    <TextBox Text="{Binding EditName}" MinWidth="220" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsName}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsName}}" />
+                    <CalendarDatePicker SelectedDate="{Binding EditFrom}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsFrom}}"
+                                        AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsFrom}}" />
+                    <CalendarDatePicker SelectedDate="{Binding EditTo}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsTo}}"
+                                        AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsTo}}" />
+                    <CheckBox IsChecked="{Binding EditOnThisDay}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsOnThisDay}}" />
+                    <TextBox Text="{Binding EditPlace}" MinWidth="180" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsPlace}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsPlace}}" />
+                    <ComboBox ItemsSource="{Binding People}" SelectedItem="{Binding EditPerson}" MinWidth="160"
+                              AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsPerson}}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="albums:PersonOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Text="{Binding EditCategory}" MinWidth="140" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsCategory}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsCategory}}" />
+                    <CheckBox IsChecked="{Binding EditFavouritesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsFavouritesOnly}}" />
+                    <TextBox Text="{Binding EditCamera}" MinWidth="140" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsCamera}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsCamera}}" />
+                    <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding EditAccount}" MinWidth="180"
+                              AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="dash:AccountOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsMinimumMegapixels}}" />
+                        <NumericUpDown Value="{Binding EditMinimumMegapixels}" Minimum="0" Maximum="200" Increment="1" FormatString="0.#" MinWidth="120"
+                                       AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsMinimumMegapixels}}" />
+                    </StackPanel>
+                    <CheckBox IsChecked="{Binding EditNotClutter}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsNotClutter}}" />
+                    <TextBox Text="{Binding EditText}" MinWidth="200" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsText}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsText}}" />
+                    <Button Command="{Binding SaveCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsSave}}" />
+                    <Button Command="{Binding DeleteCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsDelete}}"
+                            IsEnabled="{Binding SelectedAlbum, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Button Command="{Binding RemovePhotoCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsRemovePhoto}}"
+                            IsEnabled="{Binding SelectedPhoto, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </WrapPanel>
+            </Expander>
+            <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </DockPanel>
+        <photos:PhotoViewerView />
+    </Panel>
+</UserControl>

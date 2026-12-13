@@ -21,6 +21,8 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
                 <Button Command="{Binding PreviousCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerPrevious}}" />
                 <Button Command="{Binding NextCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerNext}}" />
+                <ToggleButton Command="{Binding ToggleSlideshowCommand}" IsChecked="{Binding IsSlideshowRunning, Mode=OneWay}"
+                              Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerSlideshow}}" />
                 <Button Command="{Binding OpenFolderCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ViewerOpenFolder}}" />
                 <ToggleButton Content="★" IsChecked="{Binding ViewedPhoto.IsFavourite, Mode=OneWay, FallbackValue=False}"
                               Command="{Binding ToggleFavouriteCommand}" CommandParameter="{Binding ViewedPhoto}"

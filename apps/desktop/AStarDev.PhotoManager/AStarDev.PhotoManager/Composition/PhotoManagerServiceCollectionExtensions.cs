@@ -152,6 +152,8 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<AlbumStore>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<AlbumsViewModel>(provider, CultureInfo.CurrentCulture,
+                (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<EventStore>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<EventsViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
@@ -219,6 +221,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<DuplicateReviewViewModel>(),
                 provider.GetRequiredService<CleanupReviewViewModel>(),
                 provider.GetRequiredService<EventsViewModel>(),
+                provider.GetRequiredService<AlbumsViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),
                 provider.GetRequiredService<WallpaperViewModel>(),
                 provider.GetRequiredService<MemoriesNotificationViewModel>(),

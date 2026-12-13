@@ -1,3 +1,4 @@
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Cleanup;
@@ -60,6 +61,7 @@ internal sealed partial class MainWindowViewModel(
     DuplicateReviewViewModel duplicates,
     CleanupReviewViewModel cleanup,
     EventsViewModel events,
+    AlbumsViewModel albums,
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
     MemoriesNotificationViewModel memoriesNotification,
@@ -87,6 +89,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The index of the duplicate review tab.</summary>
     public const int DuplicatesTab = 6;
+
+    /// <summary>The albums tab's index.</summary>
+    public const int AlbumsTab = 9;
 
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -136,6 +141,9 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The events and trips.</summary>
     public EventsViewModel Events { get; } = events;
 
+    /// <summary>The albums screen.</summary>
+    public AlbumsViewModel Albums { get; } = albums;
+
     /// <summary>The day's memories.</summary>
     public MemoriesViewModel Memories { get; } = memories;
 
@@ -160,6 +168,15 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The index of the tab shown; <see cref="MemoriesTab"/> when the window opens.</summary>
     [ObservableProperty]
     public partial int SelectedTab { get; set; } = MemoriesTab;
+
+    /// <summary>Saves a search, or the photos picked on the timeline, as an album and shows it on the albums tab.</summary>
+    /// <param name="source">The screen whose view becomes the album.</param>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task SaveAsAlbumAsync(IAlbumSource source, CancellationToken cancellationToken)
+    {
+        await Albums.SaveAsAlbumCommand.ExecuteAsync(source);
+        SelectedTab = AlbumsTab;
+    }
 
     /// <summary>Shows the day's memories and asks the window to come to the front.</summary>
     public void ShowMemories()

@@ -641,4 +641,58 @@ public static class PhotoManagerText
     public static readonly LocalisationKey EventsNotAnEvent = LocalisationKey.From("PhotoManager.EventsNotAnEvent");
     /// <summary>Localisation key for <c>PhotoManager.EventsBack</c>.</summary>
     public static readonly LocalisationKey EventsBack = LocalisationKey.From("PhotoManager.EventsBack");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsTitle</c>.</summary>
+    public static readonly LocalisationKey AlbumsTitle = LocalisationKey.From("PhotoManager.AlbumsTitle");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsEmpty</c>.</summary>
+    public static readonly LocalisationKey AlbumsEmpty = LocalisationKey.From("PhotoManager.AlbumsEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsFailed</c>.</summary>
+    public static readonly LocalisationKey AlbumsFailed = LocalisationKey.From("PhotoManager.AlbumsFailed");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsNew</c>.</summary>
+    public static readonly LocalisationKey AlbumsNew = LocalisationKey.From("PhotoManager.AlbumsNew");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsSave</c>.</summary>
+    public static readonly LocalisationKey AlbumsSave = LocalisationKey.From("PhotoManager.AlbumsSave");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsDelete</c>.</summary>
+    public static readonly LocalisationKey AlbumsDelete = LocalisationKey.From("PhotoManager.AlbumsDelete");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsRemovePhoto</c>.</summary>
+    public static readonly LocalisationKey AlbumsRemovePhoto = LocalisationKey.From("PhotoManager.AlbumsRemovePhoto");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsName</c>.</summary>
+    public static readonly LocalisationKey AlbumsName = LocalisationKey.From("PhotoManager.AlbumsName");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsUntitled</c>.</summary>
+    public static readonly LocalisationKey AlbumsUntitled = LocalisationKey.From("PhotoManager.AlbumsUntitled");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsSavedSearch</c>.</summary>
+    public static readonly LocalisationKey AlbumsSavedSearch = LocalisationKey.From("PhotoManager.AlbumsSavedSearch");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsTimelinePicks</c>.</summary>
+    public static readonly LocalisationKey AlbumsTimelinePicks = LocalisationKey.From("PhotoManager.AlbumsTimelinePicks");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsSaveAsAlbum</c>.</summary>
+    public static readonly LocalisationKey AlbumsSaveAsAlbum = LocalisationKey.From("PhotoManager.AlbumsSaveAsAlbum");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsNothingToSave</c>.</summary>
+    public static readonly LocalisationKey AlbumsNothingToSave = LocalisationKey.From("PhotoManager.AlbumsNothingToSave");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsAnyone</c>.</summary>
+    public static readonly LocalisationKey AlbumsAnyone = LocalisationKey.From("PhotoManager.AlbumsAnyone");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsRules</c>.</summary>
+    public static readonly LocalisationKey AlbumsRules = LocalisationKey.From("PhotoManager.AlbumsRules");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsFrom</c>.</summary>
+    public static readonly LocalisationKey AlbumsFrom = LocalisationKey.From("PhotoManager.AlbumsFrom");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsTo</c>.</summary>
+    public static readonly LocalisationKey AlbumsTo = LocalisationKey.From("PhotoManager.AlbumsTo");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsOnThisDay</c>.</summary>
+    public static readonly LocalisationKey AlbumsOnThisDay = LocalisationKey.From("PhotoManager.AlbumsOnThisDay");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsPlace</c>.</summary>
+    public static readonly LocalisationKey AlbumsPlace = LocalisationKey.From("PhotoManager.AlbumsPlace");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsPerson</c>.</summary>
+    public static readonly LocalisationKey AlbumsPerson = LocalisationKey.From("PhotoManager.AlbumsPerson");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsCategory</c>.</summary>
+    public static readonly LocalisationKey AlbumsCategory = LocalisationKey.From("PhotoManager.AlbumsCategory");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsFavouritesOnly</c>.</summary>
+    public static readonly LocalisationKey AlbumsFavouritesOnly = LocalisationKey.From("PhotoManager.AlbumsFavouritesOnly");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsCamera</c>.</summary>
+    public static readonly LocalisationKey AlbumsCamera = LocalisationKey.From("PhotoManager.AlbumsCamera");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsMinimumMegapixels</c>.</summary>
+    public static readonly LocalisationKey AlbumsMinimumMegapixels = LocalisationKey.From("PhotoManager.AlbumsMinimumMegapixels");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsNotClutter</c>.</summary>
+    public static readonly LocalisationKey AlbumsNotClutter = LocalisationKey.From("PhotoManager.AlbumsNotClutter");
+    /// <summary>Localisation key for <c>PhotoManager.AlbumsText</c>.</summary>
+    public static readonly LocalisationKey AlbumsText = LocalisationKey.From("PhotoManager.AlbumsText");
+    /// <summary>Localisation key for <c>PhotoManager.ViewerSlideshow</c>.</summary>
+    public static readonly LocalisationKey ViewerSlideshow = LocalisationKey.From("PhotoManager.ViewerSlideshow");
 }
