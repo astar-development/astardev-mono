@@ -18,7 +18,7 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         Wallhaven.Requests.ShouldHaveSingleItem().AbsolutePath.ShouldBe("/api/v1/search");
         Store.SavedProgress.ShouldBeEmpty();
         Store.Scraped.ShouldBe([(tagId, Today)]);
-        summary.Downloaded.ShouldBe(0);
+        summary.Counts.Downloaded.ShouldBe(0);
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         Wallhaven.Requests.ShouldBeEmpty();
         Store.SavedProgress.ShouldBeEmpty();
         Store.Scraped.ShouldBeEmpty();
-        reports.ShouldBe([new ScrapeProgress("Test Landscapes", 5, 12, 0)]);
-        summary.ShouldBe(new ScrapeSummary(0, 0));
+        reports.ShouldBe([new ScrapeProgress("Test Landscapes", 5, 12, default)]);
+        summary.ShouldBe(new ScrapeSummary(default, 0));
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         var summary = await CategoryScrape().RunAsync(Configuration(new SearchCategory(tagId, "Test Landscapes", 288, 5, 12, true, Today.AddDays(-7))), _ => { }, TestContext.Current.CancellationToken);
 
         Wallhaven.Requests.ShouldBeEmpty();
-        summary.ShouldBe(new ScrapeSummary(0, 0));
+        summary.ShouldBe(new ScrapeSummary(default, 0));
     }
 
     [Fact]
@@ -79,10 +79,10 @@ public sealed class CategoryScrapeShould : ScrapeFixture
 
         var folder = Path.Combine(Settings.BaseDirectory, "test-landscapes");
         reports.ShouldBe([
-            new ScrapeProgress("Test Landscapes", 1, 2, 1, Path.Combine(folder, "ccc111.jpg")),
-            new ScrapeProgress("Test Landscapes", 1, 2, 1),
-            new ScrapeProgress("Test Landscapes", 2, 2, 2, Path.Combine(folder, "ccc222.jpg")),
-            new ScrapeProgress("Test Landscapes", 2, 2, 2)]);
+            new ScrapeProgress("Test Landscapes", 1, 2, new ScrapeCounts(Downloaded: 1), Path.Combine(folder, "ccc111.jpg")),
+            new ScrapeProgress("Test Landscapes", 1, 2, new ScrapeCounts(Downloaded: 1)),
+            new ScrapeProgress("Test Landscapes", 2, 2, new ScrapeCounts(Downloaded: 2), Path.Combine(folder, "ccc222.jpg")),
+            new ScrapeProgress("Test Landscapes", 2, 2, new ScrapeCounts(Downloaded: 2))]);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class CategoryScrapeShould : ScrapeFixture
         Wallhaven.SearchedPages.ShouldBe([6, 1, 2]);
         Store.SavedProgress.ShouldBe([(tagId, 30, 1, 2), (tagId, 30, 2, 2)]);
         Store.Scraped.ShouldBe([(tagId, Today)]);
-        summary.Downloaded.ShouldBe(1);
+        summary.Counts.Downloaded.ShouldBe(1);
     }
 
     [Fact]

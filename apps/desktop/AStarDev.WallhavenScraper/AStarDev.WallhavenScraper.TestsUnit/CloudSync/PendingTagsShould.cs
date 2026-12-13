@@ -91,7 +91,7 @@ public sealed class PendingTagsShould : ScrapeFixture
     {
         _ = Wallhaven.WithTags(wallpaperId, tags);
         var outcome = await Ingestion().IngestPageAsync(new ScrapeTarget(Settings, PersonCategoryDefaults.Names, FamousPeopleDefaults.Names, "Test Category"), [new(wallpaperId, "image/jpeg", FakeWallhaven.ImageUrl(wallpaperId))], _ => { }, TestContext.Current.CancellationToken);
-        outcome.Downloaded.ShouldBe(1);
+        outcome.Counts.Downloaded.ShouldBe(1);
 
         return SavedFiles.Single(file => file.Contains(wallpaperId, StringComparison.Ordinal));
     }

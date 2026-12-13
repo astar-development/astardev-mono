@@ -9,5 +9,9 @@
   "Scrape.StartFailed": "No se pudo iniciar la descarga: {reason}",
   "Scrape.ShowThumbnail": "Miniatura (T)",
   "Scrape.RateLimitQueued": "Esperando el límite de peticiones",
-  "Scrape.RateLimitRetry": "Límite de peticiones: reintento en {seconds} s."
+  "Scrape.RateLimitRetry": "Límite de peticiones: reintento en {seconds} s.",
+  "Scrape.Counts.Downloaded": "Descargados",
+  "Scrape.Counts.Skipped": "Omitidos",
+  "Scrape.Counts.Ignored": "Ignorados",
+  "Scrape.Counts.Failed": "Fallidos"
 }

@@ -8,19 +8,19 @@ namespace AStarDev.WallhavenScraper.Scraping;
 internal sealed class SearchOrchestrator(HotAndTopScrape lists, CategoryScrape categories)
 {
     /// <summary>Runs each selected mode in turn; a mode that fails is counted and the next one still runs.</summary>
-    /// <returns>The run's downloads and failed searches over every mode.</returns>
+    /// <returns>The run's wallpaper counts and failed searches over every mode.</returns>
     public async Task<ScrapeSummary> RunAsync(ScraperConfiguration configuration, Action<ScrapeProgress> report, CancellationToken cancellationToken)
     {
         var settings = configuration.Settings;
-        var total = new ScrapeSummary(0, 0);
+        var total = new ScrapeSummary(default, 0);
         if (settings.RunHot) total = Add(total, await lists.RunAsync(configuration, ListMode.Hot, Offset(total), cancellationToken));
         if (settings.RunTop) total = Add(total, await lists.RunAsync(configuration, ListMode.Top, Offset(total), cancellationToken));
         if (settings.RunCategories) total = Add(total, await categories.RunAsync(configuration, Offset(total), cancellationToken));
 
         return total;
 
-        Action<ScrapeProgress> Offset(ScrapeSummary before) => progress => report(progress with { Downloaded = before.Downloaded + progress.Downloaded });
+        Action<ScrapeProgress> Offset(ScrapeSummary before) => progress => report(progress with { Counts = before.Counts + progress.Counts });
     }
 
-    private static ScrapeSummary Add(ScrapeSummary total, ScrapeSummary mode) => new(total.Downloaded + mode.Downloaded, total.FailedCategories + mode.FailedCategories);
+    private static ScrapeSummary Add(ScrapeSummary total, ScrapeSummary mode) => new(total.Counts + mode.Counts, total.FailedCategories + mode.FailedCategories);
 }

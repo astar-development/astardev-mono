@@ -9,5 +9,9 @@
   "Scrape.StartFailed": "The scrape could not start: {reason}",
   "Scrape.ShowThumbnail": "Thumbnail (T)",
   "Scrape.RateLimitQueued": "Waiting for rate limit",
-  "Scrape.RateLimitRetry": "Rate limited: retrying in {seconds} s."
+  "Scrape.RateLimitRetry": "Rate limited: retrying in {seconds} s.",
+  "Scrape.Counts.Downloaded": "Downloaded",
+  "Scrape.Counts.Skipped": "Skipped",
+  "Scrape.Counts.Ignored": "Ignored",
+  "Scrape.Counts.Failed": "Failed"
 }

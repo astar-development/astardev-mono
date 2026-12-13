@@ -18,8 +18,8 @@ internal sealed record ScrapeTarget(ScraperSettings Settings, IReadOnlyList<stri
 
 /// <summary>How a page went.</summary>
 /// <param name="Complete">Every wallpaper was downloaded, ignored or known; a page with a failure is not complete, so its progress is not saved.</param>
-/// <param name="Downloaded">How many wallpapers the page downloaded.</param>
-internal sealed record PageOutcome(bool Complete, int Downloaded);
+/// <param name="Counts">What happened to the page's wallpapers.</param>
+internal sealed record PageOutcome(bool Complete, ScrapeCounts Counts);
 
 /// <summary>
 /// Ingests one search page: skips wallpaper ids downloaded or ignored before (the disk is never checked), fetches the rest's tags, stores their flags,
@@ -42,20 +42,21 @@ internal sealed class WallpaperIngestion(WallhavenClient client, IScrapeStore st
         if (known is Fail<IReadOnlySet<WallpaperId>, ScraperError> failure)
         {
             ScrapeLog.WallpaperFailed(logger, "page", failure.Error.Reason);
-            return new PageOutcome(false, 0);
+            return new PageOutcome(false, new ScrapeCounts(Failed: wallpapers.Count));
         }
 
         var knownIds = ((Ok<IReadOnlySet<WallpaperId>, ScraperError>)known).Value;
-        var outcome = new PageOutcome(true, 0);
+        var skipped = wallpapers.Count(wallpaper => knownIds.Contains(new WallpaperId(wallpaper.Id)));
+        var outcome = new PageOutcome(true, new ScrapeCounts(Skipped: skipped));
         foreach (var wallpaper in wallpapers.Where(wallpaper => !knownIds.Contains(new WallpaperId(wallpaper.Id))))
         {
             var ingested = await IngestAsync(target, wallpaper, saved, cancellationToken);
             outcome = ingested.Match(
-                downloaded => outcome with { Downloaded = outcome.Downloaded + (downloaded ? 1 : 0) },
+                downloaded => outcome with { Counts = outcome.Counts + (downloaded ? new ScrapeCounts(Downloaded: 1) : new ScrapeCounts(Ignored: 1)) },
                 error =>
                 {
                     ScrapeLog.WallpaperFailed(logger, wallpaper.Id, error.Reason);
-                    return outcome with { Complete = false };
+                    return outcome with { Complete = false, Counts = outcome.Counts + new ScrapeCounts(Failed: 1) };
                 });
         }
 
