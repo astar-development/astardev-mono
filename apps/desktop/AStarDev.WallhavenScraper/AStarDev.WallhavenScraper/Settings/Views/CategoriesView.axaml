@@ -10,6 +10,8 @@
             <TextBox Text="{Binding NewCategoryTagId}" PlaceholderText="{loc:Loc {x:Static loc:SettingsText.Categories_NewTagId}}" Width="120" />
             <TextBox Text="{Binding NewCategoryName}" PlaceholderText="{loc:Loc {x:Static loc:SettingsText.Categories_NewName}}" Width="280" />
             <Button Content="{loc:Loc {x:Static loc:SettingsText.Categories_Add}}" Command="{Binding AddCategoryCommand}" />
+            <Button Content="{loc:Loc {x:Static loc:SettingsText.Save}}" Command="{Binding SaveCommand}" Margin="16,0,0,0" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </StackPanel>
         <ScrollViewer>
             <ItemsControl ItemsSource="{Binding SearchCategories}" MaxWidth="900" HorizontalAlignment="Left">
