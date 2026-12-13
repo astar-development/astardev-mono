@@ -9,6 +9,7 @@ using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.Settings;
 using AStarDev.PhotoManager.Tray;
 using AStarDev.PhotoManager.Wallpaper;
+using AStarDev.SingleInstance;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -26,7 +27,8 @@ public partial class App : Avalonia.Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window with a tray icon
+    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, then claims the single running instance.
+    /// A second launch asks the running one to show itself (on the memories with <c>--show memories</c>) and exits; the running instance opens the main window with a tray icon
     /// and starts the CloudSync link check and the dashboard refresh. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
@@ -42,19 +44,40 @@ public partial class App : Avalonia.Application
             };
             // The host takes SIGTERM away from the runtime, so close the window when the host stops.
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
-            var localisation = host.Services.GetRequiredService<LocalisationService>();
-            LocalisationHost.Service = localisation;
-            _ = host.Services.GetRequiredService<ThemeSwitcher>().Apply(host.Services.GetRequiredService<ThemeSettings>().Theme());
-            FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
-            var main = host.Services.GetRequiredService<MainWindowViewModel>();
-            if (MemoriesLaunch.ShowsMemories(desktop.Args ?? [])) main.ShowMemories();
-            var window = new MainWindow { DataContext = main };
-            AttachTray(window, desktop, localisation);
-            desktop.MainWindow = window;
-            _ = StartAsync(host, shutdown.Token);
+            _ = ClaimThenStartAsync(host, desktop, shutdown.Token);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // The running instance's lock and socket are released when the process ends, so the PrimaryInstance is never disposed.
+    private async Task ClaimThenStartAsync(IHost host, IClassicDesktopStyleApplicationLifetime desktop, CancellationToken cancellationToken)
+    {
+        var showsMemories = MemoriesLaunch.ShowsMemories(desktop.Args ?? []);
+        var options = host.Services.GetRequiredService<SingleInstanceOptions>() with { ShowTarget = showsMemories ? MemoriesLaunch.ShowTarget : null };
+        var claim = await host.Services.GetRequiredService<ISingleInstanceGuard>().ClaimAsync(options, cancellationToken);
+        if (claim is not Primary primary)
+        {
+            desktop.Shutdown(claim is LockUnavailable ? 1 : 0);
+            return;
+        }
+
+        var localisation = host.Services.GetRequiredService<LocalisationService>();
+        LocalisationHost.Service = localisation;
+        _ = host.Services.GetRequiredService<ThemeSwitcher>().Apply(host.Services.GetRequiredService<ThemeSettings>().Theme());
+        FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
+        var main = host.Services.GetRequiredService<MainWindowViewModel>();
+        if (showsMemories) main.ShowMemories();
+        var window = new MainWindow { DataContext = main };
+        var tray = AttachTray(window, desktop, localisation);
+        primary.Instance.ActivationRequested += (_, request) => Dispatcher.UIThread.Post(() =>
+        {
+            if (request.Target == MemoriesLaunch.ShowTarget) main.ShowMemories();
+            tray.Show();
+        });
+        desktop.MainWindow = window;
+        window.Show();
+        await StartAsync(host, cancellationToken);
     }
 
     internal static IHost CreateHost()
@@ -67,7 +90,7 @@ public partial class App : Avalonia.Application
     }
 
     // Closing the window hides it to the tray; only the tray's Quit, or a shutdown, ends the app.
-    private void AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation)
+    private TrayLifecycle AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation)
     {
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var tray = new TrayLifecycle(new AvaloniaTrayHost(window, desktop));
@@ -76,6 +99,8 @@ public partial class App : Avalonia.Application
             if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
         };
         TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
+
+        return tray;
     }
 
     // Draws the charts in the colours of the light or dark theme, and again whenever the theme changes.

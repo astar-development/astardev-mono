@@ -32,8 +32,8 @@ public sealed class PrimaryInstance : IAsyncDisposable
     /// <summary>Starts listening on <paramref name="listener"/>; the instance owns the lock, the listener and the socket file from now on.</summary>
     internal static PrimaryInstance Start(Stream heldLock, Option<Socket> listener, IFileInfo socketFile, ILogger logger) => new(heldLock, listener, socketFile, logger);
 
-    /// <summary>Raised on a thread-pool thread when a second launch asks this instance to show its window.</summary>
-    public event EventHandler? ActivationRequested;
+    /// <summary>Raised on a thread-pool thread when a second launch asks this instance to show its window, with what it asked to show.</summary>
+    public event EventHandler<ActivationRequestedEventArgs>? ActivationRequested;
 
     /// <summary>Stops listening, removes the socket file and releases the lock.</summary>
     public async ValueTask DisposeAsync()
@@ -93,9 +93,10 @@ public sealed class PrimaryInstance : IAsyncDisposable
             timeout.CancelAfter(requestTimeout);
             var request = await Attempt.RunAsync(() => HandOffProtocol.ReceiveAsync(client, timeout.Token), timeout.Token).ConfigureAwait(false);
 
-            if (request.Match(message => message == HandOffProtocol.ShowRequest, _ => false))
+            string? target = null;
+            if (request.Match(message => HandOffProtocol.TryReadShowRequest(message, out target), _ => false))
             {
-                _ = Try.Run(RaiseActivationRequested).Match(_ => Unit.Instance, ActivationHandlerFailed);
+                _ = Try.Run(() => RaiseActivationRequested(target)).Match(_ => Unit.Instance, ActivationHandlerFailed);
                 _ = await Attempt.RunAsync(() => SendAcknowledgementAsync(client, timeout.Token), timeout.Token).ConfigureAwait(false);
             }
         }
@@ -110,9 +111,9 @@ public sealed class PrimaryInstance : IAsyncDisposable
         return Unit.Instance;
     }
 
-    private Unit RaiseActivationRequested()
+    private Unit RaiseActivationRequested(string? target)
     {
-        ActivationRequested?.Invoke(this, EventArgs.Empty);
+        ActivationRequested?.Invoke(this, new ActivationRequestedEventArgs(target));
 
         return Unit.Instance;
     }

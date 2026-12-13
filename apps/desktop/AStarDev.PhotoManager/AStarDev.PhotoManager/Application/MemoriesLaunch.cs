@@ -5,12 +5,15 @@ namespace AStarDev.PhotoManager.Application;
 
 /// <summary>
 /// Starts the photo manager on the memories, with <c>--show memories</c>, such as when a notification from a headless run is clicked.
-/// The program starts with an argument list, never through a shell. A photo manager already open is not reused: it opens a second window.
+/// The program starts with an argument list, never through a shell. A photo manager already open is reused: the new launch hands <see cref="ShowTarget"/> to it and exits.
 /// </summary>
 internal static class MemoriesLaunch
 {
     private const string ShowOption = "--show";
     private const string MemoriesValue = "memories";
+
+    /// <summary>The single-instance show target that opens the running photo manager on the memories.</summary>
+    public const string ShowTarget = MemoriesValue;
 
     /// <summary>Whether the command line asks to open on the memories.</summary>
     /// <param name="args">The command-line arguments.</param>

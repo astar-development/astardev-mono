@@ -55,6 +55,16 @@ public sealed class PhotoManagerCompositionShould
     }
 
     [Fact]
+    public void claim_its_own_single_instance_lock_under_the_users_runtime_folder()
+    {
+        using var host = App.CreateHost();
+
+        host.Services.GetRequiredService<AStarDev.SingleInstance.ISingleInstanceGuard>().ShouldNotBeNull();
+        host.Services.GetRequiredService<AStarDev.SingleInstance.SingleInstanceOptions>().Name.ShouldBe("photomanager");
+        AStarDev.PhotoManager.Composition.PhotoManagerServiceCollectionExtensions.InstanceFolder("/run/user/1000").ShouldBe("/run/user/1000/astardev");
+    }
+
+    [Fact]
     public void keep_the_wallpaper_copies_beside_the_photo_index()
     {
         using var host = App.CreateHost();

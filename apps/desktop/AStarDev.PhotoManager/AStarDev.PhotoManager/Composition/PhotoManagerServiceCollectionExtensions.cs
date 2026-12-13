@@ -1,3 +1,4 @@
+using AStarDev.SingleInstance;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.Desktop.Theming;
@@ -41,6 +42,14 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// <summary>The <c>service.name</c> the photo manager's telemetry is reported under.</summary>
     public const string ServiceName = "astardev-photo-manager";
 
+    /// <summary>The file name stem of the single-instance lock and hand-off socket.</summary>
+    public const string InstanceName = "photomanager";
+
+    /// <summary>Where the single-instance lock and socket live: <c>$XDG_RUNTIME_DIR/astardev</c>, else a per-user folder under the temp folder.</summary>
+    /// <param name="xdgRuntimeDir">The <c>XDG_RUNTIME_DIR</c> value.</param>
+    public static string InstanceFolder(string? xdgRuntimeDir)
+        => Path.Combine(string.IsNullOrWhiteSpace(xdgRuntimeDir) ? Path.Combine(Path.GetTempPath(), Environment.UserName) : xdgRuntimeDir, "astardev");
+
     /// <summary>
     /// Registers the localised texts for the current UI culture, the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default)
     /// the statistics dashboard, the photo index (its own database under <c>$XDG_DATA_HOME/astardev-photomanager/</c>, synced from the Daemon in the background
@@ -67,6 +76,8 @@ internal static class PhotoManagerServiceCollectionExtensions
         services
             .AddSingleton(_ => LocalisationService.Load(typeof(PhotoManagerServiceCollectionExtensions).Assembly, CultureInfo.CurrentUICulture.Name))
             .AddSingleton(TimeProvider.System)
+            .AddSingleInstance()
+            .AddSingleton(_ => SingleInstanceOptionsFactory.Create(InstanceFolder(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")), InstanceName, null))
             .AddSingleton<Func<IIpcClient>>(provider =>
             {
                 var socketPath = DaemonConnection.SocketPath(provider.GetRequiredService<IConfiguration>(), Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));

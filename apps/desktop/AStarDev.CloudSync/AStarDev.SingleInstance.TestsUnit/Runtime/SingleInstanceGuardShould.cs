@@ -42,6 +42,27 @@ public sealed class SingleInstanceGuardShould : IDisposable
     }
 
     [Fact]
+    public async Task tell_the_running_instance_what_a_second_launch_asked_to_show()
+    {
+        await using var primary = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;
+        var targets = new List<string?>();
+        primary.ActivationRequested += (_, request) => targets.Add(request.Target);
+
+        (await Guard.ClaimAsync(data.Options(), CancellationToken)).ShouldBe(new HandedOff());
+        (await Guard.ClaimAsync(data.Options() with { ShowTarget = "memories" }, CancellationToken)).ShouldBe(new HandedOff());
+
+        targets.ShouldBe([null, "memories"]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("two words")]
+    [InlineData("new\nline")]
+    [InlineData("a-target-name-that-is-far-too-long")]
+    public void refuse_a_show_target_that_is_not_one_short_word(string target)
+        => Should.Throw<ArgumentException>(() => data.Options() with { ShowTarget = target.Replace("\\n", "\n", StringComparison.Ordinal) });
+
+    [Fact]
     public async Task return_primary_for_the_next_launch_after_the_running_instance_is_disposed()
     {
         var first = (await Guard.ClaimAsync(data.Options(), CancellationToken)).Value.ShouldBeOfType<Primary>().Instance;

@@ -31,7 +31,7 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
         return Try.Run(() => CreateFolder(options.DataFolder))
             .Match(
                 _ => Try.Run(() => (Stream)fileSystem.FileStream.New(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
-                    .Match(heldLock => Task.FromResult(BecomePrimary(heldLock, socketFile)), exception => HandOffOrFailAsync(exception, socketFile, options.HandOffTimeout, cancellationToken)),
+                    .Match(heldLock => Task.FromResult(BecomePrimary(heldLock, socketFile)), exception => HandOffOrFailAsync(exception, socketFile, options, cancellationToken)),
                 exception => Task.FromResult(LockUnavailable(exception)));
     }
 
@@ -70,28 +70,28 @@ internal sealed class SingleInstanceGuard(ILogger<SingleInstanceGuard> logger) :
         return Unit.Instance;
     }
 
-    private Task<InstanceClaim> HandOffOrFailAsync(Exception exception, IFileInfo socketFile, TimeSpan timeout, CancellationToken cancellationToken) =>
+    private Task<InstanceClaim> HandOffOrFailAsync(Exception exception, IFileInfo socketFile, SingleInstanceOptions options, CancellationToken cancellationToken) =>
         IsHeldByAnotherInstance(exception)
-            ? HandOffAsync(socketFile.FullName, timeout, cancellationToken)
+            ? HandOffAsync(socketFile.FullName, options, cancellationToken)
             : Task.FromResult(LockUnavailable(exception));
 
     private static bool IsHeldByAnotherInstance(Exception exception) => exception.GetType() == typeof(IOException) && sharingViolationCodes.Contains(exception.HResult);
 
-    private async Task<InstanceClaim> HandOffAsync(string socketPath, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<InstanceClaim> HandOffAsync(string socketPath, SingleInstanceOptions options, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(timeout);
-        var answer = await Attempt.RunAsync(() => AskToShowAsync(socketPath, deadline.Token), deadline.Token).ConfigureAwait(false);
+        deadline.CancelAfter(options.HandOffTimeout);
+        var answer = await Attempt.RunAsync(() => AskToShowAsync(socketPath, options.ShowTarget, deadline.Token), deadline.Token).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
         return answer.Match(reply => reply == HandOffProtocol.Acknowledgement ? HandedOff() : NotAnswered(UnexpectedReply), exception => NotAnswered(exception.GetType().Name));
     }
 
-    private static async Task<string> AskToShowAsync(string socketPath, CancellationToken cancellationToken)
+    private static async Task<string> AskToShowAsync(string socketPath, string? target, CancellationToken cancellationToken)
     {
         using var socket = HandOffProtocol.CreateSocket();
         await socket.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), cancellationToken).ConfigureAwait(false);
-        await HandOffProtocol.SendAsync(socket, HandOffProtocol.ShowRequest, cancellationToken).ConfigureAwait(false);
+        await HandOffProtocol.SendAsync(socket, HandOffProtocol.ShowRequestFor(target), cancellationToken).ConfigureAwait(false);
 
         return await HandOffProtocol.ReceiveAsync(socket, cancellationToken).ConfigureAwait(false);
     }
