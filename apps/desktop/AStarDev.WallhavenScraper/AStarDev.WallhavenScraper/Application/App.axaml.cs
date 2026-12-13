@@ -5,6 +5,7 @@ using AStarDev.WallhavenScraper.Composition;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
+using AStarDev.WallhavenScraper.Scraping;
 using AStarDev.WallhavenScraper.Settings;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -21,7 +22,7 @@ public partial class App : Avalonia.Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window,
+    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window, makes the accent follow the latest wallpaper,
     /// then migrates the database, loads the settings into it and starts the CloudSync link. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
@@ -40,6 +41,11 @@ public partial class App : Avalonia.Application
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
             var settings = host.Services.GetRequiredService<SettingsViewModel>();
             desktop.MainWindow = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
+            var scrape = host.Services.GetRequiredService<ScrapeViewModel>();
+            scrape.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ScrapeViewModel.Accent)) AccentColour.Apply(Resources, scrape.Accent);
+            };
             _ = StartAsync(host, settings, shutdown.Token);
         }
 
