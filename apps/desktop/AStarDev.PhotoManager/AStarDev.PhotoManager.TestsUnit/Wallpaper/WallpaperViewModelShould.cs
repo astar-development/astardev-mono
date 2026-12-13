@@ -23,7 +23,6 @@ public sealed class WallpaperViewModelShould : IDisposable
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly FakeTimeProvider time = new(Now);
     private readonly FakeProcessRunner runner = new();
-    private readonly PickedFolder picker = new();
 
     public WallpaperViewModelShould() => time.SetLocalTimeZone(TimeZoneInfo.Utc);
 
@@ -70,19 +69,41 @@ public sealed class WallpaperViewModelShould : IDisposable
     }
 
     [Fact]
-    public async Task add_and_remove_excluded_folders_and_keep_them()
+    public async Task show_the_folders_that_hold_photos_as_a_tree_with_their_counts()
     {
-        var wallpaper = await LoadedAsync("GNOME");
-        picker.Next = "/photos/Private";
-        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
-        picker.Next = "/photos/Work";
-        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
-        picker.Next = null;
-        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
-        await wallpaper.RemoveExcludedFolderCommand.ExecuteAsync("/photos/Work");
+        _ = await SeedAsync("may", Path.Combine("Private", "2019"));
+        _ = await SeedAsync("june", Path.Combine("Private", "2019"));
+        _ = await SeedAsync("beach", "Holidays");
 
-        wallpaper.ExcludedFolders.ShouldBe(["/photos/Private"]);
-        (await LoadedAsync("GNOME")).ExcludedFolders.ShouldBe(["/photos/Private"]);
+        var wallpaper = await LoadedAsync("GNOME");
+
+        var top = wallpaper.Folders.ShouldHaveSingleItem();
+        (top.Folder, top.Count).ShouldBe((Root(), 3));
+        top.Children.Select(child => (child.Name, child.Count)).ShouldBe([("Holidays", 1), ("Private", 2)]);
+    }
+
+    [Fact]
+    public async Task save_the_folders_i_tick_and_untick_and_tick_them_again_next_time()
+    {
+        _ = await SeedAsync("may", Path.Combine("Private", "2019"));
+        _ = await SeedAsync("beach", "Holidays");
+        _ = await SeedAsync("work", "Work");
+        var wallpaper = await LoadedAsync("GNOME");
+        var (holidays, privateFolder, work) = (Folder(wallpaper, "Holidays"), Folder(wallpaper, "Private"), Folder(wallpaper, "Work"));
+
+        privateFolder.IsChecked = true;
+        work.IsChecked = true;
+        holidays.IsChecked = true;
+        holidays.IsChecked = false;
+        await wallpaper.Saving;
+
+        wallpaper.ExcludedFolders.ShouldBe([privateFolder.Folder, work.Folder]);
+        privateFolder.Children.ShouldHaveSingleItem().IsChecked.ShouldBeTrue();
+        var reloaded = await LoadedAsync("GNOME");
+        reloaded.Folders.Single().SelfAndBelow().Where(node => node.IsExcluded).Select(node => node.Name).ShouldBe(["Private", "Work"]);
+        await reloaded.RemoveExcludedFolderCommand.ExecuteAsync(work.Folder);
+        Folder(reloaded, "Work").IsChecked.ShouldBeFalse();
+        reloaded.ExcludedFolders.ShouldBe([privateFolder.Folder]);
     }
 
     [Fact]
@@ -170,17 +191,21 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var wallpaper = new WallpaperViewModel(
-            Changer(currentDesktop), Installer(), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), picker, English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(),
+            Changer(currentDesktop), Installer(), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(),
             action => action());
         await wallpaper.LoadCommand.ExecuteAsync(null);
 
         return wallpaper;
     }
 
-    private async Task<Photo> SeedAsync(string name)
+    private string Root() => Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "photos");
+
+    private static FolderNode Folder(WallpaperViewModel wallpaper, string name) => wallpaper.Folders.Single().Children.Single(child => child.Name == name);
+
+    private async Task<Photo> SeedAsync(string name, string? subfolder = null)
     {
         _ = await temporary.MigratedAsync();
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "photos")).FullName;
+        var folder = Directory.CreateDirectory(subfolder is null ? Root() : Path.Combine(Root(), subfolder)).FullName;
         using var scene = SyntheticPhotos.Scene(1, 2000, 1200);
         var photo = new Photo
         {
@@ -192,13 +217,6 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
 
         return photo;
-    }
-
-    private sealed class PickedFolder : IFolderPicker
-    {
-        public string? Next { get; set; }
-
-        public Task<string?> PickFolderAsync(string title, CancellationToken cancellationToken) => Task.FromResult(Next);
     }
 
     private sealed class NoFolders : IFolderOpener
