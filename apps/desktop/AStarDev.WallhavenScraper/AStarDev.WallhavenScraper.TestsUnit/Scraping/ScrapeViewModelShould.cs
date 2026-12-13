@@ -119,6 +119,36 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         ((IDisposable)first).Received(1).Dispose();
     }
 
+    [Fact]
+    public async Task CountDownToTheRetryThenHide()
+    {
+        var status = new RateLimitStatus();
+        var (scrape, _) = await CreateAsync(HotOnly, status);
+
+        var backOff = status.BackOff(Time.GetUtcNow() + TimeSpan.FromSeconds(30));
+        scrape.RateLimit.RetryCountdown.ShouldBe("Rate limited: retrying in 30 s.");
+        Time.Advance(TimeSpan.FromSeconds(1));
+        scrape.RateLimit.RetryCountdown.ShouldBe("Rate limited: retrying in 29 s.");
+        Time.Advance(TimeSpan.FromSeconds(29));
+        scrape.RateLimit.RetryCountdown.ShouldBe("Rate limited: retrying in 0 s.");
+        backOff.Dispose();
+
+        scrape.RateLimit.RetryCountdown.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowTheQueuedBadgeUntilThePermitIsGranted()
+    {
+        var status = new RateLimitStatus();
+        var (scrape, _) = await CreateAsync(HotOnly, status);
+
+        var queued = status.Queue();
+        scrape.RateLimit.IsQueued.ShouldBeTrue();
+        queued.Dispose();
+
+        scrape.RateLimit.IsQueued.ShouldBeFalse();
+    }
+
     private ScraperSettings HotOnly => Settings with { RunHot = true, RunTop = false, RunCategories = false };
 
     private static IImage Image() => Substitute.For<IImage, IDisposable>();
@@ -129,7 +159,7 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         foreach (var id in ids) _ = Wallhaven.WithTags(id, (1, "beach", "Nature"));
     }
 
-    private async Task<(ScrapeViewModel Scrape, SettingsViewModel Settings)> CreateAsync(ScraperSettings scraperSettings)
+    private async Task<(ScrapeViewModel Scrape, SettingsViewModel Settings)> CreateAsync(ScraperSettings scraperSettings, RateLimitStatus? rateLimitStatus = null)
     {
         saved = new ScraperConfiguration(scraperSettings, [], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names);
         var store = Substitute.For<IScraperStore>();
@@ -144,6 +174,8 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         var settings = new SettingsViewModel(store, localisation, NullLogger<SettingsViewModel>.Instance);
         await settings.LoadAsync(TestContext.Current.CancellationToken);
 
-        return (new ScrapeViewModel(store, SearchOrchestrator(), settings, localisation, thumbnails, NullLogger<ScrapeViewModel>.Instance), settings);
+        var rateLimit = new RateLimitViewModel(rateLimitStatus ?? new RateLimitStatus(), localisation, Time, action => action());
+
+        return (new ScrapeViewModel(store, SearchOrchestrator(), settings, localisation, thumbnails, rateLimit, NullLogger<ScrapeViewModel>.Instance), settings);
     }
 }

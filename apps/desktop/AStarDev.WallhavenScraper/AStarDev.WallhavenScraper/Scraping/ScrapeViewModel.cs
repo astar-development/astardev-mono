@@ -28,7 +28,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     private string? latestSaved;
 
     /// <summary>Creates the controls.</summary>
-    public ScrapeViewModel(IScraperStore store, SearchOrchestrator scrape, SettingsViewModel settings, LocalisationService localisation, IThumbnailLoader thumbnails, ILogger<ScrapeViewModel> logger)
+    public ScrapeViewModel(IScraperStore store, SearchOrchestrator scrape, SettingsViewModel settings, LocalisationService localisation, IThumbnailLoader thumbnails, RateLimitViewModel rateLimit, ILogger<ScrapeViewModel> logger)
     {
         this.store = store;
         this.scrape = scrape;
@@ -36,6 +36,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
         this.localisation = localisation;
         this.thumbnails = thumbnails;
         this.logger = logger;
+        RateLimit = rateLimit;
         RunCommand = new AsyncRelayCommand(RunAsync);
         CancelCommand = RunCommand.CreateCancelCommand();
     }
@@ -51,6 +52,9 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     /// <summary>The file name of the wallpaper in <see cref="Thumbnail"/>, for its tooltip and accessible name.</summary>
     [ObservableProperty]
     public partial string? ThumbnailName { get; private set; }
+
+    /// <summary>The rate-limit badge and retry countdown.</summary>
+    public RateLimitViewModel RateLimit { get; }
 
     /// <summary>Runs the selected modes.</summary>
     public IAsyncRelayCommand RunCommand { get; }

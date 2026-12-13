@@ -42,6 +42,8 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<TagFlagEditorViewModel>()
             .AddSingleton(TimeProvider.System)
             .AddSingleton(WallhavenRateLimitingHandler.CreateLimiter())
+            .AddSingleton<RateLimitStatus>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<RateLimitViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(ScrapePacing.Default)
             .AddTransient<WallhavenApiKeyHandler>()
             .AddTransient<WallhavenRateLimitingHandler>()

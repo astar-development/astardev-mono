@@ -10,9 +10,10 @@ namespace AStarDev.WallhavenScraper.Scraping;
 /// Each attempt gets <see cref="AttemptTimeout"/> to its response headers; the limiter queue and the retry waits are not timed.
 /// </summary>
 /// <param name="limiter">The limiter every API request shares; see <see cref="CreateLimiter"/>.</param>
+/// <param name="status">Shows the limiter wait and the retry delay on the Run page.</param>
 /// <param name="timeProvider">Waits out the retry delay and times each attempt.</param>
 /// <param name="logger">Records each back-off.</param>
-internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, TimeProvider timeProvider, ILogger<WallhavenRateLimitingHandler> logger) : DelegatingHandler
+internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, RateLimitStatus status, TimeProvider timeProvider, ILogger<WallhavenRateLimitingHandler> logger) : DelegatingHandler
 {
     /// <summary>How often a 429 is retried before it is returned.</summary>
     public const int MaximumRetries = 3;
@@ -42,7 +43,7 @@ internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, TimeProv
             var delay = RetryDelay(response);
             response.Dispose();
             ScrapeLog.RateLimited(logger, delay, retry);
-            await Task.Delay(delay, timeProvider, cancellationToken);
+            using (status.BackOff(timeProvider.GetUtcNow() + delay)) await Task.Delay(delay, timeProvider, cancellationToken);
             response = await SendAttemptAsync(request, cancellationToken);
         }
 
@@ -51,11 +52,20 @@ internal sealed class WallhavenRateLimitingHandler(RateLimiter limiter, TimeProv
 
     private async Task<HttpResponseMessage> SendAttemptAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var lease = WallhavenApiKeyHandler.IsApiRequest(request) ? await limiter.AcquireAsync(1, cancellationToken) : null;
+        using var lease = WallhavenApiKeyHandler.IsApiRequest(request) ? await AcquireAsync(cancellationToken) : null;
         using var timeout = new CancellationTokenSource(AttemptTimeout, timeProvider);
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
         return await base.SendAsync(request, attempt.Token);
+    }
+
+    private async Task<RateLimitLease> AcquireAsync(CancellationToken cancellationToken)
+    {
+        var lease = limiter.AttemptAcquire();
+        if (lease.IsAcquired) return lease;
+
+        lease.Dispose();
+        using (status.Queue()) return await limiter.AcquireAsync(1, cancellationToken);
     }
 
     private TimeSpan RetryDelay(HttpResponseMessage response) => response.Headers.RetryAfter switch
