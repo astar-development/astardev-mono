@@ -19,6 +19,9 @@ internal static class DaemonConnection
             ? configured
             : Path.Combine(string.IsNullOrWhiteSpace(xdgRuntimeDir) ? Path.Combine(Path.GetTempPath(), Environment.UserName) : xdgRuntimeDir, "astardev-cloudsync", "daemon.sock");
 
+    /// <summary>The <see cref="ConnectionFailed.Reason"/> given when the Daemon answers but is in <paramref name="state"/>, not running.</summary>
+    public static string NotRunningReason(DaemonState state) => $"The CloudSync daemon is {state}.";
+
     /// <summary>Connects a new client and checks with <see cref="GetDaemonStatus"/> that the Daemon has finished starting.</summary>
     /// <returns>The connected client, which the caller disposes; or the failure, when the Daemon is not reachable or not running yet.</returns>
     public static async Task<Result<IIpcClient, IpcError>> OpenAsync(Func<IIpcClient> create, CancellationToken cancellationToken)
@@ -27,7 +30,7 @@ internal static class DaemonConnection
         var opened = (await (await client.ConnectAsync(cancellationToken)).BindAsync(_ => client.QueryAsync(new GetDaemonStatus(), cancellationToken)))
             .Bind(Result<IIpcClient, IpcError> (status) => status.State == DaemonState.Running
                 ? new Ok<IIpcClient, IpcError>(client)
-                : new Fail<IIpcClient, IpcError>(new ConnectionFailed($"The CloudSync daemon is {status.State}.")));
+                : new Fail<IIpcClient, IpcError>(new ConnectionFailed(NotRunningReason(status.State))));
         if (opened is Fail<IIpcClient, IpcError>) await client.DisposeAsync();
 
         return opened;
