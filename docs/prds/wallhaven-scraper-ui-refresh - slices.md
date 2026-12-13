@@ -24,11 +24,11 @@ evidence.
 
 | Wave | Slice | Blocked by | Parallel with | Est. files |
 |------|-------|------------|---------------|------------|
-| 1 | S1 Rail and pages | none | none | 22 |
-| 2 | S2 Run counters | S1 | S3, S4 | 14 |
-| 2 | S3 Rate-limit indicator | S1 | S2, S4 | 14 |
-| 2 | S4 Live gallery and slider | S1 | S2, S3 | 18 |
-| 3 | S5 Backdrop and accent | S4 | none | 12 |
+| 1 | S1 #751 Rail and pages | none | none | 22 |
+| 2 | S2 #752 Run counters | S1 | S3, S4 | 14 |
+| 2 | S3 #753 Rate-limit indicator | S1 | S2, S4 | 14 |
+| 2 | S4 #754 Live gallery and slider | S1 | S2, S3 | 18 |
+| 3 | S5 #755 Backdrop and accent | S4 | none | 12 |
 
 Critical path: S1 then S4 then S5.
 
@@ -53,7 +53,7 @@ dotnet test --solution AStarDev.slnx --filter-not-namespace "*Integration*"
 
 ## Slices
 
-### S1: Navigation rail and pages
+### S1 (#751): Navigation rail and pages
 
 Goal: the window becomes a 64px emoji rail plus Run, Categories, Tags and
 Settings pages; Hot/Top/Categories become pills on the Run page; the tag editor
@@ -116,7 +116,7 @@ Definition of done:
 - [ ] PRD requirements 1, 3, 16 to 20 covered.
 - [ ] PR description reports evidence (command output, test counts).
 
-### S2: Run counters
+### S2 (#752): Run counters
 
 Goal: Downloaded, Skipped (already known), Ignored (tag flag) and Failed (per
 wallpaper) counts show live on the Run page.
@@ -155,7 +155,7 @@ Tests to write first: the three named tests above.
 
 Definition of done: as S1, with PRD requirement 4 covered.
 
-### S3: Rate-limit indicator
+### S3 (#753): Rate-limit indicator
 
 Goal: the Run page counts down a 429 back-off and shows a "waiting for rate
 limit" badge while queued in the app's limiter.
@@ -196,7 +196,7 @@ Tests to write first: the three named tests above.
 
 Definition of done: as S1, with PRD requirements 5 and 6 covered.
 
-### S4: Live gallery and tile-size slider
+### S4 (#754): Live gallery and tile-size slider
 
 Goal: the single thumbnail becomes a gallery of the last 50 saves, newest first,
 fading in, sized by a remembered slider.
@@ -246,7 +246,7 @@ Tests to write first: the named tests above.
 
 Definition of done: as S1, with PRD requirements 7 to 11 and 15 covered.
 
-### S5: Blurred backdrop and wallpaper accent
+### S5 (#755): Blurred backdrop and wallpaper accent
 
 Goal: the latest save, blurred and darkened, fills the window and cross-fades;
 its colour drives the accent, reset when no run image is shown.
