@@ -132,7 +132,7 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
 
         var copy = Path.Combine(Folder, $"{time.GetUtcNow().ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}-{photo.ItemId:N}.jpg");
         var written = await Task.Run(() => WriteCopy(photo, copy, width, height), cancellationToken);
-        var set = await written.BindAsync(_ => SetAsync(desktop, new Uri(copy).AbsoluteUri, cancellationToken));
+        var set = await written.BindAsync(_ => SetAsync(desktop, copy, cancellationToken));
         if (set is Fail<Unit, string> notSet)
         {
             _ = Try.Run(() => DeleteFile(copy));
@@ -172,11 +172,11 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         }).ToResult(exception => exception.Message);
     }
 
-    private async Task<Result<Unit, string>> SetAsync(WallpaperDesktop desktop, string uri, CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> SetAsync(WallpaperDesktop desktop, string path, CancellationToken cancellationToken)
     {
-        foreach (var arguments in DesktopBackground.GsettingsArguments(desktop, uri))
+        foreach (var command in DesktopBackground.Commands(desktop, path))
         {
-            if (await runner.RunAsync(DesktopBackground.Program, arguments, cancellationToken) is Fail<Unit, string> failed) return failed;
+            if (await runner.RunAsync(command.Program, command.Arguments, cancellationToken) is Fail<Unit, string> failed) return failed;
         }
 
         return Unit.Instance;

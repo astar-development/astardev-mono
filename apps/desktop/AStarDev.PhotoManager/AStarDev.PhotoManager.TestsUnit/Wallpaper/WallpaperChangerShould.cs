@@ -54,13 +54,24 @@ public sealed class WallpaperChangerShould : IDisposable
     }
 
     [Fact]
+    public async Task set_the_picture_file_on_plasma()
+    {
+        _ = await SeedAsync("landscape", 2000, 1200);
+
+        (await Changer("KDE").NextAsync(Token)).ShouldBeOfType<Ok<Photo, WallpaperError>>();
+
+        runner.Runs.Select(run => (run.Program, string.Join(' ', run.Arguments))).ShouldBe(
+            [("plasma-apply-wallpaperimage", $"--fill-mode preserveAspectCrop {new Uri(Wallpapers().Single().Uri).LocalPath}")]);
+    }
+
+    [Fact]
     public async Task run_nothing_and_say_so_on_a_desktop_it_cannot_set()
     {
         _ = await SeedAsync("landscape", 2000, 1200);
 
-        var error = (await Changer("KDE").NextAsync(Token)).ShouldBeOfType<Fail<Photo, WallpaperError>>().Error;
+        var error = (await Changer("XFCE").NextAsync(Token)).ShouldBeOfType<Fail<Photo, WallpaperError>>().Error;
 
-        error.ShouldBe(new WallpaperError(WallpaperProblem.UnsupportedDesktop, "KDE"));
+        error.ShouldBe(new WallpaperError(WallpaperProblem.UnsupportedDesktop, "XFCE"));
         runner.Runs.ShouldBeEmpty();
         Wallpapers().ShouldBeEmpty();
     }

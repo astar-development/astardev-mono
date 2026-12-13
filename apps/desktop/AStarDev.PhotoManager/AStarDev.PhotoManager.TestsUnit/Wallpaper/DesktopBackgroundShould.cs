@@ -12,13 +12,14 @@ public sealed class DesktopBackgroundShould
     [InlineData("gnome", nameof(WallpaperDesktop.Gnome))]
     [InlineData("X-Cinnamon", nameof(WallpaperDesktop.Cinnamon))]
     [InlineData("Cinnamon", nameof(WallpaperDesktop.Cinnamon))]
-    public void detect_gnome_and_cinnamon_from_xdg_current_desktop(string currentDesktop, string expected)
+    [InlineData("KDE", nameof(WallpaperDesktop.Plasma))]
+    [InlineData("kde", nameof(WallpaperDesktop.Plasma))]
+    public void detect_gnome_cinnamon_and_plasma_from_xdg_current_desktop(string currentDesktop, string expected)
         => DesktopBackground.Detect(currentDesktop).ShouldBe(Option.Some(Enum.Parse<WallpaperDesktop>(expected)));
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("KDE")]
     [InlineData("XFCE")]
     [InlineData("LXQt")]
     public void detect_no_supported_desktop_otherwise(string? currentDesktop)
@@ -26,16 +27,22 @@ public sealed class DesktopBackgroundShould
 
     [Fact]
     public void set_the_light_and_dark_picture_on_gnome()
-        => DesktopBackground.GsettingsArguments(WallpaperDesktop.Gnome, "file:///home/ada/wall%20paper.jpg").ShouldBe(
+        => Flat(DesktopBackground.Commands(WallpaperDesktop.Gnome, "/home/ada/wall paper.jpg")).ShouldBe(
         [
-            ["set", "org.gnome.desktop.background", "picture-uri", "file:///home/ada/wall%20paper.jpg"],
-            ["set", "org.gnome.desktop.background", "picture-uri-dark", "file:///home/ada/wall%20paper.jpg"]
+            "gsettings set org.gnome.desktop.background picture-uri file:///home/ada/wall%20paper.jpg",
+            "gsettings set org.gnome.desktop.background picture-uri-dark file:///home/ada/wall%20paper.jpg"
         ]);
 
     [Fact]
     public void set_the_one_picture_on_cinnamon()
-        => DesktopBackground.GsettingsArguments(WallpaperDesktop.Cinnamon, "file:///home/ada/wall.jpg").ShouldBe(
-        [
-            ["set", "org.cinnamon.desktop.background", "picture-uri", "file:///home/ada/wall.jpg"]
-        ]);
+        => Flat(DesktopBackground.Commands(WallpaperDesktop.Cinnamon, "/home/ada/wall.jpg")).ShouldBe(["gsettings set org.cinnamon.desktop.background picture-uri file:///home/ada/wall.jpg"]);
+
+    [Fact]
+    public void set_the_picture_on_every_plasma_screen_zoomed_to_cover_it()
+        => DesktopBackground.Commands(WallpaperDesktop.Plasma, "/home/ada/wall paper.jpg").ShouldHaveSingleItem()
+            .ShouldSatisfyAllConditions(
+                command => command.Program.ShouldBe("plasma-apply-wallpaperimage"),
+                command => command.Arguments.ShouldBe(["--fill-mode", "preserveAspectCrop", "/home/ada/wall paper.jpg"]));
+
+    private static string[] Flat(IReadOnlyList<DesktopCommand> commands) => [.. commands.Select(command => string.Join(' ', [command.Program, .. command.Arguments]))];
 }
