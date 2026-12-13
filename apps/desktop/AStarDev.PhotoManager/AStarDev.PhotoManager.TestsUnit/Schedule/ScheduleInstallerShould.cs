@@ -35,7 +35,7 @@ public sealed class ScheduleInstallerShould : IDisposable
     }
 
     [Fact]
-    public async Task rewrite_the_timer_and_restart_it_when_the_schedule_changes()
+    public async Task rewrite_the_timer_then_clear_its_start_limit_and_restart_it_when_the_schedule_changes()
     {
         var installer = Installer();
         _ = await installer.InstallAsync(ScheduledJob.Memories, ScheduleUnits.MemoriesTimer(new TimeOnly(9, 0)), Token);
@@ -44,7 +44,12 @@ public sealed class ScheduleInstallerShould : IDisposable
         (await installer.InstallAsync(ScheduledJob.Memories, ScheduleUnits.MemoriesTimer(new TimeOnly(7, 30)), Token)).ShouldBeOfType<Ok<Unit, string>>();
 
         File.ReadAllText(Path.Combine(folder, "astardev-photomanager-memories.timer")).ShouldContain("OnCalendar=*-*-* 07:30:00");
-        Runs().ShouldBe(["systemctl --user daemon-reload", "systemctl --user restart astardev-photomanager-memories.timer"]);
+        Runs().ShouldBe(
+        [
+            "systemctl --user daemon-reload",
+            "systemctl --user reset-failed astardev-photomanager-memories.timer",
+            "systemctl --user restart astardev-photomanager-memories.timer",
+        ]);
     }
 
     [Fact]
