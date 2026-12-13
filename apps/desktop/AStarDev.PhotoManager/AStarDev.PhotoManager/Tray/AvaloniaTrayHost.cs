@@ -12,6 +12,7 @@ internal sealed class AvaloniaTrayHost(Window window, IClassicDesktopStyleApplic
     public void Show()
     {
         window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
     }
 
