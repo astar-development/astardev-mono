@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:AStarDev.WallhavenScraper.Application"
+             xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+             x:Class="AStarDev.WallhavenScraper.Scraping.Views.RunView"
+             x:DataType="app:MainWindowViewModel">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="DarkOrange"
+                   Text="{Binding CloudSync.SaveRootWarning}" IsVisible="{Binding CloudSync.SaveRootWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Panel DockPanel.Dock="Right" IsVisible="{Binding #ShowThumbnail.IsChecked}">
+            <Image Width="320" Stretch="Uniform" VerticalAlignment="Top" Margin="8,0,0,0"
+                   Source="{Binding Scrape.Thumbnail}" IsVisible="{Binding Scrape.Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   ToolTip.Tip="{Binding Scrape.ThumbnailName}" AutomationProperties.Name="{Binding Scrape.ThumbnailName}" />
+        </Panel>
+        <StackPanel Spacing="8" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="{loc:Loc {x:Static loc:ScrapeText.Run}}" Command="{Binding Scrape.RunCommand}" />
+                <Button Content="{loc:Loc {x:Static loc:ScrapeText.Cancel}}" Command="{Binding Scrape.CancelCommand}" />
+                <ToggleSwitch x:Name="ShowThumbnail" IsChecked="True" VerticalAlignment="Center"
+                              OnContent="{loc:Loc {x:Static loc:ScrapeText.ShowThumbnail}}" OffContent="{loc:Loc {x:Static loc:ScrapeText.ShowThumbnail}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ToggleButton Classes="pill" Content="{loc:Loc {x:Static loc:SettingsText.Modes_Hot}}" IsChecked="{Binding Settings.RunHot}" />
+                <ToggleButton Classes="pill" Content="{loc:Loc {x:Static loc:SettingsText.Modes_Top}}" IsChecked="{Binding Settings.RunTop}" />
+                <ToggleButton Classes="pill" Content="{loc:Loc {x:Static loc:SettingsText.Modes_Categories}}" IsChecked="{Binding Settings.RunCategories}" />
+            </StackPanel>
+            <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Modes_Note}}" TextWrapping="Wrap" Opacity="0.7" />
+            <TextBlock Text="{Binding Scrape.Status}" TextWrapping="Wrap" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>

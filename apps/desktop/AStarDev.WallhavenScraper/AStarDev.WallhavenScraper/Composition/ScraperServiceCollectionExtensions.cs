@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.WallhavenScraper.Application;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
@@ -21,7 +22,8 @@ internal static class ScraperServiceCollectionExtensions
     /// <summary>
     /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, the
     /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing,
-    /// and the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default).
+    /// the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default),
+    /// and the main window's navigation rail over those pages.
     /// </summary>
     /// <example>
     /// <code>
@@ -59,6 +61,7 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<SaveRootCheck>()
             .AddSingleton<PendingTagSender>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<CloudSyncViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<MainWindowViewModel>()
             .AddHttpClient<WallhavenClient>(client => client.Timeout = WallhavenClient.Timeout)
             .AddHttpMessageHandler<WallhavenApiKeyHandler>()
             .AddHttpMessageHandler<WallhavenRateLimitingHandler>()

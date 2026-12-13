@@ -5,9 +5,7 @@ using AStarDev.WallhavenScraper.Composition;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
-using AStarDev.WallhavenScraper.Scraping;
 using AStarDev.WallhavenScraper.Settings;
-using AStarDev.WallhavenScraper.TagFlags;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -41,7 +39,7 @@ public partial class App : Avalonia.Application
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
             LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
             var settings = host.Services.GetRequiredService<SettingsViewModel>();
-            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(host.Services.GetRequiredService<ScrapeViewModel>(), settings, host.Services.GetRequiredService<TagFlagEditorViewModel>(), host.Services.GetRequiredService<CloudSyncViewModel>()) };
+            desktop.MainWindow = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
             _ = StartAsync(host, settings, shutdown.Token);
         }
 

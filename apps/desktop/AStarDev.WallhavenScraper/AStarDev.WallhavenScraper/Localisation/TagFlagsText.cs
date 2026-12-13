@@ -3,10 +3,8 @@ namespace AStarDev.WallhavenScraper.Localisation;
 /// <summary>Keys of the tag flag editor's texts, from <c>Localisation/Strings/&lt;language&gt;/TagFlags.json</c>.</summary>
 public static class TagFlagsText
 {
-    /// <summary>Localisation key for <c>TagFlags.Open</c>.</summary>
-    public static readonly LocalisationKey Open = LocalisationKey.From("TagFlags.Open");
-    /// <summary>Localisation key for <c>TagFlags.WindowTitle</c>.</summary>
-    public static readonly LocalisationKey WindowTitle = LocalisationKey.From("TagFlags.WindowTitle");
+    /// <summary>Localisation key for <c>TagFlags.Heading</c>.</summary>
+    public static readonly LocalisationKey Heading = LocalisationKey.From("TagFlags.Heading");
     /// <summary>Localisation key for <c>TagFlags.Filter</c>.</summary>
     public static readonly LocalisationKey Filter = LocalisationKey.From("TagFlags.Filter");
     /// <summary>Localisation key for <c>TagFlags.Name</c>.</summary>
