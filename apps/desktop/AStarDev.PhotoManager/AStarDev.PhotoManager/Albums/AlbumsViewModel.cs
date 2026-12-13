@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Export;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
@@ -39,6 +41,8 @@ internal sealed class AlbumRowViewModel(AlbumSummary summary, string countText)
 /// A search or the photos picked on the timeline can be saved as an album from their screens.
 /// </summary>
 /// <param name="store">Keeps the albums.</param>
+/// <param name="exporter">Exports the open album.</param>
+/// <param name="folderPicker">Asks where to export to.</param>
 /// <param name="marks">Keeps favourites and never-show marks.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens a photo's folder.</param>
@@ -49,6 +53,8 @@ internal sealed class AlbumRowViewModel(AlbumSummary summary, string countText)
 /// <param name="pageSize">How many photos one page holds.</param>
 internal sealed partial class AlbumsViewModel(
     AlbumStore store,
+    PhotoExporter exporter,
+    IFolderPicker folderPicker,
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
@@ -64,6 +70,7 @@ internal sealed partial class AlbumsViewModel(
     private readonly PersonOption anyone = new(null, localisation.Get(PhotoManagerText.AlbumsAnyone));
     private readonly AccountOption allAccounts = new(null, localisation.Get(PhotoManagerText.AllAccounts));
     private bool loading;
+    private CancellationTokenSource? exporting;
 
     /// <summary>The albums, by name.</summary>
     public ObservableCollection<AlbumRowViewModel> Albums { get; } = [];
@@ -138,6 +145,52 @@ internal sealed partial class AlbumsViewModel(
     /// <summary>Text in the file name or folder.</summary>
     [ObservableProperty]
     public partial string EditText { get; set; } = string.Empty;
+
+    /// <summary>The long edges offered for resized exports, in pixels; any other can be typed.</summary>
+    public IReadOnlyList<int> ExportSizes { get; } = [2048, 1080];
+
+    /// <summary>Exports the originals rather than resized JPEGs.</summary>
+    [ObservableProperty]
+    public partial bool ExportOriginals { get; set; }
+
+    /// <summary>The long edge of resized exports, in pixels.</summary>
+    [ObservableProperty]
+    public partial decimal? ExportLongEdge { get; set; } = 2048;
+
+    /// <summary>The JPEG quality of resized exports, 1 to 100.</summary>
+    [ObservableProperty]
+    public partial decimal? ExportQuality { get; set; } = 90;
+
+    /// <summary>Removes location and camera data.</summary>
+    [ObservableProperty]
+    public partial bool ExportStrip { get; set; } = true;
+
+    /// <summary>Names files by when they were taken.</summary>
+    [ObservableProperty]
+    public partial bool ExportRename { get; set; }
+
+    /// <summary>Keeps the folders under the account root.</summary>
+    [ObservableProperty]
+    public partial bool ExportKeepFolders { get; set; }
+
+    /// <summary>Writes one zip rather than loose files.</summary>
+    [ObservableProperty]
+    public partial bool ExportZip { get; set; }
+
+    /// <summary>Whether an export is running.</summary>
+    [ObservableProperty]
+    public partial bool IsExporting { get; private set; }
+
+    /// <summary>How far the export has got, or what it wrote.</summary>
+    [ObservableProperty]
+    public partial string ExportText { get; private set; } = string.Empty;
+
+    /// <summary>The photos the last export skipped, with why.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> ExportSkipped { get; private set; } = [];
+
+    /// <summary>Reports export progress; tests replace it to report straight away.</summary>
+    internal Func<Action<ExportProgress>, IProgress<ExportProgress>> ProgressFactory { get; set; } = report => new Progress<ExportProgress>(report);
 
     /// <inheritdoc/>
     protected override IList<PhotoTile> ViewerPhotos => Photos;
@@ -275,6 +328,75 @@ internal sealed partial class AlbumsViewModel(
 
         await CreateAsync(source.AlbumName, source.AlbumRules, source.AlbumItems, cancellationToken);
     }
+
+    /// <summary>Sets the long edge of resized exports to one of <see cref="ExportSizes"/>.</summary>
+    /// <param name="edge">The long edge, in pixels.</param>
+    [RelayCommand]
+    private void SetExportSize(int edge) => (ExportLongEdge, ExportOriginals) = (edge, false);
+
+    /// <summary>Asks where to, then exports the open album's photos with the options chosen.</summary>
+    [RelayCommand]
+    private async Task ExportAsync(CancellationToken cancellationToken)
+    {
+        if (IsExporting) return;
+
+        ExportText = string.Empty;
+        if (SelectedAlbum is not { Summary.Count: > 0 } album)
+        {
+            ExportText = Localisation.Get(PhotoManagerText.ExportNothing);
+            return;
+        }
+
+        if (await folderPicker.PickFolderAsync(Localisation.Get(PhotoManagerText.ExportPickFolder), cancellationToken) is not { } destination) return;
+
+        exporting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        (IsExporting, ExportSkipped, ExportText) = (true, [], string.Empty);
+        try
+        {
+            ExportText = await ExportToAsync(album, destination, exporting.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            ExportText = Localisation.Get(PhotoManagerText.ExportCancelled);
+        }
+        finally
+        {
+            (IsExporting, exporting) = (false, null);
+        }
+    }
+
+    /// <summary>Stops the export; a zip being written is removed, loose files already written stay.</summary>
+    [RelayCommand]
+    private void CancelExport() => exporting?.Cancel();
+
+    private async Task<string> ExportToAsync(AlbumRowViewModel album, string destination, CancellationToken cancellationToken)
+    {
+        if (await store.PhotosAsync(album.Summary.Id, 0, int.MaxValue, cancellationToken) is not Ok<IReadOnlyList<Photo>, string> photos)
+        {
+            return Localisation.Get(PhotoManagerText.ExportNothing);
+        }
+
+        var options = new ExportOptions(
+            destination,
+            ZipName: ExportZip ? album.Name : null,
+            LongEdge: ExportOriginals ? null : (int)(ExportLongEdge ?? 2048),
+            Quality: (int)(ExportQuality ?? 90),
+            StripMetadata: ExportStrip,
+            RenameByDate: ExportRename,
+            KeepFolders: ExportKeepFolders);
+        var progress = ProgressFactory(done => ExportText = Localisation.Format(PhotoManagerText.ExportProgress, ("done", done.Done), ("total", done.Total)));
+
+        return (await exporter.ExportAsync(photos.Value, options, progress, cancellationToken)).Match(
+            result =>
+            {
+                ExportSkipped = [.. result.Skipped.Select(skip => Localisation.Format(PhotoManagerText.ExportSkipped, ("path", skip.Path), ("reason", skip.Reason)))];
+
+                return Localisation.Format(PhotoManagerText.ExportDone, ("written", result.Written.Count), ("size", Size(result.Bytes)), ("skipped", result.Skipped.Count));
+            },
+            reason => Localisation.Format(PhotoManagerText.ExportFailed, ("reason", reason)));
+    }
+
+    private string Size(long bytes) => bytes >= 1024 * 1024 ? $"{(bytes / 1024d / 1024d).ToString("N1", Culture)} MB" : $"{(bytes / 1024d).ToString("N0", Culture)} KB";
 
     partial void OnSelectedAlbumChanged(AlbumRowViewModel? value)
     {
