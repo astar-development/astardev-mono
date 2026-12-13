@@ -77,6 +77,44 @@
                             IsEnabled="{Binding SelectedPhoto, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </WrapPanel>
             </Expander>
+            <Expander DockPanel.Dock="Top" Margin="0,0,0,8" Header="{loc:Loc {x:Static loc:PhotoManagerText.ExportTitle}}">
+                <StackPanel Spacing="8">
+                    <WrapPanel ItemSpacing="12" LineSpacing="8">
+                        <CheckBox IsChecked="{Binding ExportOriginals}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportOriginals}}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !ExportOriginals}">
+                            <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.ExportLongEdge}}" />
+                            <ItemsControl ItemsSource="{Binding ExportSizes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:Int32">
+                                        <Button Content="{Binding}" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[UserControl].((albums:AlbumsViewModel)DataContext).SetExportSizeCommand}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <NumericUpDown Value="{Binding ExportLongEdge}" Minimum="64" Maximum="20000" Increment="100" FormatString="0" MinWidth="120"
+                                           AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ExportLongEdge}}" />
+                            <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.ExportQuality}}" />
+                            <NumericUpDown Value="{Binding ExportQuality}" Minimum="1" Maximum="100" Increment="5" FormatString="0" MinWidth="110"
+                                           AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ExportQuality}}" />
+                        </StackPanel>
+                        <CheckBox IsChecked="{Binding ExportStrip}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportStrip}}" />
+                        <CheckBox IsChecked="{Binding ExportRename}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportRename}}" />
+                        <CheckBox IsChecked="{Binding ExportKeepFolders}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportKeepFolders}}" />
+                        <CheckBox IsChecked="{Binding ExportZip}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportZip}}" />
+                        <Button Command="{Binding ExportCommand}" IsEnabled="{Binding !IsExporting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportRun}}" />
+                        <Button Command="{Binding CancelExportCommand}" IsVisible="{Binding IsExporting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportCancel}}" />
+                        <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" IsVisible="{Binding IsExporting}" />
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Text="{Binding ExportText}" AutomationProperties.LiveSetting="Polite"
+                               IsVisible="{Binding ExportText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding ExportSkipped}" MaxHeight="120" />
+                </StackPanel>
+            </Expander>
             <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">

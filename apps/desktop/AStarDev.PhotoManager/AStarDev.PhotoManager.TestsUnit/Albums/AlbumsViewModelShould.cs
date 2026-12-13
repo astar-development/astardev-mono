@@ -1,5 +1,7 @@
 using System.Globalization;
 using AStarDev.PhotoManager.Albums;
+using AStarDev.PhotoManager.Application;
+using AStarDev.PhotoManager.Export;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
@@ -17,6 +19,7 @@ public sealed class AlbumsViewModelShould : IDisposable
     private static readonly Guid Bob = Guid.Parse("00000000-0000-0000-0000-00000000000b");
 
     private readonly TemporaryPhotoDatabase temporary = new();
+    private readonly Folders folders = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 7, 14, 9, 0, 0, TimeSpan.Zero));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -130,6 +133,49 @@ public sealed class AlbumsViewModelShould : IDisposable
         albums.IsSlideshowRunning.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task export_the_open_album_to_the_folder_picked_and_list_what_it_skipped()
+    {
+        var kept = await SeedAsync("one");
+        _ = await SeedAsync("two");
+        var source = Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "one.jpg");
+        await File.WriteAllBytesAsync(source, await File.ReadAllBytesAsync(PhotoIndex.PhotoMetadataReaderShould.Fixture("full-exif.jpg"), Token), Token);
+        await using (var context = temporary.Database.CreateContext())
+        {
+            context.Photos.Single(photo => photo.ItemId == kept.ItemId).LocalPath = source;
+            _ = await context.SaveChangesAsync(Token);
+        }
+
+        var albums = await AlbumsAsync();
+        albums.ProgressFactory = report => new Reporter(report);
+        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Both", new AlbumRules(Text: ".jpg"), []));
+        albums.ExportZip = true;
+        folders.Folder = Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "exported");
+
+        await albums.ExportCommand.ExecuteAsync(null);
+
+        albums.ExportText.ShouldStartWith("Exported 1 files (");
+        albums.ExportText.ShouldEndWith("; 1 skipped.");
+        albums.ExportSkipped.ShouldBe(["two.jpg: The file is not on this computer."]);
+        File.Exists(Path.Combine(folders.Folder, "Both.zip")).ShouldBeTrue();
+        albums.IsExporting.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task not_export_without_an_album_or_a_folder()
+    {
+        _ = await SeedAsync("one");
+        var albums = await AlbumsAsync();
+
+        await albums.ExportCommand.ExecuteAsync(null);
+        var withoutAlbum = albums.ExportText;
+        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("One", new AlbumRules(Text: "one"), []));
+        await albums.ExportCommand.ExecuteAsync(null);
+
+        withoutAlbum.ShouldBe("Open an album with photos first.");
+        albums.ExportText.ShouldBeEmpty();
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -141,7 +187,7 @@ public sealed class AlbumsViewModelShould : IDisposable
     {
         var database = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
-        var albums = new AlbumsViewModel(new AlbumStore(database, time), new PhotoMarkStore(database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
+        var albums = new AlbumsViewModel(new AlbumStore(database, time), new PhotoExporter(English), folders, new PhotoMarkStore(database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action());
         await albums.RefreshCommand.ExecuteAsync(null);
 
@@ -164,6 +210,18 @@ public sealed class AlbumsViewModelShould : IDisposable
     }
 
     private sealed record Source(string AlbumName, AlbumRules AlbumRules, IReadOnlyList<Guid> AlbumItems) : IAlbumSource;
+
+    private sealed class Folders : IFolderPicker
+    {
+        public string? Folder { get; set; }
+
+        public Task<string?> PickFolderAsync(string title, CancellationToken cancellationToken) => Task.FromResult(Folder);
+    }
+
+    private sealed class Reporter(Action<ExportProgress> report) : IProgress<ExportProgress>
+    {
+        public void Report(ExportProgress value) => report(value);
+    }
 
     private sealed class NoFolders : IFolderOpener
     {

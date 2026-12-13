@@ -695,4 +695,44 @@ public static class PhotoManagerText
     public static readonly LocalisationKey AlbumsText = LocalisationKey.From("PhotoManager.AlbumsText");
     /// <summary>Localisation key for <c>PhotoManager.ViewerSlideshow</c>.</summary>
     public static readonly LocalisationKey ViewerSlideshow = LocalisationKey.From("PhotoManager.ViewerSlideshow");
+    /// <summary>Localisation key for <c>PhotoManager.ExportNotLocal</c>.</summary>
+    public static readonly LocalisationKey ExportNotLocal = LocalisationKey.From("PhotoManager.ExportNotLocal");
+    /// <summary>Localisation key for <c>PhotoManager.ExportVideoNotStripped</c>.</summary>
+    public static readonly LocalisationKey ExportVideoNotStripped = LocalisationKey.From("PhotoManager.ExportVideoNotStripped");
+    /// <summary>Localisation key for <c>PhotoManager.ExportUnreadable</c>.</summary>
+    public static readonly LocalisationKey ExportUnreadable = LocalisationKey.From("PhotoManager.ExportUnreadable");
+    /// <summary>Localisation key for <c>PhotoManager.ExportTitle</c>.</summary>
+    public static readonly LocalisationKey ExportTitle = LocalisationKey.From("PhotoManager.ExportTitle");
+    /// <summary>Localisation key for <c>PhotoManager.ExportOriginals</c>.</summary>
+    public static readonly LocalisationKey ExportOriginals = LocalisationKey.From("PhotoManager.ExportOriginals");
+    /// <summary>Localisation key for <c>PhotoManager.ExportLongEdge</c>.</summary>
+    public static readonly LocalisationKey ExportLongEdge = LocalisationKey.From("PhotoManager.ExportLongEdge");
+    /// <summary>Localisation key for <c>PhotoManager.ExportQuality</c>.</summary>
+    public static readonly LocalisationKey ExportQuality = LocalisationKey.From("PhotoManager.ExportQuality");
+    /// <summary>Localisation key for <c>PhotoManager.ExportStrip</c>.</summary>
+    public static readonly LocalisationKey ExportStrip = LocalisationKey.From("PhotoManager.ExportStrip");
+    /// <summary>Localisation key for <c>PhotoManager.ExportRename</c>.</summary>
+    public static readonly LocalisationKey ExportRename = LocalisationKey.From("PhotoManager.ExportRename");
+    /// <summary>Localisation key for <c>PhotoManager.ExportKeepFolders</c>.</summary>
+    public static readonly LocalisationKey ExportKeepFolders = LocalisationKey.From("PhotoManager.ExportKeepFolders");
+    /// <summary>Localisation key for <c>PhotoManager.ExportZip</c>.</summary>
+    public static readonly LocalisationKey ExportZip = LocalisationKey.From("PhotoManager.ExportZip");
+    /// <summary>Localisation key for <c>PhotoManager.ExportRun</c>.</summary>
+    public static readonly LocalisationKey ExportRun = LocalisationKey.From("PhotoManager.ExportRun");
+    /// <summary>Localisation key for <c>PhotoManager.ExportCancel</c>.</summary>
+    public static readonly LocalisationKey ExportCancel = LocalisationKey.From("PhotoManager.ExportCancel");
+    /// <summary>Localisation key for <c>PhotoManager.ExportPickFolder</c>.</summary>
+    public static readonly LocalisationKey ExportPickFolder = LocalisationKey.From("PhotoManager.ExportPickFolder");
+    /// <summary>Localisation key for <c>PhotoManager.ExportProgress</c>.</summary>
+    public static readonly LocalisationKey ExportProgress = LocalisationKey.From("PhotoManager.ExportProgress");
+    /// <summary>Localisation key for <c>PhotoManager.ExportDone</c>.</summary>
+    public static readonly LocalisationKey ExportDone = LocalisationKey.From("PhotoManager.ExportDone");
+    /// <summary>Localisation key for <c>PhotoManager.ExportSkipped</c>.</summary>
+    public static readonly LocalisationKey ExportSkipped = LocalisationKey.From("PhotoManager.ExportSkipped");
+    /// <summary>Localisation key for <c>PhotoManager.ExportFailed</c>.</summary>
+    public static readonly LocalisationKey ExportFailed = LocalisationKey.From("PhotoManager.ExportFailed");
+    /// <summary>Localisation key for <c>PhotoManager.ExportCancelled</c>.</summary>
+    public static readonly LocalisationKey ExportCancelled = LocalisationKey.From("PhotoManager.ExportCancelled");
+    /// <summary>Localisation key for <c>PhotoManager.ExportNothing</c>.</summary>
+    public static readonly LocalisationKey ExportNothing = LocalisationKey.From("PhotoManager.ExportNothing");
 }
