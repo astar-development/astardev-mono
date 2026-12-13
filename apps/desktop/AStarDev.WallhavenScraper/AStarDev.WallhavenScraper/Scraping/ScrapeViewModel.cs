@@ -45,6 +45,10 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     [ObservableProperty]
     public partial string Status { get; private set; } = string.Empty;
 
+    /// <summary>The current or last run's wallpaper counts; a new run starts them at zero.</summary>
+    [ObservableProperty]
+    public partial ScrapeCounts Counts { get; private set; }
+
     /// <summary>A small image of the wallpaper saved last this run; <see langword="null"/> before the run's first download.</summary>
     [ObservableProperty]
     public partial IImage? Thumbnail { get; private set; }
@@ -66,6 +70,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     {
         Status = localisation.Get(ScrapeText.Running);
         ShowThumbnail(null, null);
+        Counts = default;
         settings.IsScrapeRunning = true;
         try
         {
@@ -79,10 +84,10 @@ internal sealed partial class ScrapeViewModel : ObservableObject
             }
 
             var summary = await scrape.RunAsync(((Ok<ScraperConfiguration, ScraperError>)ready).Value, Report, cancellationToken);
-            ScrapeLog.Finished(logger, summary.Downloaded, summary.FailedCategories);
+            ScrapeLog.Finished(logger, summary.Counts.Downloaded, summary.FailedCategories);
             Status = summary.FailedCategories == 0
-                ? localisation.Format(ScrapeText.FinishedNoErrors, ("downloaded", summary.Downloaded))
-                : localisation.Format(ScrapeText.Finished, ("downloaded", summary.Downloaded), ("failed", summary.FailedCategories));
+                ? localisation.Format(ScrapeText.FinishedNoErrors, ("downloaded", summary.Counts.Downloaded))
+                : localisation.Format(ScrapeText.Finished, ("downloaded", summary.Counts.Downloaded), ("failed", summary.FailedCategories));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -104,7 +109,8 @@ internal sealed partial class ScrapeViewModel : ObservableObject
 
     private void Report(ScrapeProgress progress)
     {
-        Status = localisation.Format(ScrapeText.Progress, ("category", progress.Category), ("page", progress.Page), ("pages", progress.LastPage), ("downloaded", progress.Downloaded));
+        Status = localisation.Format(ScrapeText.Progress, ("category", progress.Category), ("page", progress.Page), ("pages", progress.LastPage), ("downloaded", progress.Counts.Downloaded));
+        Counts = progress.Counts;
         if (progress.SavedFile is { } path) _ = LoadThumbnailAsync(path);
     }
 

@@ -25,6 +25,12 @@
                 <ToggleButton Classes="pill" Content="{loc:Loc {x:Static loc:SettingsText.Modes_Categories}}" IsChecked="{Binding Settings.RunCategories}" />
             </StackPanel>
             <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Modes_Note}}" TextWrapping="Wrap" Opacity="0.7" />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.Counts_Downloaded}}" /><TextBlock FontWeight="Bold" Text="{Binding Scrape.Counts.Downloaded}" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.Counts_Skipped}}" /><TextBlock FontWeight="Bold" Text="{Binding Scrape.Counts.Skipped}" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.Counts_Ignored}}" /><TextBlock FontWeight="Bold" Text="{Binding Scrape.Counts.Ignored}" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.Counts_Failed}}" /><TextBlock FontWeight="Bold" Text="{Binding Scrape.Counts.Failed}" /></StackPanel>
+            </StackPanel>
             <TextBlock Text="{Binding Scrape.Status}" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Border Background="DarkOrange" CornerRadius="8" Padding="8,2" IsVisible="{Binding Scrape.RateLimit.IsQueued}">

@@ -26,4 +26,12 @@ public static class ScrapeText
     public static readonly LocalisationKey RateLimitQueued = LocalisationKey.From("Scrape.RateLimitQueued");
     /// <summary>Localisation key for <c>Scrape.RateLimitRetry</c>.</summary>
     public static readonly LocalisationKey RateLimitRetry = LocalisationKey.From("Scrape.RateLimitRetry");
+    /// <summary>Localisation key for <c>Scrape.Counts.Downloaded</c>.</summary>
+    public static readonly LocalisationKey Counts_Downloaded = LocalisationKey.From("Scrape.Counts.Downloaded");
+    /// <summary>Localisation key for <c>Scrape.Counts.Skipped</c>.</summary>
+    public static readonly LocalisationKey Counts_Skipped = LocalisationKey.From("Scrape.Counts.Skipped");
+    /// <summary>Localisation key for <c>Scrape.Counts.Ignored</c>.</summary>
+    public static readonly LocalisationKey Counts_Ignored = LocalisationKey.From("Scrape.Counts.Ignored");
+    /// <summary>Localisation key for <c>Scrape.Counts.Failed</c>.</summary>
+    public static readonly LocalisationKey Counts_Failed = LocalisationKey.From("Scrape.Counts.Failed");
 }

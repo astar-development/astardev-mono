@@ -149,6 +149,19 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         scrape.RateLimit.IsQueued.ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task ResetTheCountersWhenARunStarts()
+    {
+        WithHotWallpapers("aaa111");
+        var (scrape, _) = await CreateAsync(HotOnly);
+        await scrape.RunCommand.ExecuteAsync(null);
+        scrape.Counts.ShouldBe(new ScrapeCounts(Downloaded: 1));
+
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        scrape.Counts.ShouldBe(new ScrapeCounts(Skipped: 1));
+    }
+
     private ScraperSettings HotOnly => Settings with { RunHot = true, RunTop = false, RunCategories = false };
 
     private static IImage Image() => Substitute.For<IImage, IDisposable>();

@@ -35,7 +35,7 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
         if (!Uri.TryCreate(configuration.Settings.BaseUrl, UriKind.Absolute, out _))
         {
             ScrapeLog.ListFailed(logger, name, "The site address is not an absolute URL.");
-            return new ScrapeSummary(0, 1);
+            return new ScrapeSummary(default, 1);
         }
 
         var target = new ScrapeTarget(configuration.Settings, configuration.PersonCategories, configuration.FamousPeople, name);
@@ -43,11 +43,11 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
         if (string.IsNullOrWhiteSpace(search))
         {
             ScrapeLog.ListFailed(logger, name, "No Top wallpapers search path is set.");
-            return new ScrapeSummary(0, 1);
+            return new ScrapeSummary(default, 1);
         }
 
 
-        var downloaded = 0;
+        var counts = new ScrapeCounts();
         for (var number = 1; ; number++)
         {
             if (number > 1) await pacing.WaitAsync(cancellationToken);
@@ -55,17 +55,17 @@ internal sealed class HotAndTopScrape(WallhavenClient client, WallpaperIngestion
             if (fetched is Fail<SearchPage, ScraperError> failure)
             {
                 ScrapeLog.ListFailed(logger, name, failure.Error.Reason);
-                return new ScrapeSummary(downloaded, 1);
+                return new ScrapeSummary(counts, 1);
             }
 
             var page = ((Ok<SearchPage, ScraperError>)fetched).Value;
             // An incomplete page needs no special handling: nothing is saved, and its failed wallpapers are tried again next run.
             var savedOnPage = 0;
-            var outcome = await ingestion.IngestPageAsync(target, page.Data, path => report(new ScrapeProgress(name, number, page.Meta.LastPage, downloaded + ++savedOnPage, path)), cancellationToken);
-            downloaded += outcome.Downloaded;
-            ScrapeLog.ListPageDone(logger, name, number, page.Meta.LastPage, outcome.Downloaded);
-            report(new ScrapeProgress(name, number, page.Meta.LastPage, downloaded));
-            if (number >= page.Meta.LastPage) return new ScrapeSummary(downloaded, 0);
+            var outcome = await ingestion.IngestPageAsync(target, page.Data, path => report(new ScrapeProgress(name, number, page.Meta.LastPage, counts + new ScrapeCounts(Downloaded: ++savedOnPage), path)), cancellationToken);
+            counts += outcome.Counts;
+            ScrapeLog.ListPageDone(logger, name, number, page.Meta.LastPage, outcome.Counts.Downloaded);
+            report(new ScrapeProgress(name, number, page.Meta.LastPage, counts));
+            if (number >= page.Meta.LastPage) return new ScrapeSummary(counts, 0);
         }
     }
 }

@@ -23,8 +23,8 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
         Wallhaven.Requests.First().Query.ShouldContain("sorting=hot");
         Wallhaven.Requests.Last(uri => uri.AbsolutePath == "/api/v1/search").Query.ShouldContain("sorting=toplist&topRange=1Y");
         Store.SavedProgress.ShouldBeEmpty();
-        hot.Downloaded.ShouldBe(2);
-        top.Downloaded.ShouldBe(0);
+        hot.Counts.Downloaded.ShouldBe(2);
+        top.Counts.Downloaded.ShouldBe(0);
         SavedFiles.ShouldBe([Path.Combine(Settings.BaseDirectory, "hot-wallpapers", "hot111.jpg"), Path.Combine(Settings.BaseDirectoryFamous, "jane-doe", "hot-wallpapers", "Jane_Doe_top222.jpg")], ignoreOrder: true);
     }
 
@@ -49,10 +49,11 @@ public sealed class HotAndTopScrapeShould : ScrapeFixture
 
         _ = await HotAndTopScrape().RunAsync(new ScraperConfiguration(Settings, [], PersonCategoryDefaults.Names, FamousPeopleDefaults.Names), ListMode.Hot, reports.Add, TestContext.Current.CancellationToken);
 
+        // Downloads are reported as they happen; the page's other counts arrive with its end-of-page report.
         var folder = Path.Combine(Settings.BaseDirectory, "hot-wallpapers");
         reports.ShouldBe([
-            new ScrapeProgress("Hot Wallpapers", 1, 1, 1, Path.Combine(folder, "hot111.jpg")),
-            new ScrapeProgress("Hot Wallpapers", 1, 1, 2, Path.Combine(folder, "hot222.jpg")),
-            new ScrapeProgress("Hot Wallpapers", 1, 1, 2)]);
+            new ScrapeProgress("Hot Wallpapers", 1, 1, new ScrapeCounts(Downloaded: 1), Path.Combine(folder, "hot111.jpg")),
+            new ScrapeProgress("Hot Wallpapers", 1, 1, new ScrapeCounts(Downloaded: 2), Path.Combine(folder, "hot222.jpg")),
+            new ScrapeProgress("Hot Wallpapers", 1, 1, new ScrapeCounts(Downloaded: 2, Skipped: 1))]);
     }
 }
