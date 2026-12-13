@@ -70,9 +70,9 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
     }
 
     [Fact]
-    public async Task KeepTheNewestFiftySavesAndDisposeTheRest()
+    public async Task KeepTheNewestSixteenSavesAndDisposeTheRest()
     {
-        var ids = Enumerable.Range(1, 60).Select(number => $"id{number:000}").ToArray();
+        var ids = Enumerable.Range(1, 17).Select(number => $"id{number:000}").ToArray();
         var images = ids.ToDictionary(id => id, _ => Image());
         WithHotWallpapers(ids);
         _ = thumbnails.LoadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => images[Path.GetFileNameWithoutExtension(call.Arg<string>())]);
@@ -80,10 +80,10 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
 
         await scrape.RunCommand.ExecuteAsync(null);
 
-        scrape.Gallery.Select(tile => tile.Name).ShouldBe(ids.Skip(10).Reverse().Select(id => $"{id}.jpg"));
-        scrape.Gallery.Select(tile => tile.Image).ShouldBe(ids.Skip(10).Reverse().Select(id => images[id]));
-        foreach (var id in ids.Take(10)) ((IDisposable)images[id]).Received(1).Dispose();
-        foreach (var id in ids.Skip(10)) ((IDisposable)images[id]).DidNotReceive().Dispose();
+        scrape.Gallery.Select(tile => tile.Name).ShouldBe(ids.Skip(1).Reverse().Select(id => $"{id}.jpg"));
+        scrape.Gallery.Select(tile => tile.Image).ShouldBe(ids.Skip(1).Reverse().Select(id => images[id]));
+        ((IDisposable)images[ids[0]]).Received(1).Dispose();
+        foreach (var id in ids.Skip(1)) ((IDisposable)images[id]).DidNotReceive().Dispose();
     }
 
     [Fact]

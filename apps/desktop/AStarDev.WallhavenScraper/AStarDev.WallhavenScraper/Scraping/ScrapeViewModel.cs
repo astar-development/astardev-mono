@@ -63,7 +63,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     public partial Color? Accent { get; private set; }
 
     /// <summary>How many tiles <see cref="Gallery"/> keeps.</summary>
-    public const int GalleryCapacity = 50;
+    public const int GalleryCapacity = 16;
 
     /// <summary>The wallpapers saved this run, newest first, at most <see cref="GalleryCapacity"/>; the first is the latest. A dropped tile's image is disposed.</summary>
     public ObservableCollection<GalleryTile> Gallery { get; } = [];
