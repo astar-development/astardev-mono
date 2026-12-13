@@ -5,6 +5,7 @@ using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
 using AStarDev.WallhavenScraper.Settings;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,7 @@ namespace AStarDev.WallhavenScraper.Scraping;
 /// A run reads the saved configuration with the modes ticked in the settings editor, saved or not, and saves those modes first; afterwards the settings
 /// editor reloads, so it shows the new progress and the modes used, and a later save does not overwrite them.
 /// The last <see cref="GalleryCapacity"/> wallpapers saved are shown in <see cref="Gallery"/>, newest first; a new run clears it, and it stays after the run ends.
+/// The latest save is also the window's <see cref="Backdrop"/> and gives the <see cref="Accent"/>; a new run clears both, so the theme's accent returns.
 /// </summary>
 internal sealed partial class ScrapeViewModel : ObservableObject
 {
@@ -27,6 +29,8 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     private readonly ILogger<ScrapeViewModel> logger;
     private int run;
     private long saves;
+    private long backdropOrder = -1;
+    private IImage? fadingBackdrop;
 
     /// <summary>Creates the controls.</summary>
     public ScrapeViewModel(IScraperStore store, SearchOrchestrator scrape, SettingsViewModel settings, LocalisationService localisation, IThumbnailLoader thumbnails, RateLimitViewModel rateLimit, ILogger<ScrapeViewModel> logger)
@@ -49,6 +53,14 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     /// <summary>The current or last run's wallpaper counts; a new run starts them at zero.</summary>
     [ObservableProperty]
     public partial ScrapeCounts Counts { get; private set; }
+
+    /// <summary>A small copy of the latest save this run, for the window's blurred background; <see langword="null"/> when none is shown.</summary>
+    [ObservableProperty]
+    public partial IImage? Backdrop { get; private set; }
+
+    /// <summary>The accent colour taken from <see cref="Backdrop"/>; <see langword="null"/> for the theme's own accent.</summary>
+    [ObservableProperty]
+    public partial Color? Accent { get; private set; }
 
     /// <summary>How many tiles <see cref="Gallery"/> keeps.</summary>
     public const int GalleryCapacity = 50;
@@ -110,12 +122,15 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     {
         Status = localisation.Format(ScrapeText.Progress, ("category", progress.Category), ("page", progress.Page), ("pages", progress.LastPage), ("downloaded", progress.Counts.Downloaded));
         Counts = progress.Counts;
-        if (progress.SavedFile is { } path) _ = LoadThumbnailAsync(path);
+        if (progress.SavedFile is not { } path) return;
+
+        var (thisRun, order) = (run, saves++);
+        _ = LoadThumbnailAsync(path, thisRun, order);
+        _ = LoadBackdropAsync(path, thisRun, order);
     }
 
-    private async Task LoadThumbnailAsync(string path)
+    private async Task LoadThumbnailAsync(string path, int thisRun, long order)
     {
-        var (thisRun, order) = (run, saves++);
         // The decode is quick and its result is disposed if unwanted, so a cancelled run need not stop it.
         var image = await thumbnails.LoadAsync(path, CancellationToken.None);
         if (image is null) return;
@@ -133,10 +148,37 @@ internal sealed partial class ScrapeViewModel : ObservableObject
         if (Gallery.Count > GalleryCapacity) RemoveTile(Gallery.Count - 1);
     }
 
+    private async Task LoadBackdropAsync(string path, int thisRun, long order)
+    {
+        var backdrop = await thumbnails.LoadBackdropAsync(path, CancellationToken.None);
+        if (backdrop is null) return;
+
+        // A new run has started, or a later save is already shown.
+        if (thisRun != run || order < backdropOrder)
+        {
+            (backdrop.Image as IDisposable)?.Dispose();
+            return;
+        }
+
+        backdropOrder = order;
+        ShowBackdrop(backdrop.Image, backdrop.Accent);
+    }
+
+    private void ShowBackdrop(IImage? image, Color? accent)
+    {
+        // The cross-fade still draws the outgoing image, so it is disposed one change later.
+        (fadingBackdrop as IDisposable)?.Dispose();
+        fadingBackdrop = Backdrop;
+        Backdrop = image;
+        Accent = accent;
+    }
+
     private void ClearGallery()
     {
         run++;
         while (Gallery.Count > 0) RemoveTile(Gallery.Count - 1);
+        backdropOrder = -1;
+        ShowBackdrop(null, null);
     }
 
     private void RemoveTile(int index)

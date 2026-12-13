@@ -1,13 +1,18 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 
 namespace AStarDev.WallhavenScraper.Application;
 
-/// <summary>The scraper's main window: a navigation rail beside the Run, Categories, Tags and Settings pages.</summary>
+/// <summary>The scraper's main window: a navigation rail beside the Run, Categories, Tags and Settings pages, over the latest wallpaper blurred.</summary>
 public partial class MainWindow : Window
 {
     /// <summary>Builds the controls declared in <c>MainWindow.axaml</c>.</summary>
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        Backdrop[!IsVisibleProperty] = Run.ShowGallery[!ToggleButton.IsCheckedProperty];
+    }
 
     /// <inheritdoc />
     protected override void OnKeyDown(KeyEventArgs e)

@@ -120,6 +120,24 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
     }
 
     [Fact]
+    public async Task ResetTheAccentWhenARunStarts()
+    {
+        var backdrop = Image();
+        WithHotWallpapers("aaa111");
+        _ = thumbnails.LoadBackdropAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new Backdrop(backdrop, Colors.Red));
+        var (scrape, _) = await CreateAsync(HotOnly);
+        await scrape.RunCommand.ExecuteAsync(null);
+        scrape.Accent.ShouldBe(Colors.Red);
+        scrape.Backdrop.ShouldBeSameAs(backdrop);
+
+        // The second run finds only the known wallpaper, so it shows no image.
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        scrape.Accent.ShouldBeNull();
+        scrape.Backdrop.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task CountDownToTheRetryThenHide()
     {
         var status = new RateLimitStatus();

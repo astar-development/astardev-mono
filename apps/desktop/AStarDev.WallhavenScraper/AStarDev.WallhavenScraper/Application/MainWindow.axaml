@@ -10,8 +10,27 @@
         Icon="/Assets/astar-logo.ico"
         Width="1000" Height="760"
         Title="{loc:Loc {x:Static loc:SettingsText.WindowTitle}}">
+    <Panel>
+    <!-- The latest save behind rail and pages: a small copy scaled up, so the blur stays cheap, darkened so text stays readable. T hides it with the gallery. -->
+    <TransitioningContentControl x:Name="Backdrop" Content="{Binding Scrape.Backdrop}" ClipToBounds="True" IsHitTestVisible="False">
+        <TransitioningContentControl.PageTransition>
+            <CrossFade Duration="0:0:0.6" />
+        </TransitioningContentControl.PageTransition>
+        <TransitioningContentControl.ContentTemplate>
+            <DataTemplate x:DataType="IImage">
+                <Panel>
+                    <Image Source="{Binding}" Stretch="UniformToFill">
+                        <Image.Effect>
+                            <BlurEffect Radius="40" />
+                        </Image.Effect>
+                    </Image>
+                    <Border Background="#B3000000" />
+                </Panel>
+            </DataTemplate>
+        </TransitioningContentControl.ContentTemplate>
+    </TransitioningContentControl>
     <DockPanel>
-        <ListBox Classes="rail" DockPanel.Dock="Left" Width="64" Padding="0,8" ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination, Mode=TwoWay}">
+        <ListBox Classes="rail" DockPanel.Dock="Left" Width="64" Padding="0,8" Background="#40000000" ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination, Mode=TwoWay}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:NavigationDestination">
                     <TextBlock Text="{Binding Glyph}" FontFamily="Noto Color Emoji" FontSize="22" HorizontalAlignment="Center" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
@@ -30,4 +49,5 @@
                                 IsVisible="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).SelectedDestination.Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:NavigationPage.Settings}, FallbackValue=False}" />
         </Panel>
     </DockPanel>
+    </Panel>
 </Window>
