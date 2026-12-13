@@ -62,14 +62,20 @@
                 </ItemsControl.Styles>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel />
+                        <UniformGrid Columns="{x:Static scraping:GalleryLayout.Columns}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="scraping:GalleryTile">
-                        <Image Classes="tile" Margin="0,0,8,8" Stretch="Uniform" VerticalAlignment="Top" Source="{Binding Image}"
-                               Width="{Binding #Gallery.((app:MainWindowViewModel)DataContext).Preferences.TileWidth, FallbackValue=240}"
+                        <!-- The slider sets the width, clamped to the column so tiles never overlap and the backdrop shows between them. -->
+                        <Image Classes="tile" Margin="0,0,0,8" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Source="{Binding Image}"
                                ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                            <Image.Width>
+                                <MultiBinding Converter="{x:Static scraping:GalleryLayout.TileWidthConverter}" FallbackValue="240">
+                                    <Binding Path="#Gallery.((app:MainWindowViewModel)DataContext).Preferences.TileWidth" />
+                                    <Binding Path="#Gallery.Bounds.Width" />
+                                </MultiBinding>
+                            </Image.Width>
                             <Image.RenderTransform>
                                 <ScaleTransform />
                             </Image.RenderTransform>
