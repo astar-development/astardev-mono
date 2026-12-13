@@ -6,6 +6,11 @@
              xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
              x:Class="AStarDev.PhotoManager.Wallpaper.WallpaperView"
              x:DataType="wallpaper:WallpaperViewModel">
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.tiles ContentPresenter">
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+    </UserControl.Styles>
     <Panel>
         <StackPanel Spacing="12" Margin="0,12,0,0">
             <CheckBox IsChecked="{Binding IsEnabled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperEnabled}}" />
@@ -13,6 +18,9 @@
                 <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperInterval}}" />
                 <NumericUpDown Value="{Binding IntervalMinutes}" Minimum="1" Maximum="1440" Increment="5" FormatString="0" MinWidth="140"
                                AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperInterval}}" />
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRepeatDays}}" />
+                <NumericUpDown Value="{Binding RepeatDays}" Minimum="0" Maximum="365" Increment="1" FormatString="0" MinWidth="140"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRepeatDays}}" />
                 <Button Command="{Binding ChangeNowCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperChangeNow}}" />
             </StackPanel>
             <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperHint}}" />
@@ -62,7 +70,13 @@
                        IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <StackPanel Spacing="8" IsVisible="{Binding CurrentPhoto, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock FontSize="18" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperCurrent}}" />
-                <ContentControl Content="{Binding CurrentPhoto}" ContentTemplate="{StaticResource PhotoTileTemplate}" HorizontalAlignment="Left" />
+                <ItemsControl Classes="tiles" ItemsSource="{Binding CurrentPhotos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
                 <Button Command="{Binding ShowPhotoCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperShowPhoto}}" />
             </StackPanel>
         </StackPanel>

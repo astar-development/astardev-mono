@@ -69,7 +69,7 @@ internal static class ScheduledRun
     /// <returns><see cref="Done"/> when changed, not due, or no photo fits; else <see cref="Failed"/>.</returns>
     public static async Task<int> WallpaperAsync(WallpaperChanger changer, ILogger logger, CancellationToken cancellationToken)
         => (await changer.NextIfDueAsync(cancellationToken)).Match(
-            changed => Finished(logger, ScheduledJob.Wallpaper, changed is Option<Photo>.Some ? "changed" : "not due"),
+            changed => Finished(logger, ScheduledJob.Wallpaper, changed is Option<IReadOnlyList<Photo>>.Some ? "changed" : "not due"),
             error => error.Problem == WallpaperProblem.NoPhoto
                 ? Finished(logger, ScheduledJob.Wallpaper, "no photo fits")
                 : Fail(logger, ScheduledJob.Wallpaper, $"{error.Problem}: {error.Detail}"));

@@ -13,39 +13,42 @@ namespace AStarDev.PhotoManager.Wallpaper;
 /// <summary>Whether the wallpaper rotates, and how often; kept in the photo index database under <c>Wallpaper:</c> keys.</summary>
 /// <param name="Enabled">Whether the app changes the wallpaper every <paramref name="IntervalMinutes"/>.</param>
 /// <param name="IntervalMinutes">Minutes between changes, 1 to 1,440.</param>
-internal sealed record WallpaperSettings(bool Enabled, int IntervalMinutes)
+/// <param name="RepeatDays">Days before a photo set as wallpaper may be set again, 0 to 365; after a restart too.</param>
+internal sealed record WallpaperSettings(bool Enabled, int IntervalMinutes, int RepeatDays)
 {
-    /// <summary>Off, every 30 minutes once switched on.</summary>
-    public static WallpaperSettings Default { get; } = new(false, 30);
+    /// <summary>Off, every 30 minutes once switched on, no photo again within 7 days.</summary>
+    public static WallpaperSettings Default { get; } = new(false, 30, 7);
 }
 
 /// <summary>Why the wallpaper was not changed.</summary>
 internal enum WallpaperProblem
 {
-    /// <summary>The desktop is neither GNOME nor Cinnamon; nothing was run.</summary>
+    /// <summary>The desktop is not one the photo manager can set; nothing was run.</summary>
     UnsupportedDesktop,
 
-    /// <summary>No photo fits: none is landscape, at least the screen size and not shown lately.</summary>
+    /// <summary>No photo fits any screen: none is landscape, at least the screen's size and not set as wallpaper within the repeat window.</summary>
     NoPhoto,
 
-    /// <summary>The photo index, the copy or <c>gsettings</c> failed.</summary>
+    /// <summary>The photo index, the copy, or the command that sets the wallpaper failed.</summary>
     Failed
 }
 
 /// <summary>Why the wallpaper was not changed.</summary>
 /// <param name="Problem">What went wrong.</param>
-/// <param name="Detail">The desktop for <see cref="WallpaperProblem.UnsupportedDesktop"/>, the screen size for <see cref="WallpaperProblem.NoPhoto"/>, else the reason.</param>
+/// <param name="Detail">The desktop for <see cref="WallpaperProblem.UnsupportedDesktop"/>, the screen sizes for <see cref="WallpaperProblem.NoPhoto"/>, else the reason.</param>
 internal sealed record WallpaperError(WallpaperProblem Problem, string Detail);
 
 /// <summary>
-/// Sets the desktop wallpaper to a photo from the library, with no UI, so the app's timer and a headless run can both call <see cref="NextAsync"/>.
-/// The photo comes from the memory picker, landscape, at least the largest screen the app last saw (1920 × 1080 until it has seen one) and outside the excluded folders.
-/// An upright JPEG copy goes under <c>wallpaper/</c> beside the photo index, under a new name each time so the desktop notices the change, and only it and the previous copy are kept.
-/// It is set through <c>gsettings</c> on GNOME or Cinnamon, as <c>XDG_CURRENT_DESKTOP</c> names them; on any other desktop nothing is run.
+/// Sets the desktop wallpaper to photos from the library, with no UI, so the app's timer and a headless run can both call <see cref="NextAsync"/>.
+/// On KDE Plasma each screen gets its own photo, picked for that screen's size; Plasma is asked for its screens on every change.
+/// Elsewhere one photo covers every screen, at least the largest screen the app last saw (1920 × 1080 until it has seen one).
+/// Photos come from the memory picker, landscape, outside the excluded folders and not set as wallpaper within the repeat window; the memories' own repeat window does not apply.
+/// An upright JPEG copy per screen goes under <c>wallpaper/</c> beside the photo index, under a new name each time so the desktop notices the change; only this change's copies and the previous change's are kept.
+/// On a desktop <see cref="DesktopBackground.Detect"/> does not know, nothing is run.
 /// </summary>
 /// <param name="database">The photo index, which holds the settings and the current wallpaper.</param>
-/// <param name="picker">Picks the photo.</param>
-/// <param name="runner">Runs <c>gsettings</c>.</param>
+/// <param name="picker">Picks the photos.</param>
+/// <param name="runner">Runs the commands that read the screens and set the wallpaper.</param>
 /// <param name="time">Names the copies.</param>
 /// <param name="currentDesktop">The <c>XDG_CURRENT_DESKTOP</c> value.</param>
 /// <param name="logger">Logs changes and failures, without file paths.</param>
@@ -57,6 +60,7 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
     private const string Prefix = "Wallpaper:";
     private const string EnabledKey = "Enabled";
     private const string IntervalKey = "IntervalMinutes";
+    private const string RepeatDaysKey = "RepeatDays";
     private const string ScreenWidthKey = "ScreenWidth";
     private const string ScreenHeightKey = "ScreenHeight";
     private const string CurrentKey = "CurrentItemId";
@@ -74,15 +78,18 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
     public async Task<Result<WallpaperSettings, string>> SettingsAsync(CancellationToken cancellationToken)
         => (await ReadAsync(cancellationToken)).Map(saved => new WallpaperSettings(
             saved.TryGetValue(EnabledKey, out var enabled) ? enabled == bool.TrueString : WallpaperSettings.Default.Enabled,
-            Number(saved, IntervalKey, WallpaperSettings.Default.IntervalMinutes)));
+            Number(saved, IntervalKey, WallpaperSettings.Default.IntervalMinutes),
+            Number(saved, RepeatDaysKey, WallpaperSettings.Default.RepeatDays)));
 
     /// <summary>Saves the settings.</summary>
     /// <param name="settings">The new settings.</param>
-    /// <returns>The settings saved; or why the interval is out of range or they could not be saved.</returns>
+    /// <returns>The settings saved; or why the interval or repeat window is out of range or they could not be saved.</returns>
     public async Task<Result<WallpaperSettings, string>> SaveSettingsAsync(WallpaperSettings settings, CancellationToken cancellationToken)
-        => settings.IntervalMinutes is < 1 or > 1_440
-            ? "The interval must be 1 to 1,440 minutes."
-            : (await WriteAsync([(EnabledKey, settings.Enabled ? bool.TrueString : bool.FalseString), (IntervalKey, Text(settings.IntervalMinutes))], cancellationToken)).Map(_ => settings);
+        => settings.IntervalMinutes is < 1 or > 1_440 ? "The interval must be 1 to 1,440 minutes."
+            : settings.RepeatDays is < 0 or > 365 ? "The repeat window must be 0 to 365 days."
+            : (await WriteAsync(
+                [(EnabledKey, settings.Enabled ? bool.TrueString : bool.FalseString), (IntervalKey, Text(settings.IntervalMinutes)), (RepeatDaysKey, Text(settings.RepeatDays))],
+                cancellationToken)).Map(_ => settings);
 
     /// <summary>The folders whose photos, and those of the folders below them, are never set as wallpaper.</summary>
     /// <returns>The full folder paths, sorted; or why the photo index could not be read.</returns>
@@ -116,19 +123,27 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
     public Task<Result<Unit, string>> SaveScreenAsync(int width, int height, CancellationToken cancellationToken)
         => WriteAsync([(ScreenWidthKey, Text(width)), (ScreenHeightKey, Text(height))], cancellationToken);
 
-    /// <summary>The photo last set as wallpaper.</summary>
-    /// <returns>The photo, or none when none has been set or it has left the photo index; or why the photo index could not be read.</returns>
-    public async Task<Result<Option<Photo>, string>> CurrentAsync(CancellationToken cancellationToken)
-        => await (await ReadAsync(cancellationToken)).BindAsync(saved => saved.TryGetValue(CurrentKey, out var text) && Guid.TryParse(text, out var itemId)
-            ? database.ReadAsync(async (context, token) => Option.FromNullable(await context.Photos.AsNoTracking().SingleOrDefaultAsync(photo => photo.ItemId == itemId, token)), cancellationToken)
-            : Task.FromResult(Result.Success<Option<Photo>, string>(Option.None<Photo>())));
+    /// <summary>The photos last set as wallpaper, one per screen.</summary>
+    /// <returns>The photos in screen order, without those that have left the photo index; empty when none has been set; or why the photo index could not be read.</returns>
+    public async Task<Result<IReadOnlyList<Photo>, string>> CurrentAsync(CancellationToken cancellationToken)
+        => await (await ReadAsync(cancellationToken)).BindAsync(saved =>
+        {
+            List<Guid> itemIds = [.. (saved.GetValueOrDefault(CurrentKey) ?? string.Empty).Split(',').Select(text => Guid.TryParse(text, out var itemId) ? itemId : Guid.Empty).Where(itemId => itemId != Guid.Empty)];
+
+            return database.ReadAsync<IReadOnlyList<Photo>>(async (context, token) =>
+            {
+                var photos = await context.Photos.AsNoTracking().Where(photo => itemIds.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, token);
+
+                return [.. itemIds.Where(photos.ContainsKey).Select(itemId => photos[itemId])];
+            }, cancellationToken);
+        });
 
     /// <summary>
     /// Changes the wallpaper as <see cref="NextAsync"/> does, only when the rotation is on and its interval has passed since the last change, give or take a minute.
     /// The last change is kept in the photo index, so the app and a headless run from a systemd timer never change it twice in one interval.
     /// </summary>
-    /// <returns>The photo set, or none when it was not due; or why the wallpaper was not changed.</returns>
-    public async Task<Result<Option<Photo>, WallpaperError>> NextIfDueAsync(CancellationToken cancellationToken)
+    /// <returns>The photos set, or none when it was not due; or why the wallpaper was not changed.</returns>
+    public async Task<Result<Option<IReadOnlyList<Photo>>, WallpaperError>> NextIfDueAsync(CancellationToken cancellationToken)
     {
         var read = await ReadAsync(cancellationToken);
         if (read is Fail<Dictionary<string, string>, string> unread) return new WallpaperError(WallpaperProblem.Failed, unread.Error);
@@ -138,46 +153,83 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         var enabled = saved.TryGetValue(EnabledKey, out var text) ? text == bool.TrueString : WallpaperSettings.Default.Enabled;
         var recent = saved.TryGetValue(LastChangedKey, out var last) && DateTimeOffset.TryParse(last, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var changed)
             && time.GetUtcNow() - changed < interval - Slack;
-        if (!enabled || recent) return Option.None<Photo>();
+        if (!enabled || recent) return Option.None<IReadOnlyList<Photo>>();
 
         return (await NextAsync(cancellationToken)).Map(Option.Some);
     }
 
-    /// <summary>Picks a photo, copies it upright into <see cref="Folder"/> and sets it as the wallpaper; it then counts as shown, becomes <see cref="CurrentAsync"/> and starts the next interval.</summary>
-    /// <returns>The photo set; or why the wallpaper was not changed.</returns>
-    public async Task<Result<Photo, WallpaperError>> NextAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Picks a photo for each screen, never the same one twice, copies each upright into <see cref="Folder"/> and sets them as the wallpaper.
+    /// They then count as set for the repeat window, become <see cref="CurrentAsync"/> and start the next interval. A screen no photo fits keeps its wallpaper.
+    /// </summary>
+    /// <returns>The photos set, in screen order; or why the wallpaper was not changed.</returns>
+    public async Task<Result<IReadOnlyList<Photo>, WallpaperError>> NextAsync(CancellationToken cancellationToken)
     {
         if (DesktopBackground.Detect(currentDesktop) is not Option<WallpaperDesktop>.Some { Value: var desktop }) return Failed(WallpaperProblem.UnsupportedDesktop, currentDesktop ?? string.Empty);
         var read = await ReadAsync(cancellationToken);
         if (read is Fail<Dictionary<string, string>, string> unread) return Failed(WallpaperProblem.Failed, unread.Error);
 
         var saved = ((Ok<Dictionary<string, string>, string>)read).Value;
-        var (width, height) = (Number(saved, ScreenWidthKey, DefaultScreen.Width), Number(saved, ScreenHeightKey, DefaultScreen.Height));
-        var picked = await picker.PickOneAsync([MemoryFilters.Landscape, MemoryFilters.AtLeast(width, height), MemoryFilters.OutsideFolders(ExcludedFolders(saved))], cancellationToken);
-        if (picked is Fail<Option<MemoryPick>, string> notPicked) return Failed(WallpaperProblem.Failed, notPicked.Error);
-        if (((Ok<Option<MemoryPick>, string>)picked).Value is not Option<MemoryPick>.Some { Value.Photo: var photo }) return Failed(WallpaperProblem.NoPhoto, $"{width} × {height}");
+        var screens = await ScreensAsync(desktop, saved, cancellationToken);
+        if (screens is Fail<IReadOnlyList<WallpaperScreen>, string> unknown) return Failed(WallpaperProblem.Failed, unknown.Error);
 
-        var copy = Path.Combine(Folder, $"{time.GetUtcNow().ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)}-{photo.ItemId:N}.jpg");
-        var written = await Task.Run(() => WriteCopy(photo, copy, width, height), cancellationToken);
-        var set = await written.BindAsync(_ => SetAsync(desktop, copy, cancellationToken));
+        var stamp = time.GetUtcNow().ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        var repeatFrom = time.GetUtcNow().AddDays(-Number(saved, RepeatDaysKey, WallpaperSettings.Default.RepeatDays));
+        var picks = new List<(WallpaperScreen Screen, Photo Photo, string Copy)>();
+        var missing = new List<WallpaperScreen>();
+
+        // The largest screen picks first: the fewest photos fit it.
+        foreach (var screen in ((Ok<IReadOnlyList<WallpaperScreen>, string>)screens).Value.OrderByDescending(screen => (long)screen.Width * screen.Height))
+        {
+            List<Guid> taken = [.. picks.Select(pick => pick.Photo.ItemId)];
+            var picked = await picker.PickOneAsync(
+                [
+                    MemoryFilters.Landscape, MemoryFilters.AtLeast(screen.Width, screen.Height), MemoryFilters.OutsideFolders(ExcludedFolders(saved)),
+                    photo => photo.LastWallpaperUtc == null || photo.LastWallpaperUtc < repeatFrom, photo => !taken.Contains(photo.ItemId)
+                ], false, cancellationToken);
+            if (picked is Fail<Option<MemoryPick>, string> notPicked) return Failed(WallpaperProblem.Failed, notPicked.Error);
+
+            if (((Ok<Option<MemoryPick>, string>)picked).Value is Option<MemoryPick>.Some { Value.Photo: var photo })
+                picks.Add((screen, photo, Path.Combine(Folder, $"{stamp}-{Text(screen.Screen)}-{photo.ItemId:N}.jpg")));
+            else
+                missing.Add(screen);
+        }
+
+        if (picks.Count == 0) return Failed(WallpaperProblem.NoPhoto, string.Join(", ", missing.OrderBy(screen => screen.Screen).Select(screen => $"{screen.Width} × {screen.Height}")));
+
+        picks = [.. picks.OrderBy(pick => pick.Screen.Screen)];
+        var set = await Task.Run(() => picks.Aggregate(Result.Success<Unit, string>(Unit.Instance), (done, pick) => done.Bind(_ => WriteCopy(pick.Photo, pick.Copy, pick.Screen.Width, pick.Screen.Height))), cancellationToken);
+        set = await set.BindAsync(_ => SetAsync(desktop, [.. picks.Select(pick => new ScreenWallpaper(pick.Screen.Screen, pick.Copy))], cancellationToken));
         if (set is Fail<Unit, string> notSet)
         {
-            _ = Try.Run(() => DeleteFile(copy));
+            foreach (var pick in picks) _ = Try.Run(() => DeleteFile(pick.Copy));
             WallpaperLog.Failed(logger, notSet.Error);
 
             return Failed(WallpaperProblem.Failed, notSet.Error);
         }
 
-        Tidy(copy);
-        // A failure here only lets the photo come round again sooner, or loses the "show me this photo" link; the wallpaper itself is set.
-        _ = await picker.MarkShownAsync([photo.ItemId], cancellationToken);
-        _ = await WriteAsync([(CurrentKey, photo.ItemId.ToString()), (LastChangedKey, time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture))], cancellationToken);
+        Tidy(stamp, [.. missing.Select(screen => screen.Screen)]);
+        foreach (var screen in missing) WallpaperLog.NoPhotoForScreen(logger, screen.Width, screen.Height);
+        List<Guid> itemIds = [.. picks.Select(pick => pick.Photo.ItemId)];
+        var now = time.GetUtcNow();
+
+        // A failure here only lets the photos come round again sooner, or loses the "show me this photo" link; the wallpaper itself is set.
+        _ = await database.ReadAsync(async (context, token) => await context.Photos.Where(photo => itemIds.Contains(photo.ItemId)).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.LastWallpaperUtc, now), token), cancellationToken);
+        _ = await WriteAsync([(CurrentKey, string.Join(',', itemIds)), (LastChangedKey, now.ToString("O", CultureInfo.InvariantCulture))], cancellationToken);
         WallpaperLog.Changed(logger, desktop);
 
-        return photo;
+        return picks.Select(pick => pick.Photo).ToList();
     }
 
-    private static Result<Photo, WallpaperError> Failed(WallpaperProblem problem, string detail) => new WallpaperError(problem, detail);
+    // Plasma is asked each time, so a screen plugged in or out is seen by headless runs too.
+    // shortcut: Plasma gives sizes in logical pixels, so a scaled screen takes photos and copies below its physical size; ask KScreen for the scale if that shows.
+    private async Task<Result<IReadOnlyList<WallpaperScreen>, string>> ScreensAsync(WallpaperDesktop desktop, Dictionary<string, string> saved, CancellationToken cancellationToken)
+        => desktop == WallpaperDesktop.Plasma
+            ? (await runner.ReadAsync(DesktopBackground.PlasmaScreens.Program, DesktopBackground.PlasmaScreens.Arguments, cancellationToken)).Bind(DesktopBackground.ParseScreens)
+                .Bind(found => found.Count > 0 ? Result.Success<IReadOnlyList<WallpaperScreen>, string>(found) : Result.Failure<IReadOnlyList<WallpaperScreen>, string>("Plasma reported no screens."))
+            : Result.Success<IReadOnlyList<WallpaperScreen>, string>([new WallpaperScreen(0, Number(saved, ScreenWidthKey, DefaultScreen.Width), Number(saved, ScreenHeightKey, DefaultScreen.Height))]);
+
+    private static Result<IReadOnlyList<Photo>, WallpaperError> Failed(WallpaperProblem problem, string detail) => new WallpaperError(problem, detail);
 
     // Big enough to fill the screen when the desktop zooms the picture to cover it: the screen's width, or more for a photo wider than the screen's shape.
     private static Result<Unit, string> WriteCopy(Photo photo, string copy, int screenWidth, int screenHeight)
@@ -199,9 +251,9 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         }).ToResult(exception => exception.Message);
     }
 
-    private async Task<Result<Unit, string>> SetAsync(WallpaperDesktop desktop, string path, CancellationToken cancellationToken)
+    private async Task<Result<Unit, string>> SetAsync(WallpaperDesktop desktop, IReadOnlyList<ScreenWallpaper> copies, CancellationToken cancellationToken)
     {
-        foreach (var command in DesktopBackground.Commands(desktop, path))
+        foreach (var command in DesktopBackground.Commands(desktop, copies))
         {
             if (await runner.RunAsync(command.Program, command.Arguments, cancellationToken) is Fail<Unit, string> failed) return failed;
         }
@@ -209,10 +261,15 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         return Unit.Instance;
     }
 
-    // Keeps the new copy and the one before it, which the desktop may still be fading from. Names start with the time, so they sort oldest first.
-    private void Tidy(string current)
+    // Keeps this change's copies and the change's before, which the desktop may still be fading from, and the newest copy of each screen this change skipped, which it still shows.
+    // Names are <time>-<screen>-<item id>.jpg, so they sort oldest first.
+    private void Tidy(string stamp, IReadOnlyCollection<int> skipped)
     {
-        foreach (var old in Directory.EnumerateFiles(Folder, "*.jpg").Where(file => file != current).OrderDescending(StringComparer.Ordinal).Skip(1))
+        var files = Directory.EnumerateFiles(Folder, "*.jpg").Select(file => Path.GetFileName(file).Split('-') is var parts ? (File: file, Stamp: parts[0], Screen: parts.Length == 3 ? parts[1] : null) : default).ToList();
+        var kept = files.Select(file => file.Stamp).Where(other => string.CompareOrdinal(other, stamp) < 0).Distinct().OrderDescending(StringComparer.Ordinal).Take(1).Append(stamp).ToHashSet();
+        kept.UnionWith(skipped.Select(Text).Select(screen => files.Where(file => file.Screen == screen).Select(file => file.Stamp).Max(StringComparer.Ordinal)).OfType<string>());
+
+        foreach (var (old, _, _) in files.Where(file => !kept.Contains(file.Stamp)))
         {
             _ = Try.Run(() => DeleteFile(old));
         }

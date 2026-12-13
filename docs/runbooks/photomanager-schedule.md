@@ -33,7 +33,7 @@ and the memories are notified once a day (the day is claimed in the photo index 
 
 ## Desktop session environment
 
-`gsettings` (GNOME, Cinnamon), `plasma-apply-wallpaperimage` (KDE Plasma, which sets every screen) and `notify-send` need the session's `XDG_CURRENT_DESKTOP`, a display (`WAYLAND_DISPLAY` or `DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`.
+`qdbus-qt6` (KDE Plasma: asks plasmashell for its screens and sets a photo on each), `gsettings` (other desktops) and `notify-send` need the session's `XDG_CURRENT_DESKTOP`, a display (`WAYLAND_DISPLAY` or `DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`.
 systemd itself sets `DBUS_SESSION_BUS_ADDRESS` for user services when the user bus is at `/run/user/<uid>/bus` (`dbus-broker` on Fedora, `dbus-user-session` on Mint).
 GNOME's and Plasma's sessions import the rest into the systemd user manager at login; on Mint, Cinnamon's X session runs `dbus-update-activation-environment --systemd --all` from `/etc/X11/Xsession.d/`.
 The timers are wanted by `timers.target`, not `graphical-session.target`, because Cinnamon never starts `graphical-session.target`.

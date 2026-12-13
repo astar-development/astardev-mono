@@ -159,8 +159,11 @@ internal sealed class Photo
     /// </summary>
     public bool PairsFound { get; set; }
 
-    /// <summary>When the photo was last shown, for example as wallpaper.</summary>
+    /// <summary>When the photo was last shown in the memories.</summary>
     public DateTimeOffset? LastShownUtc { get; set; }
+
+    /// <summary>When the photo was last set as wallpaper; kept apart from <see cref="LastShownUtc"/> so the wallpaper and the memories have their own repeat windows.</summary>
+    public DateTimeOffset? LastWallpaperUtc { get; set; }
 
     /// <summary>How far computing the photo's CLIP embedding has got; the embedding itself is a <see cref="PhotoEmbedding"/>.</summary>
     public ProcessingState ClipState { get; set; }

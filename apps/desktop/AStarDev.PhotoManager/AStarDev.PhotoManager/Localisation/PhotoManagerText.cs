@@ -269,6 +269,8 @@ public static class PhotoManagerText
     public static readonly LocalisationKey WallpaperEnabled = LocalisationKey.From("PhotoManager.WallpaperEnabled");
     /// <summary>Localisation key for <c>PhotoManager.WallpaperInterval</c>.</summary>
     public static readonly LocalisationKey WallpaperInterval = LocalisationKey.From("PhotoManager.WallpaperInterval");
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperRepeatDays</c>.</summary>
+    public static readonly LocalisationKey WallpaperRepeatDays = LocalisationKey.From("PhotoManager.WallpaperRepeatDays");
     /// <summary>Localisation key for <c>PhotoManager.WallpaperChangeNow</c>.</summary>
     public static readonly LocalisationKey WallpaperChangeNow = LocalisationKey.From("PhotoManager.WallpaperChangeNow");
     /// <summary>Localisation key for <c>PhotoManager.WallpaperShowPhoto</c>.</summary>

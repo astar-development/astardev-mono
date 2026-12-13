@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213010813_AddAlbums";
+    public override string LastMigrationId => "20261213222524_AddLastWallpaper";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -202,6 +202,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<long?>("LastShownUtc")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("LastWallpaperUtc")
                     .HasColumnType("INTEGER");
 
                 b.Property<double?>("Latitude")
