@@ -1,4 +1,5 @@
 {
   "CloudSync.SaveRootsOutside": "Estas carpetas de guardado están fuera de todas las carpetas sincronizadas de CloudSync, así que sus fondos no tendrán etiquetas en CloudSync: {roots}",
-  "CloudSync.SaveRootsUnchecked": "No se pudieron comprobar las carpetas de guardado en CloudSync porque el demonio de CloudSync no está disponible. Las etiquetas esperan en la cola hasta que lo esté."
+  "CloudSync.SaveRootsUnchecked": "No se pudieron comprobar las carpetas de guardado en CloudSync porque el demonio de CloudSync no está disponible. Las etiquetas esperan en la cola hasta que lo esté.",
+  "CloudSync.SaveRootsWaitingForCloudSync": "CloudSync todavía se está iniciando, así que las carpetas de guardado aún no se han comprobado. Las etiquetas esperan en la cola hasta que esté listo."
 }

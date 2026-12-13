@@ -7,4 +7,6 @@ public static class CloudSyncText
     public static readonly LocalisationKey SaveRootsOutside = LocalisationKey.From("CloudSync.SaveRootsOutside");
     /// <summary>Localisation key for <c>CloudSync.SaveRootsUnchecked</c>.</summary>
     public static readonly LocalisationKey SaveRootsUnchecked = LocalisationKey.From("CloudSync.SaveRootsUnchecked");
+    /// <summary>Localisation key for <c>CloudSync.SaveRootsWaitingForCloudSync</c>.</summary>
+    public static readonly LocalisationKey SaveRootsWaitingForCloudSync = LocalisationKey.From("CloudSync.SaveRootsWaitingForCloudSync");
 }

@@ -1,4 +1,5 @@
 {
   "CloudSync.SaveRootsOutside": "These save folders are outside every CloudSync sync folder, so their wallpapers will get no tags in CloudSync: {roots}",
-  "CloudSync.SaveRootsUnchecked": "The save folders could not be checked against CloudSync because the CloudSync daemon is not available. Tags wait in the queue until it is."
+  "CloudSync.SaveRootsUnchecked": "The save folders could not be checked against CloudSync because the CloudSync daemon is not available. Tags wait in the queue until it is.",
+  "CloudSync.SaveRootsWaitingForCloudSync": "CloudSync is still starting, so the save folders have not been checked yet. Tags wait in the queue until it is ready."
 }

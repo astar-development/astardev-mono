@@ -25,7 +25,11 @@ internal sealed partial class CloudSyncViewModel(
     /// <summary>How long between rounds. The Daemon records a new file only after its debounce and sync, so a file sent too early is tried again then.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long after the app starts a Daemon that is still starting is shown as starting; after that it is shown as not available.</summary>
+    public static readonly TimeSpan StartingGrace = TimeSpan.FromMinutes(5);
+
     private string lastWarning = string.Empty;
+    private DateTimeOffset started;
 
     /// <summary>Why some wallpapers will get no tags in CloudSync; empty when every save root is inside a sync scope.</summary>
     [ObservableProperty]
@@ -34,6 +38,7 @@ internal sealed partial class CloudSyncViewModel(
     /// <summary>Runs a round now and then every <see cref="Interval"/> until <paramref name="cancellationToken"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        started = time.GetUtcNow();
         using var timer = new PeriodicTimer(Interval, time);
         try
         {
@@ -57,7 +62,7 @@ internal sealed partial class CloudSyncViewModel(
         var outside = await check.CheckAsync([settings.BaseDirectory, settings.BaseDirectoryFamous], cancellationToken);
         var warning = outside.Match(
             roots => roots.Count == 0 ? string.Empty : localisation.Format(CloudSyncText.SaveRootsOutside, ("roots", string.Join(", ", roots))),
-            _ => localisation.Get(CloudSyncText.SaveRootsUnchecked));
+            error => localisation.Get(UncheckedText(error, time.GetUtcNow() - started)));
         if (warning == lastWarning) return;
 
         lastWarning = warning;
@@ -73,6 +78,14 @@ internal sealed partial class CloudSyncViewModel(
 
         post(() => SaveRootWarning = warning);
     }
+
+    /// <summary>The warning when the save roots could not be checked: still starting within <see cref="StartingGrace"/> of launch, else not available.</summary>
+    /// <param name="error">Why the check failed.</param>
+    /// <param name="sinceStart">How long the app has been checking.</param>
+    internal static LocalisationKey UncheckedText(IpcError error, TimeSpan sinceStart)
+        => error is ConnectionFailed { Reason: var reason } && reason == DaemonConnection.NotRunningReason(DaemonState.Starting) && sinceStart < StartingGrace
+            ? CloudSyncText.SaveRootsWaitingForCloudSync
+            : CloudSyncText.SaveRootsUnchecked;
 
     private static string Reason(IpcError error) => error switch
     {
