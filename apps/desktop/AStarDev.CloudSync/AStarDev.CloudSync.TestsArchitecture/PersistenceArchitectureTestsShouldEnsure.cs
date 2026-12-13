@@ -31,6 +31,19 @@ public sealed class PersistenceArchitectureTestsShouldEnsure
         references.ShouldBe(["AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors", "AStarDev.CloudSync.Ports", "AStarDev.FunctionalParadigm"]);
     }
 
+    [Fact]
+    public void each_db_context_has_at_most_one_design_time_factory_so_dotnet_ef_can_pick_it()
+    {
+        var factoriesPerContext = typeof(Persistence.DatabaseOptions).Assembly.GetTypes()
+            .SelectMany(type => type.GetInterfaces(), (type, contract) => (type, contract))
+            .Where(pair => pair.contract.IsGenericType && pair.contract.GetGenericTypeDefinition().FullName == "Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory`1")
+            .GroupBy(pair => pair.contract.GetGenericArguments()[0].Name, pair => pair.type.Name);
+
+        factoriesPerContext.Where(group => group.Count() > 1)
+            .Select(group => $"{group.Key}: {string.Join(", ", group)}")
+            .ShouldBeEmpty();
+    }
+
     private static string ProjectFile()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
