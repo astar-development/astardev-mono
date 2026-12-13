@@ -1,12 +1,11 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:AStarDev.WallhavenScraper.TagFlags"
-        xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
-        x:Class="AStarDev.WallhavenScraper.TagFlags.Views.TagFlagEditorWindow"
-        x:DataType="vm:TagFlagEditorViewModel"
-        Width="800" Height="640"
-        Title="{loc:Loc {x:Static loc:TagFlagsText.WindowTitle}}">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AStarDev.WallhavenScraper.TagFlags"
+             xmlns:loc="using:AStarDev.WallhavenScraper.Localisation"
+             x:Class="AStarDev.WallhavenScraper.TagFlags.Views.TagsView"
+             x:DataType="vm:TagFlagEditorViewModel">
     <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Loc {x:Static loc:TagFlagsText.Heading}}" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
         <TextBox DockPanel.Dock="Top" Text="{Binding Filter}" PlaceholderText="{loc:Loc {x:Static loc:TagFlagsText.Filter}}" Margin="0,0,0,8" />
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <Button Content="{loc:Loc {x:Static loc:TagFlagsText.Save}}" Command="{Binding SaveCommand}" />
@@ -34,4 +33,4 @@
             </ListBox.ItemTemplate>
         </ListBox>
     </DockPanel>
-</Window>
+</UserControl>

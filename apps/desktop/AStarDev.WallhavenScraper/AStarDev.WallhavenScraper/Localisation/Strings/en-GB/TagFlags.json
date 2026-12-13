@@ -1,6 +1,5 @@
 {
-  "TagFlags.Open": "Edit Tags",
-  "TagFlags.WindowTitle": "Tag flags",
+  "TagFlags.Heading": "Tag flags",
   "TagFlags.Filter": "Filter by name",
   "TagFlags.Name": "Tag",
   "TagFlags.Category": "Category",

@@ -4,5 +4,14 @@
              RequestedThemeVariant="Dark">
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="ListBox.rail ListBoxItem">
+            <Setter Property="Margin" Value="8,4" />
+            <Setter Property="Padding" Value="0,10" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ToggleButton.pill">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="14,4" />
+        </Style>
     </Application.Styles>
 </Application>

@@ -32,6 +32,23 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
     }
 
     [Fact]
+    public async Task SaveTheModesTurnedOnByThePills()
+    {
+        _ = Wallhaven.WithPage(1, total: 0, lastPage: 1);
+        var (scrape, settings) = await CreateAsync(Settings with { RunHot = false, RunTop = true, RunCategories = false });
+
+        // The Run page's Hot, Top and Categories pills are bound to these values.
+        settings.RunHot = true;
+        settings.RunTop = false;
+        settings.RunCategories = true;
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        saved.Settings.RunHot.ShouldBeTrue();
+        saved.Settings.RunTop.ShouldBeFalse();
+        saved.Settings.RunCategories.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task NotMentionErrorsWhenNoSearchFailed()
     {
         _ = Wallhaven.WithPage(1, total: 0, lastPage: 1);
