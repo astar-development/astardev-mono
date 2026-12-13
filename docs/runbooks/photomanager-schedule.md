@@ -1,6 +1,6 @@
 # Photo manager schedule runbook
 
-How to run the wallpaper rotation and the daily memories notification while the photo manager is closed, on Fedora (GNOME) and Linux Mint (Cinnamon).
+How to run the wallpaper rotation and the daily memories notification while the photo manager is closed, on Fedora (GNOME or KDE Plasma) and Linux Mint (Cinnamon).
 
 ## What it installs
 
@@ -33,9 +33,9 @@ and the memories are notified once a day (the day is claimed in the photo index 
 
 ## Desktop session environment
 
-`gsettings` and `notify-send` need the session's `XDG_CURRENT_DESKTOP`, a display (`WAYLAND_DISPLAY` or `DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`.
+`gsettings` (GNOME, Cinnamon), `plasma-apply-wallpaperimage` (KDE Plasma, which sets every screen) and `notify-send` need the session's `XDG_CURRENT_DESKTOP`, a display (`WAYLAND_DISPLAY` or `DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`.
 systemd itself sets `DBUS_SESSION_BUS_ADDRESS` for user services when the user bus is at `/run/user/<uid>/bus` (`dbus-broker` on Fedora, `dbus-user-session` on Mint).
-GNOME's session imports the rest into the systemd user manager at login; on Mint, Cinnamon's X session runs `dbus-update-activation-environment --systemd --all` from `/etc/X11/Xsession.d/`.
+GNOME's and Plasma's sessions import the rest into the systemd user manager at login; on Mint, Cinnamon's X session runs `dbus-update-activation-environment --systemd --all` from `/etc/X11/Xsession.d/`.
 The timers are wanted by `timers.target`, not `graphical-session.target`, because Cinnamon never starts `graphical-session.target`.
 A timer catching up at login can fire before the session has imported its environment; the verb then exits with code 75 and `RestartForceExitStatus=75` runs it again a minute later.
 The memories service has `KillMode=process`, so the photo manager a notification click opens is not stopped when the verb exits.

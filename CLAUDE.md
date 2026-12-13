@@ -15,6 +15,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`). Read relevant one before changing CloudSync behaviour; they are spec.
 - `docs/runbooks/` — manual procedures (fake provider, observability, photo manager schedule).
 
+## Target platform
+
+Development and use happen on Fedora 45 with KDE Plasma 6 on Wayland (`XDG_CURRENT_DESKTOP=KDE`). It is not GNOME.
+Desktop integration (wallpaper, notifications, tray, autostart, systemd user units) must work on KDE Plasma first, and have a test for it.
+Other desktops (GNOME, Cinnamon) are extras.
+
 ## Commands
 
 ```bash

@@ -59,11 +59,11 @@ public sealed class WallpaperViewModelShould : IDisposable
     public async Task say_why_it_cannot_change_the_wallpaper_on_another_desktop()
     {
         _ = await SeedAsync("landscape");
-        var wallpaper = await LoadedAsync("KDE");
+        var wallpaper = await LoadedAsync("XFCE");
 
         await wallpaper.ChangeNowCommand.ExecuteAsync(null);
 
-        wallpaper.MessageText.ShouldBe("The wallpaper can only be set on GNOME or Cinnamon; XDG_CURRENT_DESKTOP is \"KDE\".");
+        wallpaper.MessageText.ShouldBe("The wallpaper can only be set on GNOME, Cinnamon or KDE Plasma; XDG_CURRENT_DESKTOP is \"XFCE\".");
         wallpaper.ShowPhotoCommand.CanExecute(null).ShouldBeFalse();
     }
 
