@@ -70,24 +70,24 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
     }
 
     [Fact]
-    public async Task ShowTheLatestDownloadAsTheThumbnailAndDisposeTheOneItReplaces()
+    public async Task KeepTheNewestFiftySavesAndDisposeTheRest()
     {
-        var (first, second) = (Image(), Image());
-        WithHotWallpapers("aaa111", "bbb222");
-        _ = thumbnails.LoadAsync(Arg.Is<string>(path => path.EndsWith("aaa111.jpg")), Arg.Any<CancellationToken>()).Returns(first);
-        _ = thumbnails.LoadAsync(Arg.Is<string>(path => path.EndsWith("bbb222.jpg")), Arg.Any<CancellationToken>()).Returns(second);
+        var ids = Enumerable.Range(1, 60).Select(number => $"id{number:000}").ToArray();
+        var images = ids.ToDictionary(id => id, _ => Image());
+        WithHotWallpapers(ids);
+        _ = thumbnails.LoadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => images[Path.GetFileNameWithoutExtension(call.Arg<string>())]);
         var (scrape, _) = await CreateAsync(HotOnly);
 
         await scrape.RunCommand.ExecuteAsync(null);
 
-        scrape.Thumbnail.ShouldBeSameAs(second);
-        scrape.ThumbnailName.ShouldBe("bbb222.jpg");
-        ((IDisposable)first).Received(1).Dispose();
-        ((IDisposable)second).DidNotReceive().Dispose();
+        scrape.Gallery.Select(tile => tile.Name).ShouldBe(ids.Skip(10).Reverse().Select(id => $"{id}.jpg"));
+        scrape.Gallery.Select(tile => tile.Image).ShouldBe(ids.Skip(10).Reverse().Select(id => images[id]));
+        foreach (var id in ids.Take(10)) ((IDisposable)images[id]).Received(1).Dispose();
+        foreach (var id in ids.Skip(10)) ((IDisposable)images[id]).DidNotReceive().Dispose();
     }
 
     [Fact]
-    public async Task KeepThePreviousThumbnailWhenAFileCannotBeDecoded()
+    public async Task LeaveOutAFileThatCannotBeDecoded()
     {
         var first = Image();
         WithHotWallpapers("aaa111", "bbb222");
@@ -97,13 +97,14 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
 
         await scrape.RunCommand.ExecuteAsync(null);
 
-        scrape.Thumbnail.ShouldBeSameAs(first);
-        scrape.ThumbnailName.ShouldBe("aaa111.jpg");
+        var tile = scrape.Gallery.ShouldHaveSingleItem();
+        tile.Image.ShouldBeSameAs(first);
+        tile.Name.ShouldBe("aaa111.jpg");
         SavedFiles.Count().ShouldBe(2);
     }
 
     [Fact]
-    public async Task ClearTheThumbnailWhenANewRunStarts()
+    public async Task ClearTheGalleryWhenARunStarts()
     {
         var first = Image();
         WithHotWallpapers("aaa111");
@@ -114,8 +115,7 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         // The second run finds only the known wallpaper, so it downloads nothing and shows nothing.
         await scrape.RunCommand.ExecuteAsync(null);
 
-        scrape.Thumbnail.ShouldBeNull();
-        scrape.ThumbnailName.ShouldBeNull();
+        scrape.Gallery.ShouldBeEmpty();
         ((IDisposable)first).Received(1).Dispose();
     }
 
@@ -160,6 +160,23 @@ public sealed class ScrapeViewModelShould : ScrapeFixture
         await scrape.RunCommand.ExecuteAsync(null);
 
         scrape.Counts.ShouldBe(new ScrapeCounts(Skipped: 1));
+    }
+
+    [Fact]
+    public async Task DisposeADecodeThatFinishesAfterANewRunStarted()
+    {
+        var late = Image();
+        var decode = new TaskCompletionSource<IImage?>();
+        WithHotWallpapers("aaa111");
+        _ = thumbnails.LoadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(decode.Task);
+        var (scrape, _) = await CreateAsync(HotOnly);
+        await scrape.RunCommand.ExecuteAsync(null);
+
+        await scrape.RunCommand.ExecuteAsync(null);
+        decode.SetResult(late);
+
+        scrape.Gallery.ShouldBeEmpty();
+        ((IDisposable)late).Received(1).Dispose();
     }
 
     private ScraperSettings HotOnly => Settings with { RunHot = true, RunTop = false, RunCategories = false };

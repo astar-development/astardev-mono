@@ -1,10 +1,10 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using AStarDev.FunctionalParadigm;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using AStarDev.WallhavenScraper.Localisation;
 using AStarDev.WallhavenScraper.Settings;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -15,7 +15,7 @@ namespace AStarDev.WallhavenScraper.Scraping;
 /// Run and Cancel for a scrape run (the selected modes: Hot, Top, then Categories), with a status line. <see cref="RunCommand"/> cannot start while a run is going, so only one run happens at a time.
 /// A run reads the saved configuration with the modes ticked in the settings editor, saved or not, and saves those modes first; afterwards the settings
 /// editor reloads, so it shows the new progress and the modes used, and a later save does not overwrite them.
-/// Each wallpaper saved is shown as <see cref="Thumbnail"/>; a new run clears it, and it stays after the run ends.
+/// The last <see cref="GalleryCapacity"/> wallpapers saved are shown in <see cref="Gallery"/>, newest first; a new run clears it, and it stays after the run ends.
 /// </summary>
 internal sealed partial class ScrapeViewModel : ObservableObject
 {
@@ -25,7 +25,8 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     private readonly LocalisationService localisation;
     private readonly IThumbnailLoader thumbnails;
     private readonly ILogger<ScrapeViewModel> logger;
-    private string? latestSaved;
+    private int run;
+    private long saves;
 
     /// <summary>Creates the controls.</summary>
     public ScrapeViewModel(IScraperStore store, SearchOrchestrator scrape, SettingsViewModel settings, LocalisationService localisation, IThumbnailLoader thumbnails, RateLimitViewModel rateLimit, ILogger<ScrapeViewModel> logger)
@@ -49,13 +50,11 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     [ObservableProperty]
     public partial ScrapeCounts Counts { get; private set; }
 
-    /// <summary>A small image of the wallpaper saved last this run; <see langword="null"/> before the run's first download.</summary>
-    [ObservableProperty]
-    public partial IImage? Thumbnail { get; private set; }
+    /// <summary>How many tiles <see cref="Gallery"/> keeps.</summary>
+    public const int GalleryCapacity = 50;
 
-    /// <summary>The file name of the wallpaper in <see cref="Thumbnail"/>, for its tooltip and accessible name.</summary>
-    [ObservableProperty]
-    public partial string? ThumbnailName { get; private set; }
+    /// <summary>The wallpapers saved this run, newest first, at most <see cref="GalleryCapacity"/>; the first is the latest. A dropped tile's image is disposed.</summary>
+    public ObservableCollection<GalleryTile> Gallery { get; } = [];
 
     /// <summary>The rate-limit badge and retry countdown.</summary>
     public RateLimitViewModel RateLimit { get; }
@@ -69,7 +68,7 @@ internal sealed partial class ScrapeViewModel : ObservableObject
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         Status = localisation.Get(ScrapeText.Running);
-        ShowThumbnail(null, null);
+        ClearGallery();
         Counts = default;
         settings.IsScrapeRunning = true;
         try
@@ -116,27 +115,34 @@ internal sealed partial class ScrapeViewModel : ObservableObject
 
     private async Task LoadThumbnailAsync(string path)
     {
-        latestSaved = path;
+        var (thisRun, order) = (run, saves++);
         // The decode is quick and its result is disposed if unwanted, so a cancelled run need not stop it.
         var image = await thumbnails.LoadAsync(path, CancellationToken.None);
         if (image is null) return;
 
-        // A later download, or a new run, has superseded this one while it decoded.
-        if (latestSaved != path)
+        // A new run has cleared the gallery while this decoded.
+        if (thisRun != run)
         {
             (image as IDisposable)?.Dispose();
             return;
         }
 
-        ShowThumbnail(image, Path.GetFileName(path));
+        var index = 0;
+        while (index < Gallery.Count && Gallery[index].Order > order) index++;
+        Gallery.Insert(index, new GalleryTile(image, Path.GetFileName(path), order));
+        if (Gallery.Count > GalleryCapacity) RemoveTile(Gallery.Count - 1);
     }
 
-    private void ShowThumbnail(IImage? image, string? name)
+    private void ClearGallery()
     {
-        var previous = Thumbnail;
-        Thumbnail = image;
-        ThumbnailName = name;
-        if (image is null) latestSaved = null;
-        (previous as IDisposable)?.Dispose();
+        run++;
+        while (Gallery.Count > 0) RemoveTile(Gallery.Count - 1);
+    }
+
+    private void RemoveTile(int index)
+    {
+        var image = Gallery[index].Image;
+        Gallery.RemoveAt(index);
+        (image as IDisposable)?.Dispose();
     }
 }

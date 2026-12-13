@@ -9,24 +9,24 @@ public sealed class MainWindowShortcutShould
     [Theory]
     [InlineData(KeyModifiers.None)]
     [InlineData(KeyModifiers.Shift)]
-    public void HideThenShowTheThumbnailWhenTIsPressedOutsideATextBox(KeyModifiers modifiers)
+    public void HideThenShowTheGalleryWhenTIsPressedOutsideATextBox(KeyModifiers modifiers)
     {
-        var showThumbnail = new ToggleSwitch { IsChecked = true };
+        var showGallery = new ToggleSwitch { IsChecked = true };
 
-        MainWindow.ToggleThumbnail(showThumbnail, Key.T, modifiers, new Button()).ShouldBeTrue();
-        showThumbnail.IsChecked.ShouldBe(false);
+        MainWindow.ToggleGallery(showGallery, Key.T, modifiers, new Button()).ShouldBeTrue();
+        showGallery.IsChecked.ShouldBe(false);
 
-        MainWindow.ToggleThumbnail(showThumbnail, Key.T, modifiers, new Button()).ShouldBeTrue();
-        showThumbnail.IsChecked.ShouldBe(true);
+        MainWindow.ToggleGallery(showGallery, Key.T, modifiers, new Button()).ShouldBeTrue();
+        showGallery.IsChecked.ShouldBe(true);
     }
 
     [Fact]
-    public void LeaveTheThumbnailAloneWhenTIsTypedInATextBox()
+    public void LeaveTheGalleryAloneWhenTIsTypedInATextBox()
     {
-        var showThumbnail = new ToggleSwitch { IsChecked = true };
+        var showGallery = new ToggleSwitch { IsChecked = true };
 
-        MainWindow.ToggleThumbnail(showThumbnail, Key.T, KeyModifiers.None, new TextBox()).ShouldBeFalse();
-        showThumbnail.IsChecked.ShouldBe(true);
+        MainWindow.ToggleGallery(showGallery, Key.T, KeyModifiers.None, new TextBox()).ShouldBeFalse();
+        showGallery.IsChecked.ShouldBe(true);
     }
 
     [Theory]
@@ -34,9 +34,9 @@ public sealed class MainWindowShortcutShould
     [InlineData(Key.T, KeyModifiers.Control)]
     public void IgnoreOtherKeys(Key key, KeyModifiers modifiers)
     {
-        var showThumbnail = new ToggleSwitch { IsChecked = true };
+        var showGallery = new ToggleSwitch { IsChecked = true };
 
-        MainWindow.ToggleThumbnail(showThumbnail, key, modifiers, new Button()).ShouldBeFalse();
-        showThumbnail.IsChecked.ShouldBe(true);
+        MainWindow.ToggleGallery(showGallery, key, modifiers, new Button()).ShouldBeFalse();
+        showGallery.IsChecked.ShouldBe(true);
     }
 }

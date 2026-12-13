@@ -1,4 +1,5 @@
 using AStarDev.FunctionalParadigm;
+using AStarDev.WallhavenScraper.Application;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
@@ -17,8 +18,8 @@ internal interface IThumbnailLoader
 /// <summary>Decodes thumbnails from saved wallpapers with Avalonia, at <see cref="Width"/> pixels wide; nothing is fetched from Wallhaven.</summary>
 internal sealed class ThumbnailLoader : IThumbnailLoader
 {
-    /// <summary>The thumbnail's width in pixels; the height keeps the aspect ratio.</summary>
-    public const int Width = 320;
+    /// <summary>The thumbnail's width in pixels, the widest gallery tile, so no tile is upscaled; the height keeps the aspect ratio.</summary>
+    public const int Width = UiPreferences.MaxTileWidth;
 
     /// <inheritdoc/>
     public async Task<IImage?> LoadAsync(string path, CancellationToken cancellationToken)

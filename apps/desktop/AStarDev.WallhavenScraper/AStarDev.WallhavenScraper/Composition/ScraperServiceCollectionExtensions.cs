@@ -23,7 +23,7 @@ internal static class ScraperServiceCollectionExtensions
     /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, the
     /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing,
     /// the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default),
-    /// and the main window's navigation rail over those pages.
+    /// and the main window's navigation rail over those pages, with the UI preferences file beside the database.
     /// </summary>
     /// <example>
     /// <code>
@@ -54,6 +54,7 @@ internal static class ScraperServiceCollectionExtensions
             .AddSingleton<SearchOrchestrator>()
             .AddSingleton<IThumbnailLoader, ThumbnailLoader>()
             .AddSingleton<ScrapeViewModel>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<UiPreferences>(provider, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, UiPreferences.FileName)))
             .AddSingleton<Func<IIpcClient>>(provider =>
             {
                 var socketPath = DaemonConnection.SocketPath(provider.GetRequiredService<IConfiguration>(), Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
