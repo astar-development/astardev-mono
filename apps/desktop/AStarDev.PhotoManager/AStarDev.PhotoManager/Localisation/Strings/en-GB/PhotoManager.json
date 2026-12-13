@@ -385,5 +385,7 @@
   "PhotoManager.StorageBursts": "Bursts",
   "PhotoManager.StorageScreenshots": "Screenshots",
   "PhotoManager.StorageBlurry": "Blurry shots",
-  "PhotoManager.StorageLargeVideos": "Large videos"
+  "PhotoManager.StorageLargeVideos": "Large videos",
+  "PhotoManager.TrayShow": "Show",
+  "PhotoManager.TrayQuit": "Quit"
 }

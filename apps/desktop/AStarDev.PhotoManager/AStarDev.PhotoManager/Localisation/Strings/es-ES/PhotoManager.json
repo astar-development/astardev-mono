@@ -385,5 +385,7 @@
   "PhotoManager.StorageBursts": "Ráfagas",
   "PhotoManager.StorageScreenshots": "Capturas de pantalla",
   "PhotoManager.StorageBlurry": "Fotos borrosas",
-  "PhotoManager.StorageLargeVideos": "Vídeos grandes"
+  "PhotoManager.StorageLargeVideos": "Vídeos grandes",
+  "PhotoManager.TrayShow": "Mostrar",
+  "PhotoManager.TrayQuit": "Salir"
 }
