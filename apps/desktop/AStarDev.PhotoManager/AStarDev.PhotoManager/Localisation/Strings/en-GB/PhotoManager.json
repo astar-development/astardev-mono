@@ -357,5 +357,10 @@
   "PhotoManager.ExportSkipped": "{path}: {reason}",
   "PhotoManager.ExportFailed": "The export could not be written: {reason}",
   "PhotoManager.ExportCancelled": "Export cancelled.",
-  "PhotoManager.ExportNothing": "Open an album with photos first."
+  "PhotoManager.ExportNothing": "Open an album with photos first.",
+  "PhotoManager.EmailSend": "Email…",
+  "PhotoManager.EmailSendAnyway": "Email anyway",
+  "PhotoManager.EmailTooBig": "These files total {size}, more than most email accepts (20 MB). Choose a smaller size, or email them anyway.",
+  "PhotoManager.EmailOpened": "Opened your email with {count} files attached ({size}).",
+  "PhotoManager.EmailFailed": "Your email could not be opened: {reason}"
 }

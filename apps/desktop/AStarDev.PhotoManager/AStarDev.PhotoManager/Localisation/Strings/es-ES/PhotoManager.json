@@ -357,5 +357,10 @@
   "PhotoManager.ExportSkipped": "{path}: {reason}",
   "PhotoManager.ExportFailed": "No se pudo escribir la exportación: {reason}",
   "PhotoManager.ExportCancelled": "Exportación cancelada.",
-  "PhotoManager.ExportNothing": "Abre primero un álbum con fotos."
+  "PhotoManager.ExportNothing": "Abre primero un álbum con fotos.",
+  "PhotoManager.EmailSend": "Enviar por correo…",
+  "PhotoManager.EmailSendAnyway": "Enviar de todos modos",
+  "PhotoManager.EmailTooBig": "Estos archivos suman {size}, más de lo que admite la mayoría del correo (20 MB). Elige un tamaño menor o envíalos de todos modos.",
+  "PhotoManager.EmailOpened": "Se ha abierto tu correo con {count} archivos adjuntos ({size}).",
+  "PhotoManager.EmailFailed": "No se pudo abrir tu correo: {reason}"
 }

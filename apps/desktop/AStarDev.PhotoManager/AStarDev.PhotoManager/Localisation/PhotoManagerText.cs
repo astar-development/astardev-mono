@@ -735,4 +735,14 @@ public static class PhotoManagerText
     public static readonly LocalisationKey ExportCancelled = LocalisationKey.From("PhotoManager.ExportCancelled");
     /// <summary>Localisation key for <c>PhotoManager.ExportNothing</c>.</summary>
     public static readonly LocalisationKey ExportNothing = LocalisationKey.From("PhotoManager.ExportNothing");
+    /// <summary>Localisation key for <c>PhotoManager.EmailSend</c>.</summary>
+    public static readonly LocalisationKey EmailSend = LocalisationKey.From("PhotoManager.EmailSend");
+    /// <summary>Localisation key for <c>PhotoManager.EmailSendAnyway</c>.</summary>
+    public static readonly LocalisationKey EmailSendAnyway = LocalisationKey.From("PhotoManager.EmailSendAnyway");
+    /// <summary>Localisation key for <c>PhotoManager.EmailTooBig</c>.</summary>
+    public static readonly LocalisationKey EmailTooBig = LocalisationKey.From("PhotoManager.EmailTooBig");
+    /// <summary>Localisation key for <c>PhotoManager.EmailOpened</c>.</summary>
+    public static readonly LocalisationKey EmailOpened = LocalisationKey.From("PhotoManager.EmailOpened");
+    /// <summary>Localisation key for <c>PhotoManager.EmailFailed</c>.</summary>
+    public static readonly LocalisationKey EmailFailed = LocalisationKey.From("PhotoManager.EmailFailed");
 }

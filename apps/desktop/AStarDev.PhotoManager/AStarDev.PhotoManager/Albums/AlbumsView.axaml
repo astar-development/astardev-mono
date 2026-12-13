@@ -108,6 +108,8 @@
                         <CheckBox IsChecked="{Binding ExportZip}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportZip}}" />
                         <Button Command="{Binding ExportCommand}" IsEnabled="{Binding !IsExporting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportRun}}" />
                         <Button Command="{Binding CancelExportCommand}" IsVisible="{Binding IsExporting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ExportCancel}}" />
+                        <Button Command="{Binding EmailCommand}" IsEnabled="{Binding !IsExporting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EmailSend}}" />
+                        <Button Command="{Binding SendEmailAnywayCommand}" IsVisible="{Binding IsEmailWaiting}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EmailSendAnyway}}" />
                         <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" IsVisible="{Binding IsExporting}" />
                     </WrapPanel>
                     <TextBlock TextWrapping="Wrap" Text="{Binding ExportText}" AutomationProperties.LiveSetting="Polite"

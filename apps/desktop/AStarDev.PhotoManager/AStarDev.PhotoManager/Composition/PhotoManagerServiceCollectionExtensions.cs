@@ -154,6 +154,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<AlbumStore>()
             .AddSingleton<PhotoExporter>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<EmailShare>(provider, EmailShare.DefaultFolder))
             .AddSingleton<IFolderPicker, AvaloniaFolderPicker>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<AlbumsViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

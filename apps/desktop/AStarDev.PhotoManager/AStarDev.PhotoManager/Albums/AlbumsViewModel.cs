@@ -43,6 +43,7 @@ internal sealed class AlbumRowViewModel(AlbumSummary summary, string countText)
 /// <param name="store">Keeps the albums.</param>
 /// <param name="exporter">Exports the open album.</param>
 /// <param name="folderPicker">Asks where to export to.</param>
+/// <param name="email">Shares the open album by email.</param>
 /// <param name="marks">Keeps favourites and never-show marks.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens a photo's folder.</param>
@@ -55,6 +56,7 @@ internal sealed partial class AlbumsViewModel(
     AlbumStore store,
     PhotoExporter exporter,
     IFolderPicker folderPicker,
+    EmailShare email,
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
@@ -71,6 +73,7 @@ internal sealed partial class AlbumsViewModel(
     private readonly AccountOption allAccounts = new(null, localisation.Get(PhotoManagerText.AllAccounts));
     private bool loading;
     private CancellationTokenSource? exporting;
+    private EmailDraft? pendingEmail;
 
     /// <summary>The albums, by name.</summary>
     public ObservableCollection<AlbumRowViewModel> Albums { get; } = [];
@@ -188,6 +191,10 @@ internal sealed partial class AlbumsViewModel(
     /// <summary>The photos the last export skipped, with why.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> ExportSkipped { get; private set; } = [];
+
+    /// <summary>Whether an email draft is too big and waits for the user to send it anyway.</summary>
+    [ObservableProperty]
+    public partial bool IsEmailWaiting { get; private set; }
 
     /// <summary>Reports export progress; tests replace it to report straight away.</summary>
     internal Func<Action<ExportProgress>, IProgress<ExportProgress>> ProgressFactory { get; set; } = report => new Progress<ExportProgress>(report);
@@ -369,6 +376,60 @@ internal sealed partial class AlbumsViewModel(
     [RelayCommand]
     private void CancelExport() => exporting?.Cancel();
 
+    /// <summary>Exports the open album with the options chosen and opens the email client with the files attached; asks first when they total more than 20 MB.</summary>
+    [RelayCommand]
+    private async Task EmailAsync(CancellationToken cancellationToken)
+    {
+        (pendingEmail, IsEmailWaiting, ExportSkipped, ExportText) = (null, false, [], string.Empty);
+        if (SelectedAlbum is not { Summary.Count: > 0 } album || await store.PhotosAsync(album.Summary.Id, 0, int.MaxValue, cancellationToken) is not Ok<IReadOnlyList<Photo>, string> photos)
+        {
+            ExportText = Localisation.Get(PhotoManagerText.ExportNothing);
+            return;
+        }
+
+        switch (await email.PrepareAsync(photos.Value, album.Name, Options(string.Empty, null), cancellationToken))
+        {
+            case Fail<EmailDraft, string> failed:
+                ExportText = Localisation.Format(PhotoManagerText.ExportFailed, ("reason", failed.Error));
+                return;
+            case Ok<EmailDraft, string> { Value: var draft }:
+                ExportSkipped = [.. draft.Skipped.Select(skip => Localisation.Format(PhotoManagerText.ExportSkipped, ("path", skip.Path), ("reason", skip.Reason)))];
+                if (!draft.TooBig)
+                {
+                    await SendEmailAsync(draft, cancellationToken);
+                    return;
+                }
+
+                (pendingEmail, IsEmailWaiting) = (draft, true);
+                ExportText = Localisation.Format(PhotoManagerText.EmailTooBig, ("size", Size(draft.Bytes)));
+                return;
+        }
+    }
+
+    /// <summary>Opens the email client with the waiting draft, too big as it is.</summary>
+    [RelayCommand]
+    private async Task SendEmailAnywayAsync(CancellationToken cancellationToken)
+    {
+        if (pendingEmail is not { } draft) return;
+
+        (pendingEmail, IsEmailWaiting) = (null, false);
+        await SendEmailAsync(draft, cancellationToken);
+    }
+
+    private async Task SendEmailAsync(EmailDraft draft, CancellationToken cancellationToken)
+        => ExportText = (await email.SendAsync(draft, cancellationToken)).Match(
+            _ => Localisation.Format(PhotoManagerText.EmailOpened, ("count", draft.Files.Count), ("size", Size(draft.Bytes))),
+            reason => Localisation.Format(PhotoManagerText.EmailFailed, ("reason", reason)));
+
+    private ExportOptions Options(string destination, string? zipName) => new(
+        destination,
+        ZipName: zipName,
+        LongEdge: ExportOriginals ? null : (int)(ExportLongEdge ?? 2048),
+        Quality: (int)(ExportQuality ?? 90),
+        StripMetadata: ExportStrip,
+        RenameByDate: ExportRename,
+        KeepFolders: ExportKeepFolders);
+
     private async Task<string> ExportToAsync(AlbumRowViewModel album, string destination, CancellationToken cancellationToken)
     {
         if (await store.PhotosAsync(album.Summary.Id, 0, int.MaxValue, cancellationToken) is not Ok<IReadOnlyList<Photo>, string> photos)
@@ -376,14 +437,7 @@ internal sealed partial class AlbumsViewModel(
             return Localisation.Get(PhotoManagerText.ExportNothing);
         }
 
-        var options = new ExportOptions(
-            destination,
-            ZipName: ExportZip ? album.Name : null,
-            LongEdge: ExportOriginals ? null : (int)(ExportLongEdge ?? 2048),
-            Quality: (int)(ExportQuality ?? 90),
-            StripMetadata: ExportStrip,
-            RenameByDate: ExportRename,
-            KeepFolders: ExportKeepFolders);
+        var options = Options(destination, ExportZip ? album.Name : null);
         var progress = ProgressFactory(done => ExportText = Localisation.Format(PhotoManagerText.ExportProgress, ("done", done.Done), ("total", done.Total)));
 
         return (await exporter.ExportAsync(photos.Value, options, progress, cancellationToken)).Match(
