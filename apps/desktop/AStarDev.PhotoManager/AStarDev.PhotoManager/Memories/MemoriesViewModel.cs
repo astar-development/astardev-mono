@@ -102,6 +102,8 @@ internal sealed partial class MemoriesViewModel(
         {
             (MemorySource.OnThisDay, not null) when yearsAgo == 1 => Localisation.Get(PhotoManagerText.MemoriesYearAgo),
             (MemorySource.OnThisDay, not null) => Localisation.Format(PhotoManagerText.MemoriesYearsAgo, ("years", yearsAgo)),
+            (MemorySource.TripAgo, not null) when yearsAgo == 1 => Localisation.Get(PhotoManagerText.MemoriesTripYearAgo),
+            (MemorySource.TripAgo, not null) => Localisation.Format(PhotoManagerText.MemoriesTripYearsAgo, ("years", yearsAgo)),
             (MemorySource.Favourite, null) => Localisation.Get(PhotoManagerText.MemoriesFavourites),
             (MemorySource.Favourite, _) => Localisation.Format(PhotoManagerText.MemoriesFavouritesFrom, ("year", year)),
             (_, null) => Localisation.Get(PhotoManagerText.MemoriesForgotten),

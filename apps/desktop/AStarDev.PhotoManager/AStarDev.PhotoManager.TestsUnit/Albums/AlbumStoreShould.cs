@@ -3,6 +3,7 @@ using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 
 namespace AStarDev.PhotoManager.TestsUnit.Albums;
@@ -75,6 +76,29 @@ public sealed class AlbumStoreShould : IDisposable
         _ = await store.SetIncludedAsync(id, [photos["pixel"].ItemId], true, Token);
 
         (await NamesAsync(store, id)).ShouldBe(["bob", "pixel"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task follow_an_event_or_a_trip()
+    {
+        var photos = await SeedLibraryAsync();
+        await using (var context = temporary.Database.CreateContext())
+        {
+            context.Trips.Add(new PhotoTrip { Id = 7, Start = new DateTime(2020, 1, 1), End = new DateTime(2020, 1, 3) });
+            context.Events.AddRange(new PhotoEvent { Id = 1, TripId = 7 }, new PhotoEvent { Id = 2, TripId = 7 }, new PhotoEvent { Id = 3 });
+            _ = await context.SaveChangesAsync(Token);
+            foreach (var (name, eventId) in new[] { ("ada", 1L), ("bob", 2L), ("pixel", 3L) })
+            {
+                _ = await context.Photos.Where(photo => photo.ItemId == photos[name].ItemId).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.EventId, eventId), Token);
+            }
+        }
+
+        var store = Store();
+        var oneEvent = Ok(await store.CreateAsync("Event", new AlbumRules(EventId: 3), [], Token));
+        var trip = Ok(await store.CreateAsync("Trip", new AlbumRules(TripId: 7), [], Token));
+
+        (await NamesAsync(store, oneEvent)).ShouldBe(["pixel"]);
+        (await NamesAsync(store, trip)).ShouldBe(["ada", "bob"], ignoreOrder: true);
     }
 
     [Fact]

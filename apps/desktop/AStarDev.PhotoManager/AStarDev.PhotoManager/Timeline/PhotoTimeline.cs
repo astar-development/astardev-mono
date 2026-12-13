@@ -114,6 +114,22 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
             return Unit.Instance;
         }, cancellationToken);
 
+    /// <summary>What to call events in day headers: the event's own name, else its trip's name or places; events with neither, or marked not an event, are left out.</summary>
+    /// <param name="eventIds">The events.</param>
+    /// <returns>The names by event id; or why they could not be read.</returns>
+    public Task<Result<IReadOnlyDictionary<long, string>, string>> EventNamesAsync(IReadOnlyCollection<long> eventIds, CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyDictionary<long, string>>(async (context, token) =>
+        {
+            var rows = await (from photoEvent in context.Events.AsNoTracking()
+                              where eventIds.Contains(photoEvent.Id) && !photoEvent.NotAnEvent
+                              join trip in context.Trips on photoEvent.TripId equals trip.Id into trips
+                              from trip in trips.DefaultIfEmpty()
+                              select new { photoEvent.Id, photoEvent.Name, TripName = trip == null ? null : trip.Name, Places = trip == null ? null : trip.Places }).ToListAsync(token);
+
+            return rows.Select(row => (row.Id, Name: row.Name ?? row.TripName ?? (string.IsNullOrEmpty(row.Places) ? null : row.Places)))
+                .Where(row => row.Name is not null).ToDictionary(row => row.Id, row => row.Name!);
+        }, cancellationToken);
+
     /// <summary>Lists every town, region and country a photo was taken in, once each, for the place filter.</summary>
     /// <returns>The names in alphabetical order; or why they could not be read.</returns>
     public Task<Result<IReadOnlyList<string>, string>> PlacesAsync(CancellationToken cancellationToken)

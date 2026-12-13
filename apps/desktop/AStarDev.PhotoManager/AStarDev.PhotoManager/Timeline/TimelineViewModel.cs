@@ -70,6 +70,7 @@ internal sealed partial class TimelineViewModel(
 
     private readonly List<PhotoTile> ordered = [];
     private Dictionary<DateOnly, int> dayCounts = [];
+    private readonly Dictionary<long, string?> eventNames = [];
     private TimelineFilter filter = new();
     private DateTime? before;
     private int undatedCount;
@@ -306,6 +307,9 @@ internal sealed partial class TimelineViewModel(
                 : await timeline.PageAsync(new TimelineRange(Before: before), ordered.Count == 0 ? null : TimelineCursor.After(ordered[^1].Photo), pageSize, filter, cancellationToken);
             if (started != generation) return;
 
+            if (page is Ok<IReadOnlyList<TimelinePhoto>, string> { Value: var listed }) await NameEventsAsync(listed, cancellationToken);
+            if (started != generation) return;
+
             _ = page.Tap(photos =>
             {
                 foreach (var found in photos) Add(new PhotoTile(found.Photo, found.Mark));
@@ -389,8 +393,19 @@ internal sealed partial class TimelineViewModel(
         Close();
         foreach (var tile in ordered) tile.Release();
         ordered.Clear();
+        eventNames.Clear();
         Days.Clear();
         await LoadMoreAsync(cancellationToken);
+    }
+
+    private async Task NameEventsAsync(IReadOnlyList<TimelinePhoto> photos, CancellationToken cancellationToken)
+    {
+        List<long> unknown = [.. photos.Select(found => found.Photo.EventId).OfType<long>().Distinct().Where(id => !eventNames.ContainsKey(id))];
+        if (unknown.Count == 0) return;
+
+        // A failed read leaves the headers without names; the photos still show.
+        var names = (await timeline.EventNamesAsync(unknown, cancellationToken)).Match(found => found, _ => new Dictionary<long, string>());
+        foreach (var id in unknown) eventNames[id] = names.GetValueOrDefault(id);
     }
 
     private void Add(PhotoTile tile)
@@ -400,9 +415,14 @@ internal sealed partial class TimelineViewModel(
         {
             var count = IsUndated ? undatedCount : dayCounts.GetValueOrDefault(date);
             var day = IsUndated ? Localisation.Get(PhotoManagerText.TimelineUndated) : date.ToString(Localisation.Get(PhotoManagerText.TimelineDayFormat), Culture);
-            Days.Add(new TimelineDay(date, count == 1
+            var header = count == 1
                 ? Localisation.Format(PhotoManagerText.TimelineHeaderOne, ("date", day))
-                : Localisation.Format(PhotoManagerText.TimelineHeader, ("date", day), ("count", count.ToString("N0", Culture)))));
+                : Localisation.Format(PhotoManagerText.TimelineHeader, ("date", day), ("count", count.ToString("N0", Culture)));
+
+            // shortcut: the day takes the name of its newest photo's event; a day split between two named events shows the first only.
+            Days.Add(new TimelineDay(date, tile.Photo.EventId is { } eventId && eventNames.GetValueOrDefault(eventId) is { } name
+                ? Localisation.Format(PhotoManagerText.TimelineHeaderNamed, ("header", header), ("name", name))
+                : header));
         }
 
         Days[^1].Photos.Add(tile);

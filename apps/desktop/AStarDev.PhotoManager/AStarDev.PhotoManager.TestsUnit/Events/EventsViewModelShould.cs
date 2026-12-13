@@ -80,6 +80,21 @@ public sealed class EventsViewModelShould : IDisposable
     }
 
     [Fact]
+    public async Task offer_the_open_event_as_an_album_that_follows_it()
+    {
+        _ = await SeedAsync(0, town: "London", country: "United Kingdom");
+        var events = await EventsAsync();
+        var closed = events.AlbumRules;
+
+        await events.OpenCommand.ExecuteAsync(events.Moments[0]);
+
+        closed.Any.ShouldBeFalse();
+        events.AlbumName.ShouldBe("London, United Kingdom, Sunday, 14 July 2024");
+        events.AlbumRules.ShouldBe(new AStarDev.PhotoManager.Albums.AlbumRules(EventId: events.Moments[0].Moment.Id));
+        events.AlbumItems.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task merge_ticked_events_and_keep_them_merged_through_a_rerun()
     {
         _ = await SeedAsync(0);

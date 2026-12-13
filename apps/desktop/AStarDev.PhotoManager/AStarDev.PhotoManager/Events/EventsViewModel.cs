@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Photos;
@@ -64,7 +65,7 @@ internal sealed partial class EventsViewModel(
     LocalisationService localisation,
     CultureInfo culture,
     Func<Stream, IImage> images,
-    Action<Action> post) : ObservableObject
+    Action<Action> post) : ObservableObject, IAlbumSource
 {
     private readonly YearOption allYears = new(null, localisation.Get(PhotoManagerText.EventsAllYears));
     private readonly AccountOption allAccounts = new(null, localisation.Get(PhotoManagerText.AllAccounts));
@@ -104,6 +105,17 @@ internal sealed partial class EventsViewModel(
 
     /// <summary>Whether an event is open, so it can be split, given a cover or marked not an event.</summary>
     public bool IsEventOpen => Opened?.IsEvent == true;
+
+    /// <inheritdoc/>
+    public string AlbumName => Opened?.Title ?? string.Empty;
+
+    /// <inheritdoc/>
+    /// <remarks>The event or trip open becomes an event or trip rule, so the album follows later corrections.</remarks>
+    public AlbumRules AlbumRules => Opened?.Moment is not { } moment ? new AlbumRules()
+        : moment.Kind == MomentKind.Trip ? new AlbumRules(TripId: moment.Id) : new AlbumRules(EventId: moment.Id);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<Guid> AlbumItems => [];
 
     /// <summary>The photos of the one open, oldest first.</summary>
     public ObservableCollection<PhotoTile> Photos { get; } = [];

@@ -36,6 +36,37 @@ public sealed class TimelineViewModelShould : IDisposable
     }
 
     [Fact]
+    public async Task name_each_day_after_its_event_or_else_its_trip_but_not_after_a_mistaken_event()
+    {
+        _ = await temporary.MigratedAsync();
+        await using (var context = temporary.Database.CreateContext())
+        {
+            context.Trips.Add(new PhotoTrip { Id = 1, Start = new DateTime(2019, 6, 13), End = new DateTime(2019, 6, 16), Places = "Lisbon, Portugal" });
+            context.Events.AddRange(
+                new PhotoEvent { Id = 1, Start = new DateTime(2019, 6, 15), End = new DateTime(2019, 6, 15), TripId = 1, Name = "Tom's wedding" },
+                new PhotoEvent { Id = 2, Start = new DateTime(2019, 6, 14), End = new DateTime(2019, 6, 14), TripId = 1 },
+                new PhotoEvent { Id = 3, Start = new DateTime(2019, 6, 12), End = new DateTime(2019, 6, 12), Name = "Mistake", NotAnEvent = true });
+            _ = await context.SaveChangesAsync(Token);
+        }
+
+        Photo InEvent(Photo photo, long eventId)
+        {
+            photo.EventId = eventId;
+            return photo;
+        }
+
+        await SeedAsync(
+            InEvent(Row(1, new DateTime(2019, 6, 15, 18, 0, 0)), 1), InEvent(Row(2, new DateTime(2019, 6, 14, 12, 0, 0)), 2), InEvent(Row(3, new DateTime(2019, 6, 12, 12, 0, 0)), 3),
+            Row(4, new DateTime(2019, 6, 11, 12, 0, 0)));
+
+        var timeline = await OpenedAsync();
+
+        timeline.Days.Select(day => day.Header).ShouldBe([
+            "Saturday 15 June 2019, 1 photo · Tom's wedding", "Friday 14 June 2019, 1 photo · Lisbon, Portugal", "Wednesday 12 June 2019, 1 photo", "Tuesday 11 June 2019, 1 photo"
+        ]);
+    }
+
+    [Fact]
     public async Task keep_a_day_whole_when_it_spans_pages_and_count_it_in_full_from_the_start()
     {
         await SeedAsync(Row(1, new DateTime(2019, 6, 15, 18, 0, 0)), Row(2, new DateTime(2019, 6, 15, 12, 0, 0)), Row(3, new DateTime(2019, 6, 15, 9, 0, 0)), Row(4, new DateTime(2019, 6, 14)));
