@@ -48,6 +48,7 @@ public partial class App : Avalonia.Application
             var tray = new TrayLifecycle(window.Hide, () =>
             {
                 window.Show();
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                 window.Activate();
             }, () => desktop.Shutdown());
             window.Closing += (_, args) =>
