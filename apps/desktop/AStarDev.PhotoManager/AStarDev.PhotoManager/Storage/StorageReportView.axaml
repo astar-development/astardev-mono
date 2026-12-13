@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:app="using:AStarDev.PhotoManager.Application"
+             xmlns:storage="using:AStarDev.PhotoManager.Storage"
+             x:Class="AStarDev.PhotoManager.Storage.StorageReportView"
+             x:DataType="storage:StorageReportViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.segment">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+            <TextBlock TextWrapping="Wrap" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageHint}}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+                <Button Command="{Binding ExportCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.StorageExport}}" />
+                <ItemsControl ItemsSource="{Binding Legend}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="storage:StorageSegment">
+                            <Button Padding="2" Background="Transparent" CommandParameter="{Binding Reason}" AutomationProperties.Name="{Binding Name}"
+                                    Command="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).OpenReviewCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Border Width="14" Height="14" Background="{DynamicResource SystemControlHighlightAccentBrush}" Opacity="{Binding Opacity}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </WrapPanel>
+            <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto">
+            <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="200,100,100,110,80,340" Margin="0,0,0,4">
+                    <TextBlock Grid.Column="0" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageAccount}}" />
+                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageUsed}}" />
+                    <TextBlock Grid.Column="2" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageTotal}}" />
+                    <TextBlock Grid.Column="3" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageReclaimable}}" />
+                    <TextBlock Grid.Column="4" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.StorageShare}}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="storage:StorageRow">
+                            <Grid ColumnDefinitions="200,100,100,110,80,340" RowDefinitions="Auto,Auto" Margin="0,4">
+                                <TextBlock Grid.Column="0" TextWrapping="Wrap" Text="{Binding Name}" />
+                                <TextBlock Grid.Column="1" Text="{Binding UsedText}" />
+                                <TextBlock Grid.Column="2" Text="{Binding TotalText}" />
+                                <TextBlock Grid.Column="3" Text="{Binding ReclaimableText}" />
+                                <TextBlock Grid.Column="4" Text="{Binding ShareText}" />
+                                <ItemsControl Grid.Column="5" ItemsSource="{Binding Segments}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="storage:StorageSegment">
+                                            <Button Classes="segment" Width="{Binding Width}" Opacity="{Binding Opacity}" CommandParameter="{Binding Reason}"
+                                                    ToolTip.Tip="{Binding Text}" AutomationProperties.Name="{Binding Text}"
+                                                    Command="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).OpenReviewCommand}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3" FontSize="12" Opacity="0.75" Text="{Binding ElsewhereText}"
+                                           IsVisible="{Binding ElsewhereText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

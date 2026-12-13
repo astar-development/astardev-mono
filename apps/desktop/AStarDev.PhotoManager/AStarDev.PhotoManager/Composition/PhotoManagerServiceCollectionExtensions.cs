@@ -164,6 +164,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<CleanupReview>()
             .AddSingleton<StorageSavings>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<StorageReportViewModel>(provider, CultureInfo.CurrentCulture))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<CleanupReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IProcessRunner, ProcessRunner>()
@@ -228,6 +229,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<CleanupReviewViewModel>(),
                 provider.GetRequiredService<EventsViewModel>(),
                 provider.GetRequiredService<AlbumsViewModel>(),
+                provider.GetRequiredService<StorageReportViewModel>(),
                 provider.GetRequiredService<MemoriesViewModel>(),
                 provider.GetRequiredService<WallpaperViewModel>(),
                 provider.GetRequiredService<MemoriesNotificationViewModel>(),

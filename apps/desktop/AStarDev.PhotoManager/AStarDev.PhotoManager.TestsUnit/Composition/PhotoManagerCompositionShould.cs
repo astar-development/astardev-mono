@@ -25,6 +25,7 @@ public sealed class PhotoManagerCompositionShould
         main.Cleanup.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Cleanup.CleanupReviewViewModel>());
         main.Events.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Events.EventsViewModel>());
         main.Albums.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Albums.AlbumsViewModel>());
+        main.Storage.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Storage.StorageReportViewModel>());
         host.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<AStarDev.PhotoManager.Events.EventFinder>().ShouldHaveSingleItem();
         main.Memories.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Memories.MemoriesViewModel>());
         main.Wallpaper.ShouldBeSameAs(host.Services.GetRequiredService<AStarDev.PhotoManager.Wallpaper.WallpaperViewModel>());

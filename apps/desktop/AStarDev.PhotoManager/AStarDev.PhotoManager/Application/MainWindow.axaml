@@ -5,6 +5,7 @@
         xmlns:dup="using:AStarDev.PhotoManager.Duplicates"
         xmlns:clean="using:AStarDev.PhotoManager.Cleanup"
         xmlns:albums="using:AStarDev.PhotoManager.Albums"
+        xmlns:storage="using:AStarDev.PhotoManager.Storage"
         xmlns:events="using:AStarDev.PhotoManager.Events"
         xmlns:loc="using:AStarDev.PhotoManager.Localisation"
         xmlns:index="using:AStarDev.PhotoManager.PhotoIndex"
@@ -273,6 +274,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsTitle}}">
                 <albums:AlbumsView DataContext="{Binding Albums}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.StorageTitle}}">
+                <storage:StorageReportView DataContext="{Binding Storage}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperTitle}}">
                 <wallpaper:WallpaperView DataContext="{Binding Wallpaper}" />

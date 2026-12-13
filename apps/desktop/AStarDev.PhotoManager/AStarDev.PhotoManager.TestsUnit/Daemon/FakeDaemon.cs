@@ -15,6 +15,12 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>How many times the client was disposed.</summary>
     public int Disposals { get; private set; }
 
+    /// <summary>Each account's storage figures, which <see cref="GetProviders"/> returns.</summary>
+    public List<ProviderInsightsView> Insights { get; } = [];
+
+    /// <summary>Makes <see cref="GetProviders"/> fail with this reason.</summary>
+    public string? ProvidersFailure { get; set; }
+
     /// <summary>The accounts <see cref="GetAccounts"/> lists.</summary>
     public List<AccountView> Accounts { get; } = [];
 
@@ -109,12 +115,15 @@ internal sealed class FakeDaemon : IIpcClient
 
         if (query is ListImageFiles listing) return Task.FromResult((Result<TResult, IpcError>)(object)Images.List(listing));
 
+        if (query is GetProviders && ProvidersFailure is { } providersFailed) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(providersFailed)));
+
         object answer = query switch
         {
             GetDaemonStatus => new DaemonStatusView(State, "test", DateTimeOffset.UnixEpoch),
             GetAccounts => new AccountsView([.. Accounts]),
             GetFileStatistics => Statistics,
             GetSearchCategories => SearchCategories,
+            GetProviders => new ProvidersView([], [.. Insights]),
             _ => throw new NotSupportedException(query.GetType().Name)
         };
 
