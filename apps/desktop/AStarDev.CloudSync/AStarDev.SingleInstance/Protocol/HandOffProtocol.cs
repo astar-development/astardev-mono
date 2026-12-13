@@ -6,10 +6,24 @@ namespace AStarDev.SingleInstance;
 /// <summary>The one-line messages a second launch and the running instance exchange.</summary>
 internal static class HandOffProtocol
 {
-    private const int MaxMessageBytes = 16;
+    private const int MaxMessageBytes = 32;
 
     /// <summary>The request a second launch sends.</summary>
     public const string ShowRequest = "show";
+
+    /// <summary>The request a second launch sends: <see cref="ShowRequest"/>, then a space and <paramref name="target"/> when there is one.</summary>
+    /// <param name="target">What to show, already checked by <see cref="SingleInstanceOptions.ShowTarget"/>; none just shows the window.</param>
+    public static string ShowRequestFor(string? target) => target is null ? ShowRequest : $"{ShowRequest} {target}";
+
+    /// <summary>Reads a request made by <see cref="ShowRequestFor"/>.</summary>
+    /// <param name="message">The request received.</param>
+    /// <returns>Whether it is a show request; <paramref name="target"/> is what it asks to show, or null.</returns>
+    public static bool TryReadShowRequest(string message, out string? target)
+    {
+        target = message.StartsWith(ShowRequest + " ", StringComparison.Ordinal) ? message[(ShowRequest.Length + 1)..] : null;
+
+        return message == ShowRequest || target is not null;
+    }
 
     /// <summary>The answer the running instance sends.</summary>
     public const string Acknowledgement = "ok";

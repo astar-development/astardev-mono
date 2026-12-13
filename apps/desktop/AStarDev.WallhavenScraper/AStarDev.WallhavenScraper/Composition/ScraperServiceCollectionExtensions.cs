@@ -1,3 +1,4 @@
+using AStarDev.SingleInstance;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.WallhavenScraper.Application;
@@ -19,6 +20,14 @@ internal static class ScraperServiceCollectionExtensions
     /// <summary>The <c>service.name</c> the scraper's telemetry is reported under.</summary>
     public const string ServiceName = "astardev-wallhaven-scraper";
 
+    /// <summary>The file name stem of the single-instance lock and hand-off socket.</summary>
+    public const string InstanceName = "wallhaven-scraper";
+
+    /// <summary>Where the single-instance lock and socket live: <c>$XDG_RUNTIME_DIR/astardev</c>, else a per-user folder under the temp folder.</summary>
+    /// <param name="xdgRuntimeDir">The <c>XDG_RUNTIME_DIR</c> value.</param>
+    public static string InstanceFolder(string? xdgRuntimeDir)
+        => Path.Combine(string.IsNullOrWhiteSpace(xdgRuntimeDir) ? Path.Combine(Path.GetTempPath(), Environment.UserName) : xdgRuntimeDir, "astardev");
+
     /// <summary>
     /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, the
     /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing,
@@ -33,6 +42,8 @@ internal static class ScraperServiceCollectionExtensions
     public static IServiceCollection AddWallhavenScraper(this IServiceCollection services, string databasePath) =>
         services
             .AddSingleton(new ScraperDatabase(databasePath))
+            .AddSingleInstance()
+            .AddSingleton(_ => SingleInstanceOptionsFactory.Create(InstanceFolder(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")), InstanceName, null))
             .AddSingleton<IScraperStore, ScraperStore>()
             .AddSingleton<ScrapeStore>()
             .AddSingleton<IScrapeStore>(provider => provider.GetRequiredService<ScrapeStore>())

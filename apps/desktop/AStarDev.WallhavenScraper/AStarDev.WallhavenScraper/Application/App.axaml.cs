@@ -1,5 +1,6 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
+using AStarDev.SingleInstance;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Composition;
 using AStarDev.WallhavenScraper.Configuration;
@@ -24,7 +25,8 @@ public partial class App : Avalonia.Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window with a tray icon that it hides to on close, makes the accent follow the latest wallpaper,
+    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, claims the single running instance
+    /// (a second launch shows the running one and exits), opens the main window with a tray icon that it hides to on close, makes the accent follow the latest wallpaper,
     /// then migrates the database, loads the settings into it and starts the CloudSync link. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
@@ -40,32 +42,47 @@ public partial class App : Avalonia.Application
             };
             // The host takes SIGTERM (an Aspire stop) away from the runtime, so close the window when the host stops.
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
-            LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
-            var settings = host.Services.GetRequiredService<SettingsViewModel>();
-            var window = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
-            // Hiding the window to the tray must not end the app; Quit (or a host stop) calls Shutdown.
-            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var tray = new TrayLifecycle(window.Hide, () =>
-            {
-                window.Show();
-                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-                window.Activate();
-            }, () => desktop.Shutdown());
-            window.Closing += (_, args) =>
-            {
-                if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
-            };
-            TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, LocalisationHost.Service)]);
-            desktop.MainWindow = window;
-            var scrape = host.Services.GetRequiredService<ScrapeViewModel>();
-            scrape.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(ScrapeViewModel.Accent)) AccentColour.Apply(Resources, scrape.Accent);
-            };
-            _ = StartAsync(host, settings, shutdown.Token);
+            _ = ClaimThenStartAsync(host, desktop, shutdown.Token);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // The running instance's lock and socket are released when the process ends, so the PrimaryInstance is never disposed.
+    private async Task ClaimThenStartAsync(IHost host, IClassicDesktopStyleApplicationLifetime desktop, CancellationToken cancellationToken)
+    {
+        var claim = await host.Services.GetRequiredService<ISingleInstanceGuard>().ClaimAsync(host.Services.GetRequiredService<SingleInstanceOptions>(), cancellationToken);
+        if (claim is not Primary primary)
+        {
+            desktop.Shutdown(claim is LockUnavailable ? 1 : 0);
+            return;
+        }
+
+        LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
+        var settings = host.Services.GetRequiredService<SettingsViewModel>();
+        var window = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
+        // Hiding the window to the tray must not end the app; Quit (or a host stop) calls Shutdown.
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var tray = new TrayLifecycle(window.Hide, () =>
+        {
+            window.Show();
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+        }, () => desktop.Shutdown());
+        window.Closing += (_, args) =>
+        {
+            if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
+        };
+        TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, LocalisationHost.Service)]);
+        desktop.MainWindow = window;
+        var scrape = host.Services.GetRequiredService<ScrapeViewModel>();
+        scrape.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScrapeViewModel.Accent)) AccentColour.Apply(Resources, scrape.Accent);
+        };
+        primary.Instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(tray.Show);
+        window.Show();
+        await StartAsync(host, settings, cancellationToken);
     }
 
     internal static IHost CreateHost(string? databasePath = null)
