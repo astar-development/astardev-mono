@@ -283,6 +283,21 @@ public static class PhotoManagerText
     public static readonly LocalisationKey WallpaperNoPhoto = LocalisationKey.From("PhotoManager.WallpaperNoPhoto");
     /// <summary>Localisation key for <c>PhotoManager.WallpaperFailed</c>.</summary>
     public static readonly LocalisationKey WallpaperFailed = LocalisationKey.From("PhotoManager.WallpaperFailed");
+
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperExcludedFolders</c>.</summary>
+    public static readonly LocalisationKey WallpaperExcludedFolders = LocalisationKey.From("PhotoManager.WallpaperExcludedFolders");
+
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperExcludedFoldersHint</c>.</summary>
+    public static readonly LocalisationKey WallpaperExcludedFoldersHint = LocalisationKey.From("PhotoManager.WallpaperExcludedFoldersHint");
+
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperAddExcludedFolder</c>.</summary>
+    public static readonly LocalisationKey WallpaperAddExcludedFolder = LocalisationKey.From("PhotoManager.WallpaperAddExcludedFolder");
+
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperRemoveExcludedFolder</c>.</summary>
+    public static readonly LocalisationKey WallpaperRemoveExcludedFolder = LocalisationKey.From("PhotoManager.WallpaperRemoveExcludedFolder");
+
+    /// <summary>Localisation key for <c>PhotoManager.WallpaperPickExcludedFolder</c>.</summary>
+    public static readonly LocalisationKey WallpaperPickExcludedFolder = LocalisationKey.From("PhotoManager.WallpaperPickExcludedFolder");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationTitle</c>.</summary>
     public static readonly LocalisationKey MemoriesNotificationTitle = LocalisationKey.From("PhotoManager.MemoriesNotificationTitle");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesNotificationPhoto</c>.</summary>

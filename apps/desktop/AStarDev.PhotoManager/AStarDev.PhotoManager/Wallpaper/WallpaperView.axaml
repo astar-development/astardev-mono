@@ -16,6 +16,23 @@
                 <Button Command="{Binding ChangeNowCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperChangeNow}}" />
             </StackPanel>
             <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperHint}}" />
+            <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperExcludedFolders}}" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperExcludedFoldersHint}}" />
+                <ItemsControl ItemsSource="{Binding ExcludedFolders}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,2">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding}" />
+                                <Button Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRemoveExcludedFolder}}"
+                                        Command="{Binding $parent[ItemsControl].((wallpaper:WallpaperViewModel)DataContext).RemoveExcludedFolderCommand}" CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Command="{Binding AddExcludedFolderCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperAddExcludedFolder}}" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
                 <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
                 <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />

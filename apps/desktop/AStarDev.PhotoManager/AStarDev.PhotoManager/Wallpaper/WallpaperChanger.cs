@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -38,7 +39,7 @@ internal sealed record WallpaperError(WallpaperProblem Problem, string Detail);
 
 /// <summary>
 /// Sets the desktop wallpaper to a photo from the library, with no UI, so the app's timer and a headless run can both call <see cref="NextAsync"/>.
-/// The photo comes from the memory picker, landscape and at least the largest screen the app last saw (1920 × 1080 until it has seen one).
+/// The photo comes from the memory picker, landscape, at least the largest screen the app last saw (1920 × 1080 until it has seen one) and outside the excluded folders.
 /// An upright JPEG copy goes under <c>wallpaper/</c> beside the photo index, under a new name each time so the desktop notices the change, and only it and the previous copy are kept.
 /// It is set through <c>gsettings</c> on GNOME or Cinnamon, as <c>XDG_CURRENT_DESKTOP</c> names them; on any other desktop nothing is run.
 /// </summary>
@@ -60,6 +61,7 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
     private const string ScreenHeightKey = "ScreenHeight";
     private const string CurrentKey = "CurrentItemId";
     private const string LastChangedKey = "LastChangedUtc";
+    private const string ExcludedFoldersKey = "ExcludedFolders";
 
     // A timer fires on the minute, a little before the interval has passed since the last change was written at the end of the previous run.
     private static readonly TimeSpan Slack = TimeSpan.FromMinutes(1);
@@ -81,6 +83,21 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         => settings.IntervalMinutes is < 1 or > 1_440
             ? "The interval must be 1 to 1,440 minutes."
             : (await WriteAsync([(EnabledKey, settings.Enabled ? bool.TrueString : bool.FalseString), (IntervalKey, Text(settings.IntervalMinutes))], cancellationToken)).Map(_ => settings);
+
+    /// <summary>The folders whose photos, and those of the folders below them, are never set as wallpaper.</summary>
+    /// <returns>The full folder paths, sorted; or why the photo index could not be read.</returns>
+    public async Task<Result<IReadOnlyList<string>, string>> ExcludedFoldersAsync(CancellationToken cancellationToken)
+        => (await ReadAsync(cancellationToken)).Map(ExcludedFolders);
+
+    /// <summary>Saves the folders never used as wallpaper, without blanks, duplicates or trailing slashes, sorted.</summary>
+    /// <param name="folders">Full folder paths.</param>
+    /// <returns>The folders saved; or why they could not be saved.</returns>
+    public async Task<Result<IReadOnlyList<string>, string>> SaveExcludedFoldersAsync(IEnumerable<string> folders, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> tidy = [.. folders.Where(folder => !string.IsNullOrWhiteSpace(folder)).Select(folder => Path.TrimEndingDirectorySeparator(folder.Trim())).Distinct().Order(StringComparer.Ordinal)];
+
+        return (await WriteAsync([(ExcludedFoldersKey, JsonSerializer.Serialize(tidy))], cancellationToken)).Map(_ => tidy);
+    }
 
     /// <summary>Remembers the screen size photos must be at least, such as the largest screen the app sees, for later changes, headless ones included.</summary>
     /// <param name="width">The width in pixels.</param>
@@ -126,7 +143,7 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
 
         var saved = ((Ok<Dictionary<string, string>, string>)read).Value;
         var (width, height) = (Number(saved, ScreenWidthKey, DefaultScreen.Width), Number(saved, ScreenHeightKey, DefaultScreen.Height));
-        var picked = await picker.PickOneAsync([MemoryFilters.Landscape, MemoryFilters.AtLeast(width, height)], cancellationToken);
+        var picked = await picker.PickOneAsync([MemoryFilters.Landscape, MemoryFilters.AtLeast(width, height), MemoryFilters.OutsideFolders(ExcludedFolders(saved))], cancellationToken);
         if (picked is Fail<Option<MemoryPick>, string> notPicked) return Failed(WallpaperProblem.Failed, notPicked.Error);
         if (((Ok<Option<MemoryPick>, string>)picked).Value is not Option<MemoryPick>.Some { Value.Photo: var photo }) return Failed(WallpaperProblem.NoPhoto, $"{width} × {height}");
 
@@ -218,6 +235,9 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         }, cancellationToken);
 
     private static int Number(Dictionary<string, string> saved, string key, int fallback) => saved.TryGetValue(key, out var text) && int.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+
+    private static IReadOnlyList<string> ExcludedFolders(Dictionary<string, string> saved)
+        => saved.TryGetValue(ExcludedFoldersKey, out var json) ? JsonSerializer.Deserialize<List<string>>(json) ?? [] : [];
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 }

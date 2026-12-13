@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -22,6 +23,7 @@ public sealed class WallpaperViewModelShould : IDisposable
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly FakeTimeProvider time = new(Now);
     private readonly FakeProcessRunner runner = new();
+    private readonly PickedFolder picker = new();
 
     public WallpaperViewModelShould() => time.SetLocalTimeZone(TimeZoneInfo.Utc);
 
@@ -65,6 +67,22 @@ public sealed class WallpaperViewModelShould : IDisposable
 
         wallpaper.MessageText.ShouldBe("The wallpaper can only be set on GNOME, Cinnamon or KDE Plasma; XDG_CURRENT_DESKTOP is \"XFCE\".");
         wallpaper.ShowPhotoCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task add_and_remove_excluded_folders_and_keep_them()
+    {
+        var wallpaper = await LoadedAsync("GNOME");
+        picker.Next = "/photos/Private";
+        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
+        picker.Next = "/photos/Work";
+        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
+        picker.Next = null;
+        await wallpaper.AddExcludedFolderCommand.ExecuteAsync(null);
+        await wallpaper.RemoveExcludedFolderCommand.ExecuteAsync("/photos/Work");
+
+        wallpaper.ExcludedFolders.ShouldBe(["/photos/Private"]);
+        (await LoadedAsync("GNOME")).ExcludedFolders.ShouldBe(["/photos/Private"]);
     }
 
     [Fact]
@@ -152,7 +170,8 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var wallpaper = new WallpaperViewModel(
-            Changer(currentDesktop), Installer(), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(), action => action());
+            Changer(currentDesktop), Installer(), time, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), picker, English, CultureInfo.GetCultureInfo("en-GB"), _ => new FakeImage(),
+            action => action());
         await wallpaper.LoadCommand.ExecuteAsync(null);
 
         return wallpaper;
@@ -173,6 +192,13 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
 
         return photo;
+    }
+
+    private sealed class PickedFolder : IFolderPicker
+    {
+        public string? Next { get; set; }
+
+        public Task<string?> PickFolderAsync(string title, CancellationToken cancellationToken) => Task.FromResult(Next);
     }
 
     private sealed class NoFolders : IFolderOpener
