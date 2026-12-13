@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Application;
@@ -14,7 +15,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.PhotoManager.Wallpaper;
 
 /// <summary>
-/// The wallpaper settings: switched on or off, the interval, the folders never used, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
+/// The wallpaper settings: switched on or off, the interval, the folders never used, ticked in a tree of the folders that hold photos, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
 /// and the <see cref="Schedule"/> that changes it while the app is closed. While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper
 /// once the interval has passed since the last change, its own or a headless run's.
 /// </summary>
@@ -24,7 +25,6 @@ namespace AStarDev.PhotoManager.Wallpaper;
 /// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens the folder that holds a photo.</param>
-/// <param name="folderPicker">Asks for a folder to exclude.</param>
 /// <param name="localisation">The texts.</param>
 /// <param name="culture">Formats dates, numbers and sizes.</param>
 /// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
@@ -36,7 +36,6 @@ internal sealed partial class WallpaperViewModel(
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
-    IFolderPicker folderPicker,
     LocalisationService localisation,
     CultureInfo culture,
     Func<Stream, IImage> images,
@@ -48,6 +47,7 @@ internal sealed partial class WallpaperViewModel(
     private readonly List<PhotoTile> current = [];
     private DateTimeOffset lastChanged = time.GetUtcNow();
     private bool loaded;
+    private bool showingExcluded;
 
     /// <summary>The systemd user timer that changes the wallpaper while the app is closed, rewritten when the interval changes.</summary>
     public ScheduleViewModel Schedule => field ??= new ScheduleViewModel(installer, ScheduledJob.Wallpaper, () => ScheduleUnits.WallpaperTimer(Minutes()), Localisation);
@@ -62,6 +62,9 @@ internal sealed partial class WallpaperViewModel(
 
     /// <summary>The folders whose photos, and those of the folders below them, are never set as wallpaper; saved as they change.</summary>
     public ObservableCollection<string> ExcludedFolders { get; } = [];
+
+    /// <summary>The top of the tree of folders that hold photos, to tick the excluded ones in; empty when the photo index has none.</summary>
+    public ObservableCollection<FolderNode> Folders { get; } = [];
 
     /// <summary>The photo last set as wallpaper; <see langword="null"/> when none has been set.</summary>
     [ObservableProperty]
@@ -105,7 +108,9 @@ internal sealed partial class WallpaperViewModel(
         var settings = await changer.SettingsAsync(cancellationToken);
         var shown = await changer.CurrentAsync(cancellationToken);
         var excluded = await changer.ExcludedFoldersAsync(cancellationToken);
+        var photoFolders = await changer.PhotoFoldersAsync(cancellationToken);
         _ = settings.Tap(saved => (IsEnabled, IntervalMinutes) = (saved.Enabled, saved.IntervalMinutes), Failed);
+        _ = photoFolders.Tap(ShowFolders, Failed);
         _ = excluded.Tap(ShowExcluded, Failed);
         _ = await shown.TapAsync(photo => ShowAsync(photo.ToNullable(), cancellationToken));
         _ = shown.TapError(Failed);
@@ -134,14 +139,6 @@ internal sealed partial class WallpaperViewModel(
     }
 
     [RelayCommand]
-    private async Task AddExcludedFolderAsync(CancellationToken cancellationToken)
-    {
-        if (await folderPicker.PickFolderAsync(Localisation.Get(PhotoManagerText.WallpaperPickExcludedFolder), cancellationToken) is not { } folder) return;
-
-        await SaveExcludedAsync([.. ExcludedFolders, folder], cancellationToken);
-    }
-
-    [RelayCommand]
     private Task RemoveExcludedFolderAsync(string folder, CancellationToken cancellationToken) => SaveExcludedAsync([.. ExcludedFolders.Where(kept => kept != folder)], cancellationToken);
 
     private async Task SaveExcludedAsync(IReadOnlyList<string> folders, CancellationToken cancellationToken)
@@ -151,6 +148,38 @@ internal sealed partial class WallpaperViewModel(
     {
         ExcludedFolders.Clear();
         foreach (var folder in folders) ExcludedFolders.Add(folder);
+        showingExcluded = true;
+        try
+        {
+            foreach (var node in Folders.SelectMany(top => top.SelfAndBelow())) node.IsExcluded = folders.Contains(node.Folder);
+        }
+        finally
+        {
+            showingExcluded = false;
+        }
+    }
+
+    private void ShowFolders(IReadOnlyDictionary<string, int> photosPerFolder)
+    {
+        Folders.Clear();
+        if (FolderTree.Build(photosPerFolder) is not { } top) return;
+
+        foreach (var node in top.SelfAndBelow()) node.PropertyChanged += OnFolderTicked;
+        Folders.Add(top);
+    }
+
+    private void OnFolderTicked(object? sender, PropertyChangedEventArgs e)
+    {
+        if (showingExcluded || e.PropertyName != nameof(FolderNode.IsExcluded) || sender is not FolderNode node) return;
+
+        Saving = SaveTickAsync(Saving, node.Folder, node.IsExcluded);
+    }
+
+    // Waits for the save before, so quick ticks each build on the list the last one saved.
+    private async Task SaveTickAsync(Task previous, string folder, bool excluded)
+    {
+        await previous;
+        await SaveExcludedAsync(excluded ? [.. ExcludedFolders, folder] : [.. ExcludedFolders.Where(kept => kept != folder)], CancellationToken.None);
     }
 
     private bool CanShowPhoto() => CurrentPhoto is not null;

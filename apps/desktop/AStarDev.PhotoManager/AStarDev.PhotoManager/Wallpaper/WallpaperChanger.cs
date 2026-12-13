@@ -99,6 +99,16 @@ internal sealed class WallpaperChanger(PhotoDatabase database, MemoryPicker pick
         return (await WriteAsync([(ExcludedFoldersKey, JsonSerializer.Serialize(tidy))], cancellationToken)).Map(_ => tidy);
     }
 
+    /// <summary>The folders that hold photos on this machine, to choose excluded folders from.</summary>
+    /// <returns>Each full folder path and the photos directly in it; or why the photo index could not be read.</returns>
+    public Task<Result<IReadOnlyDictionary<string, int>, string>> PhotoFoldersAsync(CancellationToken cancellationToken)
+        => database.ReadAsync(async (context, token) =>
+        {
+            var paths = await context.Photos.AsNoTracking().Where(photo => photo.LocalPath != null).Select(photo => photo.LocalPath!).Distinct().ToListAsync(token);
+
+            return (IReadOnlyDictionary<string, int>)paths.GroupBy(path => Path.GetDirectoryName(path)!).ToDictionary(folder => folder.Key, folder => folder.Count());
+        }, cancellationToken);
+
     /// <summary>Remembers the screen size photos must be at least, such as the largest screen the app sees, for later changes, headless ones included.</summary>
     /// <param name="width">The width in pixels.</param>
     /// <param name="height">The height in pixels.</param>
