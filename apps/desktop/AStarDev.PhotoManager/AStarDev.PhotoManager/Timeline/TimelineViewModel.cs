@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -62,7 +63,7 @@ internal sealed partial class TimelineViewModel(
     CultureInfo culture,
     Func<Stream, IImage> images,
     Action<Action> post,
-    int pageSize = TimelineViewModel.DefaultPageSize) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post)
+    int pageSize = TimelineViewModel.DefaultPageSize) : PhotoListViewModel(marks, thumbnails, folders, localisation, culture, images, post), IAlbumSource
 {
     /// <summary>How many photos one page holds unless told otherwise.</summary>
     public const int DefaultPageSize = 200;
@@ -150,6 +151,17 @@ internal sealed partial class TimelineViewModel(
     public partial DateTime? NewDate { get; set; }
 
     /// <inheritdoc/>
+    /// <inheritdoc/>
+    public string AlbumName => Localisation.Get(PhotoManagerText.AlbumsTimelinePicks);
+
+    /// <inheritdoc/>
+    public AlbumRules AlbumRules => new();
+
+    /// <inheritdoc/>
+    /// <remarks>The photos picked, or the one selected when none is picked.</remarks>
+    public IReadOnlyList<Guid> AlbumItems
+        => ordered.Where(tile => tile.IsPicked).Select(tile => tile.ItemId).ToList() is { Count: > 0 } picked ? picked : SelectedPhoto is { } selected ? [selected.ItemId] : [];
+
     protected override IList<PhotoTile> ViewerPhotos => ordered;
 
     /// <inheritdoc/>

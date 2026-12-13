@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,20 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
 
             return summaries;
         }, cancellationToken);
+
+    /// <summary>The named people, by name, for person rules.</summary>
+    /// <returns>Each person's id and name; or why the photo index could not be read.</returns>
+    public Task<Result<IReadOnlyList<(Guid Id, string Name)>, string>> PeopleAsync(CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyList<(Guid, string)>>(async (context, token) =>
+            (await context.People.Where(person => person.Name != null && !person.Ignored).Select(person => new { person.Id, person.Name }).ToListAsync(token))
+            .Select(person => (person.Id, person.Name!)).OrderBy(person => person.Item2, StringComparer.CurrentCultureIgnoreCase).ToList(), cancellationToken);
+
+    /// <summary>The accounts that hold photos in the photo index, by name.</summary>
+    /// <returns>The accounts; or why the photo index could not be read.</returns>
+    public Task<Result<IReadOnlyList<AccountOption>, string>> AccountsAsync(CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlyList<AccountOption>>(async (context, token) =>
+            (await context.Photos.Select(photo => new { photo.AccountId, photo.AccountName }).Distinct().ToListAsync(token))
+            .Select(account => new AccountOption(account.AccountId, account.AccountName)).OrderBy(account => account.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), cancellationToken);
 
     /// <summary>A page of an album's photos, newest first.</summary>
     /// <returns>The photos; or why the photo index could not be read.</returns>
