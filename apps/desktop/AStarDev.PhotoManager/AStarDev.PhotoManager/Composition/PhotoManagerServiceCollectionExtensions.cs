@@ -8,6 +8,7 @@ using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Events;
+using AStarDev.PhotoManager.Storage;
 using AStarDev.PhotoManager.Export;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Duplicates;
@@ -162,6 +163,7 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<EventsViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<CleanupReview>()
+            .AddSingleton<StorageSavings>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<CleanupReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IProcessRunner, ProcessRunner>()
