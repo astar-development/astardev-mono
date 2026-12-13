@@ -15,12 +15,53 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212232839_AddEventCorrections";
+    public override string LastMigrationId => "20261213010813_AddAlbums";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Album", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("CachedCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("CountStamp")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Rules")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Albums");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.AlbumItem", b =>
+            {
+                b.Property<long>("AlbumId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Excluded")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("AlbumId", "ItemId");
+
+                b.ToTable("AlbumItems");
+            });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.DuplicateDecision", b =>
             {
