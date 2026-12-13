@@ -751,4 +751,44 @@ public static class PhotoManagerText
     public static readonly LocalisationKey MemoriesTripYearsAgo = LocalisationKey.From("PhotoManager.MemoriesTripYearsAgo");
     /// <summary>Localisation key for <c>PhotoManager.TimelineHeaderNamed</c>.</summary>
     public static readonly LocalisationKey TimelineHeaderNamed = LocalisationKey.From("PhotoManager.TimelineHeaderNamed");
+    /// <summary>Localisation key for <c>PhotoManager.StorageTitle</c>.</summary>
+    public static readonly LocalisationKey StorageTitle = LocalisationKey.From("PhotoManager.StorageTitle");
+    /// <summary>Localisation key for <c>PhotoManager.StorageHint</c>.</summary>
+    public static readonly LocalisationKey StorageHint = LocalisationKey.From("PhotoManager.StorageHint");
+    /// <summary>Localisation key for <c>PhotoManager.StorageFailed</c>.</summary>
+    public static readonly LocalisationKey StorageFailed = LocalisationKey.From("PhotoManager.StorageFailed");
+    /// <summary>Localisation key for <c>PhotoManager.StorageEmpty</c>.</summary>
+    public static readonly LocalisationKey StorageEmpty = LocalisationKey.From("PhotoManager.StorageEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.StorageUnknown</c>.</summary>
+    public static readonly LocalisationKey StorageUnknown = LocalisationKey.From("PhotoManager.StorageUnknown");
+    /// <summary>Localisation key for <c>PhotoManager.StorageElsewhere</c>.</summary>
+    public static readonly LocalisationKey StorageElsewhere = LocalisationKey.From("PhotoManager.StorageElsewhere");
+    /// <summary>Localisation key for <c>PhotoManager.StorageExportTitle</c>.</summary>
+    public static readonly LocalisationKey StorageExportTitle = LocalisationKey.From("PhotoManager.StorageExportTitle");
+    /// <summary>Localisation key for <c>PhotoManager.StorageExported</c>.</summary>
+    public static readonly LocalisationKey StorageExported = LocalisationKey.From("PhotoManager.StorageExported");
+    /// <summary>Localisation key for <c>PhotoManager.StorageExport</c>.</summary>
+    public static readonly LocalisationKey StorageExport = LocalisationKey.From("PhotoManager.StorageExport");
+    /// <summary>Localisation key for <c>PhotoManager.StorageAccount</c>.</summary>
+    public static readonly LocalisationKey StorageAccount = LocalisationKey.From("PhotoManager.StorageAccount");
+    /// <summary>Localisation key for <c>PhotoManager.StorageUsed</c>.</summary>
+    public static readonly LocalisationKey StorageUsed = LocalisationKey.From("PhotoManager.StorageUsed");
+    /// <summary>Localisation key for <c>PhotoManager.StorageTotal</c>.</summary>
+    public static readonly LocalisationKey StorageTotal = LocalisationKey.From("PhotoManager.StorageTotal");
+    /// <summary>Localisation key for <c>PhotoManager.StorageReclaimable</c>.</summary>
+    public static readonly LocalisationKey StorageReclaimable = LocalisationKey.From("PhotoManager.StorageReclaimable");
+    /// <summary>Localisation key for <c>PhotoManager.StorageShare</c>.</summary>
+    public static readonly LocalisationKey StorageShare = LocalisationKey.From("PhotoManager.StorageShare");
+    /// <summary>Localisation key for <c>PhotoManager.StorageExact</c>.</summary>
+    public static readonly LocalisationKey StorageExact = LocalisationKey.From("PhotoManager.StorageExact");
+    /// <summary>Localisation key for <c>PhotoManager.StorageSimilar</c>.</summary>
+    public static readonly LocalisationKey StorageSimilar = LocalisationKey.From("PhotoManager.StorageSimilar");
+    /// <summary>Localisation key for <c>PhotoManager.StorageBursts</c>.</summary>
+    public static readonly LocalisationKey StorageBursts = LocalisationKey.From("PhotoManager.StorageBursts");
+    /// <summary>Localisation key for <c>PhotoManager.StorageScreenshots</c>.</summary>
+    public static readonly LocalisationKey StorageScreenshots = LocalisationKey.From("PhotoManager.StorageScreenshots");
+    /// <summary>Localisation key for <c>PhotoManager.StorageBlurry</c>.</summary>
+    public static readonly LocalisationKey StorageBlurry = LocalisationKey.From("PhotoManager.StorageBlurry");
+    /// <summary>Localisation key for <c>PhotoManager.StorageLargeVideos</c>.</summary>
+    public static readonly LocalisationKey StorageLargeVideos = LocalisationKey.From("PhotoManager.StorageLargeVideos");
 }

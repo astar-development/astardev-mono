@@ -14,6 +14,7 @@ using AStarDev.PhotoManager.Tags;
 using AStarDev.PhotoManager.Map;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
+using AStarDev.PhotoManager.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AStarDev.PhotoManager.Application;
@@ -62,6 +63,7 @@ internal sealed partial class MainWindowViewModel(
     CleanupReviewViewModel cleanup,
     EventsViewModel events,
     AlbumsViewModel albums,
+    StorageReportViewModel storage,
     MemoriesViewModel memories,
     WallpaperViewModel wallpaper,
     MemoriesNotificationViewModel memoriesNotification,
@@ -92,6 +94,12 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The albums tab's index.</summary>
     public const int AlbumsTab = 9;
+
+    /// <summary>The clean-up tab's index.</summary>
+    public const int CleanupTab = 7;
+
+    /// <summary>The storage report tab's index.</summary>
+    public const int StorageTab = 10;
 
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -144,6 +152,9 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The albums screen.</summary>
     public AlbumsViewModel Albums { get; } = albums;
 
+    /// <summary>The storage report.</summary>
+    public StorageReportViewModel Storage { get; } = storage;
+
     /// <summary>The day's memories.</summary>
     public MemoriesViewModel Memories { get; } = memories;
 
@@ -176,6 +187,36 @@ internal sealed partial class MainWindowViewModel(
     {
         await Albums.SaveAsAlbumCommand.ExecuteAsync(source);
         SelectedTab = AlbumsTab;
+    }
+
+    /// <summary>Opens the review screen for one reason of the storage report: duplicates or clean-up, showing that kind.</summary>
+    /// <param name="reason">The reason followed.</param>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenReview(SavingReason reason)
+    {
+        var (tab, duplicateKind, cleanupKind) = ReviewFor(reason);
+        if (duplicateKind is { } duplicates) Duplicates.SelectedKind = Duplicates.Kinds.First(option => option.Kind == duplicates);
+        if (cleanupKind is { } cleanup) Cleanup.SelectedKind = Cleanup.Kinds.First(option => option.Kind == cleanup);
+        SelectedTab = tab;
+    }
+
+    /// <summary>The tab and the kind it shows that review the space a storage report reason could save.</summary>
+    /// <param name="reason">The reason.</param>
+    /// <returns>The duplicates tab with a duplicate kind, or the clean-up tab with a clean-up kind.</returns>
+    internal static (int Tab, DuplicateKind? Duplicates, CleanupKind? Cleanup) ReviewFor(SavingReason reason) => reason switch
+    {
+        SavingReason.ExactDuplicates => (DuplicatesTab, DuplicateKind.Exact, null),
+        SavingReason.SimilarShots => (DuplicatesTab, DuplicateKind.Similar, null),
+        SavingReason.Bursts => (DuplicatesTab, DuplicateKind.Burst, null),
+        SavingReason.Screenshots => (CleanupTab, null, CleanupKind.Screenshots),
+        SavingReason.Blurry => (CleanupTab, null, CleanupKind.Blurry),
+        _ => (CleanupTab, null, CleanupKind.LargeVideos)
+    };
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        // The duplicate and clean-up results may have changed since the report was last read.
+        if (value == StorageTab) Storage.RefreshCommand.Execute(null);
     }
 
     /// <summary>Shows the day's memories and asks the window to come to the front.</summary>
