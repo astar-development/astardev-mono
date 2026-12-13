@@ -7,7 +7,9 @@ using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.Settings;
+using AStarDev.PhotoManager.Tray;
 using AStarDev.PhotoManager.Wallpaper;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -24,7 +26,7 @@ public partial class App : Avalonia.Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
-    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window
+    /// Builds the host, with logs exported over OTLP to the <c>OpenTelemetry:OtlpEndpoint</c> setting like the CloudSync UI, opens the main window with a tray icon
     /// and starts the CloudSync link check and the dashboard refresh. Other lifetimes get no window.
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
@@ -40,12 +42,15 @@ public partial class App : Avalonia.Application
             };
             // The host takes SIGTERM away from the runtime, so close the window when the host stops.
             _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
-            LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
+            var localisation = host.Services.GetRequiredService<LocalisationService>();
+            LocalisationHost.Service = localisation;
             _ = host.Services.GetRequiredService<ThemeSwitcher>().Apply(host.Services.GetRequiredService<ThemeSettings>().Theme());
             FollowTheme(host.Services.GetRequiredService<DashboardViewModel>());
             var main = host.Services.GetRequiredService<MainWindowViewModel>();
             if (MemoriesLaunch.ShowsMemories(desktop.Args ?? [])) main.ShowMemories();
-            desktop.MainWindow = new MainWindow { DataContext = main };
+            var window = new MainWindow { DataContext = main };
+            AttachTray(window, desktop, localisation);
+            desktop.MainWindow = window;
             _ = StartAsync(host, shutdown.Token);
         }
 
@@ -59,6 +64,18 @@ public partial class App : Avalonia.Application
         _ = builder.Services.AddPhotoManager();
 
         return builder.Build();
+    }
+
+    // Closing the window hides it to the tray; only the tray's Quit, or a shutdown, ends the app.
+    private void AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation)
+    {
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var tray = new TrayLifecycle(new AvaloniaTrayHost(window, desktop));
+        window.Closing += (_, args) =>
+        {
+            if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
+        };
+        TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
     }
 
     // Draws the charts in the colours of the light or dark theme, and again whenever the theme changes.

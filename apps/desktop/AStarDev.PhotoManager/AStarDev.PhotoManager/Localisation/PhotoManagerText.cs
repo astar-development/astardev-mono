@@ -791,4 +791,8 @@ public static class PhotoManagerText
     public static readonly LocalisationKey StorageBlurry = LocalisationKey.From("PhotoManager.StorageBlurry");
     /// <summary>Localisation key for <c>PhotoManager.StorageLargeVideos</c>.</summary>
     public static readonly LocalisationKey StorageLargeVideos = LocalisationKey.From("PhotoManager.StorageLargeVideos");
+    /// <summary>Localisation key for <c>PhotoManager.TrayShow</c>.</summary>
+    public static readonly LocalisationKey TrayShow = LocalisationKey.From("PhotoManager.TrayShow");
+    /// <summary>Localisation key for <c>PhotoManager.TrayQuit</c>.</summary>
+    public static readonly LocalisationKey TrayQuit = LocalisationKey.From("PhotoManager.TrayQuit");
 }
