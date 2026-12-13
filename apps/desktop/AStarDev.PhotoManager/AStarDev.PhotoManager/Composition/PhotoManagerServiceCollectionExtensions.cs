@@ -3,6 +3,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.Desktop.Theming;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Daemon;
@@ -150,6 +151,7 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ISaveFilePicker, AvaloniaSaveFilePicker>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<AlbumStore>()
             .AddSingleton<EventStore>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<EventsViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

@@ -472,6 +472,38 @@ internal sealed class PhotoTrip
     public string? Name { get; set; }
 }
 
+/// <summary>An album: rules plus photos added or left out by hand.</summary>
+internal sealed class Album
+{
+    /// <summary>The album's id.</summary>
+    public long Id { get; set; }
+
+    /// <summary>Its name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Its <see cref="Albums.AlbumRules"/> as JSON.</summary>
+    public string Rules { get; set; } = "{}";
+
+    /// <summary>How many photos it held when last counted.</summary>
+    public int CachedCount { get; set; }
+
+    /// <summary>The state of the photo index when it was last counted; none until then.</summary>
+    public string? CountStamp { get; set; }
+}
+
+/// <summary>A photo added to an album by hand, or left out of it by hand.</summary>
+internal sealed class AlbumItem
+{
+    /// <summary>The album.</summary>
+    public long AlbumId { get; set; }
+
+    /// <summary>CloudSync's item id.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Whether it is left out, whatever the rules say; otherwise it is added.</summary>
+    public bool Excluded { get; set; }
+}
+
 /// <summary>One photo manager setting.</summary>
 internal sealed class PhotoIndexSetting
 {

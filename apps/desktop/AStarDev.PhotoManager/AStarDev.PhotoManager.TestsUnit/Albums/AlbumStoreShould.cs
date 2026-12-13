@@ -1,0 +1,166 @@
+using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Albums;
+using AStarDev.PhotoManager.Cleanup;
+using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using Microsoft.Extensions.Time.Testing;
+
+namespace AStarDev.PhotoManager.TestsUnit.Albums;
+
+public sealed class AlbumStoreShould : IDisposable
+{
+    private static readonly Guid Ada = Guid.Parse("00000000-0000-0000-0000-00000000000a");
+    private static readonly Guid Bob = Guid.Parse("00000000-0000-0000-0000-00000000000b");
+    private static readonly Guid Beach = Guid.Parse("00000000-0000-0000-0000-0000000000be");
+
+    private readonly TemporaryPhotoDatabase temporary = new();
+    private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 7, 14, 9, 0, 0, TimeSpan.Zero));
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public static TheoryData<int, string> Rules => new(RuleCases.Select((rule, index) => (index, rule.Expected)));
+
+    private static readonly (string Expected, AlbumRules Rules)[] RuleCases =
+    [
+        ("dated", new AlbumRules(From: new DateOnly(2024, 1, 1), To: new DateOnly(2024, 12, 31))),
+        ("dated", new AlbumRules(OnThisDay: true)),
+        ("malaga", new AlbumRules(Place: "SPAIN")),
+        ("ada", new AlbumRules(PersonId: Ada)),
+        ("beach", new AlbumRules(TermId: Beach)),
+        ("beach", new AlbumRules(Category: "Places")),
+        ("favourite", new AlbumRules(FavouritesOnly: true)),
+        ("pixel", new AlbumRules(Camera: "pixel")),
+        ("bob", new AlbumRules(AccountId: Bob)),
+        ("pixel", new AlbumRules(MinimumMegapixels: 12))
+    ];
+
+    [Theory]
+    [MemberData(nameof(Rules))]
+    public async Task hold_only_the_photos_a_rule_matches(int rule, string expected)
+    {
+        var rules = RuleCases[rule].Rules;
+        await SeedLibraryAsync();
+        var store = Store();
+
+        var id = Ok(await store.CreateAsync("Album", rules, [], Token));
+
+        (await NamesAsync(store, id)).ShouldBe([expected]);
+    }
+
+    [Fact]
+    public async Task combine_rules_with_and_and_leave_out_clutter()
+    {
+        await SeedLibraryAsync();
+        var screenshot = await SeedAsync("screenshot", photo => (photo.AccountId, photo.ScreenshotRule) = (Bob, ScreenshotRule.Name));
+        var store = Store();
+
+        var both = Ok(await store.CreateAsync("Bob", new AlbumRules(AccountId: Bob), [], Token));
+        var tidy = Ok(await store.CreateAsync("Bob, tidy", new AlbumRules(AccountId: Bob, NotClutter: true), [], Token));
+        var none = Ok(await store.CreateAsync("Bob in Spain", new AlbumRules(AccountId: Bob, Place: "Spain"), [], Token));
+
+        (await NamesAsync(store, both)).ShouldBe(["bob", "screenshot"], ignoreOrder: true);
+        (await NamesAsync(store, tidy)).ShouldBe(["bob"]);
+        (await NamesAsync(store, none)).ShouldBeEmpty();
+        screenshot.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task add_and_leave_out_photos_by_hand_whatever_the_rules_say()
+    {
+        var photos = await SeedLibraryAsync();
+        var store = Store();
+        var id = Ok(await store.CreateAsync("Holiday", new AlbumRules(Place: "Spain"), [photos["bob"].ItemId], Token));
+
+        _ = await store.SetIncludedAsync(id, [photos["malaga"].ItemId], false, Token);
+        _ = await store.SetIncludedAsync(id, [photos["pixel"].ItemId], true, Token);
+
+        (await NamesAsync(store, id)).ShouldBe(["bob", "pixel"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task hold_only_hand_picked_photos_without_rules()
+    {
+        var photos = await SeedLibraryAsync();
+        var store = Store();
+
+        var id = Ok(await store.CreateAsync("Picks", new AlbumRules(), [photos["ada"].ItemId], Token));
+
+        (await NamesAsync(store, id)).ShouldBe(["ada"]);
+    }
+
+    [Fact]
+    public async Task cache_each_count_and_count_again_when_the_index_changes()
+    {
+        _ = await SeedLibraryAsync();
+        var store = Store();
+        _ = Ok(await store.CreateAsync("Spain", new AlbumRules(Place: "Spain"), [], Token));
+        var before = Ok(await store.ListAsync(Token)).Single().Count;
+
+        _ = await SeedAsync("nerja", photo => photo.Country = "Spain");
+        var after = Ok(await store.ListAsync(Token)).Single();
+
+        (before, after.Count, after.Name).ShouldBe((1, 2, "Spain"));
+    }
+
+    [Fact]
+    public async Task update_and_delete_an_album()
+    {
+        _ = await SeedLibraryAsync();
+        var store = Store();
+        var id = Ok(await store.CreateAsync("Spain", new AlbumRules(Place: "Spain"), [], Token));
+
+        _ = await store.UpdateAsync(id, "Bob's", new AlbumRules(AccountId: Bob), Token);
+        var updated = Ok(await store.ListAsync(Token)).Single();
+        _ = await store.DeleteAsync(id, Token);
+
+        (updated.Name, updated.Rules, updated.Count).ShouldBe(("Bob's", new AlbumRules(AccountId: Bob), 1));
+        Ok(await store.ListAsync(Token)).ShouldBeEmpty();
+    }
+
+    public void Dispose() => temporary.Dispose();
+
+    private static T Ok<T>(Result<T, string> result) => result.ShouldBeOfType<Ok<T, string>>().Value;
+
+    private AlbumStore Store() => new(temporary.Database, time);
+
+    private static async Task<IReadOnlyList<string>> NamesAsync(AlbumStore store, long id)
+        => [.. Ok(await store.PhotosAsync(id, 0, 100, Token)).Select(photo => Path.GetFileNameWithoutExtension(photo.RelativePath))];
+
+    // Each photo matches exactly one rule of the theory, by its name.
+    private async Task<Dictionary<string, Photo>> SeedLibraryAsync()
+    {
+        var photos = new Dictionary<string, Photo>
+        {
+            ["dated"] = await SeedAsync("dated", photo => photo.DateTaken = new DateTime(2024, 7, 14, 10, 0, 0)),
+            ["malaga"] = await SeedAsync("malaga", photo => (photo.Town, photo.Country) = ("Málaga", "Spain")),
+            ["ada"] = await SeedAsync("party/ada", _ => { }),
+            ["beach"] = await SeedAsync("beach", photo => (photo.TermIds, photo.Categories) = ([Beach], ["Places"])),
+            ["favourite"] = await SeedAsync("favourite", _ => { }),
+            ["pixel"] = await SeedAsync("pixel", photo => (photo.CameraModel, photo.Width, photo.Height) = ("Pixel 8", 4000, 3000)),
+            ["bob"] = await SeedAsync("bob", photo => photo.AccountId = Bob)
+        };
+        await using var context = temporary.Database.CreateContext();
+        _ = context.People.Add(new Person { Id = Ada, Name = "Ada" });
+        _ = context.Faces.Add(new PhotoFace { Id = Guid.NewGuid(), ItemId = photos["ada"].ItemId, PersonId = Ada });
+        _ = context.PhotoMarks.Add(new PhotoMark { ItemId = photos["favourite"].ItemId, Favourite = true });
+        _ = await context.SaveChangesAsync(Token);
+
+        return photos;
+    }
+
+    private async Task<Photo> SeedAsync(string name, Action<Photo> change)
+    {
+        var database = await temporary.MigratedAsync();
+        var photo = new Photo
+        {
+            ItemId = Guid.NewGuid(), AccountId = Ada, AccountName = "Ada", RelativePath = $"{name}.jpg", DateTaken = new DateTime(2020, 1, 1, 12, 0, 0), DateTakenEstimated = false,
+            MetadataState = ProcessingState.Done
+        };
+        change(photo);
+        await using var context = database.CreateContext();
+        _ = context.Photos.Add(photo);
+        _ = await context.SaveChangesAsync(Token);
+
+        return photo;
+    }
+}
