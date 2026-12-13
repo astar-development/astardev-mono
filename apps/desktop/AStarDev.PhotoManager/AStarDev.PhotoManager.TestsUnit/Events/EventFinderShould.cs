@@ -75,7 +75,7 @@ public sealed class EventFinderShould : IDisposable
         var leaving = await SeedAsync(10);
         _ = await RunAsync();
 
-        var unchanged = await new EventFinder(temporary.Database, EventRules.Default, Idle(), TimeProvider.System, NullLogger<EventFinder>.Instance).RunAsync(Token);
+        var unchanged = await new EventFinder(temporary.Database, EventRules.Default, TripRules.Default, Idle(), TimeProvider.System, NullLogger<EventFinder>.Instance).RunAsync(Token);
         await using (var context = temporary.Database.CreateContext())
         {
             _ = await context.Photos.Where(photo => photo.ItemId == leaving.ItemId).ExecuteDeleteAsync(Token);
@@ -88,12 +88,51 @@ public sealed class EventFinderShould : IDisposable
         (await EventsAsync()).ShouldHaveSingleItem().Start.ShouldBe(Noon);
     }
 
+    [Fact]
+    public async Task find_a_trip_away_from_the_home_set_name_it_after_its_places_and_keep_its_name()
+    {
+        _ = await temporary.MigratedAsync();
+        _ = await new HomeSettings(temporary.Database).SaveAsync(new GeoPoint(51.5, -0.12), Token);
+        _ = await SeedAsync(-72, latitude: 51.5, longitude: -0.12);
+        _ = await SeedAsync(0, latitude: 36.72, longitude: -4.42, town: "Málaga", country: "Spain");
+        _ = await SeedAsync(26, latitude: 36.75, longitude: -3.87, town: "Nerja", country: "Spain");
+        _ = await SeedAsync(27, latitude: 36.72, longitude: -4.42, town: "Málaga", country: "Spain");
+
+        var run = await RunAsync();
+        await using (var context = temporary.Database.CreateContext())
+        {
+            _ = await context.Trips.ExecuteUpdateAsync(setters => setters.SetProperty(trip => trip.Name, "Spain with Ada"), Token);
+        }
+
+        _ = await SeedAsync(28, latitude: 36.72, longitude: -4.42, town: "Málaga", country: "Spain");
+        var again = await RunAsync();
+
+        (run.Trips, again.Trips).ShouldBe((1, 1));
+        await using var read = temporary.Database.CreateContext();
+        var trip = await read.Trips.AsNoTracking().SingleAsync(Token);
+        (trip.Places, trip.Name, trip.Start, trip.End, trip.EventCount, trip.PhotoCount).ShouldBe(("Málaga, Spain", "Spain with Ada", Noon, Noon.AddHours(28), 2, 4));
+        (await read.Events.CountAsync(photoEvent => photoEvent.TripId == trip.Id, Token)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task work_the_trips_out_again_when_home_changes()
+    {
+        _ = await SeedAsync(0, latitude: 36.72, longitude: -4.42);
+        _ = await SeedAsync(26, latitude: 36.72, longitude: -4.42);
+        var proposed = await RunAsync();
+
+        _ = await new HomeSettings(temporary.Database).SaveAsync(new GeoPoint(51.5, -0.12), Token);
+        var moved = await RunAsync();
+
+        (proposed.Trips, moved.Trips).ShouldBe((0, 1));
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private PhotoStageWorker Idle() => new PerceptualHashWorker(temporary.Database, 1, TimeProvider.System, NullLogger<PerceptualHashWorker>.Instance);
 
     private async Task<EventRun> RunAsync()
-        => (await new EventFinder(temporary.Database, EventRules.Default, Idle(), TimeProvider.System, NullLogger<EventFinder>.Instance).RunAsync(Token))
+        => (await new EventFinder(temporary.Database, EventRules.Default, TripRules.Default, Idle(), TimeProvider.System, NullLogger<EventFinder>.Instance).RunAsync(Token))
             .ShouldBeOfType<Ok<Option<EventRun>, string>>().Value.ShouldBeOfType<Option<EventRun>.Some>().Value;
 
     private async Task<List<PhotoEvent>> EventsAsync()
@@ -109,13 +148,14 @@ public sealed class EventFinderShould : IDisposable
         _ = await context.Events.Where(photoEvent => photoEvent.Id == id).ExecuteUpdateAsync(setters => setters.SetProperty(photoEvent => photoEvent.Name, name), Token);
     }
 
-    private async Task<Photo> SeedAsync(double hours, double? latitude = null, double? longitude = null, bool estimated = false, string? hash = null)
+    private async Task<Photo> SeedAsync(
+        double hours, double? latitude = null, double? longitude = null, bool estimated = false, string? hash = null, string? town = null, string? country = null)
     {
         var database = await temporary.MigratedAsync();
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), RelativePath = $"{Guid.NewGuid():N}.jpg", LocalHash = hash ?? Guid.NewGuid().ToString(), DateTaken = Noon.AddHours(hours), DateTakenEstimated = estimated,
-            Latitude = latitude, Longitude = longitude, MetadataState = ProcessingState.Done
+            Latitude = latitude, Longitude = longitude, Town = town, Country = country, MetadataState = ProcessingState.Done
         };
         await using var context = database.CreateContext();
         _ = context.Photos.Add(photo);

@@ -3,6 +3,7 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.Desktop.Theming;
 using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Events;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Tags;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -64,7 +65,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly TagSettings tags;
     private readonly ThemeSettings themeSettings;
     private readonly Action<string> applyTheme;
+    private readonly HomeSettings home;
     private readonly LocalisationService localisation;
+    private readonly CultureInfo culture;
     private bool loaded;
 
     /// <summary>Lists every model in <see cref="AiModels.All"/> and follows their downloads from then on.</summary>
@@ -72,12 +75,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <param name="tags">Keeps the AI tag threshold.</param>
     /// <param name="themeSettings">Keeps the chosen theme.</param>
     /// <param name="applyTheme">Applies a theme to the running app.</param>
+    /// <param name="home">Keeps where home is, for trips.</param>
     /// <param name="localisation">The texts.</param>
     /// <param name="culture">Formats sizes and percentages.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
-    public SettingsViewModel(ModelStore store, TagSettings tags, ThemeSettings themeSettings, Action<string> applyTheme, LocalisationService localisation, CultureInfo culture, Action<Action> post)
+    public SettingsViewModel(ModelStore store, TagSettings tags, ThemeSettings themeSettings, Action<string> applyTheme, HomeSettings home, LocalisationService localisation, CultureInfo culture,
+        Action<Action> post)
     {
-        (this.tags, this.themeSettings, this.applyTheme, this.localisation) = (tags, themeSettings, applyTheme, localisation);
+        (this.tags, this.themeSettings, this.applyTheme, this.home, this.localisation, this.culture) = (tags, themeSettings, applyTheme, home, localisation, culture);
         Themes = [.. ThemeCatalogue.LightAndDark.Names.Select(name => new ThemeOption(name, localisation.Get(ThemeText(name))))];
         SelectedTheme = Themes[0];
         Models = [.. AiModels.All.Select(model => new ModelRowViewModel(model, store.Received(model), localisation, culture))];
@@ -111,14 +116,51 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial ThemeOption SelectedTheme { get; set; }
 
+    /// <summary>Home's latitude, for trips; none while home is proposed from the library.</summary>
+    [ObservableProperty]
+    public partial decimal? HomeLatitude { get; set; }
+
+    /// <summary>Home's longitude, for trips; none while home is proposed from the library.</summary>
+    [ObservableProperty]
+    public partial decimal? HomeLongitude { get; set; }
+
+    /// <summary>Where home is proposed from the library, used while none is set; empty when no photo records a location.</summary>
+    [ObservableProperty]
+    public partial string ProposedHomeText { get; private set; } = string.Empty;
+
     /// <summary>Shows the saved threshold; changes are saved from then on.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        _ = (await home.HomeAsync(cancellationToken)).Tap(set => (HomeLatitude, HomeLongitude) = ((decimal)Math.Round(set.Latitude, 4), (decimal)Math.Round(set.Longitude, 4)));
+        ShowProposed(await home.ProposeAsync(cancellationToken));
         TagThreshold = Math.Round((decimal)await tags.ThresholdAsync(cancellationToken), 2);
         var saved = themeSettings.Theme();
         SelectedTheme = Themes.FirstOrDefault(theme => theme.Name == saved) ?? Themes[0];
         loaded = true;
     }
+
+    /// <summary>Saves home as typed; trips are worked out again.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task SaveHomeAsync(CancellationToken cancellationToken)
+    {
+        if (HomeLatitude is not { } latitude || HomeLongitude is not { } longitude) return;
+
+        MessageText = (await home.SaveAsync(new GeoPoint((double)latitude, (double)longitude), cancellationToken))
+            .Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.HomeSaveFailed, ("reason", reason)));
+    }
+
+    /// <summary>Clears home, so the proposed one is used.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task ClearHomeAsync(CancellationToken cancellationToken)
+    {
+        (HomeLatitude, HomeLongitude) = (null, null);
+        MessageText = (await home.SaveAsync(null, cancellationToken)).Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.HomeSaveFailed, ("reason", reason)));
+    }
+
+    private void ShowProposed(Option<GeoPoint> proposed)
+        => ProposedHomeText = proposed.Match(
+            point => localisation.Format(PhotoManagerText.HomeProposed, ("latitude", point.Latitude.ToString("F4", culture)), ("longitude", point.Longitude.ToString("F4", culture))),
+            () => string.Empty);
 
     partial void OnTagThresholdChanged(decimal? value)
     {

@@ -285,5 +285,13 @@
   "PhotoManager.ThemeSystem": "Sistema",
   "PhotoManager.ThemeLight": "Claro",
   "PhotoManager.ThemeDark": "Oscuro",
-  "PhotoManager.ThemeSaveFailed": "No se pudo guardar el tema: {reason}"
+  "PhotoManager.ThemeSaveFailed": "No se pudo guardar el tema: {reason}",
+  "PhotoManager.HomeTitle": "Casa, para los viajes",
+  "PhotoManager.HomeHint": "Los viajes son series de eventos a más de 100 km de casa. Indica tu casa aquí o déjala vacía para usar el lugar donde se tomaron fotos más días.",
+  "PhotoManager.HomeLatitude": "Latitud",
+  "PhotoManager.HomeLongitude": "Longitud",
+  "PhotoManager.HomeSave": "Fijar casa",
+  "PhotoManager.HomeClear": "Usar la casa propuesta",
+  "PhotoManager.HomeProposed": "Propuesta a partir de tus fotos: {latitude}, {longitude}",
+  "PhotoManager.HomeSaveFailed": "No se pudo guardar la casa: {reason}"
 }

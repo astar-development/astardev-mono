@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212231619_AddEvents";
+    public override string LastMigrationId => "20261212232047_AddTrips";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -350,9 +350,14 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Start")
                     .HasColumnType("TEXT");
 
+                b.Property<long?>("TripId")
+                    .HasColumnType("INTEGER");
+
                 b.HasKey("Id");
 
                 b.HasIndex("Start");
+
+                b.HasIndex("TripId");
 
                 b.ToTable("Events");
             });
@@ -498,6 +503,41 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Score");
 
                 b.ToTable("PhotoTags");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PhotoTrip", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("CoverItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("End")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("EventCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PhotoCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Places")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("Start")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Start");
+
+                b.ToTable("Trips");
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.SimilarPair", b =>
