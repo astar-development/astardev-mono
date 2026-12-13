@@ -26,6 +26,13 @@
             </StackPanel>
             <TextBlock Text="{loc:Loc {x:Static loc:SettingsText.Modes_Note}}" TextWrapping="Wrap" Opacity="0.7" />
             <TextBlock Text="{Binding Scrape.Status}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Background="DarkOrange" CornerRadius="8" Padding="8,2" IsVisible="{Binding Scrape.RateLimit.IsQueued}">
+                    <TextBlock Text="{loc:Loc {x:Static loc:ScrapeText.RateLimitQueued}}" Foreground="White" />
+                </Border>
+                <TextBlock Text="{Binding Scrape.RateLimit.RetryCountdown}" Foreground="DarkOrange"
+                           IsVisible="{Binding Scrape.RateLimit.RetryCountdown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
         </StackPanel>
     </DockPanel>
 </UserControl>

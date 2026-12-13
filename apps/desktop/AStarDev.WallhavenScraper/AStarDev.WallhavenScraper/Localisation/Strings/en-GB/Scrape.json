@@ -7,5 +7,7 @@
   "Scrape.Finished": "Finished: {downloaded} downloaded, {failed} searches stopped on an error.",
   "Scrape.Cancelled": "Scrape cancelled. Completed pages are saved.",
   "Scrape.StartFailed": "The scrape could not start: {reason}",
-  "Scrape.ShowThumbnail": "Thumbnail (T)"
+  "Scrape.ShowThumbnail": "Thumbnail (T)",
+  "Scrape.RateLimitQueued": "Waiting for rate limit",
+  "Scrape.RateLimitRetry": "Rate limited: retrying in {seconds} s."
 }
