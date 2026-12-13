@@ -28,7 +28,7 @@ internal sealed class ScheduleInstaller(IProcessRunner runner, string folder, IR
     public bool IsInstalled(ScheduledJob job) => File.Exists(TimerPath(job));
 
     /// <summary>
-    /// Writes <paramref name="job"/>'s service and <paramref name="timer"/>, reloads systemd, then enables and starts the timer, or restarts it when it was installed already.
+    /// Writes <paramref name="job"/>'s service and <paramref name="timer"/>, reloads systemd, then enables and starts the timer, or clears its start limit and restarts it when it was installed already.
     /// Nothing is run when both files already hold the same units.
     /// </summary>
     /// <param name="job">The job.</param>
@@ -48,8 +48,12 @@ internal sealed class ScheduleInstaller(IProcessRunner runner, string folder, IR
 
             return Unit.Instance;
         }, cancellationToken).ToResultAsync(exception => exception.Message);
-        var started = await written.BindAsync(_ => RunAsync(["daemon-reload"], cancellationToken))
-            .BindAsync(_ => RunAsync(installed ? ["restart", ScheduleUnits.TimerName(job)] : ["enable", "--now", ScheduleUnits.TimerName(job)], cancellationToken));
+        var reloaded = await written.BindAsync(_ => RunAsync(["daemon-reload"], cancellationToken));
+        var started = installed
+            // Stepping the minutes box restarts the timer once a click; systemd refuses a sixth start in ten seconds ("start-limit-hit") until reset-failed.
+            ? await reloaded.BindAsync(_ => RunAsync(["reset-failed", ScheduleUnits.TimerName(job)], cancellationToken))
+                .BindAsync(_ => RunAsync(["restart", ScheduleUnits.TimerName(job)], cancellationToken))
+            : await reloaded.BindAsync(_ => RunAsync(["enable", "--now", ScheduleUnits.TimerName(job)], cancellationToken));
 
         return Logged(started, job, () => ScheduleLog.Installed(logger, job));
     }
