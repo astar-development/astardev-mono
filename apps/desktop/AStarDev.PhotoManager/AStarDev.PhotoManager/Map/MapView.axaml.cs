@@ -27,7 +27,11 @@ public partial class MapView : UserControl
 
     private const string UserAgent = "AStarDev.PhotoManager/1.0";
 
+    // OpenStreetMap has no dark tiles, so under a dark theme the tiles are dimmed over a dark background.
+    private const double DarkTileOpacity = 0.7;
+
     private readonly MemoryLayer clusters = new("Photos") { Style = null };
+    private TileLayer? tileLayer;
     private MapViewModel? watched;
     private double clusteredAt = double.NaN;
     private Point? boxStart;
@@ -48,6 +52,7 @@ public partial class MapView : UserControl
         MapHost.AddHandler(PointerPressedEvent, OnBoxPressed, RoutingStrategies.Tunnel);
         MapHost.AddHandler(PointerMovedEvent, OnBoxMoved, RoutingStrategies.Tunnel);
         MapHost.AddHandler(PointerReleasedEvent, OnBoxReleased, RoutingStrategies.Tunnel);
+        ActualThemeVariantChanged += (_, _) => Shade();
     }
 
     private MapViewModel? ViewModel => DataContext as MapViewModel;
@@ -62,6 +67,7 @@ public partial class MapView : UserControl
         if (watched is null) return;
 
         MapControl.Map = NewMap(watched.Tiles);
+        Shade();
         watched.PropertyChanged += OnViewModelChanged;
         watched.StartCommand.Execute(null);
     }
@@ -72,7 +78,8 @@ public partial class MapView : UserControl
         var source = new HttpTileSource(new GlobalSphericalMercator(), "https://tile.openstreetmap.org/{z}/{x}/{y}.png", name: "OpenStreetMap",
             persistentCache: new FileCache(tiles.Folder, "png", TimeSpan.FromDays(30)), attribution: new BruTile.Attribution("© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
             configureHttpRequestMessage: request => request.Headers.TryAddWithoutValidation("User-Agent", UserAgent));
-        map.Layers.Add(new TileLayer(source) { Name = "OpenStreetMap" });
+        tileLayer = new TileLayer(source) { Name = "OpenStreetMap" };
+        map.Layers.Add(tileLayer);
         map.Layers.Add(clusters);
         map.Navigator.ViewportChanged += (_, _) => Recluster(force: false);
         map.Tapped += (_, e) =>
@@ -81,6 +88,16 @@ public partial class MapView : UserControl
         };
 
         return map;
+    }
+
+    private void Shade()
+    {
+        if (tileLayer is null) return;
+
+        var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        tileLayer.Opacity = dark ? DarkTileOpacity : 1;
+        MapControl.Map.BackColor = dark ? Color.FromArgb(255, 30, 31, 34) : Color.White;
+        MapControl.Map.RefreshGraphics();
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
+using AStarDev.Desktop.Theming;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Tags;
@@ -52,22 +53,33 @@ internal sealed partial class ModelRowViewModel : ObservableObject
         };
 }
 
+/// <summary>A theme to choose from.</summary>
+/// <param name="Name">The theme's name, as saved and applied.</param>
+/// <param name="Display">Its name in the user's language.</param>
+internal sealed record ThemeOption(string Name, string Display);
+
 /// <summary>The settings page: the AI models with their size, licence and download progress, and the AI tag threshold.</summary>
 internal sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly TagSettings tags;
+    private readonly ThemeSettings themeSettings;
+    private readonly Action<string> applyTheme;
     private readonly LocalisationService localisation;
     private bool loaded;
 
     /// <summary>Lists every model in <see cref="AiModels.All"/> and follows their downloads from then on.</summary>
     /// <param name="store">Downloads and keeps the models.</param>
     /// <param name="tags">Keeps the AI tag threshold.</param>
+    /// <param name="themeSettings">Keeps the chosen theme.</param>
+    /// <param name="applyTheme">Applies a theme to the running app.</param>
     /// <param name="localisation">The texts.</param>
     /// <param name="culture">Formats sizes and percentages.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
-    public SettingsViewModel(ModelStore store, TagSettings tags, LocalisationService localisation, CultureInfo culture, Action<Action> post)
+    public SettingsViewModel(ModelStore store, TagSettings tags, ThemeSettings themeSettings, Action<string> applyTheme, LocalisationService localisation, CultureInfo culture, Action<Action> post)
     {
-        (this.tags, this.localisation) = (tags, localisation);
+        (this.tags, this.themeSettings, this.applyTheme, this.localisation) = (tags, themeSettings, applyTheme, localisation);
+        Themes = [.. ThemeCatalogue.LightAndDark.Names.Select(name => new ThemeOption(name, localisation.Get(ThemeText(name))))];
+        SelectedTheme = Themes[0];
         Models = [.. AiModels.All.Select(model => new ModelRowViewModel(model, store.Received(model), localisation, culture))];
         store.Progress += download => post(() => Models.FirstOrDefault(row => row.Model == download.Model)?.Show(download, culture));
     }
@@ -92,10 +104,19 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The threshold being saved; done once the last change is saved.</summary>
     public Task Saving { get; private set; } = Task.CompletedTask;
 
+    /// <summary>The themes to choose from: System, Light and Dark.</summary>
+    public IReadOnlyList<ThemeOption> Themes { get; }
+
+    /// <summary>The theme chosen; applied at once and saved, so the next run starts with it.</summary>
+    [ObservableProperty]
+    public partial ThemeOption SelectedTheme { get; set; }
+
     /// <summary>Shows the saved threshold; changes are saved from then on.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         TagThreshold = Math.Round((decimal)await tags.ThresholdAsync(cancellationToken), 2);
+        var saved = themeSettings.Theme();
+        SelectedTheme = Themes.FirstOrDefault(theme => theme.Name == saved) ?? Themes[0];
         loaded = true;
     }
 
@@ -105,6 +126,28 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
         var previous = Saving;
         Saving = SaveAsync(previous, (float)threshold);
+    }
+
+    partial void OnSelectedThemeChanged(ThemeOption value)
+    {
+        if (!loaded) return;
+
+        applyTheme(value.Name);
+        var previous = Saving;
+        Saving = SaveThemeAsync(previous, value.Name);
+    }
+
+    private static LocalisationKey ThemeText(string name) => name switch
+    {
+        "Light" => PhotoManagerText.ThemeLight,
+        "Dark" => PhotoManagerText.ThemeDark,
+        _ => PhotoManagerText.ThemeSystem
+    };
+
+    private async Task SaveThemeAsync(Task previous, string theme)
+    {
+        await previous;
+        MessageText = (await themeSettings.SaveAsync(theme, CancellationToken.None)).Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.ThemeSaveFailed, ("reason", reason)));
     }
 
     private async Task SaveAsync(Task previous, float threshold)

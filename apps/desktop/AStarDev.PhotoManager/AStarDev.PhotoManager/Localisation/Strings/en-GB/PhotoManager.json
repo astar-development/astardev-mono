@@ -279,5 +279,11 @@
   "PhotoManager.CleanupReasonTooDark": "Nearly all black",
   "PhotoManager.CleanupReasonTooBright": "Nearly all white",
   "PhotoManager.CleanupReasonLargeVideo": "Large video",
-  "PhotoManager.CleanupReasonHighBitrateVideo": "Large for its length"
+  "PhotoManager.CleanupReasonHighBitrateVideo": "Large for its length",
+  "PhotoManager.AppearanceTitle": "Appearance",
+  "PhotoManager.Theme": "Theme",
+  "PhotoManager.ThemeSystem": "System",
+  "PhotoManager.ThemeLight": "Light",
+  "PhotoManager.ThemeDark": "Dark",
+  "PhotoManager.ThemeSaveFailed": "The theme could not be saved: {reason}"
 }

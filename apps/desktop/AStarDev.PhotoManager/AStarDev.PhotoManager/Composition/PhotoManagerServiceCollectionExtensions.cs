@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.Desktop.Theming;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Application;
@@ -187,7 +188,10 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddHostedService(provider => provider.GetRequiredService<PhotoTagger>())
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<TagReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
-            .AddSingleton(provider => ActivatorUtilities.CreateInstance<SettingsViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton(new ThemeSwitcher(ThemeCatalogue.LightAndDark))
+            .AddSingleton<ThemeSettings>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<SettingsViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action)),
+                (Action<string>)(theme => _ = provider.GetRequiredService<ThemeSwitcher>().Apply(theme))))
             .AddSingleton<IDesktopNotifier, NotifySendNotifier>()
             .AddSingleton<MemoriesNotifier>()
             .AddSingleton<MemoriesNotificationViewModel>()

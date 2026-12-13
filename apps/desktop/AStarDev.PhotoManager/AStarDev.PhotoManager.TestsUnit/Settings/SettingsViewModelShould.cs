@@ -25,7 +25,7 @@ public sealed class SettingsViewModelShould : IDisposable
         _ = Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
         File.WriteAllBytes(downloaded, [1]);
 
-        var settings = new SettingsViewModel(store, new TagSettings(temporary.Database), English, British, action => action());
+        var settings = new SettingsViewModel(store, new TagSettings(temporary.Database), new ThemeSettings(temporary.Database), _ => { }, English, British, action => action());
 
         settings.Models.Select(row => row.Name).ShouldBe(AiModels.All.Select(model => model.Name));
         var clip = settings.Models[0];
@@ -62,7 +62,7 @@ public sealed class SettingsViewModelShould : IDisposable
     {
         var tags = new TagSettings(temporary.Database);
         _ = await tags.SaveThresholdAsync(0.65f, TestContext.Current.CancellationToken);
-        var settings = new SettingsViewModel(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), tags, English, British, action => action());
+        var settings = new SettingsViewModel(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), tags, new ThemeSettings(temporary.Database), _ => { }, English, British, action => action());
         settings.TagThreshold.ShouldBe(0.50m);
 
         await settings.LoadAsync(TestContext.Current.CancellationToken);
@@ -77,9 +77,59 @@ public sealed class SettingsViewModelShould : IDisposable
         (await tags.ThresholdAsync(TestContext.Current.CancellationToken)).ShouldBe(TagSettings.MaximumThreshold);
     }
 
+    [Fact]
+    public async Task offer_system_light_and_dark_starting_with_system()
+    {
+        _ = await temporary.MigratedAsync();
+        var settings = Settings(new ThemeSettings(temporary.Database), []);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.Themes.Select(theme => (theme.Name, theme.Display)).ShouldBe([("System", "System"), ("Light", "Light"), ("Dark", "Dark")]);
+        settings.SelectedTheme.Name.ShouldBe("System");
+    }
+
+    [Fact]
+    public async Task load_the_saved_theme_without_applying_it_again()
+    {
+        _ = await temporary.MigratedAsync();
+        var themes = new ThemeSettings(temporary.Database);
+        _ = await themes.SaveAsync("Dark", TestContext.Current.CancellationToken);
+        var applied = new List<string>();
+        var settings = Settings(themes, applied);
+
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        (settings.SelectedTheme.Name, themes.Theme()).ShouldBe(("Dark", "Dark"));
+        applied.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task apply_a_chosen_theme_at_once_and_save_it_for_the_next_run()
+    {
+        _ = await temporary.MigratedAsync();
+        var themes = new ThemeSettings(temporary.Database);
+        var applied = new List<string>();
+        var settings = Settings(themes, applied);
+        await settings.LoadAsync(TestContext.Current.CancellationToken);
+
+        settings.SelectedTheme = settings.Themes.Single(theme => theme.Name == "Light");
+        await settings.Saving;
+
+        applied.ShouldBe(["Light"]);
+        (themes.Theme(), settings.MessageText).ShouldBe(("Light", string.Empty));
+    }
+
+    [Fact]
+    public void start_with_the_system_theme_when_none_is_saved_or_the_index_cannot_be_read()
+        => new ThemeSettings(new AStarDev.PhotoManager.PhotoIndex.PhotoDatabase(Path.Combine(folder, "missing", "index.db"))).Theme().ShouldBe("System");
+
     public void Dispose()
     {
         temporary.Dispose();
         Directory.Delete(folder, true);
     }
+
+    private SettingsViewModel Settings(ThemeSettings themes, List<string> applied)
+        => new(new ModelStore(folder, new FakeModelServer().Client(), NullLogger<ModelStore>.Instance), new TagSettings(temporary.Database), themes, applied.Add, English, British, action => action());
 }
