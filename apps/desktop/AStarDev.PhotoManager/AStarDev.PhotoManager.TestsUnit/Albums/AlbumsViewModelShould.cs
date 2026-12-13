@@ -20,6 +20,7 @@ public sealed class AlbumsViewModelShould : IDisposable
 
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly Folders folders = new();
+    private readonly AStarDev.PhotoManager.TestsUnit.Wallpaper.FakeProcessRunner runner = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 7, 14, 9, 0, 0, TimeSpan.Zero));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -176,7 +177,50 @@ public sealed class AlbumsViewModelShould : IDisposable
         albums.ExportText.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task email_a_small_album_straight_away()
+    {
+        var photo = await SeedAsync("one");
+        await LocalAsync(photo, 1000);
+        var albums = await AlbumsAsync();
+        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("One", new AlbumRules(Text: "one"), []));
+        (albums.ExportOriginals, albums.ExportStrip) = (true, false);
+
+        await albums.EmailCommand.ExecuteAsync(null);
+
+        runner.Runs.ShouldHaveSingleItem().Program.ShouldBe("xdg-email");
+        albums.ExportText.ShouldBe("Opened your email with 1 files attached (1 KB).");
+        albums.IsEmailWaiting.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ask_before_emailing_more_than_twenty_megabytes()
+    {
+        var photo = await SeedAsync("big");
+        await LocalAsync(photo, (int)EmailShare.WarnBytes + 1);
+        var albums = await AlbumsAsync();
+        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Big", new AlbumRules(Text: "big"), []));
+        (albums.ExportOriginals, albums.ExportStrip) = (true, false);
+
+        await albums.EmailCommand.ExecuteAsync(null);
+        var waiting = (albums.IsEmailWaiting, runner.Runs.Count, albums.ExportText);
+        await albums.SendEmailAnywayCommand.ExecuteAsync(null);
+
+        waiting.ShouldBe((true, 0, "These files total 20.0 MB, more than most email accepts (20 MB). Choose a smaller size, or email them anyway."));
+        runner.Runs.ShouldHaveSingleItem();
+        albums.IsEmailWaiting.ShouldBeFalse();
+    }
+
     public void Dispose() => temporary.Dispose();
+
+    private async Task LocalAsync(Photo photo, int bytes)
+    {
+        var path = Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, photo.RelativePath);
+        await File.WriteAllBytesAsync(path, new byte[bytes], Token);
+        await using var context = temporary.Database.CreateContext();
+        context.Photos.Single(row => row.ItemId == photo.ItemId).LocalPath = path;
+        _ = await context.SaveChangesAsync(Token);
+    }
 
     private static async Task WaitForAsync(Func<bool> condition)
     {
@@ -187,7 +231,12 @@ public sealed class AlbumsViewModelShould : IDisposable
     {
         var database = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
-        var albums = new AlbumsViewModel(new AlbumStore(database, time), new PhotoExporter(English), folders, new PhotoMarkStore(database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
+        var albums = new AlbumsViewModel(
+            new AlbumStore(database, time),
+            new PhotoExporter(English),
+            folders,
+            new EmailShare(new PhotoExporter(English), runner, Path.Combine(Path.GetDirectoryName(database.Path)!, "email")),
+            new PhotoMarkStore(database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action());
         await albums.RefreshCommand.ExecuteAsync(null);
 
