@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:app="using:AStarDev.PhotoManager.Application"
              xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
              xmlns:events="using:AStarDev.PhotoManager.Events"
              xmlns:photos="using:AStarDev.PhotoManager.Photos"
@@ -73,6 +74,8 @@
                     <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding SetCoverCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsSetCover}}" />
                     <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding SplitCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsSplit}}" />
                     <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding MarkNotAnEventCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsNotAnEvent}}" />
+                    <Button Margin="0,0,8,8" Command="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).SaveAsAlbumCommand}" CommandParameter="{Binding}"
+                            Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsSaveAsAlbum}}" />
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding Opened.Dates}" />
                 <ListBox x:Name="PhotoList" ItemsSource="{Binding Photos}" SelectedItem="{Binding SelectedPhoto}">

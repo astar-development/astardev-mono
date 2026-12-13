@@ -13,6 +13,9 @@ internal enum MemorySource
     /// <summary>Taken on this day, or within <see cref="MemorySettings.WidenDays"/> of it when the day itself is thin, in an earlier year.</summary>
     OnThisDay,
 
+    /// <summary>Taken on a trip, in an earlier year, that was under way on this day or within <see cref="MemorySettings.WidenDays"/> of it.</summary>
+    TripAgo,
+
     /// <summary>Starred by the user.</summary>
     Favourite,
 
@@ -175,6 +178,9 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var pools = new List<(MemorySource Source, int Weight, List<Guid> Ids)>
         {
             (MemorySource.OnThisDay, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await OnThisDayAsync(eligible, settings, today, cancellationToken)),
+
+            // Trips ago share on this day's weight: both look back to this time of year.
+            (MemorySource.TripAgo, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await TripAgoAsync(context, eligible, settings, today, cancellationToken)),
             (MemorySource.Favourite, settings.FavouriteWeight, settings.FavouriteWeight == 0 ? [] : await IdsAsync(eligible.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite)), cancellationToken)),
             (MemorySource.Forgotten, settings.ForgottenWeight, settings.ForgottenWeight == 0 ? [] : await IdsAsync(Forgotten(eligible, settings, now, today, countsBefore ?? DateTimeOffset.MaxValue), cancellationToken))
         };
@@ -220,6 +226,15 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var onTheDay = await IdsAsync(OnDays(eligible, today, 0), cancellationToken);
 
         return onTheDay.Count >= settings.ThinBelow ? onTheDay : await IdsAsync(OnDays(eligible, today, settings.WidenDays), cancellationToken);
+    }
+
+    private static async Task<List<Guid>> TripAgoAsync(PhotoIndexDbContext context, IQueryable<Photo> eligible, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
+    {
+        var (from, to) = (today.Date.AddDays(-settings.WidenDays), today.Date.AddDays(settings.WidenDays + 1));
+        var trips = await context.Trips.AsNoTracking().Where(trip => trip.Start.Year < today.Year).Select(trip => new { trip.Id, trip.Start, trip.End }).ToListAsync(cancellationToken);
+        var under = trips.Where(trip => trip.Start.AddYears(today.Year - trip.Start.Year) < to && trip.End.AddYears(today.Year - trip.Start.Year) >= from).Select(trip => (long?)trip.Id).ToList();
+
+        return under.Count == 0 ? [] : await IdsAsync(eligible.Where(photo => context.Events.Any(photoEvent => photoEvent.Id == photo.EventId && !photoEvent.NotAnEvent && under.Contains(photoEvent.TripId))), cancellationToken);
     }
 
     // Days are matched as month * 100 + day, so a window across the end of a month or a year takes in the right days of every earlier year.

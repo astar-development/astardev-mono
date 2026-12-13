@@ -745,4 +745,10 @@ public static class PhotoManagerText
     public static readonly LocalisationKey EmailOpened = LocalisationKey.From("PhotoManager.EmailOpened");
     /// <summary>Localisation key for <c>PhotoManager.EmailFailed</c>.</summary>
     public static readonly LocalisationKey EmailFailed = LocalisationKey.From("PhotoManager.EmailFailed");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesTripYearAgo</c>.</summary>
+    public static readonly LocalisationKey MemoriesTripYearAgo = LocalisationKey.From("PhotoManager.MemoriesTripYearAgo");
+    /// <summary>Localisation key for <c>PhotoManager.MemoriesTripYearsAgo</c>.</summary>
+    public static readonly LocalisationKey MemoriesTripYearsAgo = LocalisationKey.From("PhotoManager.MemoriesTripYearsAgo");
+    /// <summary>Localisation key for <c>PhotoManager.TimelineHeaderNamed</c>.</summary>
+    public static readonly LocalisationKey TimelineHeaderNamed = LocalisationKey.From("PhotoManager.TimelineHeaderNamed");
 }

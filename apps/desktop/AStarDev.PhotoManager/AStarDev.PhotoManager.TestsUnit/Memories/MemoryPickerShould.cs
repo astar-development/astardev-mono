@@ -40,6 +40,35 @@ public sealed class MemoryPickerShould : IDisposable
     }
 
     [Fact]
+    public async Task pick_photos_from_a_trip_under_way_around_this_day_in_an_earlier_year()
+    {
+        var onTrip = await SeedAsync("on-trip", taken: Today.AddYears(-5).AddDays(-6));
+        var otherTrip = await SeedAsync("other-trip", taken: Today.AddYears(-5).AddMonths(-3));
+        var mistaken = await SeedAsync("mistaken", taken: Today.AddYears(-5).AddDays(-6));
+        await using (var context = temporary.Database.CreateContext())
+        {
+            context.Trips.AddRange(
+                new PhotoTrip { Id = 1, Start = Today.AddYears(-5).AddDays(-7), End = Today.AddYears(-5).AddDays(2), Places = "Lisbon" },
+                new PhotoTrip { Id = 2, Start = Today.AddYears(-5).AddMonths(-3).AddDays(-1), End = Today.AddYears(-5).AddMonths(-3).AddDays(1), Places = "Rome" });
+            context.Events.AddRange(
+                new PhotoEvent { Id = 1, Start = onTrip.DateTaken!.Value, End = onTrip.DateTaken!.Value, TripId = 1 },
+                new PhotoEvent { Id = 2, Start = otherTrip.DateTaken!.Value, End = otherTrip.DateTaken!.Value, TripId = 2 },
+                new PhotoEvent { Id = 3, Start = mistaken.DateTaken!.Value, End = mistaken.DateTaken!.Value, TripId = 1, NotAnEvent = true });
+            _ = await context.SaveChangesAsync(Token);
+            _ = await context.Photos.Where(photo => photo.ItemId == onTrip.ItemId).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.EventId, 1), Token);
+            _ = await context.Photos.Where(photo => photo.ItemId == otherTrip.ItemId).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.EventId, 2), Token);
+            _ = await context.Photos.Where(photo => photo.ItemId == mistaken.ItemId).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.EventId, 3), Token);
+        }
+
+        await SaveAsync(OnThisDayOnly);
+
+        var groups = await TodayAsync(10);
+
+        groups.Select(group => (group.Source, group.Year)).ShouldBe([(MemorySource.TripAgo, (int?)2021)]);
+        groups.Single().Photos.Select(photo => photo.ItemId).ShouldBe([onTrip.ItemId]);
+    }
+
+    [Fact]
     public async Task widen_on_this_day_to_three_days_either_side_when_the_day_itself_is_thin()
     {
         var onTheDay = await SeedAsync("on-the-day", taken: Today.AddYears(-1));
