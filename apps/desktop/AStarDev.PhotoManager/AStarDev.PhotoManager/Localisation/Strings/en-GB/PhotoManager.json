@@ -293,5 +293,22 @@
   "PhotoManager.HomeSave": "Set home",
   "PhotoManager.HomeClear": "Use the proposed home",
   "PhotoManager.HomeProposed": "Proposed from your photos: {latitude}, {longitude}",
-  "PhotoManager.HomeSaveFailed": "Home could not be saved: {reason}"
+  "PhotoManager.HomeSaveFailed": "Home could not be saved: {reason}",
+  "PhotoManager.EventsTitle": "Events",
+  "PhotoManager.EventsAllYears": "All years",
+  "PhotoManager.EventsYear": "Year",
+  "PhotoManager.EventsTripsOnly": "Trips only",
+  "PhotoManager.EventsTrip": "Trip",
+  "PhotoManager.EventsPhotoCount": "{count} photos",
+  "PhotoManager.EventsDateRange": "{start} – {end}",
+  "PhotoManager.EventsEmpty": "No events yet. They appear once photos with dates are indexed.",
+  "PhotoManager.EventsFailed": "The events could not be loaded: {reason}",
+  "PhotoManager.EventsSaveFailed": "The change could not be saved: {reason}",
+  "PhotoManager.EventsName": "Name",
+  "PhotoManager.EventsRename": "Rename",
+  "PhotoManager.EventsSetCover": "Use as cover",
+  "PhotoManager.EventsSplit": "Split from this photo",
+  "PhotoManager.EventsMerge": "Merge ticked events",
+  "PhotoManager.EventsNotAnEvent": "Not an event",
+  "PhotoManager.EventsBack": "Back to the list"
 }

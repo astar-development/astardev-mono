@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212232047_AddTrips";
+    public override string LastMigrationId => "20261212232839_AddEventCorrections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<long?>("EventId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("EventPinned")
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("FaceFailure")
@@ -343,6 +346,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("NotAnEvent")
+                    .HasColumnType("INTEGER");
 
                 b.Property<int>("PhotoCount")
                     .HasColumnType("INTEGER");

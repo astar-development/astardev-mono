@@ -607,4 +607,38 @@ public static class PhotoManagerText
     public static readonly LocalisationKey HomeProposed = LocalisationKey.From("PhotoManager.HomeProposed");
     /// <summary>Localisation key for <c>PhotoManager.HomeSaveFailed</c>.</summary>
     public static readonly LocalisationKey HomeSaveFailed = LocalisationKey.From("PhotoManager.HomeSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.EventsTitle</c>.</summary>
+    public static readonly LocalisationKey EventsTitle = LocalisationKey.From("PhotoManager.EventsTitle");
+    /// <summary>Localisation key for <c>PhotoManager.EventsAllYears</c>.</summary>
+    public static readonly LocalisationKey EventsAllYears = LocalisationKey.From("PhotoManager.EventsAllYears");
+    /// <summary>Localisation key for <c>PhotoManager.EventsYear</c>.</summary>
+    public static readonly LocalisationKey EventsYear = LocalisationKey.From("PhotoManager.EventsYear");
+    /// <summary>Localisation key for <c>PhotoManager.EventsTripsOnly</c>.</summary>
+    public static readonly LocalisationKey EventsTripsOnly = LocalisationKey.From("PhotoManager.EventsTripsOnly");
+    /// <summary>Localisation key for <c>PhotoManager.EventsTrip</c>.</summary>
+    public static readonly LocalisationKey EventsTrip = LocalisationKey.From("PhotoManager.EventsTrip");
+    /// <summary>Localisation key for <c>PhotoManager.EventsPhotoCount</c>.</summary>
+    public static readonly LocalisationKey EventsPhotoCount = LocalisationKey.From("PhotoManager.EventsPhotoCount");
+    /// <summary>Localisation key for <c>PhotoManager.EventsDateRange</c>.</summary>
+    public static readonly LocalisationKey EventsDateRange = LocalisationKey.From("PhotoManager.EventsDateRange");
+    /// <summary>Localisation key for <c>PhotoManager.EventsEmpty</c>.</summary>
+    public static readonly LocalisationKey EventsEmpty = LocalisationKey.From("PhotoManager.EventsEmpty");
+    /// <summary>Localisation key for <c>PhotoManager.EventsFailed</c>.</summary>
+    public static readonly LocalisationKey EventsFailed = LocalisationKey.From("PhotoManager.EventsFailed");
+    /// <summary>Localisation key for <c>PhotoManager.EventsSaveFailed</c>.</summary>
+    public static readonly LocalisationKey EventsSaveFailed = LocalisationKey.From("PhotoManager.EventsSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.EventsName</c>.</summary>
+    public static readonly LocalisationKey EventsName = LocalisationKey.From("PhotoManager.EventsName");
+    /// <summary>Localisation key for <c>PhotoManager.EventsRename</c>.</summary>
+    public static readonly LocalisationKey EventsRename = LocalisationKey.From("PhotoManager.EventsRename");
+    /// <summary>Localisation key for <c>PhotoManager.EventsSetCover</c>.</summary>
+    public static readonly LocalisationKey EventsSetCover = LocalisationKey.From("PhotoManager.EventsSetCover");
+    /// <summary>Localisation key for <c>PhotoManager.EventsSplit</c>.</summary>
+    public static readonly LocalisationKey EventsSplit = LocalisationKey.From("PhotoManager.EventsSplit");
+    /// <summary>Localisation key for <c>PhotoManager.EventsMerge</c>.</summary>
+    public static readonly LocalisationKey EventsMerge = LocalisationKey.From("PhotoManager.EventsMerge");
+    /// <summary>Localisation key for <c>PhotoManager.EventsNotAnEvent</c>.</summary>
+    public static readonly LocalisationKey EventsNotAnEvent = LocalisationKey.From("PhotoManager.EventsNotAnEvent");
+    /// <summary>Localisation key for <c>PhotoManager.EventsBack</c>.</summary>
+    public static readonly LocalisationKey EventsBack = LocalisationKey.From("PhotoManager.EventsBack");
 }

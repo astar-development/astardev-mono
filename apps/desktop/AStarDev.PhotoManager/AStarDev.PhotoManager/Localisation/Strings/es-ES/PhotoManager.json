@@ -293,5 +293,22 @@
   "PhotoManager.HomeSave": "Fijar casa",
   "PhotoManager.HomeClear": "Usar la casa propuesta",
   "PhotoManager.HomeProposed": "Propuesta a partir de tus fotos: {latitude}, {longitude}",
-  "PhotoManager.HomeSaveFailed": "No se pudo guardar la casa: {reason}"
+  "PhotoManager.HomeSaveFailed": "No se pudo guardar la casa: {reason}",
+  "PhotoManager.EventsTitle": "Eventos",
+  "PhotoManager.EventsAllYears": "Todos los años",
+  "PhotoManager.EventsYear": "Año",
+  "PhotoManager.EventsTripsOnly": "Solo viajes",
+  "PhotoManager.EventsTrip": "Viaje",
+  "PhotoManager.EventsPhotoCount": "{count} fotos",
+  "PhotoManager.EventsDateRange": "{start} – {end}",
+  "PhotoManager.EventsEmpty": "Todavía no hay eventos. Aparecen cuando se indexan fotos con fecha.",
+  "PhotoManager.EventsFailed": "No se pudieron cargar los eventos: {reason}",
+  "PhotoManager.EventsSaveFailed": "No se pudo guardar el cambio: {reason}",
+  "PhotoManager.EventsName": "Nombre",
+  "PhotoManager.EventsRename": "Cambiar nombre",
+  "PhotoManager.EventsSetCover": "Usar como portada",
+  "PhotoManager.EventsSplit": "Dividir desde esta foto",
+  "PhotoManager.EventsMerge": "Combinar los eventos marcados",
+  "PhotoManager.EventsNotAnEvent": "No es un evento",
+  "PhotoManager.EventsBack": "Volver a la lista"
 }

@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoManager.Localisation"
+             xmlns:dash="using:AStarDev.PhotoManager.Dashboard"
+             xmlns:events="using:AStarDev.PhotoManager.Events"
+             xmlns:photos="using:AStarDev.PhotoManager.Photos"
+             x:Class="AStarDev.PhotoManager.Events.EventsView"
+             x:DataType="events:EventsViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.moment">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding !IsOpen}">
+            <ComboBox ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" MinWidth="140" Margin="0,0,12,8"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.EventsYear}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="events:YearOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MinWidth="200" Margin="0,0,12,8"
+                      AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.ColumnAccount}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="dash:AccountOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <CheckBox IsChecked="{Binding TripsOnly}" Margin="0,0,12,8" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsTripsOnly}}" />
+            <Button Margin="0,0,8,8" Command="{Binding RefreshCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.Refresh}}" />
+            <Button Margin="0,0,8,8" Command="{Binding MergeCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsMerge}}" />
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Panel>
+            <ScrollViewer IsVisible="{Binding !IsOpen}" HorizontalScrollBarVisibility="Disabled">
+                <ItemsRepeater x:Name="MomentList" ItemsSource="{Binding Moments}">
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="events:MomentViewModel">
+                            <Border Classes="moment">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" IsVisible="{Binding IsEvent}" IsChecked="{Binding IsChecked}"
+                                              AutomationProperties.Name="{Binding Title}" />
+                                    <Panel DockPanel.Dock="Left" Width="120" Height="90" Margin="4,0,12,0">
+                                        <Image Source="{Binding Cover.Thumbnail}" Stretch="UniformToFill" AutomationProperties.Name="{Binding Title}" />
+                                    </Panel>
+                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center" CommandParameter="{Binding}" Content="{Binding Title}"
+                                            Command="{Binding $parent[UserControl].((events:EventsViewModel)DataContext).OpenCommand}" />
+                                    <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
+                                        <TextBlock FontSize="12" Text="{Binding Dates}" />
+                                        <TextBlock FontSize="12" Opacity="0.75" Text="{Binding Details}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+            <DockPanel IsVisible="{Binding IsOpen}">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Margin="0,0,12,8" Command="{Binding CloseCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsBack}}" />
+                    <TextBox Margin="0,0,8,8" MinWidth="260" Text="{Binding NameText}" PlaceholderText="{Binding Opened.Title}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.EventsName}}" />
+                    <Button Margin="0,0,12,8" Command="{Binding RenameCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsRename}}" />
+                    <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding SetCoverCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsSetCover}}" />
+                    <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding SplitCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsSplit}}" />
+                    <Button Margin="0,0,8,8" IsVisible="{Binding IsEventOpen}" Command="{Binding MarkNotAnEventCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.EventsNotAnEvent}}" />
+                </WrapPanel>
+                <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding Opened.Dates}" />
+                <ListBox x:Name="PhotoList" ItemsSource="{Binding Photos}" SelectedItem="{Binding SelectedPhoto}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="photos:PhotoTile">
+                            <Panel Width="160" Height="120">
+                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Name}" />
+                                <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                            </Panel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Panel>
+    </DockPanel>
+</UserControl>
