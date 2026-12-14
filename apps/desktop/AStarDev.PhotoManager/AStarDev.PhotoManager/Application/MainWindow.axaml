@@ -56,63 +56,43 @@
             <Setter Property="Padding" Value="12" />
             <Setter Property="Margin" Value="0,0,12,12" />
         </Style>
+        <Style Selector="ListBox.rail ListBoxItem">
+            <Setter Property="Margin" Value="8,4" />
+            <Setter Property="Padding" Value="0,10" />
+        </Style>
     </Window.Styles>
     <DockPanel Margin="16">
-        <Border DockPanel.Dock="Top" Padding="12,8" CornerRadius="4" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}" DataContext="{Binding Daemon}">
-            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="12,8" CornerRadius="4"
+                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
+            <Grid ColumnDefinitions="*,*,*,Auto" ColumnSpacing="12">
+                <TextBlock DataContext="{Binding Daemon}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding StatusText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Grid.Column="1" DataContext="{Binding PhotoIndex}" x:DataType="index:PhotoIndexViewModel"
+                           Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}"
+                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Grid.Column="2" DataContext="{Binding WorkerSummary}" x:DataType="index:PhotoWorkerSummaryViewModel"
+                           Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}"
+                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <Button Grid.Column="3" Command="{Binding ShowIndexingCommand}"
+                        Content="{loc:Loc {x:Static loc:PhotoManagerText.IndexingDetails}}" />
+            </Grid>
         </Border>
-        <TextBlock DockPanel.Dock="Top" Margin="12,8,0,0" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite"
-                   DataContext="{Binding PhotoIndex}" x:DataType="index:PhotoIndexViewModel" />
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding PhotoMetadata}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding PerceptualHashes}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding ClipEmbeddings}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding Faces}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding Quality}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="12,8,0,0"
-                    DataContext="{Binding Videos}" x:DataType="index:PhotoWorkerViewModel">
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-            <Button Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
-        </StackPanel>
-        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedTab}">
+        <ListBox Classes="rail" DockPanel.Dock="Left" Width="64" Padding="0,8"
+                 Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                 ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination, Mode=TwoWay}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:MainWindowDestination">
+                    <TextBlock Text="{Binding Glyph}" FontFamily="Noto Color Emoji" FontSize="22"
+                               HorizontalAlignment="Center" ToolTip.Tip="{Binding Title}"
+                               AutomationProperties.Name="{Binding Title}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Panel>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedHomeTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.Home}, FallbackValue=False}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesTitle}}">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0"
-                                DataContext="{Binding MemoriesNotification}" x:DataType="memories:MemoriesNotificationViewModel">
-                        <CheckBox IsChecked="{Binding IsEnabled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationEnabled}}" />
-                        <TimePicker SelectedTime="{Binding NotifyAt}" ClockIdentifier="24HourClock" IsEnabled="{Binding IsEnabled}"
-                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationTime}}" />
-                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
-                                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
-                            <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
-                            <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />
-                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsInstalled}" Text="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstalled}}" />
-                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
-                                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                    </StackPanel>
-                    <memories:MemoriesView DataContext="{Binding Memories}" />
-                </DockPanel>
+                <memories:MemoriesView DataContext="{Binding Memories}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DashboardTitle}}">
                 <DockPanel DataContext="{Binding Dashboard}" x:DataType="dash:DashboardViewModel">
@@ -251,6 +231,9 @@
                     </ScrollViewer>
                 </DockPanel>
             </TabItem>
+        </TabControl>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedBrowseTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.Browse}, FallbackValue=False}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.PhotosTitle}}">
                 <photos:PhotoGridView DataContext="{Binding Photos}" />
             </TabItem>
@@ -263,23 +246,14 @@
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.SearchTitle}}">
                 <search:PhotoSearchView DataContext="{Binding Search}" />
             </TabItem>
-            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesTitle}}">
-                <dup:DuplicateReviewView DataContext="{Binding Duplicates}" />
-            </TabItem>
-            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.CleanupTitle}}">
-                <clean:CleanupReviewView DataContext="{Binding Cleanup}" />
-            </TabItem>
+        </TabControl>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedOrganiseTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.Organise}, FallbackValue=False}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.EventsTitle}}">
                 <events:EventsView DataContext="{Binding Events}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsTitle}}">
                 <albums:AlbumsView DataContext="{Binding Albums}" />
-            </TabItem>
-            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.StorageTitle}}">
-                <storage:StorageReportView DataContext="{Binding Storage}" />
-            </TabItem>
-            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperTitle}}">
-                <wallpaper:WallpaperView DataContext="{Binding Wallpaper}" />
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.PeopleTitle}}">
                 <people:PeopleView DataContext="{Binding People}" />
@@ -287,9 +261,89 @@
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewTitle}}">
                 <tags:TagReviewView DataContext="{Binding Tags}" />
             </TabItem>
+        </TabControl>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedReviewTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.Review}, FallbackValue=False}">
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesTitle}}">
+                <dup:DuplicateReviewView DataContext="{Binding Duplicates}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.CleanupTitle}}">
+                <clean:CleanupReviewView DataContext="{Binding Cleanup}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.StorageTitle}}">
+                <storage:StorageReportView DataContext="{Binding Storage}" />
+            </TabItem>
+        </TabControl>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedPersonaliseTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.Personalise}, FallbackValue=False}">
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperTitle}}">
+                <wallpaper:WallpaperView DataContext="{Binding Wallpaper}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.NotificationSettingsTitle}}">
+                <StackPanel Margin="12" Spacing="12" DataContext="{Binding MemoriesNotification}" x:DataType="memories:MemoriesNotificationViewModel">
+                    <CheckBox IsChecked="{Binding IsEnabled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationEnabled}}" />
+                    <TimePicker SelectedTime="{Binding NotifyAt}" ClockIdentifier="24HourClock" IsEnabled="{Binding IsEnabled}"
+                                AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.MemoriesNotificationTime}}" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                               IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
+                        <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
+                        <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsInstalled}" Text="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstalled}}" />
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                                   IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+        <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedSystemTab}"
+                    IsVisible="{Binding SelectedDestination.Area, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:MainWindowArea.System}, FallbackValue=False}">
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.SettingsTitle}}">
                 <settings:SettingsView DataContext="{Binding Settings}" />
             </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.IndexingTitle}}">
+                <ScrollViewer>
+                    <StackPanel Spacing="12" Margin="12">
+                        <TextBlock DataContext="{Binding PhotoIndex}" x:DataType="index:PhotoIndexViewModel"
+                                   Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <Border Classes="panel" Margin="0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.MediaWorkersTitle}}" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding PhotoMetadata}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding Videos}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="panel" Margin="0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="section" Text="{loc:Loc {x:Static loc:PhotoManagerText.AnalysisWorkersTitle}}" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding PerceptualHashes}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding ClipEmbeddings}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding Faces}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" DataContext="{Binding Quality}" x:DataType="index:PhotoWorkerViewModel">
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" Command="{Binding TogglePauseCommand}" Content="{Binding ToggleText}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
+        </Panel>
     </DockPanel>
 </Window>

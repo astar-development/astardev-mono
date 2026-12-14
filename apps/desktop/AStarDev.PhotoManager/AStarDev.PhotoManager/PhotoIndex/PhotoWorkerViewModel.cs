@@ -67,9 +67,24 @@ internal sealed partial class PhotoWorkerViewModel : ObservableObject
     [ObservableProperty]
     public partial string ToggleText { get; private set; } = string.Empty;
 
+    /// <summary>Whether the worker is paused.</summary>
+    [ObservableProperty]
+    public partial bool IsPaused { get; private set; }
+
+    /// <summary>Whether the worker's last run failed.</summary>
+    [ObservableProperty]
+    public partial bool HasFailed { get; private set; }
+
+    /// <summary>Whether the worker is starting or processing work.</summary>
+    [ObservableProperty]
+    public partial bool IsActive { get; private set; }
+
     /// <summary>Shows <paramref name="status"/>.</summary>
     public void Show(PhotoWorkerStatus status)
     {
+        IsPaused = status.Paused;
+        HasFailed = status.State == PhotoWorkerState.Failed;
+        IsActive = status.State is PhotoWorkerState.Starting or PhotoWorkerState.Preparing or PhotoWorkerState.Working;
         var pending = ("pending", (object?)status.Pending.ToString("N0", culture));
         StatusText = status switch
         {

@@ -7,6 +7,34 @@ public static class PhotoManagerText
     public static readonly LocalisationKey WindowTitle = LocalisationKey.From("PhotoManager.WindowTitle");
     /// <summary>Localisation key for <c>PhotoManager.DashboardTitle</c>.</summary>
     public static readonly LocalisationKey DashboardTitle = LocalisationKey.From("PhotoManager.DashboardTitle");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationHome</c>.</summary>
+    public static readonly LocalisationKey NavigationHome = LocalisationKey.From("PhotoManager.NavigationHome");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationBrowse</c>.</summary>
+    public static readonly LocalisationKey NavigationBrowse = LocalisationKey.From("PhotoManager.NavigationBrowse");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationOrganise</c>.</summary>
+    public static readonly LocalisationKey NavigationOrganise = LocalisationKey.From("PhotoManager.NavigationOrganise");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationReview</c>.</summary>
+    public static readonly LocalisationKey NavigationReview = LocalisationKey.From("PhotoManager.NavigationReview");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationPersonalise</c>.</summary>
+    public static readonly LocalisationKey NavigationPersonalise = LocalisationKey.From("PhotoManager.NavigationPersonalise");
+    /// <summary>Localisation key for <c>PhotoManager.NavigationSystem</c>.</summary>
+    public static readonly LocalisationKey NavigationSystem = LocalisationKey.From("PhotoManager.NavigationSystem");
+    /// <summary>Localisation key for <c>PhotoManager.IndexingTitle</c>.</summary>
+    public static readonly LocalisationKey IndexingTitle = LocalisationKey.From("PhotoManager.IndexingTitle");
+    /// <summary>Localisation key for <c>PhotoManager.IndexingDetails</c>.</summary>
+    public static readonly LocalisationKey IndexingDetails = LocalisationKey.From("PhotoManager.IndexingDetails");
+    /// <summary>Localisation key for <c>PhotoManager.MediaWorkersTitle</c>.</summary>
+    public static readonly LocalisationKey MediaWorkersTitle = LocalisationKey.From("PhotoManager.MediaWorkersTitle");
+    /// <summary>Localisation key for <c>PhotoManager.AnalysisWorkersTitle</c>.</summary>
+    public static readonly LocalisationKey AnalysisWorkersTitle = LocalisationKey.From("PhotoManager.AnalysisWorkersTitle");
+    /// <summary>Localisation key for <c>PhotoManager.NotificationSettingsTitle</c>.</summary>
+    public static readonly LocalisationKey NotificationSettingsTitle = LocalisationKey.From("PhotoManager.NotificationSettingsTitle");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerSummaryReady</c>.</summary>
+    public static readonly LocalisationKey WorkerSummaryReady = LocalisationKey.From("PhotoManager.WorkerSummaryReady");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerSummaryActive</c>.</summary>
+    public static readonly LocalisationKey WorkerSummaryActive = LocalisationKey.From("PhotoManager.WorkerSummaryActive");
+    /// <summary>Localisation key for <c>PhotoManager.WorkerSummaryAttention</c>.</summary>
+    public static readonly LocalisationKey WorkerSummaryAttention = LocalisationKey.From("PhotoManager.WorkerSummaryAttention");
     /// <summary>Localisation key for <c>PhotoManager.Connecting</c>.</summary>
     public static readonly LocalisationKey Connecting = LocalisationKey.From("PhotoManager.Connecting");
     /// <summary>Localisation key for <c>PhotoManager.Connected</c>.</summary>

@@ -66,5 +66,22 @@ public sealed class PhotoWorkerViewModelShould
         (worker.IsPaused, view.ToggleText).ShouldBe((false, "Pause"));
     }
 
+    [Fact]
+    public void summarise_active_paused_failed_and_up_to_date_workers()
+    {
+        var metadata = ViewModel(PhotoWorkerTexts.Metadata);
+        var hashes = ViewModel(PhotoWorkerTexts.PerceptualHashes);
+        var summary = new PhotoWorkerSummaryViewModel([metadata, hashes], English);
+
+        summary.StatusText.ShouldBe("Background workers active: 2");
+        metadata.Show(new PhotoWorkerStatus(PhotoWorkerState.Failed, 3, Reason: "Database locked"));
+        hashes.Show(new PhotoWorkerStatus(PhotoWorkerState.Working, 12, Paused: true));
+        summary.StatusText.ShouldBe("Background workers: 1 paused, 1 failed");
+
+        metadata.Show(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
+        hashes.Show(new PhotoWorkerStatus(PhotoWorkerState.Idle, 0));
+        summary.StatusText.ShouldBe("Background processing is up to date");
+    }
+
     private PhotoWorkerViewModel ViewModel(PhotoWorkerTexts texts) => new(worker, texts, English, CultureInfo.GetCultureInfo("en-GB"), action => action());
 }

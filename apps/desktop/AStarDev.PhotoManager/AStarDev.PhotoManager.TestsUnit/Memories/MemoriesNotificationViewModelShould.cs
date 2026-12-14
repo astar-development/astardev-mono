@@ -83,12 +83,12 @@ public sealed class MemoriesNotificationViewModelShould : IDisposable
         var main = host.Services.GetRequiredService<MainWindowViewModel>();
         var forward = 0;
         main.ShowRequested += (_, _) => forward++;
-        main.SelectedTab = MainWindowViewModel.DuplicatesTab;
+        main.SelectedDestination = main.Destinations.Single(destination => destination.Area == MainWindowArea.Review);
 
         await main.MemoriesNotification.CheckAsync(Token);
 
         desktop.Shown.ShouldHaveSingleItem();
-        (main.SelectedTab, forward).ShouldBe((MainWindowViewModel.MemoriesTab, 1));
+        (main.SelectedDestination.Area, main.SelectedHomeTab, forward).ShouldBe((MainWindowArea.Home, MainWindowViewModel.HomeMemoriesTab, 1));
     }
 
     [Fact]

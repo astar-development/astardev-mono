@@ -246,7 +246,8 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<MemoriesNotificationViewModel>(),
                 provider.GetRequiredService<PeopleViewModel>(),
                 provider.GetRequiredService<TagReviewViewModel>(),
-                provider.GetRequiredService<SettingsViewModel>())));
+                provider.GetRequiredService<SettingsViewModel>(),
+                provider.GetRequiredService<LocalisationService>())));
 
     // A model download can take minutes, so no overall timeout: the read loop stops on cancellation instead.
     private static readonly HttpClient ModelDownloads = new() { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "AStarDev.PhotoManager" } } };

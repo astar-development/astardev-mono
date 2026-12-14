@@ -60,12 +60,12 @@ public sealed class StorageReportViewModelShould : IDisposable
     }
 
     [Theory]
-    [InlineData((int)SavingReason.ExactDuplicates, MainWindowViewModel.DuplicatesTab, (int)DuplicateKind.Exact, null)]
-    [InlineData((int)SavingReason.SimilarShots, MainWindowViewModel.DuplicatesTab, (int)DuplicateKind.Similar, null)]
-    [InlineData((int)SavingReason.Bursts, MainWindowViewModel.DuplicatesTab, (int)DuplicateKind.Burst, null)]
-    [InlineData((int)SavingReason.Screenshots, MainWindowViewModel.CleanupTab, null, (int)CleanupKind.Screenshots)]
-    [InlineData((int)SavingReason.Blurry, MainWindowViewModel.CleanupTab, null, (int)CleanupKind.Blurry)]
-    [InlineData((int)SavingReason.LargeVideos, MainWindowViewModel.CleanupTab, null, (int)CleanupKind.LargeVideos)]
+    [InlineData((int)SavingReason.ExactDuplicates, MainWindowViewModel.ReviewDuplicatesTab, (int)DuplicateKind.Exact, null)]
+    [InlineData((int)SavingReason.SimilarShots, MainWindowViewModel.ReviewDuplicatesTab, (int)DuplicateKind.Similar, null)]
+    [InlineData((int)SavingReason.Bursts, MainWindowViewModel.ReviewDuplicatesTab, (int)DuplicateKind.Burst, null)]
+    [InlineData((int)SavingReason.Screenshots, MainWindowViewModel.ReviewCleanupTab, null, (int)CleanupKind.Screenshots)]
+    [InlineData((int)SavingReason.Blurry, MainWindowViewModel.ReviewCleanupTab, null, (int)CleanupKind.Blurry)]
+    [InlineData((int)SavingReason.LargeVideos, MainWindowViewModel.ReviewCleanupTab, null, (int)CleanupKind.LargeVideos)]
     public void link_each_reason_to_its_review_screen(int reason, int tab, int? duplicates, int? cleanup)
         => MainWindowViewModel.ReviewFor((SavingReason)reason).ShouldBe((tab, (DuplicateKind?)duplicates, (CleanupKind?)cleanup));
 
