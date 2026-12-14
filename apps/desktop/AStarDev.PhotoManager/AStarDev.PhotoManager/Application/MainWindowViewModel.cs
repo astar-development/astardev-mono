@@ -15,12 +15,14 @@ using AStarDev.PhotoManager.Map;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
 using AStarDev.PhotoManager.Storage;
+using AStarDev.PhotoManager.Localisation;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.PhotoManager.Application;
 
 /// <summary>
-/// The main window: the CloudSync link and photo index status above the day's memories, the statistics dashboard, the photo grid, the timeline, photo search, the duplicate review, the wallpaper settings and the settings page.
+/// The main window's grouped navigation and screens.
 /// It opens on the memories; <see cref="ShowMemories"/> goes back to them, such as from a notification.
 /// </summary>
 /// <param name="daemon">The CloudSync link status.</param>
@@ -45,6 +47,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="people">The people screen.</param>
 /// <param name="tags">The AI tag review.</param>
 /// <param name="settings">The settings page, with the AI models.</param>
+/// <param name="localisation">The navigation titles and worker-summary text.</param>
 internal sealed partial class MainWindowViewModel(
     DaemonLinkViewModel daemon,
     DashboardViewModel dashboard,
@@ -69,37 +72,106 @@ internal sealed partial class MainWindowViewModel(
     MemoriesNotificationViewModel memoriesNotification,
     PeopleViewModel people,
     TagReviewViewModel tags,
-    SettingsViewModel settings) : ObservableObject
+    SettingsViewModel settings,
+    LocalisationService localisation) : ObservableObject
 {
-    /// <summary>The index of the memories tab.</summary>
-    public const int MemoriesTab = 0;
+    /// <summary>The Memories tab within Home.</summary>
+    public const int HomeMemoriesTab = 0;
 
-    /// <summary>The index of the dashboard tab.</summary>
-    public const int DashboardTab = 1;
+    /// <summary>The Dashboard tab within Home.</summary>
+    public const int HomeDashboardTab = 1;
 
-    /// <summary>The index of the photo grid tab.</summary>
-    public const int PhotosTab = 2;
+    /// <summary>The Photos tab within Browse.</summary>
+    public const int BrowsePhotosTab = 0;
 
-    /// <summary>The index of the timeline tab.</summary>
-    public const int TimelineTab = 3;
+    /// <summary>The Timeline tab within Browse.</summary>
+    public const int BrowseTimelineTab = 1;
 
-    /// <summary>The index of the map tab.</summary>
-    public const int MapTab = 4;
+    /// <summary>The Map tab within Browse.</summary>
+    public const int BrowseMapTab = 2;
 
-    /// <summary>The index of the photo search tab.</summary>
-    public const int SearchTab = 5;
+    /// <summary>The Search tab within Browse.</summary>
+    public const int BrowseSearchTab = 3;
 
-    /// <summary>The index of the duplicate review tab.</summary>
-    public const int DuplicatesTab = 6;
+    /// <summary>The Events tab within Organise.</summary>
+    public const int OrganiseEventsTab = 0;
 
-    /// <summary>The albums tab's index.</summary>
-    public const int AlbumsTab = 9;
+    /// <summary>The Albums tab within Organise.</summary>
+    public const int OrganiseAlbumsTab = 1;
 
-    /// <summary>The clean-up tab's index.</summary>
-    public const int CleanupTab = 7;
+    /// <summary>The People tab within Organise.</summary>
+    public const int OrganisePeopleTab = 2;
 
-    /// <summary>The storage report tab's index.</summary>
-    public const int StorageTab = 10;
+    /// <summary>The tag review tab within Organise.</summary>
+    public const int OrganiseTagsTab = 3;
+
+    /// <summary>The duplicate review tab within Review.</summary>
+    public const int ReviewDuplicatesTab = 0;
+
+    /// <summary>The clean-up tab within Review.</summary>
+    public const int ReviewCleanupTab = 1;
+
+    /// <summary>The storage report tab within Review.</summary>
+    public const int ReviewStorageTab = 2;
+
+    /// <summary>The Wallpaper tab within Personalise.</summary>
+    public const int PersonaliseWallpaperTab = 0;
+
+    /// <summary>The notification preferences tab within Personalise.</summary>
+    public const int PersonaliseNotificationsTab = 1;
+
+    /// <summary>The settings tab within System.</summary>
+    public const int SystemSettingsTab = 0;
+
+    /// <summary>The indexing tab within System.</summary>
+    public const int SystemIndexingTab = 1;
+
+    /// <summary>The grouped destinations shown in the navigation rail.</summary>
+    public IReadOnlyList<MainWindowDestination> Destinations { get; } =
+    [
+        new(MainWindowArea.Home, "🏠", localisation.Get(PhotoManagerText.NavigationHome)),
+        new(MainWindowArea.Browse, "🖼️", localisation.Get(PhotoManagerText.NavigationBrowse)),
+        new(MainWindowArea.Organise, "🗂️", localisation.Get(PhotoManagerText.NavigationOrganise)),
+        new(MainWindowArea.Review, "🔎", localisation.Get(PhotoManagerText.NavigationReview)),
+        new(MainWindowArea.Personalise, "🎨", localisation.Get(PhotoManagerText.NavigationPersonalise)),
+        new(MainWindowArea.System, "⚙️", localisation.Get(PhotoManagerText.NavigationSystem))
+    ];
+
+    private MainWindowDestination? selectedDestination;
+
+    /// <summary>The rail destination whose group is shown.</summary>
+    public MainWindowDestination SelectedDestination
+    {
+        get => selectedDestination ?? Destinations[0];
+        set
+        {
+            if (value is not null && SetProperty(ref selectedDestination, value)) OnSelectedDestinationChanged(value);
+        }
+    }
+
+    /// <summary>The selected tab within Home; Memories is shown initially.</summary>
+    [ObservableProperty]
+    public partial int SelectedHomeTab { get; set; } = HomeMemoriesTab;
+
+    /// <summary>The selected tab within Browse.</summary>
+    [ObservableProperty]
+    public partial int SelectedBrowseTab { get; set; } = BrowsePhotosTab;
+
+    /// <summary>The selected tab within Organise.</summary>
+    [ObservableProperty]
+    public partial int SelectedOrganiseTab { get; set; } = OrganiseEventsTab;
+
+    /// <summary>The selected tab within Review.</summary>
+    [ObservableProperty]
+    public partial int SelectedReviewTab { get; set; } = ReviewDuplicatesTab;
+
+    /// <summary>The selected tab within Personalise.</summary>
+    [ObservableProperty]
+    public partial int SelectedPersonaliseTab { get; set; } = PersonaliseWallpaperTab;
+
+    /// <summary>The selected tab within System.</summary>
+    [ObservableProperty]
+    public partial int SelectedSystemTab { get; set; } = SystemSettingsTab;
 
     /// <summary>The CloudSync link status.</summary>
     public DaemonLinkViewModel Daemon { get; } = daemon;
@@ -127,6 +199,10 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The video worker's progress and its pause button.</summary>
     public PhotoWorkerViewModel Videos { get; } = videos;
+
+    /// <summary>The compact status of background photo workers.</summary>
+    public PhotoWorkerSummaryViewModel WorkerSummary { get; } = new(
+        [photoMetadata, perceptualHashes, clipEmbeddings, faces, quality, videos], localisation);
 
     /// <summary>The photo grid and viewer.</summary>
     public PhotoGridViewModel Photos { get; } = photos;
@@ -176,17 +252,14 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>Raised by <see cref="ShowMemories"/>, so the window comes to the front.</summary>
     public event EventHandler? ShowRequested;
 
-    /// <summary>The index of the tab shown; <see cref="MemoriesTab"/> when the window opens.</summary>
-    [ObservableProperty]
-    public partial int SelectedTab { get; set; } = MemoriesTab;
-
     /// <summary>Saves a search, or the photos picked on the timeline, as an album and shows it on the albums tab.</summary>
     /// <param name="source">The screen whose view becomes the album.</param>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private async Task SaveAsAlbumAsync(IAlbumSource source, CancellationToken cancellationToken)
     {
         await Albums.SaveAsAlbumCommand.ExecuteAsync(source);
-        SelectedTab = AlbumsTab;
+        SelectedOrganiseTab = OrganiseAlbumsTab;
+        SelectedDestination = Destination(MainWindowArea.Organise);
     }
 
     /// <summary>Opens the review screen for one reason of the storage report: duplicates or clean-up, showing that kind.</summary>
@@ -197,7 +270,8 @@ internal sealed partial class MainWindowViewModel(
         var (tab, duplicateKind, cleanupKind) = ReviewFor(reason);
         if (duplicateKind is { } duplicates) Duplicates.SelectedKind = Duplicates.Kinds.First(option => option.Kind == duplicates);
         if (cleanupKind is { } cleanup) Cleanup.SelectedKind = Cleanup.Kinds.First(option => option.Kind == cleanup);
-        SelectedTab = tab;
+        SelectedReviewTab = tab;
+        SelectedDestination = Destination(MainWindowArea.Review);
     }
 
     /// <summary>The tab and the kind it shows that review the space a storage report reason could save.</summary>
@@ -205,24 +279,39 @@ internal sealed partial class MainWindowViewModel(
     /// <returns>The duplicates tab with a duplicate kind, or the clean-up tab with a clean-up kind.</returns>
     internal static (int Tab, DuplicateKind? Duplicates, CleanupKind? Cleanup) ReviewFor(SavingReason reason) => reason switch
     {
-        SavingReason.ExactDuplicates => (DuplicatesTab, DuplicateKind.Exact, null),
-        SavingReason.SimilarShots => (DuplicatesTab, DuplicateKind.Similar, null),
-        SavingReason.Bursts => (DuplicatesTab, DuplicateKind.Burst, null),
-        SavingReason.Screenshots => (CleanupTab, null, CleanupKind.Screenshots),
-        SavingReason.Blurry => (CleanupTab, null, CleanupKind.Blurry),
-        _ => (CleanupTab, null, CleanupKind.LargeVideos)
+        SavingReason.ExactDuplicates => (ReviewDuplicatesTab, DuplicateKind.Exact, null),
+        SavingReason.SimilarShots => (ReviewDuplicatesTab, DuplicateKind.Similar, null),
+        SavingReason.Bursts => (ReviewDuplicatesTab, DuplicateKind.Burst, null),
+        SavingReason.Screenshots => (ReviewCleanupTab, null, CleanupKind.Screenshots),
+        SavingReason.Blurry => (ReviewCleanupTab, null, CleanupKind.Blurry),
+        _ => (ReviewCleanupTab, null, CleanupKind.LargeVideos)
     };
 
-    partial void OnSelectedTabChanged(int value)
+    partial void OnSelectedReviewTabChanged(int value)
     {
         // The duplicate and clean-up results may have changed since the report was last read.
-        if (value == StorageTab) Storage.RefreshCommand.Execute(null);
+        if (value == ReviewStorageTab) Storage.RefreshCommand.Execute(null);
+    }
+
+    private void OnSelectedDestinationChanged(MainWindowDestination value)
+    {
+        if (value.Area == MainWindowArea.Review && SelectedReviewTab == ReviewStorageTab) Storage.RefreshCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private void ShowIndexing()
+    {
+        SelectedSystemTab = SystemIndexingTab;
+        SelectedDestination = Destination(MainWindowArea.System);
     }
 
     /// <summary>Shows the day's memories and asks the window to come to the front.</summary>
     public void ShowMemories()
     {
-        SelectedTab = MemoriesTab;
+        SelectedHomeTab = HomeMemoriesTab;
+        SelectedDestination = Destination(MainWindowArea.Home);
         ShowRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    private MainWindowDestination Destination(MainWindowArea area) => Destinations.First(destination => destination.Area == area);
 }

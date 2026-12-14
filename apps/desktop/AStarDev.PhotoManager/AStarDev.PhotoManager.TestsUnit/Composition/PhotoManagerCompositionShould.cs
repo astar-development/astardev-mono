@@ -73,16 +73,45 @@ public sealed class PhotoManagerCompositionShould
     }
 
     [Fact]
-    public void open_on_the_memories_and_go_back_to_them_when_asked()
+    public void open_on_memories_and_go_back_to_them_when_asked()
     {
         using var host = App.CreateHost();
         var main = host.Services.GetRequiredService<MainWindowViewModel>();
-        var opened = main.SelectedTab;
+        var opened = (main.SelectedDestination.Area, main.SelectedHomeTab);
 
-        main.SelectedTab = MainWindowViewModel.DuplicatesTab;
+        main.SelectedDestination = main.Destinations.Single(destination => destination.Area == MainWindowArea.Review);
         main.ShowMemories();
 
-        (opened, main.SelectedTab).ShouldBe((MainWindowViewModel.MemoriesTab, MainWindowViewModel.MemoriesTab));
+        (opened, main.SelectedDestination.Area, main.SelectedHomeTab).ShouldBe(
+            ((MainWindowArea.Home, MainWindowViewModel.HomeMemoriesTab), MainWindowArea.Home, MainWindowViewModel.HomeMemoriesTab));
+    }
+
+    [Fact]
+    public void offer_six_grouped_navigation_destinations()
+    {
+        using var host = App.CreateHost();
+        var main = host.Services.GetRequiredService<MainWindowViewModel>();
+
+        main.Destinations.Select(destination => destination.Area).ShouldBe([
+            MainWindowArea.Home,
+            MainWindowArea.Browse,
+            MainWindowArea.Organise,
+            MainWindowArea.Review,
+            MainWindowArea.Personalise,
+            MainWindowArea.System
+        ]);
+        main.Destinations.ShouldAllBe(destination => !string.IsNullOrWhiteSpace(destination.Title) && !string.IsNullOrWhiteSpace(destination.Glyph));
+    }
+
+    [Fact]
+    public void open_indexing_details_from_the_compact_status_action()
+    {
+        using var host = App.CreateHost();
+        var main = host.Services.GetRequiredService<MainWindowViewModel>();
+
+        main.ShowIndexingCommand.Execute(null);
+
+        (main.SelectedDestination.Area, main.SelectedSystemTab).ShouldBe((MainWindowArea.System, MainWindowViewModel.SystemIndexingTab));
     }
 
     [Fact]
