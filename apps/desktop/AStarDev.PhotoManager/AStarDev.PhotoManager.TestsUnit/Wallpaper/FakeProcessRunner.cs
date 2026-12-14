@@ -10,7 +10,10 @@ internal sealed class FakeProcessRunner : IProcessRunner
 
     public string? FailWith { get; set; }
 
-    /// <summary>Answers <see cref="ReadAsync"/>: what the program writes, or why it failed; empty output when not set.</summary>
+    /// <summary>What Plasma reports for <see cref="DesktopBackground.PlasmaScreens"/> when <see cref="Respond"/> is not set: one 1920 × 1080 screen.</summary>
+    public string PlasmaScreens { get; set; } = "[[0,1920,1080]]";
+
+    /// <summary>Answers <see cref="ReadAsync"/>: what the program writes, or why it failed; when not set, <see cref="PlasmaScreens"/> for the screens query, else empty output.</summary>
     public Func<string, IReadOnlyList<string>, Result<string, string>>? Respond { get; set; }
 
     public async Task<Result<Unit, string>> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -21,6 +24,7 @@ internal sealed class FakeProcessRunner : IProcessRunner
         Runs.Add((program, [.. arguments]));
         if (FailWith is not null) return Task.FromResult(Result.Failure<string, string>(FailWith));
 
-        return Task.FromResult(Respond?.Invoke(program, arguments) ?? Result.Success<string, string>(string.Empty));
+        return Task.FromResult(Respond?.Invoke(program, arguments)
+            ?? Result.Success<string, string>(arguments.SequenceEqual(DesktopBackground.PlasmaScreens.Arguments) ? PlasmaScreens : string.Empty));
     }
 }

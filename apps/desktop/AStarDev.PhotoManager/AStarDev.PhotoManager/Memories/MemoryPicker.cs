@@ -148,7 +148,7 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var seeded = new Random((DateOnly.FromDateTime(today.Date).DayNumber * 1_000) + refresh);
 
         return database.ReadAsync<IReadOnlyList<MemoryGroup>>(async (context, token) =>
-            [.. (await PickAsync(context, count, seeded, midnight, [], token))
+            [.. (await PickAsync(context, count, seeded, midnight, [], true, token))
                 .GroupBy(pick => (pick.Source, pick.Photo.DateTaken?.Year))
                 .OrderBy(group => group.Key.Source).ThenByDescending(group => group.Key.Year)
                 .Select(group => new MemoryGroup(group.Key.Source, group.Key.Year, [.. group.Select(pick => pick.Photo).OrderBy(photo => photo.DateTaken)]))], cancellationToken);
@@ -158,7 +158,14 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
     /// <param name="filters">Extra conditions the photo must meet; they run in SQL.</param>
     /// <returns>The photo, or none when no photo is eligible; or why the photo index could not be read.</returns>
     public Task<Result<Option<MemoryPick>, string>> PickOneAsync(IReadOnlyList<Expression<Func<Photo, bool>>> filters, CancellationToken cancellationToken)
-        => database.ReadAsync(async (context, token) => (await PickAsync(context, 1, random, null, filters, token)) is [var pick] ? Option.Some(pick) : Option.None<MemoryPick>(), cancellationToken);
+        => PickOneAsync(filters, true, cancellationToken);
+
+    /// <summary>One photo as <see cref="PickOneAsync(IReadOnlyList{Expression{Func{Photo, bool}}}, CancellationToken)"/> picks it, optionally ignoring when memories last showed it.</summary>
+    /// <param name="filters">Extra conditions the photo must meet; they run in SQL.</param>
+    /// <param name="avoidShown">Whether a photo shown within the repeat window is skipped; the wallpaper passes <see langword="false"/> and applies its own window.</param>
+    /// <returns>The photo, or none when no photo is eligible; or why the photo index could not be read.</returns>
+    public Task<Result<Option<MemoryPick>, string>> PickOneAsync(IReadOnlyList<Expression<Func<Photo, bool>>> filters, bool avoidShown, CancellationToken cancellationToken)
+        => database.ReadAsync(async (context, token) => (await PickAsync(context, 1, random, null, filters, avoidShown, token)) is [var pick] ? Option.Some(pick) : Option.None<MemoryPick>(), cancellationToken);
 
     /// <summary>Records that the photos were shown now, so they are not picked again within the repeat window.</summary>
     /// <param name="itemIds">CloudSync's item ids of the photos shown.</param>
@@ -177,12 +184,12 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
 
     // For the day's selection countsBefore is local midnight: every cutoff is measured from it, not from the time of day, and a show since it does not count,
     // so no photo joins or leaves the selection as the day goes on.
-    private async Task<List<MemoryPick>> PickAsync(PhotoIndexDbContext context, int count, Random draw, DateTimeOffset? countsBefore, IReadOnlyList<Expression<Func<Photo, bool>>> filters, CancellationToken cancellationToken)
+    private async Task<List<MemoryPick>> PickAsync(PhotoIndexDbContext context, int count, Random draw, DateTimeOffset? countsBefore, IReadOnlyList<Expression<Func<Photo, bool>>> filters, bool avoidShown, CancellationToken cancellationToken)
     {
         var settings = await LoadSettingsAsync(context, cancellationToken);
         var now = countsBefore ?? time.GetUtcNow();
         var today = countsBefore?.DateTime ?? time.GetLocalNow().DateTime;
-        var eligible = Eligible(context, settings, now.AddDays(-settings.RepeatAvoidDays), countsBefore ?? DateTimeOffset.MaxValue);
+        var eligible = Eligible(context, settings, avoidShown ? now.AddDays(-settings.RepeatAvoidDays) : null, countsBefore ?? DateTimeOffset.MaxValue);
         eligible = filters.Aggregate(eligible, (query, filter) => query.Where(filter));
 
         var pools = new List<(MemorySource Source, int Weight, List<Guid> Ids)>
@@ -192,7 +199,7 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
             // Trips ago share on this day's weight: both look back to this time of year.
             (MemorySource.TripAgo, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await TripAgoAsync(context, eligible, settings, today, cancellationToken)),
             (MemorySource.Favourite, settings.FavouriteWeight, settings.FavouriteWeight == 0 ? [] : await IdsAsync(eligible.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite)), cancellationToken)),
-            (MemorySource.Forgotten, settings.ForgottenWeight, settings.ForgottenWeight == 0 ? [] : await IdsAsync(Forgotten(eligible, settings, now, today, countsBefore ?? DateTimeOffset.MaxValue), cancellationToken))
+            (MemorySource.Forgotten, settings.ForgottenWeight, settings.ForgottenWeight == 0 ? [] : await IdsAsync(Forgotten(eligible, settings, now, today, countsBefore ?? DateTimeOffset.MaxValue, avoidShown), cancellationToken))
         };
         var sets = await SimilarSetsAsync(context, cancellationToken);
         var picks = new List<MemoryPick>();
@@ -218,17 +225,18 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         return picks;
     }
 
-    private static IQueryable<Photo> Eligible(PhotoIndexDbContext context, MemorySettings settings, DateTimeOffset avoidFrom, DateTimeOffset countsBefore)
+    private static IQueryable<Photo> Eligible(PhotoIndexDbContext context, MemorySettings settings, DateTimeOffset? avoidFrom, DateTimeOffset countsBefore)
     {
         var minimumPixels = (long)Math.Ceiling(settings.MinimumMegapixels * 1_000_000);
         var excluded = settings.ExcludedCategories.ToList();
 
-        return context.Photos.AsNoTracking()
+        var eligible = context.Photos.AsNoTracking()
             .Where(photo => photo.LocalPath != null && !photo.IsVideo && photo.Width != null && photo.Height != null && (long)photo.Width.Value * photo.Height.Value >= minimumPixels)
             .Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow))
             .Where(photo => !EF.Functions.Like(photo.LocalPath!, ScreenshotsFolder))
-            .Where(photo => !photo.Categories.Any(category => excluded.Contains(category)))
-            .Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < avoidFrom || photo.LastShownUtc >= countsBefore);
+            .Where(photo => !photo.Categories.Any(category => excluded.Contains(category)));
+
+        return avoidFrom is null ? eligible : eligible.Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < avoidFrom || photo.LastShownUtc >= countsBefore);
     }
 
     private static async Task<List<Guid>> OnThisDayAsync(IQueryable<Photo> eligible, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
@@ -256,13 +264,15 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         return eligible.Where(photo => photo.DateTaken != null && photo.DateTaken.Value.Year < year && days.Contains((photo.DateTaken.Value.Month * 100) + photo.DateTaken.Value.Day));
     }
 
-    private static IQueryable<Photo> Forgotten(IQueryable<Photo> eligible, MemorySettings settings, DateTimeOffset now, DateTime today, DateTimeOffset countsBefore)
+    // Without avoidShown, as for the wallpaper, forgotten means taken long ago: when the memories last showed the photo does not count.
+    private static IQueryable<Photo> Forgotten(IQueryable<Photo> eligible, MemorySettings settings, DateTimeOffset now, DateTime today, DateTimeOffset countsBefore, bool avoidShown)
     {
         var shownBefore = now.AddDays(-settings.ForgottenDays);
         var takenBefore = today.AddDays(-settings.ForgottenDays);
 
-        return eligible.Where(photo => photo.DateTaken != null && photo.DateTaken < takenBefore
-                                       && (photo.LastShownUtc == null || photo.LastShownUtc < shownBefore || photo.LastShownUtc >= countsBefore));
+        var taken = eligible.Where(photo => photo.DateTaken != null && photo.DateTaken < takenBefore);
+
+        return avoidShown ? taken.Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < shownBefore || photo.LastShownUtc >= countsBefore) : taken;
     }
 
     private static Task<List<Guid>> IdsAsync(IQueryable<Photo> photos, CancellationToken cancellationToken)

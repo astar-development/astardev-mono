@@ -65,7 +65,7 @@ public sealed class ScheduledRunShould : IDisposable
     public async Task change_the_wallpaper_once_the_interval_has_passed_and_skip_it_until_then()
     {
         _ = await SeedAsync("landscape", 2000, 1200, new DateTime(2015, 3, 1));
-        _ = await Changer().SaveSettingsAsync(new WallpaperSettings(true, 30), Token);
+        _ = await Changer().SaveSettingsAsync(new WallpaperSettings(true, 30, 7), Token);
 
         var first = await ScheduledRun.WallpaperAsync(Changer(), NullLogger.Instance, Token);
         var changes = runner.Runs.Count;
@@ -91,8 +91,8 @@ public sealed class ScheduledRunShould : IDisposable
     public async Task exit_1_when_the_wallpaper_could_not_be_set()
     {
         _ = await SeedAsync("landscape", 2000, 1200, new DateTime(2015, 3, 1));
-        _ = await Changer().SaveSettingsAsync(new WallpaperSettings(true, 30), Token);
-        runner.FailWith = "gsettings exited with code 1: No such schema";
+        _ = await Changer().SaveSettingsAsync(new WallpaperSettings(true, 30, 7), Token);
+        runner.FailWith = "qdbus-qt6 exited with code 1: Service not found";
 
         (await ScheduledRun.WallpaperAsync(Changer(), NullLogger.Instance, Token)).ShouldBe(1);
     }
@@ -148,7 +148,7 @@ public sealed class ScheduledRunShould : IDisposable
     }
 
     private WallpaperChanger Changer()
-        => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), runner, time, "GNOME", NullLogger<WallpaperChanger>.Instance);
+        => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), runner, time, "KDE", NullLogger<WallpaperChanger>.Instance);
 
     private MemoriesNotifier Notifier()
         => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), desktop, English, time, NullLogger<MemoriesNotifier>.Instance);

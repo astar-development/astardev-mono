@@ -15,7 +15,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AStarDev.PhotoManager.Wallpaper;
 
 /// <summary>
-/// The wallpaper settings: switched on or off, the interval, the folders never used, ticked in a tree of the folders that hold photos, a button to change it now, the current wallpaper's photo, which opens in the shared viewer,
+/// The wallpaper settings: switched on or off, the interval, the days before a photo may come round again, the folders never used, ticked in a tree of the folders that hold photos, a button to change it now, the current wallpaper's photos, one per screen, which open in the shared viewer,
 /// and the <see cref="Schedule"/> that changes it while the app is closed. While the app is open and the rotation is on, <see cref="RunAsync"/> changes the wallpaper
 /// once the interval has passed since the last change, its own or a headless run's.
 /// </summary>
@@ -44,7 +44,6 @@ internal sealed partial class WallpaperViewModel(
     /// <summary>How often <see cref="RunAsync"/> checks whether the interval has passed.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
 
-    private readonly List<PhotoTile> current = [];
     private DateTimeOffset lastChanged = time.GetUtcNow();
     private bool loaded;
     private bool showingExcluded;
@@ -60,13 +59,20 @@ internal sealed partial class WallpaperViewModel(
     [ObservableProperty]
     public partial decimal? IntervalMinutes { get; set; } = WallpaperSettings.Default.IntervalMinutes;
 
+    /// <summary>Days before a photo set as wallpaper may be set again, 0 to 365; saved as it changes. Decimal for the number box.</summary>
+    [ObservableProperty]
+    public partial decimal? RepeatDays { get; set; } = WallpaperSettings.Default.RepeatDays;
+
     /// <summary>The folders whose photos, and those of the folders below them, are never set as wallpaper; saved as they change.</summary>
     public ObservableCollection<string> ExcludedFolders { get; } = [];
 
     /// <summary>The top of the tree of folders that hold photos, to tick the excluded ones in; empty when the photo index has none.</summary>
     public ObservableCollection<FolderNode> Folders { get; } = [];
 
-    /// <summary>The photo last set as wallpaper; <see langword="null"/> when none has been set.</summary>
+    /// <summary>The photos last set as wallpaper, one per screen, in screen order; empty when none has been set.</summary>
+    public ObservableCollection<PhotoTile> CurrentPhotos { get; } = [];
+
+    /// <summary>The first of <see cref="CurrentPhotos"/>; <see langword="null"/> when none has been set.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ShowPhotoCommand))]
     public partial PhotoTile? CurrentPhoto { get; private set; }
@@ -75,7 +81,7 @@ internal sealed partial class WallpaperViewModel(
     public Task Saving { get; private set; } = Task.CompletedTask;
 
     /// <inheritdoc/>
-    protected override IList<PhotoTile> ViewerPhotos => current;
+    protected override IList<PhotoTile> ViewerPhotos => CurrentPhotos;
 
     /// <summary>Loads the settings, then changes the wallpaper each time the interval has passed while the rotation is on, until <paramref name="cancellationToken"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -109,10 +115,10 @@ internal sealed partial class WallpaperViewModel(
         var shown = await changer.CurrentAsync(cancellationToken);
         var excluded = await changer.ExcludedFoldersAsync(cancellationToken);
         var photoFolders = await changer.PhotoFoldersAsync(cancellationToken);
-        _ = settings.Tap(saved => (IsEnabled, IntervalMinutes) = (saved.Enabled, saved.IntervalMinutes), Failed);
+        _ = settings.Tap(saved => (IsEnabled, IntervalMinutes, RepeatDays) = (saved.Enabled, saved.IntervalMinutes, saved.RepeatDays), Failed);
         _ = photoFolders.Tap(ShowFolders, Failed);
         _ = excluded.Tap(ShowExcluded, Failed);
-        _ = await shown.TapAsync(photo => ShowAsync(photo.ToNullable(), cancellationToken));
+        _ = await shown.TapAsync(photos => ShowAsync(photos, cancellationToken));
         _ = shown.TapError(Failed);
         loaded = true;
     }
@@ -124,7 +130,7 @@ internal sealed partial class WallpaperViewModel(
 
         // A failure waits for the next interval too, rather than being retried every tick.
         lastChanged = time.GetUtcNow();
-        if (changed is Ok<Photo, WallpaperError> ok) await ShowAsync(ok.Value, cancellationToken);
+        if (changed is Ok<IReadOnlyList<Photo>, WallpaperError> ok) await ShowAsync(ok.Value, cancellationToken);
         MessageText = changed.Match(_ => string.Empty, Describe);
     }
 
@@ -134,7 +140,7 @@ internal sealed partial class WallpaperViewModel(
         var changed = await changer.NextIfDueAsync(cancellationToken);
 
         lastChanged = time.GetUtcNow();
-        if (changed is Ok<Option<Photo>, WallpaperError> { Value: Option<Photo>.Some { Value: var photo } }) await ShowAsync(photo, cancellationToken);
+        if (changed is Ok<Option<IReadOnlyList<Photo>>, WallpaperError> { Value: Option<IReadOnlyList<Photo>>.Some { Value: var photos } }) await ShowAsync(photos, cancellationToken);
         MessageText = changed.Match(_ => string.Empty, Describe);
     }
 
@@ -195,6 +201,8 @@ internal sealed partial class WallpaperViewModel(
 
     partial void OnIntervalMinutesChanged(decimal? value) => Save();
 
+    partial void OnRepeatDaysChanged(decimal? value) => Save();
+
     private TimeSpan Interval() => TimeSpan.FromMinutes(Minutes());
 
     private int Minutes() => (int)(IntervalMinutes ?? WallpaperSettings.Default.IntervalMinutes);
@@ -203,7 +211,7 @@ internal sealed partial class WallpaperViewModel(
     {
         if (!loaded) return;
 
-        var (previous, settings) = (Saving, new WallpaperSettings(IsEnabled, Minutes()));
+        var (previous, settings) = (Saving, new WallpaperSettings(IsEnabled, Minutes(), (int)(RepeatDays ?? WallpaperSettings.Default.RepeatDays)));
         Saving = SaveAsync(previous, settings);
     }
 
@@ -214,17 +222,20 @@ internal sealed partial class WallpaperViewModel(
         await Schedule.UpdateAsync(CancellationToken.None);
     }
 
-    private async Task ShowAsync(Photo? photo, CancellationToken cancellationToken)
+    private async Task ShowAsync(IReadOnlyList<Photo> photos, CancellationToken cancellationToken)
     {
         Close();
-        foreach (var tile in current) tile.Release();
-        current.Clear();
+        foreach (var tile in CurrentPhotos) tile.Release();
+        CurrentPhotos.Clear();
         var favourites = await Marks.FavouritesAsync(cancellationToken);
-        CurrentPhoto = photo is null ? null : new PhotoTile(photo) { IsFavourite = favourites is Ok<IReadOnlySet<Guid>, string> { Value: var starred } && starred.Contains(photo.ItemId) };
-        if (CurrentPhoto is null) return;
+        foreach (var photo in photos)
+        {
+            var tile = new PhotoTile(photo) { IsFavourite = favourites is Ok<IReadOnlySet<Guid>, string> { Value: var starred } && starred.Contains(photo.ItemId) };
+            CurrentPhotos.Add(tile);
+            _ = ShowThumbnailAsync(tile);
+        }
 
-        current.Add(CurrentPhoto);
-        _ = ShowThumbnailAsync(CurrentPhoto);
+        CurrentPhoto = CurrentPhotos.FirstOrDefault();
     }
 
     private void Failed(string reason) => MessageText = Localisation.Format(PhotoManagerText.WallpaperFailed, ("reason", reason));

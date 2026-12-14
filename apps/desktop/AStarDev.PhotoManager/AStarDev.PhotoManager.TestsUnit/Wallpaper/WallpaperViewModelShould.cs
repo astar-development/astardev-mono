@@ -32,10 +32,10 @@ public sealed class WallpaperViewModelShould : IDisposable
     public async Task load_the_saved_settings_and_the_current_wallpaper()
     {
         var landscape = await SeedAsync("landscape");
-        _ = await Changer("GNOME").SaveSettingsAsync(new WallpaperSettings(true, 45), Token);
-        _ = await Changer("GNOME").NextAsync(Token);
+        _ = await Changer("KDE").SaveSettingsAsync(new WallpaperSettings(true, 45, 7), Token);
+        _ = await Changer("KDE").NextAsync(Token);
 
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
 
         (wallpaper.IsEnabled, wallpaper.IntervalMinutes).ShouldBe((true, 45m));
         wallpaper.CurrentPhoto?.ItemId.ShouldBe(landscape.ItemId);
@@ -46,7 +46,7 @@ public sealed class WallpaperViewModelShould : IDisposable
     public async Task change_the_wallpaper_now_and_show_me_the_photo_in_the_viewer()
     {
         var landscape = await SeedAsync("landscape");
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
 
         await wallpaper.ChangeNowCommand.ExecuteAsync(null);
         wallpaper.ShowPhotoCommand.Execute(null);
@@ -75,7 +75,7 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await SeedAsync("june", Path.Combine("Private", "2019"));
         _ = await SeedAsync("beach", "Holidays");
 
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
 
         var top = wallpaper.Folders.ShouldHaveSingleItem();
         (top.Folder, top.Count).ShouldBe((Root(), 3));
@@ -88,7 +88,7 @@ public sealed class WallpaperViewModelShould : IDisposable
         _ = await SeedAsync("may", Path.Combine("Private", "2019"));
         _ = await SeedAsync("beach", "Holidays");
         _ = await SeedAsync("work", "Work");
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
         var (holidays, privateFolder, work) = (Folder(wallpaper, "Holidays"), Folder(wallpaper, "Private"), Folder(wallpaper, "Work"));
 
         privateFolder.IsChecked = true;
@@ -99,7 +99,7 @@ public sealed class WallpaperViewModelShould : IDisposable
 
         wallpaper.ExcludedFolders.ShouldBe([privateFolder.Folder, work.Folder]);
         privateFolder.Children.ShouldHaveSingleItem().IsChecked.ShouldBeTrue();
-        var reloaded = await LoadedAsync("GNOME");
+        var reloaded = await LoadedAsync("KDE");
         reloaded.Folders.Single().SelfAndBelow().Where(node => node.IsExcluded).Select(node => node.Name).ShouldBe(["Private", "Work"]);
         await reloaded.RemoveExcludedFolderCommand.ExecuteAsync(work.Folder);
         Folder(reloaded, "Work").IsChecked.ShouldBeFalse();
@@ -109,23 +109,23 @@ public sealed class WallpaperViewModelShould : IDisposable
     [Fact]
     public async Task say_when_no_photo_fits()
     {
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
 
         await wallpaper.ChangeNowCommand.ExecuteAsync(null);
 
-        wallpaper.MessageText.ShouldBe("No photo fits as wallpaper: it takes a landscape photo of at least 1920 × 1080 pixels that has not been shown lately.");
+        wallpaper.MessageText.ShouldBe("No photo fits as wallpaper: it takes a landscape photo of at least 1920 × 1080 pixels that has not been wallpaper lately.");
     }
 
     [Fact]
     public async Task save_switching_on_and_the_interval()
     {
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
 
         wallpaper.IsEnabled = true;
         wallpaper.IntervalMinutes = 15;
         await wallpaper.Saving;
 
-        (await Changer("GNOME").SettingsAsync(Token)).ShouldBeOfType<Ok<WallpaperSettings, string>>().Value.ShouldBe(new WallpaperSettings(true, 15));
+        (await Changer("KDE").SettingsAsync(Token)).ShouldBeOfType<Ok<WallpaperSettings, string>>().Value.ShouldBe(new WallpaperSettings(true, 15, 7));
     }
 
     [Fact]
@@ -144,8 +144,8 @@ public sealed class WallpaperViewModelShould : IDisposable
     public async Task change_the_wallpaper_every_interval_while_switched_on()
     {
         _ = await SeedAsync("landscape");
-        _ = await Changer("GNOME").SaveSettingsAsync(new WallpaperSettings(true, 30), Token);
-        var wallpaper = await LoadedAsync("GNOME");
+        _ = await Changer("KDE").SaveSettingsAsync(new WallpaperSettings(true, 30, 7), Token);
+        var wallpaper = await LoadedAsync("KDE");
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var running = wallpaper.RunAsync(stop.Token);
 
@@ -153,7 +153,7 @@ public sealed class WallpaperViewModelShould : IDisposable
         await Task.Delay(100, Token);
         var early = runner.Runs.Count;
         time.Advance(TimeSpan.FromMinutes(1));
-        for (var attempt = 0; attempt < 500 && runner.Runs.Count == 0; attempt++) await Task.Delay(10, Token);
+        for (var attempt = 0; attempt < 500 && runner.Runs.Count < 2; attempt++) await Task.Delay(10, Token);
         await stop.CancelAsync();
         await running;
 
@@ -165,7 +165,7 @@ public sealed class WallpaperViewModelShould : IDisposable
     public async Task leave_the_wallpaper_alone_while_switched_off()
     {
         _ = await SeedAsync("landscape");
-        var wallpaper = await LoadedAsync("GNOME");
+        var wallpaper = await LoadedAsync("KDE");
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var running = wallpaper.RunAsync(stop.Token);
 
@@ -182,6 +182,23 @@ public sealed class WallpaperViewModelShould : IDisposable
     // A unit folder beside the temporary photo index and a fake systemctl, so no test installs a timer on this machine.
     private ScheduleInstaller Installer()
         => new(runner, Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "systemd-user"), ["/opt/astardev/AStarDev.PhotoManager"], null, NullLogger<ScheduleInstaller>.Instance);
+
+    [Fact]
+    public async Task show_a_photo_for_each_plasma_screen_and_save_the_repeat_window()
+    {
+        _ = await SeedAsync("first");
+        _ = await SeedAsync("second");
+        runner.PlasmaScreens = "[[0,1920,1080],[1,1920,1080]]";
+        var wallpaper = await LoadedAsync("KDE");
+
+        await wallpaper.ChangeNowCommand.ExecuteAsync(null);
+        wallpaper.RepeatDays = 3;
+        await wallpaper.Saving;
+
+        wallpaper.CurrentPhotos.Count.ShouldBe(2);
+        wallpaper.CurrentPhoto.ShouldBeSameAs(wallpaper.CurrentPhotos[0]);
+        (await Changer("KDE").SettingsAsync(Token)).ShouldBeOfType<Ok<WallpaperSettings, string>>().Value.RepeatDays.ShouldBe(3);
+    }
 
     private WallpaperChanger Changer(string currentDesktop)
         => new(temporary.Database, new MemoryPicker(temporary.Database, time, new Random(7)), runner, time, currentDesktop, NullLogger<WallpaperChanger>.Instance);
