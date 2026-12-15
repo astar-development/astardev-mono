@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoManager.PhotoIndex;
 
-/// <summary>The photo index's log messages. Counts only: no file path, so no personal folder names reach the logs.</summary>
+/// <summary>The photo index's log messages. They include no file paths, so personal folder names do not reach the logs.</summary>
 internal static partial class PhotoIndexLog
 {
     [LoggerMessage(EventId = 100, Level = LogLevel.Information, Message = "Photo index synced from CloudSync: {Indexed} photos indexed")]
@@ -30,8 +30,23 @@ internal static partial class PhotoIndexLog
     public static partial void HashFailed(ILogger logger, string reason);
 
     [LoggerMessage(EventId = 108, Level = LogLevel.Debug, Message = "Similar photos refreshed: {Checked} photos checked, {Pairs} pairs found")]
-    public static partial void SimilarRefreshed(ILogger logger, int @checked, int pairs);
+    public static partial void SimilarRefreshed(ILogger logger, int @checked, long pairs);
 
     [LoggerMessage(EventId = 109, Level = LogLevel.Warning, Message = "Similar photos could not be refreshed: {Reason}")]
     public static partial void SimilarRefreshFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 110, Level = LogLevel.Debug, Message = "Similar photo refresh phase started: {RefreshId}; attempt {Attempt}; phase {Phase}; photos {Photos}; hashed {Hashed}; stale {Stale}; pairs {Pairs}")]
+    public static partial void SimilarRefreshPhaseStarted(ILogger logger, string refreshId, int attempt, string phase, int? photos, int? hashed, int? stale, int? pairs);
+
+    [LoggerMessage(EventId = 111, Level = LogLevel.Information, Message = "Similar photo refresh phase completed: {RefreshId}; attempt {Attempt}; phase {Phase}; duration {DurationMilliseconds} ms; {Details}")]
+    public static partial void SimilarRefreshPhaseCompleted(ILogger logger, string refreshId, int attempt, string phase, double durationMilliseconds, string details);
+
+    [LoggerMessage(EventId = 112, Level = LogLevel.Debug, Message = "Similar photo refresh phase failed: {RefreshId}; attempt {Attempt}; phase {Phase}; duration {DurationMilliseconds} ms; exception {ExceptionType}; {Reason}")]
+    public static partial void SimilarRefreshPhaseFailed(ILogger logger, string refreshId, int attempt, string phase, double durationMilliseconds, string exceptionType, string reason);
+
+    [LoggerMessage(EventId = 113, Level = LogLevel.Debug, Message = "Similar photo refresh retrying after snapshot changed: {RefreshId}; attempt {Attempt}")]
+    public static partial void SimilarRefreshSnapshotChanged(ILogger logger, string refreshId, int attempt);
+
+    [LoggerMessage(EventId = 114, Level = LogLevel.Debug, Message = "Similar photo refresh retrying after SQLite busy snapshot: {RefreshId}; attempt {Attempt}; SQLite error {ErrorCode}; extended {ExtendedErrorCode}")]
+    public static partial void SimilarRefreshBusySnapshot(ILogger logger, string refreshId, int attempt, int errorCode, int extendedErrorCode);
 }

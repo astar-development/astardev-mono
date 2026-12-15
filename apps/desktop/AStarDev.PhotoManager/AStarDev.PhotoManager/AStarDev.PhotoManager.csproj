@@ -20,6 +20,7 @@
     <AvaloniaResource Include="Assets\**" />
     <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Places\GeoNames\cities.tsv.gz;Places\GeoNames\countries.tsv;Places\GeoNames\regions.tsv" LogicalName="Places/GeoNames/%(Filename)%(Extension)" />
+    <None Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>

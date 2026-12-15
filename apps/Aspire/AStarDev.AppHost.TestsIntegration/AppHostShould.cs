@@ -85,6 +85,18 @@ public sealed class AppHostShould
     }
 
     [Fact]
+    public async Task propagate_the_apphost_environment_to_the_photo_manager()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var photoManager = builder.Resources.Single(static resource => resource.Name == "PhotoManager");
+        (await EnvironmentValue(builder.ExecutionContext, photoManager, "DOTNET_ENVIRONMENT", cancellationToken)).ShouldBe(builder.Environment.EnvironmentName);
+    }
+
+    [Fact]
     public async Task give_the_daemon_the_configured_socket_databases_and_provider()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

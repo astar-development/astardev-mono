@@ -7,6 +7,10 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="options">The SQLite connection options.</param>
 internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> options) : DbContext(options)
 {
+    internal string OperationName { get; set; } = "Unknown";
+
+    internal bool UsesDeferredTransaction { get; set; }
+
     /// <summary>How the database works out <see cref="Photo.TimelineDate"/>; dates are stored as <c>yyyy-MM-dd HH:mm:ss</c> text, so they compare as text.</summary>
     internal const string TimelineDateSql = "COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)";
 

@@ -46,6 +46,7 @@ if (!builder.Configuration.GetValue<bool>(AppHostSettings.SkipDesktopAppsKey))
     builder.AddDotnetProject("PhotoManager", Project("../../desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj"))
         .WithEnvironment("Ipc__SocketPath", socketPath)
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
+        .WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
         .WaitFor(daemon);
 }
 

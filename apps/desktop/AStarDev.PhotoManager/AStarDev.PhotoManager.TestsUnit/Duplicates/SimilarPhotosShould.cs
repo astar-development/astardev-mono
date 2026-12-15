@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoManager.TestsUnit.Duplicates;
 
@@ -167,16 +169,64 @@ public sealed class SimilarPhotosShould : IDisposable
 
         var third = await SeedAsync("/p/c.jpg", 0b111);
         (await similar.RefreshAsync(Token)).ShouldBe(new SimilarityRefresh(1, 2));
+        await using (var context = temporary.Database.CreateContext()) (await context.SimilarPairs.CountAsync(Token)).ShouldBe(2);
         (await PageAsync(SimilarKind.Similar, null, 10)).ShouldHaveSingleItem().Photos.Count.ShouldBe(3);
 
         await UpdateAsync(second.ItemId, photo => (photo.PHash, photo.PairsFound) = (unchecked((long)0xFFFF_FFFF_FFFF_0000), false));
-        (await similar.RefreshAsync(Token)).ShouldBe(new SimilarityRefresh(1, 0));
+        (await similar.RefreshAsync(Token)).ShouldBe(new SimilarityRefresh(1, 1));
         (await PageAsync(SimilarKind.Similar, null, 10)).ShouldHaveSingleItem().Photos.Select(photo => photo.ItemId).ShouldBe([first.ItemId, third.ItemId], ignoreOrder: true);
 
         await using (var context = temporary.Database.CreateContext()) _ = await context.Photos.Where(photo => photo.ItemId == third.ItemId).ExecuteDeleteAsync(Token);
         (await similar.RefreshAsync(Token)).ShouldBe(new SimilarityRefresh(0, 0));
         (await PageAsync(SimilarKind.Similar, null, 10)).ShouldBeEmpty();
         await using (var context = temporary.Database.CreateContext()) (await context.SimilarPairs.CountAsync(Token)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task store_only_a_spanning_tree_for_a_dense_group_without_changing_its_sets()
+    {
+        const int photos = 600;
+        for (var photo = 0; photo < photos; photo++)
+        {
+            _ = await SeedAsync($"/photos/dense-{photo:D4}.jpg", 0, size: photo + 1);
+        }
+
+        var refresh = (await new SimilarPhotos(temporary.Database).RefreshAsync(Token))
+            .ShouldBeOfType<Ok<SimilarityRefresh, string>>().Value;
+
+        refresh.Pairs.ShouldBe((long)photos * (photos - 1) / 2);
+        await using (var context = temporary.Database.CreateContext()) (await context.SimilarPairs.CountAsync(Token)).ShouldBe(photos - 1);
+        (await TotalsAsync(SimilarKind.Similar)).ShouldBe(new SimilarTotals(1, photos - 1, (long)(photos - 1) * photos / 2, 0));
+    }
+
+    [Fact]
+    public async Task log_each_refresh_phase_with_elapsed_time_and_safe_counts()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(logs));
+        var database = await temporary.MigratedAsync();
+        _ = await SeedAsync("/photos/a.jpg", 0);
+        _ = await SeedAsync("/photos/b.jpg", 0b11);
+
+        var result = await new SimilarPhotos(database, loggerFactory.CreateLogger<SimilarPhotos>()).RefreshAsync(Token);
+
+        result.ShouldBeOfType<Ok<SimilarityRefresh, string>>();
+        logs.Records.ShouldContain(record => record.Level == LogLevel.Debug
+            && record.Message.Contains("phase started", StringComparison.OrdinalIgnoreCase)
+            && record.Message.Contains("find pairs", StringComparison.Ordinal));
+        logs.Records.ShouldContain(record => record.Level == LogLevel.Information
+            && record.Message.Contains("phase completed", StringComparison.OrdinalIgnoreCase)
+            && record.Message.Contains("find pairs", StringComparison.Ordinal)
+            && record.Message.Contains("duration", StringComparison.OrdinalIgnoreCase)
+            && record.Message.Contains("photos 2", StringComparison.Ordinal)
+            && record.Message.Contains("hashed 2", StringComparison.Ordinal)
+            && record.Message.Contains("stale 2", StringComparison.Ordinal)
+            && record.Message.Contains("pairs 1", StringComparison.Ordinal));
+        logs.Records.ShouldContain(record => record.Level == LogLevel.Information
+            && record.Message.Contains("phase completed", StringComparison.OrdinalIgnoreCase)
+            && record.Message.Contains("delete stale pairs", StringComparison.Ordinal)
+            && record.Message.Contains("rows 0", StringComparison.Ordinal));
+        logs.Records.ShouldNotContain(record => record.Message.Contains("/photos/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -239,6 +289,27 @@ public sealed class SimilarPhotosShould : IDisposable
         await using var context = temporary.Database.CreateContext();
         change(await context.Photos.SingleAsync(photo => photo.ItemId == itemId, Token));
         _ = await context.SaveChangesAsync(Token);
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<(LogLevel Level, string Message)> Records { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(Records);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CapturingLogger(ConcurrentQueue<(LogLevel Level, string Message)> records) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+                => records.Enqueue((logLevel, formatter(state, exception)));
+        }
     }
 
     private async Task<Photo> SeedFileAsync(string name, byte[] jpeg, (string?, string?)? camera = null, DateTime? taken = null)

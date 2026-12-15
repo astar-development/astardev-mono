@@ -1,7 +1,11 @@
+using System.Diagnostics;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.PhotoIndex;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.PhotoManager.Duplicates;
 
@@ -59,29 +63,49 @@ internal sealed record SimilarSet(SimilarSetKey Key, IReadOnlyList<Photo> Photos
 internal sealed record SimilarTotals(int Sets, long RedundantPhotos, long WastedBytes, long NotHashed);
 
 /// <summary>What a refresh did.</summary>
-/// <param name="Checked">How many new or changed photos it paired again.</param>
-/// <param name="Pairs">How many pairs it found for them.</param>
-internal sealed record SimilarityRefresh(int Checked, int Pairs);
+/// <param name="Checked">How many new or changed photos triggered the refresh.</param>
+/// <param name="Pairs">How many matching pairs it found in the affected components.</param>
+internal sealed record SimilarityRefresh(int Checked, long Pairs);
 
 /// <summary>
-/// Finds similar photos and bursts in the photo index, across every account, and caches the pairs it finds in the <c>SimilarPairs</c> table.
-/// A refresh pairs only the photos whose <see cref="Photo.PairsFound"/> is clear: new, changed, or every photo after the settings change.
+/// Finds similar photos and bursts in the photo index, across every account, and caches a spanning forest of the pairs in the <c>SimilarPairs</c> table.
+/// A refresh rebuilds components containing photos whose <see cref="Photo.PairsFound"/> is clear, or whose previous pairs are orphaned.
 /// Similar pairs are found through a <see cref="HammingIndex"/>; burst pairs by comparing each shot with the same camera's shots taken around it.
+/// Only edges that connect previously separate sets are stored, preserving the sets without materializing dense all-to-all groups.
 /// Reading merges the pairs into sets (union-find). Exact copies (the same size and local hash, or the same absolute path) count as one photo,
 /// so exact duplicates are never a set here; a pair that is a burst is a burst only, not also similar.
 /// </summary>
 /// <param name="database">The photo index database.</param>
-internal sealed class SimilarPhotos(PhotoDatabase database)
+internal sealed class SimilarPhotos(PhotoDatabase database, ILogger<SimilarPhotos>? logger = null)
 {
     private const string ThresholdKey = "Similarity:Threshold";
     private const string BurstThresholdKey = "Similarity:BurstThreshold";
     private const string BurstSecondsKey = "Similarity:BurstSeconds";
+
+    private readonly ILogger<SimilarPhotos> logger = logger ?? NullLogger<SimilarPhotos>.Instance;
 
     private const string DeleteStalePairsSql = """
         DELETE FROM SimilarPairs
         WHERE FirstItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0) OR SecondItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0)
            OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = FirstItemId) OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = SecondItemId)
         """;
+
+    private const string AffectedPairItemsCteSql = """
+        WITH RECURSIVE Affected(ItemId) AS (
+            SELECT ItemId FROM Photos WHERE PairsFound = 0
+            UNION
+            SELECT pair.FirstItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.FirstItemId)
+            UNION
+            SELECT pair.SecondItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.SecondItemId)
+            UNION
+            SELECT CASE WHEN pair.FirstItemId = affected.ItemId THEN pair.SecondItemId ELSE pair.FirstItemId END
+            FROM Affected AS affected
+            JOIN SimilarPairs AS pair ON pair.FirstItemId = affected.ItemId OR pair.SecondItemId = affected.ItemId
+        )
+        """;
+
+    private const string LoadAffectedPairItemsSql = AffectedPairItemsCteSql + "SELECT ItemId AS Value FROM Affected";
+    private const string MarkAffectedPairsStaleSql = AffectedPairItemsCteSql + "UPDATE Photos SET PairsFound = 0 WHERE ItemId IN (SELECT ItemId FROM Affected)";
 
     /// <summary>The settings in force: those saved, else <see cref="SimilaritySettings.Default"/>.</summary>
     /// <returns>The settings; or why the photo index could not be read.</returns>
@@ -118,40 +142,188 @@ internal sealed class SimilarPhotos(PhotoDatabase database)
     }
 
     /// <summary>
-    /// Pairs every photo whose pairs are not up to date, drops the pairs of changed and removed photos, and marks the photos done; nothing else is read when nothing changed.
-    /// Runs in one write transaction, so the sync and the workers wait for it rather than change a photo half way.
+    /// Rebuilds the components containing photos whose pairs are not up to date, drops stale and orphaned edges, and marks reprocessed photos done.
+    /// Finds pairs before a deferred transaction, then checks the input snapshot and acquires the writer lock only to apply the result.
     /// </summary>
-    /// <returns>How many photos were paired and how many pairs were found; or why the photo index could not be read or written.</returns>
+    /// <returns>How many photos triggered the refresh and how many pairs were found in affected components; or why the photo index could not be read or written.</returns>
     public Task<Result<SimilarityRefresh, string>> RefreshAsync(CancellationToken cancellationToken)
         => database.ReadAsync(async (context, token) =>
         {
-            await using var transaction = await context.Database.BeginTransactionAsync(token);
-            _ = await context.Database.ExecuteSqlRawAsync(DeleteStalePairsSql, token);
-            var stale = await context.Photos.CountAsync(photo => !photo.PairsFound, token);
-            if (stale == 0)
+            var refreshId = Guid.NewGuid().ToString("N");
+            context.OperationName = $"{context.OperationName} ({refreshId})";
+            var busySnapshots = 0;
+            var attempt = 0;
+            while (true)
             {
-                await transaction.CommitAsync(token);
-
-                return new SimilarityRefresh(0, 0);
-            }
-
-            var settings = await LoadSettingsAsync(context, token);
-            var photos = await context.Photos.AsNoTracking()
-                .Where(photo => photo.LocalPath != null && photo.PerceptualHashState == ProcessingState.Done && photo.PHash != null)
-                .Select(photo => new Photo
+                attempt++;
+                var snapshot = await MeasurePhaseAsync(
+                    refreshId, attempt, "load snapshot",
+                    () => LoadSnapshotAsync(context, token),
+                    loaded => $"photos {loaded.Photos.Count}; hashed {loaded.HashedPhotoCount}; stale {loaded.StaleCount}",
+                    token);
+                var stale = snapshot.StaleCount;
+                var hashedPhotos = snapshot.HashedPhotos;
+                var affectedItems = await MeasurePhaseAsync(
+                    refreshId, attempt, "expand affected pair components",
+                    () => LoadAffectedPairItemsAsync(context, token),
+                    affected => $"items {affected.Count}",
+                    token, snapshot.Photos.Count, hashedPhotos.Count, stale, 0);
+                foreach (var photo in hashedPhotos)
                 {
-                    ItemId = photo.ItemId, PHash = photo.PHash, PairsFound = photo.PairsFound, CameraMake = photo.CameraMake, CameraModel = photo.CameraModel,
-                    DateTaken = photo.DateTaken, DateTakenEstimated = photo.DateTakenEstimated
-                })
-                .ToListAsync(token);
-            var pairs = FindPairs(photos, settings);
-            context.SimilarPairs.AddRange(pairs);
-            _ = await context.SaveChangesAsync(token);
-            _ = await context.Photos.Where(photo => !photo.PairsFound).ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.PairsFound, true), token);
-            await transaction.CommitAsync(token);
+                    if (affectedItems.Contains(photo.ItemId)) photo.PairsFound = false;
+                }
 
-            return new SimilarityRefresh(stale, pairs.Count);
+                var components = new PairComponents(hashedPhotos.Count);
+                if (affectedItems.Count > 0)
+                {
+                    var existing = await MeasurePhaseAsync(
+                        refreshId, attempt, "seed existing pair components",
+                        () => LoadExistingPairComponentsAsync(context, hashedPhotos, affectedItems, snapshot.Settings, token),
+                        seeded => $"pairs {seeded.PairsRead}",
+                        token, snapshot.Photos.Count, hashedPhotos.Count, stale, 0);
+                    components = existing.Components;
+                }
+
+                var search = MeasurePhase(
+                    refreshId, attempt, "find pairs", snapshot.Photos.Count, hashedPhotos.Count, stale, 0,
+                    () => affectedItems.Count == 0 ? new PairSearchResult([], 0) : FindPairs(hashedPhotos, snapshot.Settings, components),
+                    found => $"photos {snapshot.Photos.Count}; hashed {hashedPhotos.Count}; stale {stale}; affected {affectedItems.Count}; matches {found.Matches}; stored pairs {found.Pairs.Count}");
+
+                try
+                {
+                    await using var sqliteTransaction = await MeasurePhaseAsync(
+                        refreshId, attempt, "begin deferred transaction", () => database.BeginDeferredTransactionAsync(context, token),
+                        _ => "transaction opened", token, snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                    await using var transaction = await MeasurePhaseAsync(
+                        refreshId, attempt, "attach transaction", () => context.Database.UseTransactionAsync(sqliteTransaction, token),
+                        attached => attached is null ? "transaction not attached" : "transaction attached", token,
+                        snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count)
+                        ?? throw new InvalidOperationException("The deferred photo index transaction could not be attached to its context.");
+                    var matches = await MeasurePhaseAsync(
+                        refreshId, attempt, "revalidate snapshot",
+                        async () => snapshot.Matches(await LoadSnapshotAsync(context, token)),
+                        matchesSnapshot => matchesSnapshot ? "snapshot unchanged" : "snapshot changed", token,
+                        snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                    if (!matches)
+                    {
+                        await MeasurePhaseAsync(refreshId, attempt, "rollback stale snapshot", async () =>
+                        {
+                            await transaction.RollbackAsync(token);
+                            return true;
+                        }, _ => "transaction rolled back", token, snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                        PhotoIndexLog.SimilarRefreshSnapshotChanged(logger, refreshId, attempt);
+                        continue;
+                    }
+
+                    if (affectedItems.Count > 0)
+                    {
+                        _ = await MeasurePhaseAsync(
+                            refreshId, attempt, "mark affected pairs stale",
+                            () => context.Database.ExecuteSqlRawAsync(MarkAffectedPairsStaleSql, token),
+                            updated => $"photos {updated}", token,
+                            snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                    }
+
+                    _ = await MeasurePhaseAsync(
+                        refreshId, attempt, "delete stale pairs",
+                        () => context.Database.ExecuteSqlRawAsync(DeleteStalePairsSql, token),
+                        deleted => $"rows {deleted}; stale photos {stale}; affected items {affectedItems.Count}", token,
+                        snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                    if (affectedItems.Count > 0)
+                    {
+                        await MeasurePhaseAsync(refreshId, attempt, "insert refreshed pairs", async () =>
+                        {
+                            context.SimilarPairs.AddRange(search.Pairs);
+                            return await context.SaveChangesAsync(token);
+                        }, saved => $"matches {search.Matches}; stored pairs {search.Pairs.Count}; saved entries {saved}", token,
+                            snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                        await MeasurePhaseAsync(
+                            refreshId, attempt, "mark pairs found",
+                            () => context.Photos.Where(photo => !photo.PairsFound)
+                                .ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.PairsFound, true), token),
+                            updated => $"photos {updated}", token,
+                            snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+                    }
+
+                    await MeasurePhaseAsync(refreshId, attempt, "commit", async () =>
+                    {
+                        await transaction.CommitAsync(token);
+                        return true;
+                    }, _ => "transaction committed", token, snapshot.Photos.Count, hashedPhotos.Count, stale, search.Pairs.Count);
+
+                    return new SimilarityRefresh(stale, search.Matches);
+                }
+                catch (SqliteException exception) when (PhotoDatabase.IsBusySnapshot(exception) && busySnapshots++ < 3)
+                {
+                    PhotoIndexLog.SimilarRefreshBusySnapshot(logger, refreshId, attempt, exception.SqliteErrorCode, exception.SqliteExtendedErrorCode);
+                    context.ChangeTracker.Clear();
+                    await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+                }
+            }
         }, cancellationToken);
+
+    private async Task<T> MeasurePhaseAsync<T>(
+        string refreshId,
+        int attempt,
+        string phase,
+        Func<Task<T>> action,
+        Func<T, string> details,
+        CancellationToken cancellationToken,
+        int? photos = null,
+        int? hashed = null,
+        int? stale = null,
+        int? pairs = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        PhotoIndexLog.SimilarRefreshPhaseStarted(logger, refreshId, attempt, phase, photos, hashed, stale, pairs);
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = await action();
+            PhotoIndexLog.SimilarRefreshPhaseCompleted(logger, refreshId, attempt, phase, Stopwatch.GetElapsedTime(started).TotalMilliseconds, details(result));
+            return result;
+        }
+        catch (Exception exception)
+        {
+            LogPhaseFailure(refreshId, attempt, phase, started, exception);
+            throw;
+        }
+    }
+
+    private T MeasurePhase<T>(
+        string refreshId,
+        int attempt,
+        string phase,
+        int photos,
+        int hashed,
+        int stale,
+        int pairs,
+        Func<T> action,
+        Func<T, string> details)
+    {
+        PhotoIndexLog.SimilarRefreshPhaseStarted(logger, refreshId, attempt, phase, photos, hashed, stale, pairs);
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = action();
+            PhotoIndexLog.SimilarRefreshPhaseCompleted(logger, refreshId, attempt, phase, Stopwatch.GetElapsedTime(started).TotalMilliseconds, details(result));
+            return result;
+        }
+        catch (Exception exception)
+        {
+            LogPhaseFailure(refreshId, attempt, phase, started, exception);
+            throw;
+        }
+    }
+
+    private void LogPhaseFailure(string refreshId, int attempt, string phase, long started, Exception exception)
+    {
+        var rootException = exception.GetBaseException();
+        var (exceptionType, reason) = rootException is SqliteException sqliteException
+            ? (nameof(SqliteException), $"SQLite error {sqliteException.SqliteErrorCode}; extended {sqliteException.SqliteExtendedErrorCode}")
+            : (rootException.GetType().Name, rootException is OperationCanceledException ? "cancelled" : "operation failed");
+        PhotoIndexLog.SimilarRefreshPhaseFailed(logger, refreshId, attempt, phase, Stopwatch.GetElapsedTime(started).TotalMilliseconds, exceptionType, reason);
+    }
 
     /// <summary>The totals over every set of one kind, and how many photos are waiting for their perceptual hash.</summary>
     /// <param name="kind">Similar photos or bursts.</param>
@@ -187,25 +359,87 @@ internal sealed class SimilarPhotos(PhotoDatabase database)
         return new SimilaritySettings(Read(ThresholdKey, fallback.Threshold), Read(BurstThresholdKey, fallback.BurstThreshold), Read(BurstSecondsKey, fallback.BurstSeconds));
     }
 
-    // Pairs each stale photo with every hashed photo; a pair of two stale photos is kept once, from the later one in the list.
-    private static List<SimilarPair> FindPairs(List<Photo> photos, SimilaritySettings settings)
+    private static async Task<RefreshSnapshot> LoadSnapshotAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
     {
+        var photos = await context.Photos.AsNoTracking().OrderBy(photo => photo.ItemId)
+            .Select(photo => new RefreshPhoto(
+                photo.ItemId, photo.LocalPath != null, photo.PerceptualHashState, photo.PHash, photo.PairsFound, photo.CameraMake, photo.CameraModel, photo.DateTaken,
+                photo.DateTakenEstimated))
+            .ToListAsync(cancellationToken);
+
+        return new RefreshSnapshot(photos, await LoadSettingsAsync(context, cancellationToken));
+    }
+
+    private static async Task<HashSet<Guid>> LoadAffectedPairItemsAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+        => await context.Database.SqlQueryRaw<Guid>(LoadAffectedPairItemsSql).ToHashSetAsync(cancellationToken);
+
+    private static async Task<ExistingPairComponents> LoadExistingPairComponentsAsync(
+        PhotoIndexDbContext context,
+        IReadOnlyList<Photo> photos,
+        IReadOnlySet<Guid> affectedItems,
+        SimilaritySettings settings,
+        CancellationToken cancellationToken)
+    {
+        var components = new PairComponents(photos.Count);
+        var indexes = photos.Select((photo, index) => (photo.ItemId, index)).ToDictionary(pair => pair.ItemId, pair => pair.index);
+        var pairsRead = 0L;
+        var pairs = from pair in context.SimilarPairs.AsNoTracking()
+                    join first in context.Photos.AsNoTracking() on pair.FirstItemId equals first.ItemId
+                    join second in context.Photos.AsNoTracking() on pair.SecondItemId equals second.ItemId
+                    where first.PairsFound && second.PairsFound
+                    select new { pair.FirstItemId, pair.SecondItemId, pair.Distance };
+
+        await foreach (var pair in pairs.AsAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            pairsRead++;
+            if (affectedItems.Contains(pair.FirstItemId) || affectedItems.Contains(pair.SecondItemId)
+                || !indexes.TryGetValue(pair.FirstItemId, out var firstIndex) || !indexes.TryGetValue(pair.SecondItemId, out var secondIndex)) continue;
+
+            var first = photos[firstIndex];
+            var second = photos[secondIndex];
+            if (settings.IsBurst(first, second, pair.Distance)) components.Bursts.Join(firstIndex, secondIndex);
+            else if (pair.Distance <= settings.Threshold) components.Similar.Join(firstIndex, secondIndex);
+        }
+
+        return new ExistingPairComponents(components, pairsRead);
+    }
+
+    // Counts every match but stores only edges that join previously separate sets.
+    private static PairSearchResult FindPairs(List<Photo> photos, SimilaritySettings settings, PairComponents components)
+    {
+        // Bound temporary neighbor lists so dense hash clusters do not materialize the full candidate graph.
+        const int searchBatchSize = 4;
         var pairs = new List<SimilarPair>();
+        var matches = 0L;
         void Add(int number, int other, int distance)
         {
             if (!photos[other].PairsFound && other > number) return;
+
+            matches++;
+            var joined = settings.IsBurst(photos[number], photos[other], distance)
+                ? components.Bursts.Join(number, other)
+                : components.Similar.Join(number, other);
+            if (!joined) return;
 
             var (first, second) = (photos[number].ItemId, photos[other].ItemId);
             pairs.Add(first.CompareTo(second) < 0 ? new SimilarPair { FirstItemId = first, SecondItemId = second, Distance = distance } : new SimilarPair { FirstItemId = second, SecondItemId = first, Distance = distance });
         }
 
         var index = new HammingIndex([.. photos.Select(photo => photo.PHash!.Value)]);
-        // The searches run in parallel; their pairs are added in order afterwards.
-        var similar = new IEnumerable<(int Index, int Distance)>[photos.Count];
-        _ = Parallel.For(0, photos.Count, number => similar[number] = photos[number].PairsFound ? [] : index.Near(number, settings.Threshold));
-        for (var number = 0; number < photos.Count; number++)
+        for (var start = 0; start < photos.Count; start += searchBatchSize)
         {
-            foreach (var (other, distance) in similar[number]) Add(number, other, distance);
+            var count = Math.Min(searchBatchSize, photos.Count - start);
+            var similar = new IEnumerable<(int Index, int Distance)>[count];
+            _ = Parallel.For(0, count, offset =>
+            {
+                var number = start + offset;
+                similar[offset] = photos[number].PairsFound ? [] : index.Near(number, settings.Threshold);
+            });
+            for (var offset = 0; offset < count; offset++)
+            {
+                var number = start + offset;
+                foreach (var (other, distance) in similar[offset]) Add(number, other, distance);
+            }
         }
 
         // Shots further apart than the similarity threshold are looked for only among the same camera's shots taken around the same time.
@@ -231,7 +465,76 @@ internal sealed class SimilarPhotos(PhotoDatabase database)
             }
         }
 
-        return pairs;
+        return new PairSearchResult(pairs, matches);
+    }
+
+    private sealed record ExistingPairComponents(PairComponents Components, long PairsRead);
+
+    private sealed class PairComponents(int count)
+    {
+        public DisjointSets Similar { get; } = new(count);
+
+        public DisjointSets Bursts { get; } = new(count);
+    }
+
+    private sealed class DisjointSets(int count)
+    {
+        private readonly int[] parents = Enumerable.Range(0, count).ToArray();
+        private readonly byte[] ranks = new byte[count];
+
+        public bool Join(int first, int second)
+        {
+            var firstRoot = Root(first);
+            var secondRoot = Root(second);
+            if (firstRoot == secondRoot) return false;
+
+            if (ranks[firstRoot] < ranks[secondRoot]) parents[firstRoot] = secondRoot;
+            else if (ranks[firstRoot] > ranks[secondRoot]) parents[secondRoot] = firstRoot;
+            else
+            {
+                parents[secondRoot] = firstRoot;
+                ranks[firstRoot]++;
+            }
+
+            return true;
+        }
+
+        private int Root(int node)
+        {
+            while (parents[node] != node) node = parents[node] = parents[parents[node]];
+
+            return node;
+        }
+    }
+
+    private sealed record PairSearchResult(List<SimilarPair> Pairs, long Matches);
+
+    private sealed record RefreshPhoto(
+        Guid ItemId,
+        bool IsOnDisk,
+        ProcessingState PerceptualHashState,
+        long? PHash,
+        bool PairsFound,
+        string? CameraMake,
+        string? CameraModel,
+        DateTime? DateTaken,
+        bool? DateTakenEstimated);
+
+    private sealed record RefreshSnapshot(IReadOnlyList<RefreshPhoto> Photos, SimilaritySettings Settings)
+    {
+        public int StaleCount => Photos.Count(photo => !photo.PairsFound);
+
+        public int HashedPhotoCount => Photos.Count(photo => photo.IsOnDisk && photo.PerceptualHashState == ProcessingState.Done && photo.PHash is not null);
+
+        public List<Photo> HashedPhotos => [.. Photos
+            .Where(photo => photo.IsOnDisk && photo.PerceptualHashState == ProcessingState.Done && photo.PHash is not null)
+            .Select(photo => new Photo
+            {
+                ItemId = photo.ItemId, PHash = photo.PHash, PairsFound = photo.PairsFound, CameraMake = photo.CameraMake, CameraModel = photo.CameraModel,
+                DateTaken = photo.DateTaken, DateTakenEstimated = photo.DateTakenEstimated
+            })];
+
+        public bool Matches(RefreshSnapshot other) => Settings == other.Settings && Photos.SequenceEqual(other.Photos);
     }
 
     // shortcut: the sets are merged from the stored pairs on every read, which takes milliseconds for tens of thousands of pairs; cache them if reads get slow.
