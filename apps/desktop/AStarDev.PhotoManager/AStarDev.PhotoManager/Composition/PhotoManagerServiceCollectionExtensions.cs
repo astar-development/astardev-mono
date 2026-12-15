@@ -86,7 +86,9 @@ internal static class PhotoManagerServiceCollectionExtensions
             })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DaemonLinkViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
-            .AddSingleton(_ => new PhotoDatabase(PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))))
+            .AddSingleton(provider => new PhotoDatabase(
+                PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                provider.GetRequiredService<ILoggerFactory>()))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())

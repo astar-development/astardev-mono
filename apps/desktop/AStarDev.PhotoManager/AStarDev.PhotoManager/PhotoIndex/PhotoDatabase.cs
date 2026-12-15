@@ -1,18 +1,30 @@
+using System.Runtime.CompilerServices;
 using AStarDev.FunctionalParadigm;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.PhotoManager.PhotoIndex;
 
 /// <summary>Opens and migrates the photo manager's own SQLite database file.</summary>
 /// <param name="path">The database file; its folder is created when it is migrated.</param>
-internal sealed class PhotoDatabase(string path)
+internal sealed class PhotoDatabase(string path, ILoggerFactory? loggerFactory = null)
 {
     private const string ApplicationName = "astardev-photomanager";
 
     private const string FileName = "photos.db";
 
-    private bool migrated;
+    private const int BusyTimeoutSeconds = 60;
+
+    private const int BusySnapshotErrorCode = 517;
+
+    private readonly SemaphoreSlim migrationGate = new(1, 1);
+
+    private readonly PhotoDatabaseTransactionDiagnostics transactionDiagnostics = new((loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<PhotoDatabaseTransactionDiagnostics>());
+
+    private volatile bool migrated;
 
     /// <summary>The database file.</summary>
     public string Path { get; } = path;
@@ -24,37 +36,91 @@ internal sealed class PhotoDatabase(string path)
         => System.IO.Path.Combine(string.IsNullOrWhiteSpace(xdgDataHome) ? System.IO.Path.Combine(homeDirectory, ".local", "share") : xdgDataHome, ApplicationName, FileName);
 
     /// <summary>A new context on the database file. The caller disposes it.</summary>
-    public PhotoIndexDbContext CreateContext() => new(new DbContextOptionsBuilder<PhotoIndexDbContext>().UseSqlite($"Data Source={Path}").Options);
+    /// <param name="callerMemberName">The operation opening the context.</param>
+    /// <param name="sourceFilePath">The source file opening the context; only its base name is logged.</param>
+    public PhotoIndexDbContext CreateContext([CallerMemberName] string callerMemberName = "", [CallerFilePath] string sourceFilePath = "")
+        => CreateContext(OperationName(callerMemberName, sourceFilePath));
 
-    /// <summary>Creates the folder and the database when missing, applies every pending migration and switches the file to write-ahead logging.</summary>
+    /// <summary>A new context tagged with the supplied operation. The caller disposes it.</summary>
+    /// <param name="operationName">A safe, non-sensitive operation label.</param>
+    public PhotoIndexDbContext CreateContext(string operationName)
+    {
+        var connection = new SqliteConnectionStringBuilder { DataSource = Path, DefaultTimeout = BusyTimeoutSeconds };
+        var context = new PhotoIndexDbContext(new DbContextOptionsBuilder<PhotoIndexDbContext>()
+            .UseSqlite(connection.ToString())
+            .AddInterceptors(transactionDiagnostics.TransactionInterceptor, transactionDiagnostics.CommandInterceptor)
+            .Options)
+        {
+            OperationName = operationName
+        };
+
+        return context;
+    }
+
+    /// <summary>Creates the folder and database when missing, applies pending migrations once and switches the file to write-ahead logging.</summary>
     /// <returns><see cref="Unit"/>; or the reason the database cannot be created or migrated.</returns>
     public Task<Result<Unit, string>> MigrateAsync(CancellationToken cancellationToken)
         => Try.RunAsync(async token =>
         {
-            _ = Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-            await using var context = CreateContext();
-            await context.Database.MigrateAsync(token);
-            _ = await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", token);
+            if (migrated) return Unit.Instance;
 
-            return Unit.Instance;
+            await migrationGate.WaitAsync(token);
+            try
+            {
+                if (migrated) return Unit.Instance;
+
+                _ = Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
+                await using var context = CreateContext();
+                await context.Database.MigrateAsync(token);
+                _ = await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", token);
+                migrated = true;
+
+                return Unit.Instance;
+            }
+            finally
+            {
+                _ = migrationGate.Release();
+            }
         }, cancellationToken).ToResultAsync(exception => exception.Message);
+
+    /// <summary>Begins a deferred SQLite transaction; reads do not hold the writer lock until the first write.</summary>
+    /// <param name="context">The context that will use the transaction.</param>
+    /// <param name="cancellationToken">Stops opening the connection.</param>
+    /// <returns>The transaction; dispose it after the context has finished using it.</returns>
+    public async Task<SqliteTransaction> BeginDeferredTransactionAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+    {
+        await context.Database.OpenConnectionAsync(cancellationToken);
+
+        var transaction = ((SqliteConnection)context.Database.GetDbConnection()).BeginTransaction(deferred: true);
+        context.UsesDeferredTransaction = true;
+
+        return transaction;
+    }
+
+    /// <summary>Whether a deferred read transaction became stale before it could acquire the writer lock.</summary>
+    public static bool IsBusySnapshot(SqliteException exception) => exception.SqliteExtendedErrorCode == BusySnapshotErrorCode;
 
     /// <summary>Migrates the database on first use, then runs <paramref name="read"/> on a new context.</summary>
     /// <param name="read">The work to do with the context.</param>
     /// <returns>What <paramref name="read"/> returned; or why the database could not be migrated or read.</returns>
-    public async Task<Result<T, string>> ReadAsync<T>(Func<PhotoIndexDbContext, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+    public async Task<Result<T, string>> ReadAsync<T>(
+        Func<PhotoIndexDbContext, CancellationToken, Task<T>> read,
+        CancellationToken cancellationToken,
+        [CallerMemberName] string callerMemberName = "",
+        [CallerFilePath] string sourceFilePath = "")
     {
         if (!migrated && await MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated) return notMigrated.Error;
 
-        migrated = true;
-
         return await Try.RunAsync(async token =>
         {
-            await using var context = CreateContext();
+            await using var context = CreateContext(OperationName(callerMemberName, sourceFilePath));
 
             return await read(context, token);
         }, cancellationToken).ToResultAsync(exception => exception.Message);
     }
+
+    private static string OperationName(string callerMemberName, string sourceFilePath)
+        => $"{System.IO.Path.GetFileNameWithoutExtension(sourceFilePath)}.{callerMemberName}";
 }
 
 /// <summary>Lets <c>dotnet ef</c> build the model without starting the app.</summary>

@@ -1,3 +1,4 @@
+using System.Numerics.Tensors;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.People;
 
@@ -31,6 +32,21 @@ public sealed class FaceClustersShould
         FaceClusters.Group(faces, 0.9f, 2).ShouldBe([0, 1, 0, 1]);
     }
 
+    [Fact]
+    public void match_brute_force_groups_for_varied_embeddings_and_thresholds()
+    {
+        var random = new Random(1729);
+        var faces = Enumerable.Range(0, 120)
+            .Select(_ => Embedding.Normalise(Enumerable.Range(0, 12).Select(_ => (random.NextSingle() * 2) - 1).ToArray()))
+            .ToArray();
+
+        foreach (var similarity in new[] { 0.15f, 0.45f, 0.8f })
+        foreach (var minimumFaces in new[] { 1, 2, 4 })
+            FaceClusters.Group(faces, similarity, minimumFaces).ShouldBe(
+                BruteForceGroup(faces, similarity, minimumFaces),
+                $"Similarity {similarity}; minimum faces {minimumFaces}");
+    }
+
     internal static float[] Near(int axis, float offset)
     {
         var vector = new float[4];
@@ -41,4 +57,42 @@ public sealed class FaceClustersShould
     }
 
     private static float[] Angle(float degrees) => [MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180)];
+
+    private static int[] BruteForceGroup(IReadOnlyList<float[]> faces, float similarity, int minimumFaces)
+    {
+        var neighbours = faces.Select(_ => new List<int>()).ToArray();
+        for (var first = 0; first < faces.Count; first++)
+        for (var second = first + 1; second < faces.Count; second++)
+        {
+            if (TensorPrimitives.Dot(faces[first], faces[second]) < similarity) continue;
+
+            neighbours[first].Add(second);
+            neighbours[second].Add(first);
+        }
+
+        var groups = Enumerable.Repeat(-1, faces.Count).ToArray();
+        var visited = new bool[faces.Count];
+        var next = 0;
+        for (var face = 0; face < faces.Count; face++)
+        {
+            if (visited[face] || neighbours[face].Count + 1 < minimumFaces) continue;
+
+            var group = next++;
+            var queue = new Queue<int>([face]);
+            visited[face] = true;
+            while (queue.TryDequeue(out var member))
+            {
+                groups[member] = group;
+                if (neighbours[member].Count + 1 < minimumFaces) continue;
+
+                foreach (var neighbour in neighbours[member].Where(neighbour => !visited[neighbour]))
+                {
+                    visited[neighbour] = true;
+                    queue.Enqueue(neighbour);
+                }
+            }
+        }
+
+        return groups;
+    }
 }

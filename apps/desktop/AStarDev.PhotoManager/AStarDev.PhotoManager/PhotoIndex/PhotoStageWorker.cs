@@ -16,6 +16,9 @@ internal abstract class PhotoStageWorker : BackgroundService
     /// <summary>How many photos are processed and committed together.</summary>
     public const int BatchSize = 100;
 
+    /// <summary>How many batches to process before recounting the pending queue for progress.</summary>
+    public const int PendingCountRefreshBatchInterval = 100;
+
     /// <summary>How long the worker waits before looking for more work once everything is done.</summary>
     public static readonly TimeSpan IdleInterval = TimeSpan.FromMinutes(1);
 
@@ -135,9 +138,18 @@ internal abstract class PhotoStageWorker : BackgroundService
 
     private async Task<PhotoWorkerStatus> WorkPendingAsync(CancellationToken cancellationToken)
     {
+        var count = 0L;
+        var batchesSincePendingCount = PendingCountRefreshBatchInterval;
         while (true)
         {
-            var (batch, count) = await NextBatchAsync(cancellationToken);
+            var refreshCount = batchesSincePendingCount >= PendingCountRefreshBatchInterval;
+            var (batch, pending) = await NextBatchAsync(refreshCount, cancellationToken);
+            if (pending is { } refreshedCount)
+            {
+                count = refreshedCount;
+                batchesSincePendingCount = 0;
+            }
+
             if (IsPaused) return new PhotoWorkerStatus(PhotoWorkerState.Working, count, Paused: true);
             if (batch.Count == 0) return new PhotoWorkerStatus(PhotoWorkerState.Idle, 0);
 
@@ -152,22 +164,23 @@ internal abstract class PhotoStageWorker : BackgroundService
             _ = Report(new PhotoWorkerStatus(PhotoWorkerState.Working, count));
             var outcomes = new Func<Photo, PhotoIndexDbContext, bool>[batch.Count];
             await Parallel.ForAsync(0, batch.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = cancellationToken }, async (index, token) => outcomes[index] = await ProcessAsync(batch[index], token));
-            await CommitAsync(batch, outcomes, cancellationToken);
+            count = Math.Max(0, count - await CommitAsync(batch, outcomes, cancellationToken));
+            batchesSincePendingCount++;
         }
     }
 
-    private async Task<(List<Photo> Batch, long Pending)> NextBatchAsync(CancellationToken cancellationToken)
+    private async Task<(List<Photo> Batch, long? Pending)> NextBatchAsync(bool refreshCount, CancellationToken cancellationToken)
     {
-        await using var context = database.CreateContext();
+        await using var context = database.CreateContext($"{GetType().Name}.NextBatchAsync");
         var waiting = context.Photos.AsNoTracking().Where(photo => photo.LocalPath != null).Where(pending);
         var batch = await waiting.Take(BatchSize).ToListAsync(cancellationToken);
 
-        return (batch, await waiting.LongCountAsync(cancellationToken));
+        return (batch, refreshCount ? await waiting.LongCountAsync(cancellationToken) : null);
     }
 
-    private async Task CommitAsync(List<Photo> batch, Func<Photo, PhotoIndexDbContext, bool>[] outcomes, CancellationToken cancellationToken)
+    private async Task<int> CommitAsync(List<Photo> batch, Func<Photo, PhotoIndexDbContext, bool>[] outcomes, CancellationToken cancellationToken)
     {
-        await using var context = database.CreateContext();
+        await using var context = database.CreateContext($"{GetType().Name}.CommitAsync");
         var ids = batch.Select(work => work.ItemId).ToList();
         var photos = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
         var (done, notDone) = (0, 0);
@@ -184,6 +197,8 @@ internal abstract class PhotoStageWorker : BackgroundService
 
         _ = await context.SaveChangesAsync(cancellationToken);
         LogBatch(done, notDone);
+
+        return done + notDone;
     }
 
     private PhotoWorkerStatus Failed(string reason)

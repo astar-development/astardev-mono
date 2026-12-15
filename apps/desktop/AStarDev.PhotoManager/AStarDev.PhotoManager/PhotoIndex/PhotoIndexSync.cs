@@ -1,6 +1,7 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Daemon;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -47,7 +48,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         migrated = true;
         var outcome = await Try.RunAsync(SyncAsync, cancellationToken);
 
-        return Report(outcome.Match(status => status, exception => Failed(exception.Message, Status.Indexed, Status.Total)));
+        return Report(outcome.Match(status => status, exception => Failed(ExceptionReason(exception), Status.Indexed, Status.Total)));
     }
 
     /// <inheritdoc/>
@@ -79,18 +80,17 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         }
 
         await using var client = opened.Value;
-        var total = await client.QueryAsync(new GetFileStatistics(ImagesOnly: true, LargestCount: 0), cancellationToken) is Ok<FileStatisticsView, IpcError> statistics ? statistics.Value.FileCount : (long?)null;
-        _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, total));
+        _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, null));
         while (true)
         {
             var answer = await client.QueryAsync(new ListImageFiles(run.AfterItemId, run.SinceChange, PageSize, IncludeVideos: true), cancellationToken);
-            if (answer is Fail<ImageFilePage, IpcError> failed) return Unreachable(failed.Error, indexed, total);
+            if (answer is Fail<ImageFilePage, IpcError> failed) return Unreachable(failed.Error, indexed, null);
 
             var page = ((Ok<ImageFilePage, IpcError>)answer).Value;
             if (page.FullResyncRequired)
             {
                 // A full listing is never refused, so asking again without a cursor cannot loop; refusing one would otherwise drop every photo.
-                if (run.SinceChange is null) return Failed("CloudSync refused a full listing.", indexed, total);
+                if (run.SinceChange is null) return Failed("CloudSync refused a full listing.", indexed, null);
 
                 PhotoIndexLog.FullResyncRequired(logger);
                 run = run.StartFull();
@@ -102,10 +102,10 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
             {
                 PhotoIndexLog.Synced(logger, indexed);
 
-                return new PhotoIndexStatus(PhotoIndexState.UpToDate, indexed, total);
+                return new PhotoIndexStatus(PhotoIndexState.UpToDate, indexed, null);
             }
 
-            _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, total));
+            _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, null));
         }
     }
 
@@ -123,30 +123,44 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
     // Commits one page and the run's progress together, so a restart carries on after the last committed page.
     private async Task<(Run Run, long Indexed)> CommitAsync(Run run, ImageFilePage page, CancellationToken cancellationToken)
     {
-        await using var context = database.CreateContext();
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var ids = page.Files.Select(file => file.ItemId).ToList();
-        var existing = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
-        foreach (var file in page.Files)
-        {
-            if (!existing.TryGetValue(file.ItemId, out var photo)) photo = context.Photos.Add(new Photo { ItemId = file.ItemId }).Entity;
-            Copy(file, photo, run.Number);
-        }
-
-        run = run with { Cursor = run.Cursor ?? page.ChangeCursor, AfterItemId = page.NextAfterItemId };
+        var nextRun = run with { Cursor = run.Cursor ?? page.ChangeCursor, AfterItemId = page.NextAfterItemId };
         var complete = page.NextAfterItemId is null;
-        var state = await context.SyncState.SingleOrDefaultAsync(cancellationToken) ?? context.SyncState.Add(new PhotoIndexSyncState()).Entity;
-        (state.RunNumber, state.ChangeCursor) = (run.Number, complete ? run.Cursor : state.ChangeCursor);
-        (state.RunChangeCursor, state.RunSinceChange, state.RunAfterItemId) = complete ? (null, null, null) : (run.Cursor, run.SinceChange, run.AfterItemId);
-        _ = await context.SaveChangesAsync(cancellationToken);
-
         var removed = page.RemovedItemIds.ToList();
-        if (removed.Count > 0) _ = await context.Photos.Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
-        if (complete && run.SinceChange is null) _ = await context.Photos.Where(photo => photo.ListedInRun != run.Number).ExecuteDeleteAsync(cancellationToken);
-        var indexed = await context.Photos.LongCountAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        var busySnapshots = 0;
+        while (true)
+        {
+            try
+            {
+                await using var context = database.CreateContext();
+                await using var sqliteTransaction = await database.BeginDeferredTransactionAsync(context, cancellationToken);
+                await using var transaction = await context.Database.UseTransactionAsync(sqliteTransaction, cancellationToken)
+                    ?? throw new InvalidOperationException("The deferred photo index transaction could not be attached to its context.");
+                var existing = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
+                foreach (var file in page.Files)
+                {
+                    if (!existing.TryGetValue(file.ItemId, out var photo)) photo = context.Photos.Add(new Photo { ItemId = file.ItemId }).Entity;
+                    Copy(file, photo, run.Number);
+                }
 
-        return (run, indexed);
+                var state = await context.SyncState.SingleOrDefaultAsync(cancellationToken) ?? context.SyncState.Add(new PhotoIndexSyncState()).Entity;
+                (state.RunNumber, state.ChangeCursor) = (nextRun.Number, complete ? nextRun.Cursor : state.ChangeCursor);
+                (state.RunChangeCursor, state.RunSinceChange, state.RunAfterItemId) = complete
+                    ? (null, null, null)
+                    : (nextRun.Cursor, nextRun.SinceChange, nextRun.AfterItemId);
+                _ = await context.SaveChangesAsync(cancellationToken);
+
+                if (removed.Count > 0) _ = await context.Photos.Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
+                if (complete && run.SinceChange is null) _ = await context.Photos.Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+
+                return (nextRun, await context.Photos.LongCountAsync(cancellationToken));
+            }
+            catch (SqliteException exception) when (PhotoDatabase.IsBusySnapshot(exception) && busySnapshots++ < 3)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+            }
+        }
     }
 
     private static void Copy(ImageFileView file, Photo photo, long run)
@@ -183,6 +197,16 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         PhotoIndexLog.SyncFailed(logger, reason);
 
         return new PhotoIndexStatus(PhotoIndexState.Failed, indexed, total, reason);
+    }
+
+    /// <summary>Returns the most specific database failure, including SQLite's error code when available.</summary>
+    internal static string ExceptionReason(Exception exception)
+    {
+        while (exception.InnerException is { } inner) exception = inner;
+
+        return exception is SqliteException sqlite
+            ? $"SQLite error {sqlite.SqliteErrorCode} (extended {sqlite.SqliteExtendedErrorCode}): {sqlite.Message}"
+            : $"{exception.GetType().Name}: {exception.Message}";
     }
 
     private PhotoIndexStatus Report(PhotoIndexStatus status)

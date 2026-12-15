@@ -2,6 +2,8 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
@@ -10,11 +12,28 @@ namespace AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 public sealed class PhotoIndexSyncShould : IDisposable
 {
     private readonly TemporaryPhotoDatabase temporary = new();
-    private readonly FakeDaemon daemon = new() { Statistics = new FileStatisticsView(498_000, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0) };
+    private readonly FakeDaemon daemon = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private FakeImageLibrary Images => daemon.Images;
+
+    [Fact]
+    public async Task report_the_root_sqlite_error_for_sync_failures()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT * FROM MissingTable";
+        var sqliteFailure = await Should.ThrowAsync<SqliteException>(async () =>
+        {
+            _ = await command.ExecuteReaderAsync(Token);
+        });
+        var failure = new DbUpdateException("An error occurred while saving the entity changes.", sqliteFailure);
+
+        PhotoIndexSync.ExceptionReason(failure).ShouldBe(
+            $"SQLite error {sqliteFailure.SqliteErrorCode} (extended {sqliteFailure.SqliteExtendedErrorCode}): {sqliteFailure.Message}");
+    }
 
     [Fact]
     public async Task index_every_image_file_page_by_page_on_the_first_sync()
@@ -24,7 +43,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
 
         var status = await (await SyncAsync()).RunAsync(Token);
 
-        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 5, 498_000));
+        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 5, null));
         Images.Asked.Select(query => (query.AfterItemId, query.SinceChange)).ShouldBe([(null, null), (Images.Files[1].ItemId, null), (Images.Files[3].ItemId, null)]);
         var photos = await temporary.PhotosAsync();
         photos.Select(photo => photo.ItemId).ShouldBe(files.Select(file => file.ItemId), ignoreOrder: true);
@@ -34,7 +53,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
             .ShouldBe((listed.AccountId, listed.AccountName, listed.RelativePath, listed.LocalPath, listed.Size, listed.LocalHash, listed.ModifiedUtc, listed.FirstSeenUtc));
         first.TermIds.ShouldBe(listed.TermIds);
         (first.MetadataState, first.PerceptualHashState).ShouldBe((ProcessingState.Pending, ProcessingState.Pending));
-        daemon.StatisticsAsked.ShouldHaveSingleItem().ImagesOnly.ShouldBeTrue();
+        daemon.StatisticsAsked.ShouldBeEmpty();
     }
 
     [Fact]
@@ -140,7 +159,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
         var status = await sync.RunAsync(Token);
 
         Images.Asked.Select(query => query.SinceChange).ShouldBe([2, null]);
-        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 1, 498_000));
+        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 1, null));
         (await temporary.PhotosAsync()).ShouldHaveSingleItem().ItemId.ShouldBe(kept.ItemId);
         Images.Asked.Clear();
         _ = await sync.RunAsync(Token);
@@ -161,9 +180,9 @@ public sealed class PhotoIndexSyncShould : IDisposable
         var restarted = await SyncAsync();
         var status = await restarted.RunAsync(Token);
 
-        interrupted.ShouldBe(new PhotoIndexStatus(PhotoIndexState.Failed, 2, 498_000, "The listing failed."));
+        interrupted.ShouldBe(new PhotoIndexStatus(PhotoIndexState.Failed, 2, null, "The listing failed."));
         Images.Asked[0].ShouldBe(new ListImageFiles(Images.Files[1].ItemId, null, IncludeVideos: true));
-        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 4, 498_000));
+        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 4, null));
         (await temporary.PhotosAsync()).Count.ShouldBe(4);
         Images.Asked.Clear();
         _ = await restarted.RunAsync(Token);

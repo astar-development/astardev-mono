@@ -8,7 +8,13 @@ using AStarDev.FunctionalParadigm;
 namespace AStarDev.CloudSync.Presentation.Search;
 
 /// <summary>The size of one screen's thumbnail tiles, chosen with a slider. The daemon remembers it under the screen's own setting; a new size is saved once the slider has rested, so dragging sends one request.</summary>
-internal sealed class ThumbnailSizeViewModel : ViewModelBase
+/// <remarks>Creates the size at <see cref="Default"/> until <see cref="Apply"/> reads the stored one.</remarks>
+/// <param name="settingKey">The setting the daemon keeps the size under.</param>
+/// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
+/// <param name="time">Times the wait before a new size is saved.</param>
+/// <param name="localisation">Words a refused save.</param>
+/// <param name="showError">Shows why a save failed.</param>
+internal sealed class ThumbnailSizeViewModel(string settingKey, Func<IIpcClient> createClient, TimeProvider time, ILocalisationService localisation, Action<string> showError) : ViewModelBase
 {
     /// <summary>The smallest size in pixels.</summary>
     public const int Minimum = 48;
@@ -24,28 +30,13 @@ internal sealed class ThumbnailSizeViewModel : ViewModelBase
 
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
 
-    private readonly string settingKey;
-    private readonly Func<IIpcClient> createClient;
-    private readonly TimeProvider time;
-    private readonly ILocalisationService localisation;
-    private readonly Action<string> showError;
+    private readonly string settingKey = settingKey;
+    private readonly Func<IIpcClient> createClient = createClient;
+    private readonly TimeProvider time = time;
+    private readonly ILocalisationService localisation = localisation;
+    private readonly Action<string> showError = showError;
     private CancellationTokenSource pending = new();
     private int value = Default;
-
-    /// <summary>Creates the size at <see cref="Default"/> until <see cref="Apply"/> reads the stored one.</summary>
-    /// <param name="settingKey">The setting the daemon keeps the size under.</param>
-    /// <param name="createClient">Creates a fresh client per request; one client is one connection.</param>
-    /// <param name="time">Times the wait before a new size is saved.</param>
-    /// <param name="localisation">Words a refused save.</param>
-    /// <param name="showError">Shows why a save failed.</param>
-    public ThumbnailSizeViewModel(string settingKey, Func<IIpcClient> createClient, TimeProvider time, ILocalisationService localisation, Action<string> showError)
-    {
-        this.settingKey = settingKey;
-        this.createClient = createClient;
-        this.time = time;
-        this.localisation = localisation;
-        this.showError = showError;
-    }
 
     /// <summary>The width and height of each tile in pixels. Changing it is saved by the daemon once it rests.</summary>
     public int Value
