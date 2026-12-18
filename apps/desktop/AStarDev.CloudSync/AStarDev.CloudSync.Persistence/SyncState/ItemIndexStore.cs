@@ -155,7 +155,7 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             context.Items.Add(existing);
         }
 
-        ItemSnapshotRows.Observe(context, snapshots, existing, SnapshotSource.Remote, new SnapshotObservation(item.Size, item.ModifiedUtc, Option.None<string>(), Option.None<string>(), observedUtc));
+        ItemSnapshotRows.Observe(context, snapshots, existing, SnapshotSource.Remote, new SnapshotObservation(item.Size, item.ModifiedUtc, item.ContentHash, Option.None<string>(), observedUtc));
     }
 
     /// <summary>Rewrites the paths of every renamed or moved folder, of the rows linked below it and of their baselines, records the local move still owed, and moves the paths of the job's selected and excluded folders at or below it along. Shallowest first, so a child renamed with its parent is

@@ -33,6 +33,44 @@ public sealed class FakeCloudProviderShould
     }
 
     [Fact]
+    public async Task carry_the_quick_xor_hash_of_the_content_it_serves()
+    {
+        var provider = new FakeCloudProvider(pageSize: 10);
+        provider.AddItem(new ProviderItem(new RemoteItemId("a"), new RelativePath("a.txt"), ItemType.File, 3, DateTimeOffset.UnixEpoch));
+        provider.AddItem(new ProviderItem(new RemoteItemId("b"), new RelativePath("b.txt"), ItemType.File, 3, DateTimeOffset.UnixEpoch));
+        provider.AddItem(new ProviderItem(new RemoteItemId("d"), new RelativePath("Docs"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch));
+        provider.Contents[new RemoteItemId("a")] = "abc"u8.ToArray();
+
+        var page = await provider.GetSnapshotAsync("account", Scope, null, TestContext.Current.CancellationToken);
+
+        page.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items.Select(item => item.ContentHash)
+            .ShouldBe([Option.Some("YRDDGAAAAAAAAAAAAwAAAAAAAAA="), Option.None<string>(), Option.None<string>()]);
+    }
+
+    [Fact]
+    public async Task carry_the_quick_xor_hash_of_generated_files_only()
+    {
+        var provider = new FakeCloudProvider(pageSize: 10);
+        provider.GenerateTree(2);
+
+        var page = await provider.GetSnapshotAsync("account", Scope, null, TestContext.Current.CancellationToken);
+
+        page.ShouldBeOfType<Ok<ProviderSnapshotPage, ProviderError>>().Value.Items.Select(item => item.ContentHash)
+            .ShouldBe([Option.None<string>(), Option.Some(QuickXorHash.Compute("item-1"u8).Value)]);
+    }
+
+    [Fact]
+    public async Task carry_the_quick_xor_hash_of_an_uploaded_file()
+    {
+        var provider = new FakeCloudProvider(pageSize: 10);
+        using var content = new MemoryStream("abc"u8.ToArray());
+
+        var uploaded = await provider.UploadAsync("account", new UploadRequest(new RelativePath("a.txt"), content, DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
+
+        uploaded.ShouldBeOfType<Ok<ProviderItem, ProviderError>>().Value.ContentHash.ShouldBe(Option.Some("YRDDGAAAAAAAAAAAAwAAAAAAAAA="));
+    }
+
+    [Fact]
     public async Task list_only_the_children_of_the_requested_parent()
     {
         var provider = new FakeCloudProvider(pageSize: 10);

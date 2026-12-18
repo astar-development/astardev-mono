@@ -1,14 +1,14 @@
 using System.Runtime.InteropServices;
 using AStarDev.CloudSync.Domain;
 
-namespace AStarDev.CloudSync.SyncEngine;
+namespace AStarDev.CloudSync.Domain;
 
 /// <summary>
 /// OneDrive's QuickXorHash, written from the published algorithm: byte <c>i</c> is XORed into a 160-bit block rotated left by <c>11 * i</c> bits, the block is read least significant byte first,
 /// and the 64-bit content length is XORed into its last eight bytes. Streaming: append content in any split, then finish once.
 /// Bytes 160 apart land at the same rotation, so content is first XORed into 160 columns eight bytes at a time and only the columns are rotated into the block when finishing.
 /// </summary>
-internal sealed class QuickXorHash
+public sealed class QuickXorHash
 {
     private const int WidthInBits = 160;
     private const int WidthInBytes = WidthInBits / 8;

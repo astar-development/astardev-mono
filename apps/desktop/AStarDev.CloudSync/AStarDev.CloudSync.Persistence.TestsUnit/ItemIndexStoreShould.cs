@@ -142,6 +142,21 @@ public sealed class ItemIndexStoreShould
         (await context.ItemSnapshots.AsNoTracking().Where(row => row.ItemId == kept.Id).Select(row => row.SnapshotSource).ToListAsync(Token)).ShouldBe([SnapshotSource.Local]);
     }
 
+    [Fact]
+    public async Task store_the_provider_content_hash_on_the_remote_snapshot()
+    {
+        await using var host = PersistenceTestHost.Create();
+        await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
+        var scope = await AddScopeAsync(host);
+        var hashed = Reported("a", "a.txt", ItemType.File) with { ContentHash = Option.Some("YRDDGAAAAAAAAAAAAwAAAAAAAAA=") };
+
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, [hashed, Reported("b", "b.txt", ItemType.File)], CrawlCheckpoint.None, Stamp, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        var hashes = await context.ItemSnapshots.Join(context.Items, snapshot => snapshot.ItemId, item => item.Id, (snapshot, item) => new { item.LocalPath, snapshot.Hash }).ToListAsync(Token);
+        hashes.OrderBy(row => row.LocalPath.Value, StringComparer.Ordinal).Select(row => row.Hash).ShouldBe(["YRDDGAAAAAAAAAAAAwAAAAAAAAA=", null]);
+    }
+
     private static LocalSnapshot Seen(string path) => new(new RelativePath(path), 1, Stamp, null, null);
 
     [Fact]

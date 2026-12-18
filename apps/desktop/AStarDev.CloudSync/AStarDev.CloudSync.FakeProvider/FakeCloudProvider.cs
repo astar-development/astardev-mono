@@ -72,7 +72,11 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
             var isFolder = index % 10 == 0;
             var name = isFolder ? $"folder-{index}" : $"file-{index}.txt";
 
-            return new ProviderItem(new RemoteItemId($"{GeneratedIdPrefix}{index}"), new RelativePath(name), isFolder ? ItemType.Folder : ItemType.File, isFolder ? 0 : index, DateTimeOffset.UnixEpoch.AddSeconds(index));
+            var id = $"{GeneratedIdPrefix}{index}";
+            var item = new ProviderItem(new RemoteItemId(id), new RelativePath(name), isFolder ? ItemType.Folder : ItemType.File, isFolder ? 0 : index, DateTimeOffset.UnixEpoch.AddSeconds(index));
+
+            // The hash is of the content DownloadAsync serves for a generated file.
+            return isFolder ? item : item with { ContentHash = Option.Some(QuickXorHash.Compute(Encoding.UTF8.GetBytes(id)).Value) };
         });
 
     public void ScriptChanges(RemoteItemId root, params ProviderChange[] scripted)
@@ -170,7 +174,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
 
         var source = sources.GetValueOrDefault(root) ?? ItemSource.FromList([]);
         var offset = resumeToken is null ? 0 : int.Parse(resumeToken);
-        var page = Enumerable.Range(offset, Math.Min(pageSize, Math.Max(0, source.Count - offset))).Select(source.At).ToList();
+        var page = Enumerable.Range(offset, Math.Min(pageSize, Math.Max(0, source.Count - offset))).Select(source.At).Select(Hashed).ToList();
         var next = offset + page.Count;
         var last = next >= source.Count;
         PagesServed++;
@@ -192,7 +196,7 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
 
         var scripted = changes.GetValueOrDefault(root) ?? [];
         var offset = resumeToken is null ? 0 : int.Parse(resumeToken);
-        var page = scripted.Skip(offset).Take(pageSize).ToList();
+        var page = scripted.Skip(offset).Take(pageSize).Select(change => change.Item is { } item ? change with { Item = Hashed(item) } : change).ToList();
         var next = offset + page.Count;
         var last = next >= scripted.Count;
         var newToken = last ? new DeltaToken($"delta-{root.Value}-{++tokensIssued}") : (DeltaToken?)null;
@@ -222,7 +226,9 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         await request.Content.CopyToAsync(copy, cancellationToken);
         Uploads.Add((request.Path, copy.ToArray(), request.ModifiedUtc));
 
-        return new Ok<ProviderItem, ProviderError>(new ProviderItem(new RemoteItemId($"uploaded-{request.Path.Value}"), request.Path, ItemType.File, copy.Length, request.ModifiedUtc));
+        var uploaded = new ProviderItem(new RemoteItemId($"uploaded-{request.Path.Value}"), request.Path, ItemType.File, copy.Length, request.ModifiedUtc) { ContentHash = Option.Some(QuickXorHash.Compute(copy.ToArray()).Value) };
+
+        return new Ok<ProviderItem, ProviderError>(uploaded);
     }
 
     /// <inheritdoc/>
@@ -253,6 +259,12 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
 
         return Task.FromResult<Result<Unit, ProviderError>>(new Ok<Unit, ProviderError>(Unit.Instance));
     }
+
+    // A listed file carries the hash of the content set for it in Contents, as OneDrive reports the hash of what it holds.
+    private ProviderItem Hashed(ProviderItem item)
+        => item.ItemType == ItemType.File && item.ContentHash is Option<string>.None && Contents.TryGetValue(item.RemoteItemId, out var bytes)
+            ? item with { ContentHash = Option.Some(QuickXorHash.Compute(bytes).Value) }
+            : item;
 
     private string NextListingToken(RemoteItemId root)
     {
