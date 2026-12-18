@@ -4,6 +4,8 @@ using AStarDev.PhotoManager.People;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace AStarDev.PhotoManager.TestsUnit.People;
 
@@ -133,6 +135,36 @@ public sealed class PeopleStoreShould : IDisposable
     }
 
     [Fact]
+    public async Task regroup_unnamed_people_after_the_upgrade_without_user_action()
+    {
+        var chained = Guid.NewGuid();
+        await SeedBeforeUpgradeAsync([new Person { Id = chained }], [Face(0, chained), Face(0, chained), Face(1, chained), Face(1, chained)]);
+
+        (await Store.GroupAsync(Token)).ShouldBe(new Ok<int, string>(4));
+
+        var people = await PeopleAsync();
+        people.Select(person => person.Faces).ShouldBe([2, 2]);
+        people.ShouldAllBe(person => person.Id != chained);
+    }
+
+    [Fact]
+    public async Task leave_named_ignored_and_pinned_faces_alone_when_regrouping_after_the_upgrade()
+    {
+        Person anna = new() { Id = Guid.NewGuid(), Name = "Anna" }, ignored = new() { Id = Guid.NewGuid(), Ignored = true }, placed = new() { Id = Guid.NewGuid() }, chained = new() { Id = Guid.NewGuid() };
+        PhotoFace[] kept = [Face(0, anna.Id), Face(0, anna.Id), Face(1, ignored.Id), Face(1, ignored.Id), Face(2, placed.Id, pinned: true), Face(2, placed.Id)];
+        var loose = Face(2, chained.Id);
+        await SeedBeforeUpgradeAsync([anna, ignored, placed, chained], [.. kept, loose]);
+
+        _ = await temporary.MigratedAsync();
+
+        await using var context = temporary.Database.CreateContext();
+        (await context.Faces.Where(face => face.Id != loose.Id).Select(face => new { face.Id, face.PersonId, face.Pinned, face.Grouped }).ToListAsync(Token))
+            .ShouldBe([.. kept.Select(face => new { face.Id, face.PersonId, face.Pinned, face.Grouped })], ignoreOrder: true);
+        (await context.Faces.SingleAsync(face => face.Id == loose.Id, Token)).ShouldSatisfyAllConditions(face => face.PersonId.ShouldBeNull(), face => face.Grouped.ShouldBeFalse());
+        (await context.People.Select(person => person.Id).ToListAsync(Token)).ShouldBe([anna.Id, ignored.Id, placed.Id], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task list_a_persons_faces_clearest_first()
     {
         var faces = await FacesAsync(0, 3);
@@ -170,6 +202,33 @@ public sealed class PeopleStoreShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
 
         return ids;
+    }
+
+    private PhotoFace Face(int axis, Guid personId, bool pinned = false)
+    {
+        var number = ++photos;
+
+        return new PhotoFace
+        {
+            Id = Guid.NewGuid(), ItemId = Guid.NewGuid(), Left = 0.1f, Top = 0.1f, Width = 0.2f, Height = 0.2f, Score = 0.9f, Sharpness = 100 + number,
+            Embedding = Embedding.ToBytes(FaceClustersShould.Near(axis, 0.1f + (number * 0.001f))), PersonId = personId, Pinned = pinned, Grouped = true
+        };
+    }
+
+    /// <summary>Writes people and their already grouped faces into a database migrated only as far as the last release before the regroup.</summary>
+    private async Task SeedBeforeUpgradeAsync(IReadOnlyCollection<Person> people, IReadOnlyCollection<PhotoFace> faces)
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(temporary.Database.Path)!);
+        await using var context = temporary.Database.CreateContext();
+        await context.GetService<IMigrator>().MigrateAsync("20261213222524_AddLastWallpaper", Token);
+        context.People.AddRange(people);
+        foreach (var face in faces)
+        {
+            _ = context.Photos.Add(new Photo { ItemId = face.ItemId, RelativePath = $"Pictures/{face.Id}.jpg", LocalPath = $"/photos/{face.Id}.jpg", ModifiedUtc = Modified, FirstSeenUtc = Modified });
+            _ = context.Faces.Add(face);
+        }
+
+        _ = await context.SaveChangesAsync(Token);
     }
 
     private async Task<List<PersonSummary>> PeopleAsync() => (await Store.PeopleAsync(Token)) is Ok<IReadOnlyList<PersonSummary>, string> ok ? [.. ok.Value] : throw new InvalidOperationException(((Fail<IReadOnlyList<PersonSummary>, string>)await Store.PeopleAsync(Token)).Error);
