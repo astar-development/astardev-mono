@@ -221,12 +221,20 @@ public sealed class TraySyncPauseShould
 
     [Theory]
     [InlineData("Title", "Sincronización reanudada solo en parte")]
-    [InlineData("NextStep", "Abre el Panel para comprobar el servicio. Reinícialo para iniciar los trabajos restantes.")]
+    [InlineData("NextStep", "Reinicia el servicio en Configuración > Avanzado > Reiniciar daemon para iniciar los trabajos restantes.")]
     public void word_a_partial_resume_in_spanish(string part, string expected)
     {
         var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "es-ES").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
 
         strings[$"Notifications.SyncResumePartial.{part}"].ShouldBe(expected);
+    }
+
+    [Fact]
+    public void point_the_partial_resume_next_step_at_the_restart_control_in_settings()
+    {
+        var strings = LocalisationCatalogue.Load(typeof(LocalisationCatalogue).Assembly, "en-GB").ShouldBeOfType<Ok<IReadOnlyDictionary<string, string>, LocalisationError>>().Value;
+
+        strings["Notifications.SyncResumePartial.NextStep"].ShouldBe("Restart the daemon in Settings > Advanced > Restart daemon to start the remaining jobs.");
     }
 
     [Fact]
