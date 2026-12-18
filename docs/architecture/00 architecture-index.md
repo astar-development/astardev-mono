@@ -52,6 +52,8 @@ Never silently lose user data.
 
 #### 1. Sync State Model
 
+Behaviour: specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -67,6 +69,8 @@ Key Decisions:
 ---
 
 #### 2. Reconciliation Algorithm
+
+Behaviour: specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -84,6 +88,8 @@ Key Decisions:
 
 #### 3. Reconciliation Decision Table
 
+Behaviour: specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -98,6 +104,8 @@ Key Decisions:
 ---
 
 #### 4. Rename Detection Rules
+
+Behaviour: specified in [`cloudsync/rename-detection`](../../openspec/specs/cloudsync/rename-detection/spec.md); this document keeps the rationale.
 
 Purpose:
 

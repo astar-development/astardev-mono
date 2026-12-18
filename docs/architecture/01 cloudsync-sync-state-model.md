@@ -1,5 +1,10 @@
 # Sync State Model
 
+> **Behaviour lives in the spec.**
+> What CloudSync does with item identity, the known baseline, unobserved local state and local-only files is specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md).
+> This document keeps the rationale and the storage design behind it.
+> Where they disagree, the spec wins.
+
 ## Design Principles
 
 AStarDev.CloudSync optimises for correctness, recoverability and user trust before performance, convenience or automation.
@@ -108,11 +113,8 @@ OneDrive
 
 Represents a logical file or folder.
 
-Identity is independent of path.
-
-Paths may change.
-
-Item identity does not.
+Identity is independent of path, so a rename or move keeps the same item (see the spec).
+Keeping the two apart is what lets rename be a first-class operation rather than a delete and a create.
 
 ### Snapshot
 
