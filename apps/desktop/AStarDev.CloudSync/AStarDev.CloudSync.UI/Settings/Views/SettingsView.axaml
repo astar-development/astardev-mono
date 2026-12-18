@@ -5,6 +5,7 @@
                 xmlns:screens="using:AStarDev.CloudSync.Presentation.Settings" xmlns:screens2="using:AStarDev.CloudSync.Presentation.Diagnostics"
                 xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
                 xmlns:sys="using:System"
+                xmlns:home="using:AStarDev.CloudSync.UI.Home" xmlns:startup="using:AStarDev.CloudSync.UI.Startup.Views"
                 x:Class="AStarDev.CloudSync.UI.Settings.Views.SettingsView"
                 x:DataType="screens:SettingsViewModel">
     <DockPanel Margin="16">
@@ -31,6 +32,8 @@
                     <NumericUpDown Value="{Binding AuditRetentionDays, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0" HorizontalAlignment="Left" Width="160" />
                     <TextBlock Text="{loc:Loc {x:Static text:SettingsText.Retention_Telemetry}}" />
                     <NumericUpDown Value="{Binding TelemetryRetentionDays, Mode=TwoWay}" Minimum="1" Increment="1" FormatString="0" HorizontalAlignment="Left" Width="160" />
+                    <TextBlock Text="{loc:Loc {x:Static text:SettingsText.StartAtLogin_Heading}}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,0" />
+                    <startup:LoginStartupView DataContext="{Binding $parent[Window].((home:MainViewModel)DataContext).LoginStartup}" />
                 </StackPanel>
                 <StackPanel Spacing="8" IsVisible="{Binding IsProviders}">
                     <TextBlock Text="{loc:Loc {x:Static text:SettingsText.Providers_Heading}}" FontSize="18" FontWeight="SemiBold" />
