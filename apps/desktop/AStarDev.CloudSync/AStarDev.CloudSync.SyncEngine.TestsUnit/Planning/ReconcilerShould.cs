@@ -75,17 +75,24 @@ public sealed class ReconcilerShould
     }
 
     [Fact]
-    public void merge_a_detected_remote_rename_with_a_local_edit()
+    public void merge_a_remote_rename_with_a_local_edit()
     {
-        var deleted = new DeletedItem(ReconcilerStates.ItemId, new RenameEvidence(new RelativePath(ReconcilerStates.KnownPath), 10, ReconcilerStates.Stamp, null, "r1"));
-        var created = new RenameEvidence(new RelativePath("/Archive/Q1.xlsx"), 10, ReconcilerStates.Stamp, null, "r1");
-        var rename = RenameDetector.DetectRemote([deleted], [created]).ShouldHaveSingleItem();
-        var remote = ReconcilerStates.Remote(rename.To.Value);
+        var remote = ReconcilerStates.Remote("/Archive/Q1.xlsx");
         var local = ReconcilerStates.Local(size: 111);
 
         var decision = new Reconciler().Reconcile(ReconcilerStates.State(ReconcilerStates.Known(), local, remote));
 
         Describe(decision).ShouldBe("Merge");
+    }
+
+    [Fact]
+    public void rename_locally_when_the_provider_reports_the_known_item_id_at_a_new_path()
+    {
+        var remote = ReconcilerStates.Remote("/Archive/2026/Report.xlsx");
+
+        var decision = new Reconciler().Reconcile(ReconcilerStates.State(ReconcilerStates.Known(), ReconcilerStates.Local(), remote));
+
+        Describe(decision).ShouldBe("RenameLocal");
     }
 
     [Fact]
