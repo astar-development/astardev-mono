@@ -22,7 +22,10 @@ The local side records a base64 QuickXorHash; the remote side never recorded one
 
 - **Hash as an init property defaulting to none.** `ProviderItem.ContentHash` is an `Option<string>` init property rather than a new positional parameter, so existing callers that report no hash stay unchanged.
 - **Graph sends the hash without a `$select` change.** Children and delta requests select no fields, so `file.hashes` is already in each response; the mapping reads it and ignores it for folders.
-- **`QuickXorHash` moves to Domain.** The architecture tests forbid the fake provider from depending on the sync engine, and allow Domain and Ports. The hash is a pure computation over bytes that yields a Domain `ContentFingerprint`, with no I/O, so Domain fits its rules. Duplicating the algorithm in the fake provider was rejected: two copies could drift and the fake would stop proving the real digest matches.
+- **`QuickXorHash` moves to Domain.**
+  The architecture tests forbid the fake provider from depending on the sync engine, and allow Domain and Ports.
+  The hash is a pure computation over bytes that yields a Domain `ContentFingerprint`, with no I/O, so Domain fits its rules.
+  Duplicating the algorithm in the fake provider was rejected: two copies could drift and the fake would stop proving the real digest matches.
 - **The fake hashes what it serves.** A listed file is hashed from the bytes set for it in `Contents`, a generated file from the content `DownloadAsync` serves for it, and an upload from the bytes received.
 
 ## Risks / Trade-offs
