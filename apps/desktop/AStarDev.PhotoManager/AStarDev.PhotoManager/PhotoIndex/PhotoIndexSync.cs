@@ -127,40 +127,28 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         var nextRun = run with { Cursor = run.Cursor ?? page.ChangeCursor, AfterItemId = page.NextAfterItemId };
         var complete = page.NextAfterItemId is null;
         var removed = page.RemovedItemIds.ToList();
-        var busySnapshots = 0;
-        while (true)
+        await using var context = database.CreateContext();
+        // Immediate, not deferred: a deferred read-then-write fails at once (SQLITE_BUSY_SNAPSHOT) whenever a worker commits in between; immediate waits for the lock.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var existing = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
+        foreach (var file in page.Files)
         {
-            try
-            {
-                await using var context = database.CreateContext();
-                await using var sqliteTransaction = await database.BeginDeferredTransactionAsync(context, cancellationToken);
-                await using var transaction = await context.Database.UseTransactionAsync(sqliteTransaction, cancellationToken)
-                    ?? throw new InvalidOperationException("The deferred photo index transaction could not be attached to its context.");
-                var existing = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
-                foreach (var file in page.Files)
-                {
-                    if (!existing.TryGetValue(file.ItemId, out var photo)) photo = context.Photos.Add(new Photo { ItemId = file.ItemId }).Entity;
-                    Copy(file, photo, run.Number);
-                }
-
-                var state = await context.SyncState.SingleOrDefaultAsync(cancellationToken) ?? context.SyncState.Add(new PhotoIndexSyncState()).Entity;
-                (state.RunNumber, state.ChangeCursor) = (nextRun.Number, complete ? nextRun.Cursor : state.ChangeCursor);
-                (state.RunChangeCursor, state.RunSinceChange, state.RunAfterItemId) = complete
-                    ? (null, null, null)
-                    : (nextRun.Cursor, nextRun.SinceChange, nextRun.AfterItemId);
-                _ = await context.SaveChangesAsync(cancellationToken);
-
-                if (removed.Count > 0) _ = await context.Photos.Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
-                if (complete && run.SinceChange is null) _ = await context.Photos.Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-
-                return (nextRun, await context.Photos.LongCountAsync(cancellationToken));
-            }
-            catch (SqliteException exception) when (PhotoDatabase.IsBusySnapshot(exception) && busySnapshots++ < 3)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
-            }
+            if (!existing.TryGetValue(file.ItemId, out var photo)) photo = context.Photos.Add(new Photo { ItemId = file.ItemId }).Entity;
+            Copy(file, photo, run.Number);
         }
+
+        var state = await context.SyncState.SingleOrDefaultAsync(cancellationToken) ?? context.SyncState.Add(new PhotoIndexSyncState()).Entity;
+        (state.RunNumber, state.ChangeCursor) = (nextRun.Number, complete ? nextRun.Cursor : state.ChangeCursor);
+        (state.RunChangeCursor, state.RunSinceChange, state.RunAfterItemId) = complete
+            ? (null, null, null)
+            : (nextRun.Cursor, nextRun.SinceChange, nextRun.AfterItemId);
+        _ = await context.SaveChangesAsync(cancellationToken);
+
+        if (removed.Count > 0) _ = await context.Photos.Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
+        if (complete && run.SinceChange is null) _ = await context.Photos.Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return (nextRun, await context.Photos.LongCountAsync(cancellationToken));
     }
 
     private static void Copy(ImageFileView file, Photo photo, long run)
