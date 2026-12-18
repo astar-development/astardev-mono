@@ -1,7 +1,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # fab4kids-web-ci.yml
 # Triggers on any push or PR that touches the Fab4Kids.Web Blazor site, its
-# FunctionalParadigm/Logging.Extensions package dependencies, or this workflow.
+# nuget-packages (every package, so a change there runs every C# pipeline), or this workflow.
 # Restores, builds, and unit-tests the site, then publishes a real artifact and
 # runs a headless-Chrome Playwright smoke test against it — the exact coverage
 # gap that let astar-dev-web ship two prod incidents (#855, #856) that bUnit
@@ -21,9 +21,7 @@ on:
       - "doc/**"
     paths:
       - "apps/web/fab4kids-csharp/**"
-      - "packages/core/functional/AStarDev.FunctionalParadigm/**"
-      - "packages/core/logging/AStarDev.LoggingExtensions/**"
-      - "packages/core/utilities/AStarDev.Utilities/**"
+      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"
@@ -37,9 +35,7 @@ on:
       - main
     paths:
       - "apps/web/fab4kids-csharp/**"
-      - "packages/core/functional/AStarDev.FunctionalParadigm/**"
-      - "packages/core/logging/AStarDev.LoggingExtensions/**"
-      - "packages/core/utilities/AStarDev.Utilities/**"
+      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"
@@ -66,6 +62,7 @@ env:
   NUGET_XMLDOC_MODE: skip
   PROJECT_PATH: apps/web/fab4kids-csharp/Fab4Kids.Web/Fab4Kids.Web.csproj
   TEST_PROJECT_PATH: apps/web/fab4kids-csharp/Fab4Kids.Web.TestsUnit/Fab4Kids.Web.TestsUnit.csproj
+  SMOKE_PROJECT_PATH: apps/web/fab4kids-csharp/Fab4Kids.Web.TestsIntegration/Fab4Kids.Web.TestsIntegration.csproj
 
 jobs:
   ci:
@@ -91,6 +88,13 @@ jobs:
         run: |
           dotnet build ${{ env.TEST_PROJECT_PATH }} \
             --no-restore \
+            --configuration Release \
+            -p:TreatWarningsAsErrors=true
+
+      # The smoke tests only run against a deployed site (FAB4KIDS_SMOKE_URL); here they are only compiled, which the desktop CI used to do.
+      - name: Build smoke tests
+        run: |
+          dotnet build ${{ env.SMOKE_PROJECT_PATH }} \
             --configuration Release \
             -p:TreatWarningsAsErrors=true
 

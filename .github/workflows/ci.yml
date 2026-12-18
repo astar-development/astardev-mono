@@ -8,6 +8,7 @@ on:
       - main
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   DOTNET_VERSION: "11.0.x"
@@ -19,8 +20,36 @@ env:
   WEB_TESTS_PROJECT: "apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/AStarDev.CloudSync.Web.TestsIntegration.csproj"
 
 jobs:
+  # The workflow runs on every PR because its jobs are required checks: a workflow skipped by a path filter would never report them.
+  # Instead, the jobs below always start and skip their expensive steps when nothing the desktop apps build from has changed.
+  # A skipped matrix job would not report under its expanded name, so steps are skipped, not jobs.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            desktop:
+              - "apps/desktop/**"
+              - "apps/Aspire/**"
+              - "nuget-packages/**"
+              - "tests/**"
+              - "AStarDev.slnx"
+              - "Directory.Build.props"
+              - "Directory.Packages.props"
+              - "global.json"
+              - ".editorconfig"
+              - ".github/workflows/ci.yml"
+
   build-and-unit-tests:
     name: Build, Architecture and Unit Tests
+    needs: changes
     runs-on: ubuntu-latest
 
     steps:
@@ -38,17 +67,31 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Repository rules (such as the 300-character line limit) cover every tracked file, so they run on every change.
+      - name: Run repository architecture tests
+        if: needs.changes.outputs.desktop != 'true'
+        run: dotnet test --project tests/AStarDev.Repository.TestsArchitecture/AStarDev.Repository.TestsArchitecture.csproj --configuration Release
+
+      # The websites build and test in their own workflows.
+      - name: Leave the websites out of the solution
+        if: needs.changes.outputs.desktop == 'true'
+        run: dotnet sln ${{ env.SOLUTION_FILE }} remove $(git ls-files 'apps/web/*.csproj')
+
       - name: Restore
-        run: dotnet restore
+        if: needs.changes.outputs.desktop == 'true'
+        run: dotnet restore ${{ env.SOLUTION_FILE }}
 
       - name: Build
-        run: dotnet build --configuration Release --no-restore
+        if: needs.changes.outputs.desktop == 'true'
+        run: dotnet build ${{ env.SOLUTION_FILE }} --configuration Release --no-restore
 
       - name: Run architecture and unit tests
+        if: needs.changes.outputs.desktop == 'true'
         run: dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --no-build --filter-not-namespace "*Integration*"
 
   integration-tests:
     name: Integration Tests (${{ matrix.name }})
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -72,31 +115,38 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup .NET
+        if: needs.changes.outputs.desktop == 'true'
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Cache NuGet packages
+        if: needs.changes.outputs.desktop == 'true'
         uses: actions/cache@v4
         with:
           path: ${{ env.NUGET_PACKAGES }}
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      - name: Leave the websites out of the solution
+        if: needs.changes.outputs.desktop == 'true'
+        run: dotnet sln AStarDev.slnx remove $(git ls-files 'apps/web/*.csproj')
+
       - name: Cache the photo manager's AI models
-        if: matrix.name == 'everything else'
+        if: needs.changes.outputs.desktop == 'true' && matrix.name == 'everything else'
         uses: actions/cache@v4
         with:
           path: ~/.cache/astardev-photomanager-tests/models
           key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/Ai/AiModel.cs') }}
 
       - name: Build web integration tests for Playwright
-        if: matrix.name == 'web pages'
+        if: needs.changes.outputs.desktop == 'true' && matrix.name == 'web pages'
         run: dotnet build ${WEB_TESTS_PROJECT} --configuration Debug
 
       - name: Install Playwright Chromium
-        if: matrix.name == 'web pages'
+        if: needs.changes.outputs.desktop == 'true' && matrix.name == 'web pages'
         run: pwsh apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Run integration tests
+        if: needs.changes.outputs.desktop == 'true'
         run: dotnet test ${{ matrix.args }} --configuration ${{ matrix.configuration }}
