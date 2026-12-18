@@ -48,4 +48,23 @@ public sealed class DriveItemMappingShould
 
         parents.ShouldBe([Option.Some(new RemoteItemId("d1")), Option.None<RemoteItemId>()]);
     }
+
+    [Fact]
+    public void carry_the_quick_xor_hash_graph_sends_and_none_when_it_sends_none()
+    {
+        const string json = """
+            {
+              "value": [
+                { "id": "f1", "name": "a.txt", "size": 3, "lastModifiedDateTime": "2026-01-02T03:04:05Z", "file": { "hashes": { "quickXorHash": "YRDDGAAAAAAAAAAAAwAAAAAAAAA=" } } },
+                { "id": "f2", "name": "b.txt", "size": 3, "lastModifiedDateTime": "2026-01-02T03:04:05Z", "file": {} },
+                { "id": "d1", "name": "Docs", "size": 0, "lastModifiedDateTime": "2026-01-02T03:04:05Z", "folder": {} }
+              ]
+            }
+            """;
+        var page = JsonSerializer.Deserialize<GraphChildrenPage>(json, GraphJson.Options)!;
+
+        var hashes = page.Value!.Select(item => DriveItemMapping.ToProviderItem(item).ContentHash).ToList();
+
+        hashes.ShouldBe([Option.Some("YRDDGAAAAAAAAAAAAwAAAAAAAAA="), Option.None<string>(), Option.None<string>()]);
+    }
 }

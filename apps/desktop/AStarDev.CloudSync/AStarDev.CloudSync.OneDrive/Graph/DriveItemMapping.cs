@@ -4,7 +4,7 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.OneDrive;
 
-/// <summary>Turns Graph drive items into <see cref="ProviderItem"/> so no Graph type crosses the provider boundary. The parent is Graph's parent id when it sent one.</summary>
+/// <summary>Turns Graph drive items into <see cref="ProviderItem"/> so no Graph type crosses the provider boundary. The parent is Graph's parent id when it sent one, and the content hash Graph's <c>quickXorHash</c> when it sent one.</summary>
 internal static class DriveItemMapping
 {
     private const string RootMarker = "root:";
@@ -16,7 +16,7 @@ internal static class DriveItemMapping
         item.Folder is null ? ItemType.File : ItemType.Folder,
         item.Size,
         item.LastModifiedDateTime,
-        ParentOf(item));
+        ParentOf(item)) { ContentHash = HashOf(item) };
 
     /// <summary>Maps one drive item whose sync-root-relative path is already worked out.</summary>
     public static ProviderItem ToProviderItem(GraphDriveItem item, string path) => new(
@@ -25,7 +25,10 @@ internal static class DriveItemMapping
         item.Folder is null ? ItemType.File : ItemType.Folder,
         item.Size,
         item.LastModifiedDateTime,
-        ParentOf(item));
+        ParentOf(item)) { ContentHash = HashOf(item) };
+
+    private static Option<string> HashOf(GraphDriveItem item)
+        => Option.FromNullable(item.Folder is null ? item.File?.Hashes?.QuickXorHash : null);
 
     private static Option<RemoteItemId> ParentOf(GraphDriveItem item)
         => Option.FromNullable(item.ParentReference?.Id).Map(id => new RemoteItemId(id));

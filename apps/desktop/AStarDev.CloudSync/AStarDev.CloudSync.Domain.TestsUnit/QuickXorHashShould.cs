@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using AStarDev.CloudSync.Domain;
 
-namespace AStarDev.CloudSync.SyncEngine.TestsUnit;
+namespace AStarDev.CloudSync.Domain.TestsUnit;
 
 public sealed class QuickXorHashShould
 {
