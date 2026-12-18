@@ -263,6 +263,37 @@ public sealed class PhotoIndexSyncShould : IDisposable
         sync.Status.Indexed.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task wait_for_other_writers_rather_than_fail_when_they_keep_committing_while_it_indexes_a_page()
+    {
+        _ = Images.Add("Pictures/beach.jpg");
+        var sync = await SyncAsync();
+        await using var writer = new SqliteConnection($"Data Source={temporary.Database.Path}");
+        await writer.OpenAsync(Token);
+        await ExecuteAsync("BEGIN IMMEDIATE");
+        await ExecuteAsync("INSERT INTO Settings (Key, Value) VALUES (lower(hex(randomblob(16))), 'value')");
+
+        var syncing = Task.Run(() => sync.RunAsync(Token), Token);
+        for (var round = 0; round < 6; round++)
+        {
+            await Task.Delay(200, Token);
+            await ExecuteAsync("COMMIT");
+            await ExecuteAsync("BEGIN IMMEDIATE");
+            await ExecuteAsync("INSERT INTO Settings (Key, Value) VALUES (lower(hex(randomblob(16))), 'value')");
+        }
+
+        await ExecuteAsync("COMMIT");
+
+        (await syncing).ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 1, null));
+
+        async Task ExecuteAsync(string sql)
+        {
+            await using var command = writer.CreateCommand();
+            command.CommandText = sql;
+            _ = await command.ExecuteNonQueryAsync(Token);
+        }
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private async Task<PhotoIndexSync> SyncAsync()
