@@ -4,6 +4,7 @@ using AStarDev.CloudSync.Presentation.Home;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.UI.Navigation;
 using AStarDev.CloudSync.UI.Onboarding;
+using AStarDev.CloudSync.UI.Startup;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.UI.Home;
@@ -22,8 +23,17 @@ public sealed class MainViewModel : ViewModelBase
     /// <param name="onboarding">The first-run flow, drawn over the window while it is active.</param>
     /// <param name="connection">The daemon link; the starting up screen covers the window until it has connected once.</param>
     /// <param name="startup">The startup step messages; the starting up screen also stays until the last one has been held long enough to read.</param>
-    internal MainViewModel(INavigationService navigation, IEnumerable<IScreen> screens, StatusBarViewModel statusBar, OnboardingViewModel onboarding, ConnectionViewModel connection, StartupMessagesViewModel startup)
+    /// <param name="loginStartup">The start at login switch, which Settings and onboarding both show.</param>
+    internal MainViewModel(
+        INavigationService navigation,
+        IEnumerable<IScreen> screens,
+        StatusBarViewModel statusBar,
+        OnboardingViewModel onboarding,
+        ConnectionViewModel connection,
+        StartupMessagesViewModel startup,
+        LoginStartupViewModel loginStartup)
     {
+        LoginStartup = loginStartup;
         this.connection = connection;
         Startup = startup;
         connection.PropertyChanged += (_, args) =>
@@ -84,6 +94,9 @@ public sealed class MainViewModel : ViewModelBase
     public StatusBarViewModel StatusBar { get; }
 
     internal OnboardingViewModel Onboarding { get; }
+
+    /// <summary>The start at login switch, desktop-only, shown in Settings' General category and on the onboarding review step.</summary>
+    internal LoginStartupViewModel LoginStartup { get; }
 
     internal StartupMessagesViewModel Startup { get; }
 

@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.UI.Application;
 
-/// <summary>Avalonia application root: loads <c>App.axaml</c>, starts the daemon connection and opens the main window when run as a desktop app.</summary>
+/// <summary>Avalonia application root: loads <c>App.axaml</c>, starts the daemon connection and opens the main window when run as a desktop app, or keeps it hidden in the tray when started with <c>--tray</c>.</summary>
 public partial class App : Avalonia.Application
 {
     private const string DefaultTheme = "Dark";
@@ -137,7 +137,7 @@ public partial class App : Avalonia.Application
         };
         TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
         desktop.MainWindow = window;
-        shell.Show();
+        if (!TrayStart.Hidden(desktop.Args ?? [])) shell.Show();
     }
 
     private static async Task RunAsync(IHost host, ConnectionViewModel connection, CancellationToken cancellationToken)

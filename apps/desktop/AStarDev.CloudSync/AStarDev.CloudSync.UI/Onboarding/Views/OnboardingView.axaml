@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:AStarDev.CloudSync.UI.SyncScopes.Views"
              xmlns:onboarding="using:AStarDev.CloudSync.UI.Onboarding"
+             xmlns:home="using:AStarDev.CloudSync.UI.Home" xmlns:startup="using:AStarDev.CloudSync.UI.Startup.Views"
              xmlns:loc="using:AStarDev.CloudSync.UI.Localisation" xmlns:text="using:AStarDev.CloudSync.Presentation.Localisation"
              x:Class="AStarDev.CloudSync.UI.Onboarding.Views.OnboardingView"
              x:DataType="onboarding:OnboardingViewModel">
@@ -57,6 +58,7 @@
                     <TextBlock Text="{Binding EstimatedItemsText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
                     <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_AvailableStorage}}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding AvailableStorageText}" Foreground="{DynamicResource Text.Secondary.Brush}" />
+                    <startup:LoginStartupView DataContext="{Binding $parent[Window].((home:MainViewModel)DataContext).LoginStartup}" />
                     <TextBlock Text="{loc:Loc {x:Static text:OnboardingText.Review_WhatHappensNext}}" TextWrapping="Wrap" FontWeight="SemiBold" />
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding Selection.IsBusy}" />
                     <TextBlock Text="{Binding Selection.StatusMessage}" Foreground="{DynamicResource Trust.Critical.Brush}" TextWrapping="Wrap" />

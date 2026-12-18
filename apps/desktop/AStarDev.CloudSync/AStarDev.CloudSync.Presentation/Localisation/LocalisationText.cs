@@ -1238,6 +1238,18 @@ public static class SettingsText
     public static readonly LocalisationKey Save = LocalisationKey.From("Settings.Save");
     /// <summary>Localisation key for <c>Settings.SaveRejected</c>.</summary>
     public static readonly LocalisationKey SaveRejected = LocalisationKey.From("Settings.SaveRejected");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.Failed</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_Failed = LocalisationKey.From("Settings.StartAtLogin.Failed");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.Heading</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_Heading = LocalisationKey.From("Settings.StartAtLogin.Heading");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.Label</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_Label = LocalisationKey.From("Settings.StartAtLogin.Label");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.NotOurs</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_NotOurs = LocalisationKey.From("Settings.StartAtLogin.NotOurs");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.NotPublished</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_NotPublished = LocalisationKey.From("Settings.StartAtLogin.NotPublished");
+    /// <summary>Localisation key for <c>Settings.StartAtLogin.Note</c>.</summary>
+    public static readonly LocalisationKey StartAtLogin_Note = LocalisationKey.From("Settings.StartAtLogin.Note");
     /// <summary>Localisation key for <c>Settings.Synchronisation.AccountLimitsIgnored</c>.</summary>
     public static readonly LocalisationKey Synchronisation_AccountLimitsIgnored = LocalisationKey.From("Settings.Synchronisation.AccountLimitsIgnored");
     /// <summary>Localisation key for <c>Settings.Synchronisation.AddFolder</c>.</summary>

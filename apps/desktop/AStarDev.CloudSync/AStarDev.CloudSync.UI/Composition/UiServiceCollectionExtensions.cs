@@ -21,6 +21,7 @@ using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Platform;
 using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.UI.Search;
+using AStarDev.CloudSync.UI.Startup;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
 using AStarDev.FunctionalParadigm;
@@ -28,6 +29,7 @@ using AStarDev.SingleInstance;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.UI.Composition;
 
@@ -95,7 +97,15 @@ internal static class UiServiceCollectionExtensions
                 provider.GetRequiredService<StatusBarViewModel>(),
                 provider.GetRequiredService<OnboardingViewModel>(),
                 provider.GetRequiredService<ConnectionViewModel>(),
-                provider.GetRequiredService<StartupMessagesViewModel>()))
+                provider.GetRequiredService<StartupMessagesViewModel>(),
+                provider.GetRequiredService<LoginStartupViewModel>()))
+            .AddSingleton<ISystemctl, Systemctl>()
+            .AddSingleton(provider => new LoginStartupInstaller(
+                provider.GetRequiredService<ISystemctl>(),
+                LoginStartupPaths.For(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"), Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                LoginStartupFiles.ClientCommand(Environment.ProcessPath ?? throw new InvalidOperationException("The client's executable is unknown."), typeof(App).Assembly.Location),
+                provider.GetRequiredService<ILogger<LoginStartupInstaller>>()))
+            .AddSingleton<LoginStartupViewModel>()
             .AddSingleton<LanguageRefresh>()
             .AddSingleton<TrayLifecycle>()
             .AddSingleton<InAppNotificationPresenter>();

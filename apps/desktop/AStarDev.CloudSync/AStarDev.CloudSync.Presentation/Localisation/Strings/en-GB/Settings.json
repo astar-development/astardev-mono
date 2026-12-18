@@ -47,5 +47,11 @@
   "Settings.Daemon.ConfirmRestart": "Restart the daemon? Syncing pauses for a few seconds.",
   "Settings.Daemon.Confirm": "Confirm",
   "Settings.Daemon.Cancel": "Cancel",
-  "Settings.Daemon.Rejected": "The daemon did not accept the request."
+  "Settings.Daemon.Rejected": "The daemon did not accept the request.",
+  "Settings.StartAtLogin.Heading": "Start at login",
+  "Settings.StartAtLogin.Label": "Start CloudSync when I log in",
+  "Settings.StartAtLogin.Note": "Starts the daemon and opens CloudSync in the tray when you log in to KDE Plasma.",
+  "Settings.StartAtLogin.NotPublished": "Publish the daemon first: from the repository, run dotnet publish apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon -c Release -o {folder} as deploy/systemd/README.md explains, then try again.",
+  "Settings.StartAtLogin.NotOurs": "{path} was not written by CloudSync, so it was left alone. Remove it, then try again.",
+  "Settings.StartAtLogin.Failed": "Starting at login could not be changed: {reason}"
 }
