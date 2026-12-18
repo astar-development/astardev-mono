@@ -25,17 +25,6 @@ internal static class RenameDetector
         return [.. byIdentity, .. Pair(remainingDeleted, known => (known.Identity is null ? sameContent : sameContentWithoutIdentity)[(known.Fingerprint, known.Size)], IsFingerprintMatch)];
     }
 
-    /// <summary>Finds remote renames. Only equal provider item ids pair items; content evidence is never used.</summary>
-    /// <param name="deleted">Known items that are gone remotely, carrying their provider item id as identity.</param>
-    /// <param name="created">Remote items that match no known item, carrying their provider item id as identity.</param>
-    /// <returns>Only the unique, proven pairs. A delete or create with several candidates, or none, is left out.</returns>
-    public static IReadOnlyList<DetectedRename> DetectRemote(IReadOnlyList<DeletedItem> deleted, IReadOnlyList<RenameEvidence> created)
-    {
-        var sameIdentity = created.Where(target => target.Identity is not null).ToLookup(target => target.Identity);
-
-        return Pair(deleted, known => sameIdentity[known.Identity], IsRemoteMatch);
-    }
-
     /// <summary>Pairs each delete with the creates its evidence can match; <paramref name="couldMatch"/> narrows the creates looked at and must leave out none that <paramref name="isMatch"/> accepts.</summary>
     private static IReadOnlyList<DetectedRename> Pair(IReadOnlyList<DeletedItem> deleted, Func<RenameEvidence, IEnumerable<RenameEvidence>> couldMatch, Func<RenameEvidence, RenameEvidence, bool> isMatch)
     {
@@ -49,9 +38,6 @@ internal static class RenameDetector
             .Where(pair => perItem[pair.Item] == 1 && perTarget[pair.Target] == 1)
             .Select(pair => new DetectedRename(pair.Item.ItemId, pair.Target.Path))];
     }
-
-    private static bool IsRemoteMatch(RenameEvidence known, RenameEvidence current)
-        => known.Identity is not null && known.Identity == current.Identity;
 
     private static bool IsIdentityMatch(RenameEvidence known, RenameEvidence current)
         => known.Identity is not null && known.Identity == current.Identity && known.Size == current.Size;

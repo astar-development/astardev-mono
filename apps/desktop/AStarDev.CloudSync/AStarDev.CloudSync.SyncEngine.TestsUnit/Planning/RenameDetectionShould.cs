@@ -8,32 +8,28 @@ public sealed class RenameDetectionShould
     private static readonly ItemId First = new(new Guid("00000000-0000-0000-0000-000000000001"));
     private static readonly ItemId Second = new(new Guid("00000000-0000-0000-0000-000000000002"));
 
-    public static TheoryData<bool, string?, string?, string?, string?, long, long, int, int, bool> Rules => new()
+    public static TheoryData<string?, string?, string?, string?, long, long, int, int, bool> Rules => new()
     {
-        { true, "id1", "id1", null, null, 10, 10, 0, 5, true },
-        { true, "id1", "id1", null, null, 10, 99, 0, 5, false },
-        { true, "id1", "id2", "h", "h", 10, 10, 0, 0, false },
-        { true, null, null, "h", "h", 10, 10, 0, 0, true },
-        { true, "id1", null, "h", "h", 10, 10, 0, 0, true },
-        { true, null, null, "h", "h", 10, 11, 0, 0, false },
-        { true, null, null, "h", "h", 10, 10, 0, 7, false },
-        { true, null, null, "h", "g", 10, 10, 0, 0, false },
-        { true, null, null, null, null, 10, 10, 0, 0, false },
-        { true, null, null, "h", null, 10, 10, 0, 0, false },
-        { false, "id1", "id1", null, null, 10, 99, 0, 5, true },
-        { false, "id1", "id2", "h", "h", 10, 10, 0, 0, false },
-        { false, null, null, "h", "h", 10, 10, 0, 0, false },
-        { false, "id1", null, "h", "h", 10, 10, 0, 0, false }
+        { "id1", "id1", null, null, 10, 10, 0, 5, true },
+        { "id1", "id1", null, null, 10, 99, 0, 5, false },
+        { "id1", "id2", "h", "h", 10, 10, 0, 0, false },
+        { null, null, "h", "h", 10, 10, 0, 0, true },
+        { "id1", null, "h", "h", 10, 10, 0, 0, true },
+        { null, null, "h", "h", 10, 11, 0, 0, false },
+        { null, null, "h", "h", 10, 10, 0, 7, false },
+        { null, null, "h", "g", 10, 10, 0, 0, false },
+        { null, null, null, null, 10, 10, 0, 0, false },
+        { null, null, "h", null, 10, 10, 0, 0, false }
     };
 
     [Theory]
     [MemberData(nameof(Rules))]
-    public void apply_the_doc_04_rules(bool local, string? deletedIdentity, string? createdIdentity, string? deletedHash, string? createdHash, long deletedSize, long createdSize, int deletedSeconds, int createdSeconds, bool expected)
+    public void apply_the_doc_04_rules(string? deletedIdentity, string? createdIdentity, string? deletedHash, string? createdHash, long deletedSize, long createdSize, int deletedSeconds, int createdSeconds, bool expected)
     {
         var deleted = new DeletedItem(First, Evidence("/a/f.txt", deletedSize, deletedSeconds, deletedHash, deletedIdentity));
         var created = Evidence("/b/f.txt", createdSize, createdSeconds, createdHash, createdIdentity);
 
-        var renames = Detect(local, [deleted], [created]);
+        var renames = RenameDetector.DetectLocal([deleted], [created]);
 
         (renames.Count == 1).ShouldBe(expected);
         if (expected) renames[0].ShouldBe(new DetectedRename(First, created.Path));
@@ -100,30 +96,6 @@ public sealed class RenameDetectionShould
     }
 
     [Fact]
-    public void leave_two_creates_with_one_identity_unpaired()
-    {
-        var deleted = new DeletedItem(First, Evidence("/a/f.txt", 10, 0, null, "id1"));
-        var creates = new[] { Evidence("/b/f.txt", 10, 0, null, "id1"), Evidence("/c/f.txt", 10, 0, null, "id1") };
-
-        RenameDetector.DetectRemote([deleted], creates).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void pair_independent_renames_in_one_pass()
-    {
-        var deletes = new[]
-        {
-            new DeletedItem(First, Evidence("/a/f.txt", 10, 0, null, "id1")),
-            new DeletedItem(Second, Evidence("/a/g.txt", 20, 0, null, "id2"))
-        };
-        var creates = new[] { Evidence("/b/g.txt", 20, 0, null, "id2"), Evidence("/b/f.txt", 10, 0, null, "id1") };
-
-        var renames = RenameDetector.DetectRemote(deletes, creates);
-
-        renames.ShouldBe([new DetectedRename(First, new RelativePath("/b/f.txt")), new DetectedRename(Second, new RelativePath("/b/g.txt"))], ignoreOrder: true);
-    }
-
-    [Fact]
     public void not_pair_a_delete_and_create_at_the_same_path()
     {
         var deleted = new DeletedItem(First, Evidence("/a/f.txt", 10, 0, "h", null));
@@ -181,15 +153,13 @@ public sealed class RenameDetectionShould
         RenameDetector.DetectLocal(deletes, [Evidence("/b/shared", 10, 0, "h", null), Evidence("/b/other", 10, 0, "h", null)]).ShouldBeEmpty();
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void read_the_creates_a_fixed_number_of_times_however_many_deletes_there_are(bool local)
+    [Fact]
+    public void read_the_creates_a_fixed_number_of_times_however_many_deletes_there_are()
     {
         var deletes = Enumerable.Range(1, 200).Select(index => Deleted(index, Evidence($"/a/{index}", index, 0, null, $"id{index}"))).ToList();
         var creates = new CountingList<RenameEvidence>([.. Enumerable.Range(1, 200).Select(index => Evidence($"/b/{index}", index, 0, null, $"id{index}"))]);
 
-        Detect(local, deletes, creates).Count.ShouldBe(200);
+        RenameDetector.DetectLocal(deletes, creates).Count.ShouldBe(200);
 
         creates.Reads.ShouldBeLessThanOrEqualTo(3 * creates.Count);
     }
@@ -211,9 +181,6 @@ public sealed class RenameDetectionShould
     }
 
     private static DeletedItem Deleted(int id, RenameEvidence evidence) => new(new ItemId(new Guid(id, 0, 0, new byte[8])), evidence);
-
-    private static IReadOnlyList<DetectedRename> Detect(bool local, IReadOnlyList<DeletedItem> deleted, IReadOnlyList<RenameEvidence> created)
-        => local ? RenameDetector.DetectLocal(deleted, created) : RenameDetector.DetectRemote(deleted, created);
 
     private static RenameEvidence Evidence(string path, long size, int seconds, string? hash, string? identity)
         => new(new RelativePath(path), size, Stamp.AddSeconds(seconds), hash is null ? null : new ContentFingerprint(hash), identity);
