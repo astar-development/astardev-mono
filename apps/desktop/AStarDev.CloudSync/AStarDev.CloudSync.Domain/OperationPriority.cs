@@ -10,8 +10,5 @@ public enum OperationPriority
     Interactive,
 
     /// <summary>Normal uploads and downloads; the default.</summary>
-    Background,
-
-    /// <summary>Housekeeping that can wait for everything else.</summary>
-    Maintenance
+    Background
 }
