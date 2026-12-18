@@ -22,7 +22,7 @@ public sealed partial class FolderTreeViewModel : ViewModelBase
     {
         this.createClient = createClient;
         this.selection = selection;
-        if (selection is not null) selection.SelectionStateChanged += OnSelectionStateChanged;
+        selection?.SelectionStateChanged += OnSelectionStateChanged;
     }
 
     internal ScopeSelectionViewModel? Selection => selection;
