@@ -84,6 +84,13 @@ When the daemon declines a pause or resume, or cannot be reached, the user SHALL
 - **WHEN** the user picks pause and the daemon cannot be reached
 - **THEN** the user is told
 
+### Requirement: Partial resume points at the restart control
+A partial resume SHALL tell the user to restart the daemon from Settings > Advanced to start the remaining jobs, and SHALL NOT send them to a screen without a restart control.
+
+#### Scenario: Partial resume
+- **WHEN** the user picks resume and the daemon resumes sync but declines some jobs
+- **THEN** the user is told sync only partly resumed and pointed at Settings > Advanced > Restart daemon
+
 ### Requirement: Starting in the tray
 The desktop client SHALL start with its window hidden in the tray when started with `--tray`, as the start-at-login autostart entry does, and SHALL show the window from the tray menu or a second start as usual.
 
