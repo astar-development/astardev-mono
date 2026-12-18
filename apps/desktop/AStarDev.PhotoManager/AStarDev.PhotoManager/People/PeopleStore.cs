@@ -30,13 +30,13 @@ internal sealed record FaceSummary(Guid Id, string Path, int? Orientation, (floa
 /// <param name="database">The photo index.</param>
 internal sealed class PeopleStore(PhotoDatabase database)
 {
-    /// <summary>How similar two faces must be to group them; SFace's own threshold for the same person is 0.363, and same-person pairs measured 0.6 to 0.77.</summary>
+    /// <summary>How similar two faces must be to link when grouping; SFace's own threshold for the same person is 0.363, and same-person pairs measured 0.6 to 0.77.</summary>
     public const float ClusterSimilarity = 0.45f;
 
     /// <summary>How similar a new face must be to a kept person's average face to join them.</summary>
     public const float JoinSimilarity = 0.4f;
 
-    /// <summary>How many faces it takes to start a group.</summary>
+    /// <summary>How many faces a group needs.</summary>
     public const int MinimumFaces = 2;
 
     /// <summary>Groups the faces found since the last run, if any.</summary>
