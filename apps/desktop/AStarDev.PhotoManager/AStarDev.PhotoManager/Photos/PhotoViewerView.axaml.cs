@@ -16,9 +16,9 @@ public partial class PhotoViewerView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (list is not null) list.PropertyChanged -= FocusTheViewer;
+        list?.PropertyChanged -= FocusTheViewer;
         list = DataContext as PhotoListViewModel;
-        if (list is not null) list.PropertyChanged += FocusTheViewer;
+        list?.PropertyChanged += FocusTheViewer;
     }
 
     // The arrow keys step through the photos only while the viewer has focus.

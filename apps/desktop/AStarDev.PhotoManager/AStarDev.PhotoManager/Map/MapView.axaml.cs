@@ -61,7 +61,7 @@ public partial class MapView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (watched is not null) watched.PropertyChanged -= OnViewModelChanged;
+        watched?.PropertyChanged -= OnViewModelChanged;
 
         watched = ViewModel;
         if (watched is null) return;
