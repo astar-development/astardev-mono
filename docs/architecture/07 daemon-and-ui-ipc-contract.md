@@ -1,217 +1,67 @@
 # 7 Daemon and UI IPC Contract
 
-## Architectural Principles
-
-### The Daemon Is The System Of Record
-
-The daemon owns:
-
-- Synchronisation state
-- Reconciliation
-- Operation planning
-- Operation execution
-- Provider communication
-- Database access
-
-The UI owns:
-
-- Presentation
-- User interaction
-- Preferences
-- Notifications
-
-The UI must never access persistence directly.
+> **Behaviour lives in the spec.**
+> The transport, message kinds, framing, failure replies, startup gate and reconnection are specified in [`cloudsync/daemon-ipc`](../../openspec/specs/cloudsync/daemon-ipc/spec.md).
+> This document keeps the reasoning behind them, a message catalogue for reference, and the conflict workflow until the safety layer moves it into a spec.
+> Where they disagree, the spec wins.
 
 ---
 
-### IPC Is The Only Integration Point
+## Why the Daemon Is the System of Record
 
-All communication between the UI and daemon occurs through the IPC contract.
+The daemon owns sync state, reconciliation, planning, execution, provider access and the database.
+UI clients own presentation, interaction, preferences and notifications.
+Synchronisation keeps running whether or not a UI is open, so the state has to live in the process that is always running.
+A UI that read the database or called the provider directly would race the daemon and could see, or write, state the daemon has not decided.
 
-Forbidden:
+## Why IPC Is the Only Integration Point
 
 ```text
-UI -> SQLite
-UI -> EF Core
-UI -> Provider APIs
+UI → IPC → Daemon
 ```
 
-Allowed:
+Forbidden: UI to SQLite, UI to EF Core, UI to provider APIs.
+One boundary means one place to check, test and secure; the module rules in doc 11 enforce it.
+The desktop UI and the localhost web UI (doc 26) are both clients of the same contract.
 
-```text
-UI
- ↓
-IPC
- ↓
-Daemon
-```
+## Why Commands, Queries and Events Are Separate
+
+Commands change state, queries read it, events report that it changed.
+Keeping them apart means a query can be retried freely, a command's outcome is explicit (accepted, rejected or validation error), and a UI follows changes by subscribing instead of polling.
+
+## Why Clients See Projections
+
+IPC messages carry view models made for clients, never domain or persistence types.
+The domain can then change without breaking every client, and nothing internal leaks across the process boundary.
+
+## Why the Socket Is Local and Owner-Only
+
+The design assumes one user on one machine, so nothing is exposed beyond it.
+The socket and its directory are restricted to their owner, so another local user cannot send commands that would move or delete the owner's files.
+Windows named pipes are not built; the target platform is Linux.
+
+## Why Frames Are Size-Limited
+
+A peer that sends, or a reply that would need, a huge frame could exhaust memory.
+A fixed limit turns that into an ordinary failure reply, and the server keeps serving everyone else.
+
+## Why There Is a Startup Gate
+
+Startup reconnects accounts, recovers the queue and runs migrations before handlers are ready.
+Answering only status queries until then lets a UI show each startup step instead of failing with confusing errors.
+
+## Why the UI Must Survive the Daemon Going Away
+
+The daemon can restart (an update, a crash, a stop from the user).
+The UI shows a disconnected state and keeps retrying, so it recovers on its own, and closing a UI never stops synchronisation.
 
 ---
 
-### Command Query Event Separation
+## Message Catalogue (reference, not normative)
 
-IPC messages are grouped into:
-
-```text
-Commands
-Queries
-Events
-```
-
-Each has a single responsibility.
-
----
-
-## Transport
-
-### Linux
-
-Preferred:
-
-```text
-Unix Domain Socket
-```
-
----
-
-### Windows
-
-Preferred:
-
-```text
-Named Pipe
-```
-
----
-
-### Abstraction
-
-The transport implementation is hidden behind:
-
-```csharp
-IIpcServer
-IIpcClient
-```
-
-Business logic must not depend on a specific transport.
-
----
-
-## Commands
-
-Commands request state changes.
-
-Commands do not return current state.
-
-### Examples
-
-```csharp
-ConnectAccount
-DisconnectAccount
-CreateSyncJob
-DeleteSyncJob
-AddSyncScope
-SetSyncScopeSelection
-RemoveSyncScope
-StartSync
-StopSync
-PauseSync
-ResumeSync
-ResolveConflict
-RetryOperation
-SetSetting
-StartReclassify
-ImportClassification
-AssignTerm, PromoteSuggestion, IgnoreSuggestion
-CreateCategory, RenameCategory, DeleteCategory
-CreateTerm, UpdateTerm, DeleteTerm
-TagFilesByPath, UntagFilesByPath
-```
-
----
-
-### Example Command
-
-```csharp
-public sealed record StartSyncCommand(
-    SyncJobId JobId);
-```
-
-Response:
-
-```text
-Accepted
-Rejected
-ValidationError
-```
-
----
-
-## Queries
-
-Queries obtain state.
-
-Queries do not mutate state.
-
-### Examples
-
-```csharp
-GetAccounts
-GetSyncJobs
-GetSettings
-GetSyncScopes
-GetConflicts
-GetOperations
-GetStatistics
-GetDaemonStatus
-```
-
----
-
-### Example Query
-
-```csharp
-public sealed record GetSyncJobQuery(
-    SyncJobId JobId);
-```
-
-Result:
-
-```csharp
-public sealed record SyncJobView(...);
-```
-
----
-
-## Events
-
-Events are emitted by the daemon.
-
-The UI subscribes.
-
-Events represent facts.
-
----
-
-### Examples
-
-```csharp
-SyncStarted
-SyncPaused
-SyncCompleted
-ConflictDetected
-OperationQueued
-OperationCompleted
-OperationFailed
-AccountConnected
-AccountDisconnected
-```
-
----
-
-## Implemented Messages
-
-The examples above show the shape. This is what the daemon serves today (`AStarDev.CloudSync.IPC`). A request the daemon cannot answer gets the failure reply described under Failure Handling.
+This lists what the daemon serves today (`AStarDev.CloudSync.IPC`), as a map for readers.
+It is not normative: each message's behaviour belongs to the spec of the feature it serves, and the code is the source of truth for message shapes.
+A request the daemon cannot answer gets the failure reply specified in `cloudsync/daemon-ipc`.
 
 ### Commands
 
@@ -402,65 +252,6 @@ A client reads the current state with a query when a screen opens, then follows 
 
 ---
 
-## Event Streaming
-
-The UI establishes a long-lived subscription.
-
-```text
-UI Connected
-      ↓
-Subscribe
-      ↓
-Receive Events
-      ↓
-Update View Models
-```
-
-Polling should be avoided where possible.
-
----
-
-## Projection Models
-
-IPC messages must not expose domain models directly.
-
-Domain:
-
-```csharp
-SyncItem
-Conflict
-Operation
-```
-
-Remain internal.
-
-The UI receives projection models.
-
-Example:
-
-```csharp
-SyncJobView
-ConflictView
-OperationView
-```
-
----
-
-## Progress Reporting
-
-Progress is delivered via events.
-
-Example:
-
-```csharp
-public sealed record CrawlProgressChanged(
-    SyncJobId JobId,
-    long IndexedItems,
-    long TotalItems);
-```
-
----
-
 ## Conflict Workflow
 
 ### Daemon
@@ -554,94 +345,3 @@ public sealed record ConflictResolved(
 - `ConflictResolved` is published for each resolved conflict, which then leaves `GetConflicts`.
 - `Defer` publishes no event. The conflict stays listed with status `Deferred`.
 - Events reach only subscribed clients. A client that connects later learns of conflicts through `GetConflicts`.
-
----
-
-## Connection Lifecycle
-
-### Daemon Start
-
-```text
-Start IPC Server (GetDaemonStatus only, state Starting)
-      ↓
-Report Each StartupStep As DaemonStatusChanged
-      ↓
-Map Every Handler, Report Running
-```
-
-While the state is `Starting`, `DaemonStatusView.Step` names the startup step and `Detail` the account or sync job it works on. Every request other than `GetDaemonStatus` fails with `HandlerFailed`. See doc 14.
-
----
-
-### UI Start
-
-```text
-Connect
-      ↓
-GetDaemonStatus (Starting: subscribe, show each step, wait for Running)
-      ↓
-Query Initial State
-      ↓
-Subscribe To Events
-```
-
----
-
-### UI Disconnect
-
-```text
-Disconnect
-```
-
-Synchronisation continues.
-
----
-
-## Security Principles
-
-All IPC endpoints are local-machine only.
-
-The initial design assumes:
-
-```text
-Single User
-Single Machine
-```
-
-No remote access is exposed.
-
----
-
-## Failure Handling
-
-If the daemon becomes unavailable:
-
-```text
-UI
- ↓
-Show Disconnected State
- ↓
-Retry Connection
-```
-
-The UI must degrade gracefully.
-
-### Failure Reply
-
-A request the daemon cannot answer gets an error reply with the request id, a `message` fit for display and a `code`.
-The code reads `CS-IPC-NNNN` and names the `IpcError` case the daemon hit; its help link is `https://astardevelopment.co.uk/errors/<code>`.
-The client surfaces the reply as `HandlerFailed` with the code in `Reported`; a code it cannot read is dropped and the failure still arrives.
-
----
-
-## Architectural Summary
-
-The daemon owns behaviour.
-
-The UI owns presentation.
-
-Commands change state.
-Queries read state.
-Events report state changes.
-
-The IPC contract is the only boundary between the two processes.

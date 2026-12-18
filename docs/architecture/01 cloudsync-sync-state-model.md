@@ -201,14 +201,14 @@ Used primarily for diagnostics and supportability.
 
 ### SyncScopes
 
-The remote folders a sync job synchronises. Only selected scopes are indexed and synchronised (doc 06).
+The remote folders a sync job synchronises. Coverage rules are specified in [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md).
 
 | Column | Notes |
 | -------- | -------- |
 | SyncJobId | FK, part of the PK; deleting the job deletes its scopes |
 | RemoteRootId | Provider id of the included or excluded folder, part of the PK |
-| Path | The folder's path from the drive root, which is also where it sits below the local root. Decides which local paths the scope owns: nothing outside every scope is uploaded or deleted locally. The drive root alias `root` covers everything |
-| IsExcluded | Excludes this folder and its descendants from a selected ancestor. The most-specific matching scope decides coverage; a still-more-specific include can re-enable a subtree |
+| Path | The folder's path from the drive root, which is also where it sits below the local root. The drive root alias `root` stands for the whole drive |
+| IsExcluded | Marks the scope as an exclusion rather than an include |
 
 ```csharp
 public sealed record SyncScope(SyncJobId SyncJobId, RemoteItemId RemoteRootId, RelativePath Path = default)
@@ -240,11 +240,12 @@ Filesystem
 OneDrive
 ```
 
-A row with an empty `RemoteItemId` is local-only: it exists on disk but the provider has no item for it. A local scan creates one for a new file, and a remote delete turns the row of a file that is still on disk into one (doc 06).
+A row with an empty `RemoteItemId` is local-only: it exists on disk but the provider has no item for it.
+When such rows are created is specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md) and [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
 
 ### RemovedFolders
 
-Folders a remote delete removed from `Items` whose local folders still have to be dealt with (doc 06). Written in the transaction that removes the rows.
+Folders a remote delete removed from `Items` whose local folders still have to be dealt with. What happens to them is specified in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
 
 | Column | Notes |
 | -------- | -------- |

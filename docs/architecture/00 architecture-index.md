@@ -124,6 +124,8 @@ Key Decisions:
 
 #### 5. Operation Execution Pipeline
 
+Behaviour: specified in [`cloudsync/operation-execution`](../../openspec/specs/cloudsync/operation-execution/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -140,6 +142,8 @@ Key Decisions:
 
 #### 6. Initial Crawl and Delta Synchronisation
 
+Behaviour: specified in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md) and [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -155,6 +159,8 @@ Key Decisions:
 ---
 
 #### 7. Daemon and UI Inter-Process Communication Contract
+
+Behaviour: specified in [`cloudsync/daemon-ipc`](../../openspec/specs/cloudsync/daemon-ipc/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -188,6 +194,8 @@ Key Decisions:
 ---
 
 #### 9. Provider Abstraction and OneDrive Integration
+
+Behaviour: specified in [`cloudsync/cloud-provider`](../../openspec/specs/cloudsync/cloud-provider/spec.md); this document keeps the rationale.
 
 Purpose:
 
