@@ -2,7 +2,7 @@
 
 > **Behaviour lives in the spec.**
 > The transport, message kinds, framing, failure replies, startup gate and reconnection are specified in [`cloudsync/daemon-ipc`](../../openspec/specs/cloudsync/daemon-ipc/spec.md).
-> This document keeps the reasoning behind them, a message catalogue for reference, and the conflict workflow until the safety layer moves it into a spec.
+> This document keeps the reasoning behind them, and a message catalogue for reference; conflict messages are specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
 > Where they disagree, the spec wins.
 
 ---
@@ -254,94 +254,5 @@ A client reads the current state with a query when a screen opens, then follows 
 
 ## Conflict Workflow
 
-### Daemon
-
-```text
-Conflict Detected
-      ↓
-Persist Conflict
-      ↓
-Journal Conflict
-      ↓
-Publish ConflictDetected
-```
-
-### UI
-
-```text
-Connect
-      ↓
-GetConflicts(SyncJobId) first page per job
-      ↓
-Follow ConflictDetected / ConflictResolved
-      ↓
-Collect User Decision
-      ↓
-Send ResolveConflict Command
-```
-
----
-
-### Conflict Contract
-
-Query:
-
-```csharp
-public sealed record GetConflicts(Guid SyncJobId, int Skip = 0, int Take = 200) : IQuery<ConflictsView>;
-
-public sealed record ConflictsView(int Total, IReadOnlyList<ConflictView> Conflicts);
-```
-
-`ConflictsView` holds one page of the job's open and deferred conflicts, oldest first, and `Total`, how many the job has in all. An unknown job lists none, with a `Total` of zero.
-
-The UI keeps a total per job.
-A `ConflictDetected` conflict whose job still has pages to load raises that total but is not added to the list, so the next page starts in the right place.
-The tray badge and the dashboard show the sum of the totals, not the number of conflicts loaded.
-A conflict that cannot be read fails the query with `HandlerFailed` and a message fit for display.
-
-Projection:
-
-```csharp
-public sealed record ConflictView(
-    Guid ConflictId, Guid SyncJobId, Guid ItemId, string Type,
-    DateTimeOffset DetectedUtc, string Status, string Path,
-    ConflictSideView? Local, ConflictSideView? Remote);
-
-public sealed record ConflictSideView(string Path, DateTimeOffset ModifiedUtc, long SizeBytes);
-```
-
-- `Status` is `Open` or `Deferred`. A deferred conflict is still waiting and can be resolved.
-- `Path` is relative to the synchronised root: remote path, else local path, else last reconciled path.
-- `Local` and `Remote` are `null` when that side has no file, for example after a delete.
-
-Command:
-
-```csharp
-public sealed record ResolveConflict(IReadOnlyList<Guid> ConflictIds, ConflictChoice Choice) : ICommand;
-
-public enum ConflictChoice { KeepLocal, KeepRemote, KeepBoth, Defer }
-```
-
-One id is a single resolve; several are a bulk resolve with one choice. The daemon queues the work and journals every decision.
-
-Response:
-
-```text
-Accepted         every conflict handled
-Rejected         at least one not handled; the others are still resolved
-ValidationError  no id given
-```
-
-Events:
-
-```csharp
-public sealed record ConflictDetected(ConflictView Conflict) : IEvent;
-
-public sealed record ConflictResolved(
-    Guid ConflictId, Guid SyncJobId, Guid ItemId, string Resolution, DateTimeOffset ResolvedUtc) : IEvent;
-```
-
-- `ConflictDetected` is published once per new open conflict.
-- `ConflictResolved` is published for each resolved conflict, which then leaves `GetConflicts`.
-- `Defer` publishes no event. The conflict stays listed with status `Deferred`.
-- Events reach only subscribed clients. A client that connects later learns of conflicts through `GetConflicts`.
+How conflicts are listed (`GetConflicts`), resolved (`ResolveConflict` with `KeepLocal`, `KeepRemote`, `KeepBoth` or `Defer`) and announced (`ConflictDetected`, `ConflictResolved`) is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+How a client keeps per-job totals and the tray badge while paging belongs to the conflict screens (document 21).

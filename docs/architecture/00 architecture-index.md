@@ -180,6 +180,8 @@ Key Decisions:
 
 #### 8. Conflict Resolution UX
 
+Behaviour: specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -212,6 +214,8 @@ Key Decisions:
 ---
 
 #### 10. Error Handling and Recovery Strategy
+
+Behaviour: specified in [`cloudsync/error-recovery`](../../openspec/specs/cloudsync/error-recovery/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -247,6 +251,8 @@ Key Decisions:
 ---
 
 #### 12. Observability and Telemetry Strategy
+
+Behaviour: specified in [`cloudsync/observability`](../../openspec/specs/cloudsync/observability/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -343,6 +349,8 @@ Key Decisions:
 ---
 
 #### 21. Conflict Resolution UX (screens)
+
+Behaviour: specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md); this document keeps the screen intent.
 
 Purpose:
 
