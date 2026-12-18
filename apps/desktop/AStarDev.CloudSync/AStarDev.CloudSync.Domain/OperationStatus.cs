@@ -12,9 +12,6 @@ public enum OperationStatus
     /// <summary>Finished successfully. Kept for history and never claimed again.</summary>
     Completed,
 
-    /// <summary>The last attempt failed and no decision about a retry has been recorded yet.</summary>
-    Failed,
-
     /// <summary>Gave up after the retry limit. Stays visible and is never claimed again.</summary>
     DeadLetter
 }

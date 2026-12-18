@@ -10,7 +10,7 @@ internal sealed class HistoryQuery(IOperationStore operations, OperationLookup l
 {
     private const string Completed = "Completed";
     private const string Failed = "Failed";
-    private static readonly OperationStatus[] finished = [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter];
+    private static readonly OperationStatus[] finished = [OperationStatus.Completed, OperationStatus.DeadLetter];
 
     /// <summary>Lists the most recently finished operations that completed or failed, at most <see cref="ApplicationConstants.HistoryListLimit"/>, latest finish first, narrowed by every filter the query sets, so one answer always fits an IPC frame however long the history is.</summary>
     /// <returns>

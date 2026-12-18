@@ -87,7 +87,7 @@ internal sealed class DashboardSnapshotQuery(DashboardReader reader, ActivityTra
             pending,
             executing,
             completed,
-            counts.GetValueOrDefault(OperationStatus.Failed),
+            counts.GetValueOrDefault(OperationStatus.DeadLetter),
             openConflicts,
             counts.GetValueOrDefault(OperationStatus.DeadLetter) + tracker.StoppedJobs(),
             providers.Count(provider => provider.Health != ProviderHealthState.Healthy),
@@ -99,7 +99,7 @@ internal sealed class DashboardSnapshotQuery(DashboardReader reader, ActivityTra
     private (long Done, Option<long> Total, Option<double> Rate, Option<TimeSpan> Remaining) ProgressOf(IReadOnlyList<ActivityView> activities, IReadOnlyDictionary<OperationStatus, int> counts)
     {
         var completed = counts.GetValueOrDefault(OperationStatus.Completed);
-        long all = completed + counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed) + counts.GetValueOrDefault(OperationStatus.DeadLetter);
+        long all = completed + counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.DeadLetter);
         var perSecond = transferRate.Record(completed);
         if (!activities.Any(activity => activity.State == ActivityState.InitialIndexing)) return (completed, Option.Some(all), perSecond, perSecond.Bind(speed => all > completed ? Option.Some(TimeSpan.FromSeconds((all - completed) / speed)) : Option.None<TimeSpan>()));
 

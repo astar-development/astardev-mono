@@ -71,7 +71,7 @@ internal sealed class SyncStatusQuery(IOperationStore operations, HealthCheckSer
     private SyncStatusView ViewOf(HealthStatus health, IReadOnlyDictionary<OperationStatus, int> counts)
         => new(
             ProviderHealthOf(health),
-            counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running) + counts.GetValueOrDefault(OperationStatus.Failed),
+            counts.GetValueOrDefault(OperationStatus.Pending) + counts.GetValueOrDefault(OperationStatus.Running),
             counts.GetValueOrDefault(OperationStatus.DeadLetter) + tracker.StoppedJobs(),
             tracker.Current().Activities.Select(activity => (DateTimeOffset?)activity.UpdatedUtc).Max(),
             scheduler.IsPaused);

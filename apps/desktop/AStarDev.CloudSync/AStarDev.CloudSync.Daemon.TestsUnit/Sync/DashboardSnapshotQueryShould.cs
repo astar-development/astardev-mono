@@ -57,6 +57,7 @@ public sealed class DashboardSnapshotQueryShould
 
         dashboard.Pending.ShouldBe(2);
         dashboard.Running.ShouldBe(1);
+        dashboard.Failed.ShouldBe(1);
         dashboard.Errors.ShouldBe(1);
         dashboard.Conflicts.ShouldBe(0);
         dashboard.Providers.ShouldBe([new DashboardProviderView("id@example.com", ProviderHealthState.Healthy)]);
