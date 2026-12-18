@@ -14,7 +14,7 @@ namespace AStarDev.CloudSync.IPC;
 /// <param name="Pending">Operations waiting to start.</param>
 /// <param name="Running">Operations executing now.</param>
 /// <param name="Completed">Operations finished successfully.</param>
-/// <param name="Failed">Operations whose last attempt failed and wait for a retry.</param>
+/// <param name="Failed">Operations that gave up after their retries (dead-lettered); shown as the queue's failed figure.</param>
 /// <param name="Conflicts">Conflicts waiting for the user, deferred ones included.</param>
 /// <param name="Errors">Operations that gave up plus sync jobs that stopped on an error, all waiting for a decision.</param>
 /// <param name="Warnings">Providers that need the user, for example to sign in again.</param>

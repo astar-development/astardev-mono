@@ -368,7 +368,7 @@ public sealed class OperationStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         await using var context = await ContextAsync(host);
 
-        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.Completed, OperationStatus.Failed, OperationStatus.DeadLetter], pathText, 10));
+        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.Completed, OperationStatus.DeadLetter], pathText, 10));
 
         plan.ShouldContain("SCAN o USING INDEX IX_Operations_FinishedOrCreatedUtc");
         plan.ShouldNotContain(step => step.Contains("TEMP B-TREE"));
@@ -380,7 +380,7 @@ public sealed class OperationStoreShould
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         await using var context = await ContextAsync(host);
 
-        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.Failed, OperationStatus.DeadLetter], string.Empty, 10));
+        var plan = await PlanAsync(context, OperationStore.LatestFinished(context, [OperationStatus.DeadLetter], string.Empty, 10));
 
         plan.ShouldContain(step => step.StartsWith("SEARCH o USING INDEX IX_Operations_Status_Priority_CreatedUtc (Status=?)"));
     }

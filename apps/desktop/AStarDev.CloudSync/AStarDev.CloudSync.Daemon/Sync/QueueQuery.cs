@@ -61,7 +61,7 @@ internal sealed class QueueQuery(IOperationStore operations, OperationLookup loo
                         Count(counts, OperationStatus.Pending),
                         Count(counts, OperationStatus.Running),
                         Count(counts, OperationStatus.Completed),
-                        Count(counts, OperationStatus.Failed) + Count(counts, OperationStatus.DeadLetter),
+                        Count(counts, OperationStatus.DeadLetter),
                         [.. newest.Select(operation => ViewOf(operation, providerOf.GetValueOrDefault(operation.SyncJobId, string.Empty), stateOf.GetValueOrDefault(operation.ItemId)))],
                         running))));
     }
