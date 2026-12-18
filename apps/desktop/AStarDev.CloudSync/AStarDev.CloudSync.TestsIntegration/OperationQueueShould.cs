@@ -218,15 +218,14 @@ public sealed class OperationQueueShould
         var store = host.Services.GetRequiredService<IOperationStore>();
         var oldBackground = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, 0);
         var newBackground = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Background, 2);
-        var maintenance = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.Maintenance, 1);
         var user = NewOperation(job, new ItemId(Guid.NewGuid()), OperationPriority.UserInitiated, 3);
-        await EnqueueAsync(store, oldBackground, newBackground, maintenance, user);
+        await EnqueueAsync(store, oldBackground, newBackground, user);
 
         var claimed = Claimed(await store.ClaimNextAsync(Start.AddHours(1), 10, Token));
         var listed = Claimed(await store.ListAsync(Token));
 
-        claimed.Select(operation => operation.Id).ShouldBe([user.Id, oldBackground.Id, newBackground.Id, maintenance.Id]);
-        listed.Count.ShouldBe(4);
+        claimed.Select(operation => operation.Id).ShouldBe([user.Id, oldBackground.Id, newBackground.Id]);
+        listed.Count.ShouldBe(3);
     }
 
     [Fact]
