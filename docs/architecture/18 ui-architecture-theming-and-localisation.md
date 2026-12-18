@@ -1,71 +1,40 @@
 # 18 UI Architecture, Theming and Localisation Strategy
 
-## Purpose
-
-Defines CloudSync UI architecture principles for theming, localisation, culture support and future extensibility. The MVP stays simple while avoiding decisions that make future themes or languages difficult.
+> **Behaviour lives in the spec.**
+> The themes offered, the languages shipped, the fallback rules for missing texts and culture-aware formatting are specified in [`cloudsync/theming-and-localisation`](../../openspec/specs/cloudsync/theming-and-localisation/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the spec wins.
 
 ## Why This Matters
 
-Internationalisation and theming are inexpensive early and expensive to retrofit. Visual appearance and language are presentation concerns, not business concerns.
+Internationalisation and theming are cheap early and expensive to retrofit.
+Appearance and language are presentation concerns, not business concerns, so neither the Domain nor the Sync Engine knows about them.
 
-## Design Principle: Adaptability
+## Why Themes Are First-Class
 
-CloudSync supports multiple visual themes, multiple languages, regional formatting conventions and accessibility requirements without business logic changes.
+Controls take every colour from the active theme and never hard-code one, so there is no dark-mode-only logic to undo.
+Every theme defines the same keys, so adding a theme is adding a folder.
+Purple Unicorn ships as a reminder that a new theme must never need UI changes.
 
-## Theme Philosophy
+## Why Meaning Never Depends on Colour
 
-- Avoid DarkMode-specific logic.
-- Theme is a first-class concept.
-- Controls consume theme resources, never hard-coded colours.
+Health states combine colour, icon and text, and the trust icons are shared by every theme.
+A user who cannot tell colours apart, or who picks an unusual theme, reads the same meaning.
 
-## Theme Architecture
+## Why Every String Comes from Resources
 
-Themes: Dark (MVP default), Light, Hacker (green on black), Purple Unicorn, High Contrast and future community themes. Theme resources live in dedicated Avalonia resource dictionaries.
+Text written into views cannot be translated.
+All user-visible text comes from per-feature localisation resources, so a language can be added without touching a screen.
+Templates with named parameters replace string concatenation, because word order differs between languages.
 
-## Purple Unicorn Theme
+## Why a Culture Service Formats Values
 
-Purple Unicorn is a shipped theme and an architectural reminder: new themes must be addable without modifying existing UI logic.
+Dates, times, numbers and sizes are formatted in one place for the active culture, so every screen formats the same way and a language change reformats everything at once.
 
-## Trust and Accessibility
+## Future Intent (not built)
 
-Health states never rely on colour alone. Meaning is communicated with colour, iconography and text together.
-
-## Localisation Strategy
-
-User-visible strings are never hard-coded in views. All text originates from localisation resources so languages can be added without changing screens.
-
-## Resource Structure
-
-Language resources: en-GB, en-US, es-ES, it-IT and future language packs.
-
-## Culture Support
-
-Language-independent date, time, number and regional formatting. Formatting is provided by a culture service, not by individual view models.
-
-## Translation Guidance
-
-Avoid string concatenation because grammar differs by language. Prefer resource templates and localisation parameters.
-
-## Settings Experience
-
-Future settings provide Theme selection, Language selection, Culture selection and a live preview.
-
-## Architectural Rules
-
-- User-visible text must not be hard-coded in views.
-- UI colours must originate from the active theme.
-- Domain and SyncEngine layers remain independent of localisation and theming.
-
-## Relationship to Dashboard
-
-The dashboard trust model works identically in Dark, Light, Hacker, High Contrast, Purple Unicorn and any future theme. Theme changes never alter meaning.
-
-## Future Roadmap
-
-- MVP: Dark theme, en-GB.
-- Post-MVP: Light, Hacker and Purple Unicorn themes (shipped), culture abstraction, localisation framework.
-- Later: High Contrast theme, multilingual support, community themes.
+Further languages such as en-US and it-IT, a High Contrast theme, community themes and a live theme preview are possible later; the specs list what ships today.
 
 ## Key Principle
 
-CloudSync can support any future theme or language without modifications to business logic, synchronisation logic or trust-state behaviour.
+CloudSync can take any future theme or language without changing business logic, synchronisation logic or trust-state behaviour.

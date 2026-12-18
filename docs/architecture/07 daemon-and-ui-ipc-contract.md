@@ -255,4 +255,4 @@ A client reads the current state with a query when a screen opens, then follows 
 ## Conflict Workflow
 
 How conflicts are listed (`GetConflicts`), resolved (`ResolveConflict` with `KeepLocal`, `KeepRemote`, `KeepBoth` or `Defer`) and announced (`ConflictDetected`, `ConflictResolved`) is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
-How a client keeps per-job totals and the tray badge while paging belongs to the conflict screens (document 21).
+How a client keeps per-job totals and the tray badge while paging is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).

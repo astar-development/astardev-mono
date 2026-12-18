@@ -1,32 +1,15 @@
 # 19 Navigation and Screen Architecture
 
-## Purpose
+> **Behaviour lives in the specs.**
+> The destinations, advanced screens, deep links, startup screen, status bar, single instance and window lifecycle are specified in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md).
+> The tray menu is in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
+> This document keeps the reasoning and each screen's responsibility.
+> Where they disagree, the specs win.
 
-Defines the navigation model, screen architecture and window behaviour for CloudSync, supporting Correctness, Observability, Recoverability and User Trust.
+## Why Navigation Serves Trust
 
-## Design Principles
-
-Navigation exists to support confidence and trust rather than feature discovery. Users can always understand what CloudSync is doing, why, and whether action is required.
-
-## Navigation Model
-
-A left navigation rail with tooltips. It maximises screen space and scales to future screens and providers.
-
-## Global Application Layout
-
-```text
-Navigation Rail | Content Area | Status Bar
-```
-
-The Dashboard is the default landing screen.
-
-## Primary Navigation
-
-Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Classifications, Search and Settings are first-class destinations. This is the authoritative destination list; document 24 does not add a Sync Relationships screen.
-
-## Advanced Operational Surfaces
-
-Metrics, Logs, Traces and Diagnostics are available through Settings > Advanced.
+Navigation exists to help users understand what CloudSync is doing and whether it needs them, not to show off features.
+A slim rail of destinations with the dashboard as the landing screen keeps the answer one click away.
 
 ## Screen Responsibilities
 
@@ -40,78 +23,33 @@ Metrics, Logs, Traces and Diagnostics are available through Settings > Advanced.
 | Audit | Proof that significant actions happened |
 | Providers | Provider management |
 | Classifications | The categories and terms files are grouped by, and the files behind each term |
-| Search | Finding files of every account by category, term, name or size, and, with "Duplicates only", groups of byte-identical synced files per account and the space they waste |
+| Search | Finding files of every account by category, term, name or size, and groups of byte-identical copies |
 | Settings | Configuration |
 
-## Prohibited Responsibilities
+## Why Screens Keep to Their Job
 
-- Dashboard is not a file browser.
-- Queue does not resolve conflicts.
-- Providers do not expose reconciliation logic.
-- Classifications does not change sync state: it reads terms and files from the daemon and sends the user's edits back.
-- Search only finds files: it does not open, edit or download them. Thumbnails are drawn from local jpg, jpeg, png, gif, webp and bmp files; every other file shows its first term.
-- Search's "Duplicates only" toggle lists groups from stored hashes only; it reads no file content and does not change sync state.
-  Every Search filter applies to the copies, and a group shows when any copy matches; groups stay most wasted space first, so the sorts are disabled.
-  Copies show thumbnails as files do, and a large group pages its copies.
-  The user can tick copies to move to the desktop trash; the last copy of a group cannot be ticked, and an inline confirmation states the file count, the size and that the files are also deleted from OneDrive.
-  The result of each file is listed after the removal.
-  Removal is disabled with a reason when the daemon cannot trash files (not Linux, or `gio` missing).
-- Settings does not mutate sync state directly.
+The Dashboard is not a file browser, the Queue does not resolve conflicts, Providers do not expose reconciliation, Classifications and Search do not change sync state, and Settings never changes sync state directly.
+Keeping each screen to one job makes it obvious where to look and what an action there can affect.
+What Classifications and Search do in detail is specified with classification.
 
-## Screens versus Panels
+## Why Advanced Screens Sit Under Settings
 
-Major destinations are screens. Contextual details (Conflict Details, Provider Details, Operation Details) use panels, flyouts or dialogs.
+Metrics, Logs, Traces and Diagnostics help operators, not everyday users.
+Placing them under Settings keeps the rail short without hiding them.
 
-## Deep Linking
+## Why Panels for Details
 
-Dashboard cards navigate directly to the appropriate screen. Example: clicking a conflict count opens the Conflicts screen.
+Conflict, provider and operation details open as panels, so the user keeps their place in the list they came from.
 
-## Status Bar
+## Why Deep Links
 
-A permanent status bar shows provider health, queue activity, error state and last activity time.
+A count on the dashboard or a notification should take the user straight to the thing it counts, not to a screen they then have to search.
 
-## Window Lifecycle
+## Why Closing Keeps CloudSync Running
 
-Closing the main window minimises CloudSync to the system tray. Synchronisation continues running.
-
-## Explicit Exit
-
-CloudSync exits only through an explicit Exit CloudSync command from the tray menu.
-
-## Tray Menu
-
-Open dashboard, Pause sync, Resume sync, Settings and Exit CloudSync.
-
-## Future Extensibility
-
-The rail accommodates future providers, observability screens, support tools and UI features without redesigning primary navigation.
-
-## Architectural Alignment
-
-If CloudSync is doing work, that work should be visible.
+Synchronisation is background work; closing the window should not stop it.
+So the window closes to the tray and CloudSync exits only through an explicit exit command.
 
 ## Success Criteria
 
-Users locate operational information quickly while retaining confidence that CloudSync keeps protecting and synchronising their data in the background.
-
-## Illustrative Navigation Layout
-
-```text
-🏠 Dashboard
-⏳ Queue
-⚠ Conflicts
-📈 Activity
-📜 History
-🧾 Audit
-☁ Providers
-🏷 Classifications
-🔍 Search
-⚙ Settings
-
-Settings
-  └─ Advanced
-      ├─ Metrics
-      ├─ Logs
-      ├─ Traces
-      └─ Diagnostics
-```
+Users find operational information quickly while trusting that CloudSync keeps protecting and synchronising their data in the background.

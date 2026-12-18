@@ -1,428 +1,58 @@
 # 13 User Trust and Activity Model
 
-## Architectural Principles
+> **Behaviour lives in the spec.**
+> How the daemon reports each job's activity, how a client picks the overall health, and what the dashboard shows are specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md).
+> Which events notify the user is in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the spec wins.
 
-### AStarDev.CloudSync Is A Trust System
+---
 
-AStarDev.CloudSync does not merely move files.
+## Why CloudSync Is a Trust System
 
-AStarDev.CloudSync maintains user trust that:
-
-- Data is safe
-- Synchronisation is healthy
-- Progress is being made
-- Problems are visible
-- Recovery is possible
-
+CloudSync does not merely move files.
+It has to keep the user's trust that their data is safe, that synchronisation is healthy, that progress is being made, that problems are visible and that recovery is possible.
 Correctness and trust take precedence over convenience.
 
----
+## Why Every Significant State Is Visible
 
-### Every Significant Daemon State Must Have A User-Visible Representation
+If the daemon knows something important, such as indexing, waiting on the provider, a conflict, a pause or an expired sign-in, the user should be able to see it.
+A state the user cannot see is a state the user cannot trust.
 
-If the daemon knows something important:
+## Why Evidence of Progress Matters
 
-```text
-The user should be able to see it.
-```
+A user should never need to wonder whether CloudSync is stuck.
+"Synchronising..." on its own is ambiguous; "183,442 of 702,144 items indexed, about 17 minutes left" is not.
+So long-running work reports measurable progress, and waiting says what it waits for and when it will try again.
 
-Examples:
-
-```text
-Indexing
-Synchronising
-Rate Limited
-Conflict Detected
-Paused
-Recovering
-Authentication Expired
-```
-
----
-
-### Evidence Of Progress Builds Trust
-
-A user should never need to wonder:
-
-```text
-Is it stuck?
-```
-
-Long-running work must provide visible evidence of forward progress.
-
----
-
-### Ambiguity Reduces Trust
-
-Bad:
-
-```text
-Synchronising...
-```
-
-Good:
-
-```text
-Synchronising
-
-183,442 / 702,144 items indexed
-
-ETA: 17 minutes
-```
-
----
-
-## Core User Questions
+## The Questions Every Workflow Answers
 
 For every significant workflow, the user should be able to answer:
 
-```text
-What is AStarDev.CloudSync doing?
+- What is CloudSync doing?
+- Why is it doing it?
+- Is progress being made?
+- Does it need me?
+- Is my data safe?
 
-Why is it doing it?
+If one of these cannot be answered, activity reporting is missing.
 
-Is progress being made?
+## Why the Daemon Owns Activity
 
-Does it need me?
+Only the daemon knows what it has done and how fast, so it works out progress, estimates and rates, and clients show them as they are.
+A client that guessed progress would disagree with the daemon and with the other client.
+Clients do combine the daemon's counts into one overall health, using one fixed order so both clients agree.
 
-Is my data safe?
-```
+## Why Conflicts Say Data Is Safe
 
-If any answer is unavailable, additional activity reporting should be added.
+"Sync failed" frightens users; "2 conflicts need review, nothing was discarded" tells them what happened and that their data is intact.
 
----
+## Relationship to Observability
 
-## Trust States
-
-### Healthy
-
-User sees:
-
-```text
-Up To Date
-
-Last Successful Sync:
-08:14
-
-No Conflicts
-```
-
----
-
-### Working
-
-User sees:
-
-```text
-Synchronising
-
-4,300 / 25,000 changes processed
-```
-
----
-
-### Waiting
-
-User sees:
-
-```text
-Waiting For OneDrive
-
-Retrying In 27 Seconds
-```
-
-Instead of appearing stuck.
-
----
-
-### Action Required
-
-User sees:
-
-```text
-2 Conflicts Require Review
-```
-
-or
-
-```text
-Account Reauthentication Required
-```
-
----
-
-### Recovering
-
-User sees:
-
-```text
-Recovering Queue State
-
-143 Operations Remaining
-```
-
----
-
-## Activity Model
-
-Every activity should expose:
-
-```text
-Activity Name
-
-Current State
-
-Progress
-
-Start Time
-
-Last Update Time
-
-User Action Required?
-```
-
----
-
-## Initial Crawl Example
-
-Daemon Knows:
-
-```text
-183,442 / 702,144 indexed
-```
-
-User Sees:
-
-```text
-Initial Indexing
-
-183,442 / 702,144 items indexed
-
-26%
-
-Estimated Remaining:
-17 minutes
-```
-
----
-
-## Delta Processing Example
-
-Daemon Knows:
-
-```text
-43,282 changes processed
-```
-
-User Sees:
-
-```text
-Processing Changes
-
-43,282 / 91,500 completed
-```
-
----
-
-## Download Example
-
-User Sees:
-
-```text
-Downloading
-
-2.1 GB / 5.4 GB
-```
-
----
-
-## Conflict Example
-
-Bad:
-
-```text
-Sync Failed
-```
-
-Good:
-
-```text
-2 Sync Conflicts Detected
-
-No data has been discarded.
-
-Review Required.
-```
-
----
-
-## Rate Limit Example
-
-Bad:
-
-```text
-Synchronising...
-```
-
-Good:
-
-```text
-Waiting For OneDrive
-
-Retrying In 29 Seconds
-```
-
----
-
-## Activity Reporting Principles
-
-### The Daemon Is The Authority
-
-The daemon owns activity state.
-
-The UI displays activity state.
-
-The UI does not infer activity state.
-
----
-
-### Progress Is Reported, Not Calculated
-
-Bad:
-
-```text
-UI guesses progress
-```
-
-Good:
-
-```text
-Daemon publishes progress
-UI renders progress
-```
-
----
-
-### Progress Updates Are Throttled
-
-Avoid:
-
-```text
-1
-2
-3
-4
-5
-...
-```
-
-Prefer:
-
-```text
-500
-1000
-1500
-2000
-```
-
-or time-based reporting.
-
----
-
-## Notifications
-
-Notify users when:
-
-```text
-Conflict Detected
-Authentication Expired
-Initial Crawl Complete
-Sync Scope Complete
-User Action Required
-```
-
-Avoid notifications for routine healthy activity.
-
----
-
-## User Trust Dashboard
-
-A user should always be able to see:
-
-```text
-Sync Status
-
-Last Successful Sync
-
-Pending Operations
-
-Open Conflicts
-
-Provider Health
-
-Current Activity
-```
-
-without opening logs.
-
----
-
-## Relationship To Observability
-
-Observability serves:
-
-```text
-Developers
-Operators
-Diagnostics
-```
-
-Activity reporting serves:
-
-```text
-Users
-```
-
-The two systems should share the same source of truth.
-
----
-
-## Architecture Review Checklist
-
-```text
-□ Every long-running activity has a user-visible state
-
-□ Every user-visible state originates from daemon activity
-
-□ No significant workflow appears idle when active
-
-□ Progress reporting is available where meaningful
-
-□ User action requirements are explicit
-
-□ Conflicts clearly state that data is preserved
-
-□ Recovery operations expose status
-
-□ Activity updates are throttled appropriately
-```
-
----
+Observability serves developers and operators; activity reporting serves users.
+Both come from the same daemon state, so they never tell different stories.
 
 ## Architectural Summary
 
-The goal is not merely to perform synchronisation.
-
-The goal is to ensure users understand that synchronisation is occurring.
-
-AStarDev.CloudSync should never reach a state where:
-
-```text
-The daemon knows progress is being made
-
-but
-
-The user believes the system is stuck.
-```
-
-Trust is built through visibility.
+The goal is not only to synchronise, but to make sure users can see that synchronisation is happening.
+CloudSync should never reach a state where the daemon knows progress is being made but the user believes the system is stuck.

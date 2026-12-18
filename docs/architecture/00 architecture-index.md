@@ -270,6 +270,8 @@ Key Decisions:
 
 #### 13. User Trust and Activity Model
 
+Behaviour: specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -288,6 +290,8 @@ Key Decisions:
 
 #### 17. Dashboard and User Trust Overview
 
+Behaviour: specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -303,6 +307,8 @@ Key Decisions:
 ---
 
 #### 18. UI Architecture, Theming and Localisation Strategy
+
+Behaviour: specified in [`cloudsync/theming-and-localisation`](../../openspec/specs/cloudsync/theming-and-localisation/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -320,6 +326,8 @@ Key Decisions:
 
 #### 19. Navigation and Screen Architecture
 
+Behaviour: specified in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -328,12 +336,14 @@ Defines the navigation rail, screens, status bar and tray lifecycle.
 
 Key Decisions:
 
-- Eight destinations: Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Settings.
+- Ten primary destinations, landing on the Dashboard; advanced screens sit under Settings.
 - Closing the window minimises to the tray.
 
 ---
 
 #### 20. Configuration and Onboarding UX
+
+Behaviour: specified in [`cloudsync/onboarding-and-settings`](../../openspec/specs/cloudsync/onboarding-and-settings/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -362,6 +372,8 @@ Defines conflict presentation. Document 08 owns behaviour and options.
 
 #### 22. Activity, History and Audit UX
 
+Behaviour: specified in [`cloudsync/activity-and-audit`](../../openspec/specs/cloudsync/activity-and-audit/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -372,6 +384,8 @@ Defines live activity, history and audit visibility.
 
 #### 23. Notifications and Background Operation UX
 
+Behaviour: specified in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -381,6 +395,8 @@ Defines tray states and notifications.
 ---
 
 #### 24. Provider Management UX
+
+Behaviour: specified in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md); this document keeps the rationale.
 
 Purpose:
 

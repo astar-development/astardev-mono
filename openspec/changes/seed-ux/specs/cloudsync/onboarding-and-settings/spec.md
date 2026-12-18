@@ -1,0 +1,99 @@
+# Spec Delta
+
+## Purpose
+
+Defines how a user sets CloudSync up and changes it later: the first-run journey from welcome to the first synchronisation, choosing the folders to sync, and the settings the user can change, all without CloudSync moving data before the user has confirmed what it will do.
+
+## ADDED Requirements
+
+### Requirement: First run
+The desktop client SHALL show onboarding on first run, when the daemon reports no account; it SHALL stay hidden when an account exists or the daemon cannot be asked.
+Skipping onboarding SHALL close it without sending anything to the daemon.
+
+#### Scenario: No account
+- **WHEN** the client starts and the daemon has no account
+- **THEN** onboarding is shown
+
+#### Scenario: Skipped
+- **WHEN** the user skips onboarding
+- **THEN** it closes and nothing is sent
+
+### Requirement: Onboarding steps
+Onboarding SHALL follow the steps welcome, connect provider, select sync scopes, review configuration, then initial synchronisation.
+The user SHALL NOT leave the connect step before an account is connected, nor the scope step without at least one scope and a local folder; going back SHALL move one step and never before welcome.
+Nothing SHALL be confirmed before the review step, and synchronisation SHALL NOT start until the review is confirmed.
+
+#### Scenario: No scope chosen
+- **WHEN** the user tries to continue from the scope step with no folder ticked
+- **THEN** the step does not advance
+
+#### Scenario: Before review
+- **WHEN** the user has not yet confirmed the review
+- **THEN** no sync job is created
+
+### Requirement: Review before syncing
+The review step SHALL summarise the provider, the local folder, the chosen scopes and the drive's information from the daemon, showing unknown for values the daemon cannot give.
+If the daemon rejects the job, the review SHALL stay open with the reason.
+The synchronisation step SHALL show progress, or only the count when the total is unknown.
+
+#### Scenario: Job rejected
+- **WHEN** the daemon rejects the job on confirmation
+- **THEN** the review stays open and says why
+
+### Requirement: Choosing folders to sync
+The folder tree SHALL list the top of the drive first and load a folder's children when it is expanded, a page at a time, with a row that loads the next page in its place.
+Ticking a folder SHALL select it and its descendants; a parent of a selected folder SHALL show as partly selected; a child SHALL be excludable from an inherited selection.
+A listing failure SHALL show an error row and be retried when the folder is expanded again.
+
+#### Scenario: Partial parent
+- **WHEN** a folder deep in the tree is selected
+- **THEN** its ancestors show as partly selected
+
+#### Scenario: Exclusion
+- **WHEN** the user unticks a child of a selected folder
+- **THEN** the child is excluded and the parent stays selected
+
+### Requirement: Creating and changing a sync job's folders
+Until an account has a sync job, ticking folders and giving a local folder SHALL offer to create the job with the chosen mode and every ticked folder, for the chosen account.
+Once the job exists, each tick SHALL add or remove that scope at once, even when ticks follow each other quickly.
+When the daemon rejects a change, the client SHALL show the reason and reload the stored selection.
+
+#### Scenario: Job exists
+- **WHEN** the user ticks a folder of an account that already has a job
+- **THEN** the scope is added straight away
+
+#### Scenario: Rejected change
+- **WHEN** the daemon rejects a scope change
+- **THEN** the reason is shown and the stored selection is reloaded
+
+### Requirement: Settings categories
+Settings SHALL have six categories, General, Providers, Synchronisation, Appearance, Notifications and Advanced, starting on General and showing only the selected category.
+The Providers category SHALL open the Providers screen, and Advanced SHALL open the advanced screens.
+Settings SHALL load their values from the daemon and keep the defaults, saying why, when it cannot be reached.
+
+#### Scenario: Daemon unreachable
+- **WHEN** settings open and the daemon cannot be reached
+- **THEN** the defaults are shown with the reason
+
+### Requirement: What settings change
+The user SHALL be able to change the theme, the language, which notifications to show, which accounts' folder-scanned notifications to mute, the audit retention (90 days by default) and the telemetry retention (7 days by default).
+A value the daemon rejects SHALL be shown with the daemon's message and nothing applied.
+
+#### Scenario: Retention rejected
+- **WHEN** the daemon rejects a new audit retention
+- **THEN** its message is shown and nothing is applied
+
+### Requirement: Operation limits
+The user SHALL be able to change how many operations each account runs at once, and the extra operations shared between accounts.
+A value SHALL snap to an allowed one, and one the daemon refuses SHALL return to the stored value with the reason.
+
+#### Scenario: Concurrency refused
+- **WHEN** the daemon refuses a new concurrency for an account
+- **THEN** the slider returns to the stored value and the reason is shown
+
+### Requirement: Stopping or restarting the daemon
+Settings SHALL let the user stop or restart the daemon only after confirming; nothing SHALL be sent until confirmed, and the daemon's reason SHALL be shown if it declines.
+
+#### Scenario: Stop confirmed
+- **WHEN** the user confirms stopping the daemon
+- **THEN** the stop request is sent

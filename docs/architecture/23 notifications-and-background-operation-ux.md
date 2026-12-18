@@ -1,79 +1,40 @@
 # 23 Notifications and Background Operation UX
 
-## Purpose
-
-Defines how CloudSync communicates important information while running in the background, particularly when the dashboard is not visible.
+> **Behaviour lives in the specs.**
+> Notification categories, preferences, aggregation, which daemon events notify, the tray icon and its menu are specified in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
+> Closing the window to the tray is in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the specs win.
 
 ## Core Principle
 
-Notifications build trust, not noise. Every notification helps the user understand what happened, what is happening or whether action is required.
+Notifications build trust, not noise.
+Each one answers one question: what happened, what is happening, or what should I do next?
 
-## Trust Model
+## Why CloudSync Runs in the Background
 
-Users never have to wonder whether CloudSync is working, stalled or requires attention.
+Synchronisation does not need the main window, so CloudSync keeps running from the tray and reaches the user only when something matters.
 
-## Notification Categories
+## Why the Tray Shows Trust
 
-Informational, Progress, Warning, Conflict, Error and Critical.
+When the window is closed, the tray icon is the dashboard.
+Its shape, tooltip and conflict badge say whether CloudSync is healthy, busy or needs the user, without opening anything.
 
-## Background Operation Philosophy
+## Why Notifications Are Rationed
 
-CloudSync runs continuously from the system tray and communicates significant events without requiring the main window to remain open.
+Routine success does not notify, repeated events about one subject are combined, and only some completed folders are announced.
+A user who is notified too often learns to ignore notifications, including the important ones.
 
-## Tray Integration
+## Why Conflicts and Expired Sign-Ins Always Notify
 
-Closing the main window minimises CloudSync to the tray. Synchronisation continues until the user explicitly exits.
+Both stop work until the user acts, and neither fixes itself.
+Each is notified once, with a link straight to where it can be dealt with.
 
-## Tray States
+## Why Notifications Link to the Problem
 
-Healthy, Active, Attention Required and Critical are visible through tray icon appearance and tooltips.
-
-## Progress Notifications
-
-Long-running operations provide meaningful progress information rather than generic messages.
-
-## Conflict Notifications
-
-Conflicts always generate a notification with a direct route to the conflict resolution experience.
-
-## Authentication Notifications
-
-Provider authentication failures and expiring credentials are surfaced immediately.
-
-## Error Notifications
-
-Errors explain impact, consequence and available recovery actions.
-
-## Notification Fatigue
-
-Avoid repetitive notifications. Repeated events are aggregated where practical.
-
-## Deep Linking
-
-Notifications navigate directly to the relevant screen, provider, conflict or activity record.
-
-## Quiet Operation
-
-Routine successful synchronisation does not continuously interrupt users.
-
-## Accessibility and Localisation
-
-Notifications support localisation, accessibility technologies and all supported themes.
-
-## Relationship to Dashboard
-
-Notifications extend the trust dashboard when the dashboard is not visible.
+A notification that only says "something happened" sends the user hunting.
+Clicking one opens the screen, conflict or record it is about.
 
 ## Success Criteria
 
-Users understand whether CloudSync is healthy, active or requires attention without opening the application.
-
-## Illustrative Background Flow
-
-```text
-Background Sync → Progress Update → Completion or Issue Detected → Notification → Deep Link → Resolution
-```
-
-## Key Principle
-
-A notification answers one of three questions: what happened, what is happening, or what should I do next?
+Users know whether CloudSync is healthy, active or needs attention without opening the application.

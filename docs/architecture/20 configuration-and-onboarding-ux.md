@@ -1,91 +1,44 @@
 # 20 Configuration and Onboarding UX
 
-## Purpose
-
-Defines the first-run experience, onboarding workflow, configuration philosophy and ongoing configuration experience.
+> **Behaviour lives in the specs.**
+> First run, the onboarding steps, choosing folders, and what settings can change are specified in [`cloudsync/onboarding-and-settings`](../../openspec/specs/cloudsync/onboarding-and-settings/spec.md).
+> Which folders a sync job covers is in [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md), and adding or removing accounts in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the specs win.
 
 ## UX Principles
 
 - Trust before automation.
 - Explicit rather than implicit configuration.
-- Visibility of consequences.
+- Visible consequences.
 - Predictability over convenience.
 
-## First Run Experience
+## Why Nothing Syncs Before the User Confirms
 
-CloudSync never begins synchronising automatically. Users understand what will happen before data movement begins.
+Moving or deleting files the user did not expect destroys trust at the first step.
+So onboarding walks from welcome, through connecting an account and choosing folders, to a review of the provider, local folder, folders chosen and drive figures, and synchronisation starts only when the user confirms that review.
 
-## Onboarding Flow
+## Why Folders Are Chosen Explicitly
 
-```text
-Welcome
-  ↓
-Connect Provider
-  ↓
-Select Sync Scopes
-  ↓
-Review Configuration
-  ↓
-Start Initial Synchronisation
-  ↓
-Dashboard
-```
+Nothing is synchronised until the user picks folders.
+The folder tree loads on demand, so a large drive opens quickly, and shows partly selected parents, so the user can see what a choice covers.
 
-## Welcome Screen
+## Why Settings Are Grouped
 
-Introduces CloudSync as a trust-focused synchronisation application and sets expectations for onboarding.
+Settings are split into General, Providers, Synchronisation, Appearance, Notifications and Advanced, so each change sits where a user expects it and impactful options are not buried.
+Values come from the daemon, and a value the daemon refuses is shown with its reason rather than silently kept.
 
-## Provider Connection
-
-The user connects a supported provider such as OneDrive. Authentication success, failure and reauthentication paths are clearly visible.
-
-## Selective Sync Scope Selection
-
-Users select folders, nested folders, multiple scopes and root files. Nothing synchronises until explicit scopes are selected.
-
-## Configuration Review
-
-Before synchronisation begins, CloudSync presents a summary: provider, local path, selected scopes, estimated items and available storage.
-
-## Initial Synchronisation Experience
-
-Progress is measurable and visible: current phase, item counts, throughput and estimated remaining time.
-
-## Settings Architecture
-
-Categories: General, Providers, Synchronisation, Appearance, Notifications and Advanced.
-
-## Advanced Settings
-
-Advanced contains Metrics, Logs, Traces and Diagnostics.
-
-## Provider Management
-
-Users add, remove, pause, resume and reauthenticate providers using explicit workflows.
-
-## Sync Scope Management
-
-Users add, remove or modify synchronisation scopes after onboarding.
-
-## Storage Configuration
-
-Users change the sync root location through a guided workflow with validation and safety checks.
-
-## Configuration UX Rules
+## Configuration Rules
 
 - Explain consequences.
 - Avoid internal terminology.
 - Never hide impactful behaviour.
-- Always communicate what happens next.
+- Always say what happens next.
 
-## Relationship to Other Documents
+## Not Built
 
-Builds on documents 17, 18 and 19, extending the user-trust model into onboarding and configuration.
-
-## Success Criteria
-
-Users always understand what CloudSync will do, why, where data is stored, what is happening and how configuration can be adjusted later.
+Moving the sync root to another location through a guided workflow is not built; the local folder is chosen when the job is created.
 
 ## Key Principle
 
-Every configuration action makes the resulting synchronisation behaviour more predictable.
+Every configuration action makes the resulting synchronisation more predictable.
