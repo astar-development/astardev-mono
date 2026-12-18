@@ -15,20 +15,23 @@ public sealed class BackgroundServicesStageShould : IDisposable
     public void Dispose() => Directory.Delete(localRoot, recursive: true);
 
     [Fact]
-    public async Task resume_the_crawl_of_every_stored_job()
+    public async Task resume_the_crawl_of_every_enabled_job_and_leave_disabled_jobs_alone()
     {
         var provider = new StubCloudProvider { SnapshotResult = new Ok<ProviderSnapshotPage, ProviderError>(new ProviderSnapshotPage([StubCloudProvider.Item("a")], null, new DeltaToken("delta-1"))) };
         await using var host = DaemonTestHost.CreateWith(provider);
         var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
         var job = await host.AddJobAsync(account, localRoot, Token);
+        var disabled = await host.AddJobAsync(account, Directory.CreateDirectory(Path.Combine(localRoot, "disabled")).FullName, Token, enabled: false);
         var scope = new SyncScope(job.Id, new RemoteItemId("docs"));
         await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token);
+        await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(new SyncScope(disabled.Id, new RemoteItemId("photos")), Token);
 
         var result = await host.Services.GetServices<IStartupStage>().OfType<BackgroundServicesStage>().Single().ExecuteAsync(Token);
         var checkpoint = await CompletedAsync(host, scope);
 
         result.ShouldBeOfType<Ok<Unit, StartupError>>();
         checkpoint.Completed.ShouldBeTrue();
+        provider.Roots.ShouldNotContain(new RemoteItemId("photos"));
     }
 
     [Fact]

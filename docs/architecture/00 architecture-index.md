@@ -286,6 +286,25 @@ Key Decisions:
 
 ---
 
+#### 14. Solution Startup and Composition
+
+Behaviour: daemon startup is specified in [`cloudsync/daemon-startup`](../../openspec/specs/cloudsync/daemon-startup/spec.md); this document keeps the composition rules and the rationale.
+The file statistics and image listing other programs read have no document; they are specified in [`cloudsync/file-statistics`](../../openspec/specs/cloudsync/file-statistics/spec.md).
+
+Purpose:
+
+```text
+Defines where the runtime is composed and how the daemon starts.
+```
+
+Key Decisions:
+
+- Composition happens only at the edges.
+- The single-instance lock is claimed before anything else.
+- Clients see the full contract only after recovery.
+
+---
+
 ### User Experience Layer
 
 #### 17. Dashboard and User Trust Overview
