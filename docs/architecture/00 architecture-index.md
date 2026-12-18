@@ -413,6 +413,8 @@ Key Decisions:
 
 #### 25. File Classification
 
+Behaviour: specified in [`cloudsync/file-classification`](../../openspec/specs/cloudsync/file-classification/spec.md) and [`cloudsync/file-search`](../../openspec/specs/cloudsync/file-search/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -429,6 +431,8 @@ Key Decisions:
 
 #### 26. Web UI and Shared Presentation
 
+Behaviour: specified in [`cloudsync/web-client`](../../openspec/specs/cloudsync/web-client/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -438,7 +442,7 @@ Defines the localhost web UI and the presentation module it shares with the Aval
 Key Decisions:
 
 - The IPC client has no Avalonia or UI-thread dependency; both UIs use it unchanged.
-- ViewModels, connection, navigation contract and localisation move to `AStarDev.CloudSync.Presentation`.
+- ViewModels, connection, navigation contract and localisation live in `AStarDev.CloudSync.Presentation`.
 - Blazor Server composes the presentation graph once per circuit; daemon events reach it through the injected `post` action.
 
 ---
