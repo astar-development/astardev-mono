@@ -1,5 +1,9 @@
 # 16 Implementation Phases Roadmap
 
+> **History.**
+> This roadmap records how implementation was planned and is no longer maintained.
+> Current behaviour is specified in [`openspec/specs/cloudsync/`](../../openspec/specs/cloudsync/).
+
 ## Purpose
 
 This document captures the recommended transition from architecture into implementation.

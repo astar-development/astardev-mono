@@ -52,6 +52,8 @@ Never silently lose user data.
 
 #### 1. Sync State Model
 
+Behaviour: specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -67,6 +69,8 @@ Key Decisions:
 ---
 
 #### 2. Reconciliation Algorithm
+
+Behaviour: specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -84,6 +88,8 @@ Key Decisions:
 
 #### 3. Reconciliation Decision Table
 
+Behaviour: specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -98,6 +104,8 @@ Key Decisions:
 ---
 
 #### 4. Rename Detection Rules
+
+Behaviour: specified in [`cloudsync/rename-detection`](../../openspec/specs/cloudsync/rename-detection/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -116,6 +124,8 @@ Key Decisions:
 
 #### 5. Operation Execution Pipeline
 
+Behaviour: specified in [`cloudsync/operation-execution`](../../openspec/specs/cloudsync/operation-execution/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -132,6 +142,8 @@ Key Decisions:
 
 #### 6. Initial Crawl and Delta Synchronisation
 
+Behaviour: specified in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md) and [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -147,6 +159,8 @@ Key Decisions:
 ---
 
 #### 7. Daemon and UI Inter-Process Communication Contract
+
+Behaviour: specified in [`cloudsync/daemon-ipc`](../../openspec/specs/cloudsync/daemon-ipc/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -166,6 +180,8 @@ Key Decisions:
 
 #### 8. Conflict Resolution UX
 
+Behaviour: specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -180,6 +196,8 @@ Key Decisions:
 ---
 
 #### 9. Provider Abstraction and OneDrive Integration
+
+Behaviour: specified in [`cloudsync/cloud-provider`](../../openspec/specs/cloudsync/cloud-provider/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -196,6 +214,8 @@ Key Decisions:
 ---
 
 #### 10. Error Handling and Recovery Strategy
+
+Behaviour: specified in [`cloudsync/error-recovery`](../../openspec/specs/cloudsync/error-recovery/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -232,6 +252,8 @@ Key Decisions:
 
 #### 12. Observability and Telemetry Strategy
 
+Behaviour: specified in [`cloudsync/observability`](../../openspec/specs/cloudsync/observability/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -248,6 +270,8 @@ Key Decisions:
 
 #### 13. User Trust and Activity Model
 
+Behaviour: specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -262,9 +286,30 @@ Key Decisions:
 
 ---
 
+#### 14. Solution Startup and Composition
+
+Behaviour: daemon startup is specified in [`cloudsync/daemon-startup`](../../openspec/specs/cloudsync/daemon-startup/spec.md); this document keeps the composition rules and the rationale.
+The file statistics and image listing other programs read have no document; they are specified in [`cloudsync/file-statistics`](../../openspec/specs/cloudsync/file-statistics/spec.md).
+
+Purpose:
+
+```text
+Defines where the runtime is composed and how the daemon starts.
+```
+
+Key Decisions:
+
+- Composition happens only at the edges.
+- The single-instance lock is claimed before anything else.
+- Clients see the full contract only after recovery.
+
+---
+
 ### User Experience Layer
 
 #### 17. Dashboard and User Trust Overview
+
+Behaviour: specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -282,6 +327,8 @@ Key Decisions:
 
 #### 18. UI Architecture, Theming and Localisation Strategy
 
+Behaviour: specified in [`cloudsync/theming-and-localisation`](../../openspec/specs/cloudsync/theming-and-localisation/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -298,6 +345,8 @@ Key Decisions:
 
 #### 19. Navigation and Screen Architecture
 
+Behaviour: specified in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -306,12 +355,14 @@ Defines the navigation rail, screens, status bar and tray lifecycle.
 
 Key Decisions:
 
-- Eight destinations: Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Settings.
+- Ten primary destinations, landing on the Dashboard; advanced screens sit under Settings.
 - Closing the window minimises to the tray.
 
 ---
 
 #### 20. Configuration and Onboarding UX
+
+Behaviour: specified in [`cloudsync/onboarding-and-settings`](../../openspec/specs/cloudsync/onboarding-and-settings/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -328,6 +379,8 @@ Key Decisions:
 
 #### 21. Conflict Resolution UX (screens)
 
+Behaviour: specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md); this document keeps the screen intent.
+
 Purpose:
 
 ```text
@@ -337,6 +390,8 @@ Defines conflict presentation. Document 08 owns behaviour and options.
 ---
 
 #### 22. Activity, History and Audit UX
+
+Behaviour: specified in [`cloudsync/activity-and-audit`](../../openspec/specs/cloudsync/activity-and-audit/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -348,6 +403,8 @@ Defines live activity, history and audit visibility.
 
 #### 23. Notifications and Background Operation UX
 
+Behaviour: specified in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -357,6 +414,8 @@ Defines tray states and notifications.
 ---
 
 #### 24. Provider Management UX
+
+Behaviour: specified in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -372,6 +431,8 @@ Key Decisions:
 ---
 
 #### 25. File Classification
+
+Behaviour: specified in [`cloudsync/file-classification`](../../openspec/specs/cloudsync/file-classification/spec.md) and [`cloudsync/file-search`](../../openspec/specs/cloudsync/file-search/spec.md); this document keeps the rationale.
 
 Purpose:
 
@@ -389,6 +450,8 @@ Key Decisions:
 
 #### 26. Web UI and Shared Presentation
 
+Behaviour: specified in [`cloudsync/web-client`](../../openspec/specs/cloudsync/web-client/spec.md); this document keeps the rationale.
+
 Purpose:
 
 ```text
@@ -398,7 +461,7 @@ Defines the localhost web UI and the presentation module it shares with the Aval
 Key Decisions:
 
 - The IPC client has no Avalonia or UI-thread dependency; both UIs use it unchanged.
-- ViewModels, connection, navigation contract and localisation move to `AStarDev.CloudSync.Presentation`.
+- ViewModels, connection, navigation contract and localisation live in `AStarDev.CloudSync.Presentation`.
 - Blazor Server composes the presentation graph once per circuit; daemon events reach it through the injected `post` action.
 
 ---

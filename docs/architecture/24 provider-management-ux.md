@@ -1,141 +1,50 @@
 # 24 Provider Management UX
 
-Provider-agnostic cloud account experience.
+> **Behaviour lives in the spec.**
+> Account cards, provider health, card actions, adding an account, renewing a sign-in, removing an account and error display are specified in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the spec wins.
 
 ## Purpose
 
-Defines the complete user experience for discovery, onboarding, management, monitoring and removal of cloud storage providers while preserving user trust and a provider-agnostic architecture.
-
-## Goals
-
-- A consistent experience across OneDrive, Google Drive and future providers.
-- Clear operational state.
-- Hide provider-specific complexity where possible.
-
-## Non-Goals
-
-- Not a file browser replacement.
-- Not a provider-specific management console.
-- Not a credential management product.
+A provider-agnostic experience for adding, watching and removing cloud accounts, consistent across OneDrive and any provider added later.
 
 ## UX Principles
 
-- Trust before convenience
-- Never surprise the user
-- Visibility over automation
-- Safe defaults
-- Provider neutrality
-- Undo and recovery where possible
+- Trust before convenience.
+- Never surprise the user.
+- Visibility over automation.
+- Safe defaults.
+- Provider neutrality.
+- Undo and recovery where possible.
 
-## Information Architecture
+## Why One Card per Account
 
-Navigation follows document 19. Provider management lives on the Providers screen. This document's original list (which named Sync Relationships and omitted Queue and History) is superseded by document 19.
+Users with several accounts need to see each one's state on its own; one combined status would hide the account that needs them.
 
-## Provider Management Screen
+## Why a Provider Health Separate from Overall Health
 
-- Connected Providers panel
-- Provider Health summary
-- Authentication state
-- Storage consumption
-- Recent activity
-- Quick actions
+Overall health answers "can I trust CloudSync?"; provider health answers "which account is the problem?".
+An expired sign-in outranks "syncing" on a card, because it is the thing the user must act on.
 
-## Provider Card Design
+## Why Capabilities Drive the Cards
 
-- Provider branding
-- Account identity
-- Connection status badge
-- Last sync timestamp
-- Health indicator
-- Actions: Manage, Pause, Reconnect, Remove
+Actions come from what a provider says it can do, never from its name, so a new provider needs no new screen.
+The provider screens never reference a provider implementation.
 
-## Provider Health Model
+## Why a Guided Journey to Add an Account
 
-Per-provider health, distinct from the overall SyncHealth in document 17:
+Adding an account touches sign-in, permissions and where files go; doing it in fixed steps, each of which can fail and say why, avoids half-configured accounts.
 
-```text
-ProviderHealth = Healthy | Syncing | Warning | Error | AuthenticationRequired | Offline
-```
+## Why Removal Keeps Files
 
-## Add Provider Journey
+Removing an account should never delete the user's files by surprise.
+It asks for confirmation, keeps local and remote files, and explains how to reconnect; there is no local clean-up option.
 
-1. Select provider
-2. Authenticate
-3. Grant permissions
-4. Verify access
-5. Choose sync root
-6. Review configuration
-7. Activate provider
+## Why Errors Carry Codes and Correlation IDs
 
-## Multi-Account UX
-
-- Allow multiple accounts
-- Clear account naming
-- Visual distinction between accounts
-- Independent health visibility
-
-## Provider Capabilities
-
-Selective sync, delta synchronisation, file versioning, recycle bin support and shared content support.
-
-## Error UX
-
-- Actionable messages
-- Retry guidance
-- Diagnostic links
-- Correlation identifiers
-
-## Authentication Renewal
-
-- Persistent warnings
-- Non-blocking reminders
-- Fast re-authentication flow
-
-## Removal UX
-
-- Disconnect without deletion
-- Optional local cleanup
-- Explicit confirmation
-- Recovery guidance
-
-## Accessibility
-
-Keyboard navigation, screen reader support, colour-independent status indicators.
-
-## Localisation
-
-Culture-aware formatting, resource-based strings, RTL readiness.
-
-## Observability Integration
-
-Provider lifecycle events, health metrics, authentication metrics and performance telemetry.
-
-## Wireframe Concept
-
-```text
-Providers
-[+] Add Provider
---------------------------------
-OneDrive Personal  | Healthy
-Google Drive       | Syncing
-Dropbox            | Warning
---------------------------------
-```
-
-## Architecture Requirements
-
-- Provider abstraction layer
-- Capability discovery
-- Independent provider plugins
-- Provider metadata registry
-
-## Acceptance Criteria
-
-- A new provider can be added without UI redesign.
-- All provider states are visible.
-- The removal flow prevents accidental loss.
-- The health model is consistent across providers.
+An actionable message helps the user; a code, help link and correlation id help support find the cause without a stack trace.
 
 ## Architecture Decision
 
-The CloudSync UI interacts exclusively with provider abstractions rather than provider implementations. Capability metadata drives UI behaviour and enables future provider onboarding without redesigning core screens.
+The UI works only with provider abstractions, never provider implementations, so a new provider can be added without redesigning core screens.

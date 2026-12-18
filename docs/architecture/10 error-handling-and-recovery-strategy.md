@@ -1,424 +1,65 @@
 # 10 Error Handling and Recovery Strategy
 
-## Architectural Principles
-
-### Errors Are Expected
-
-AStarDev.CloudSync treats failures as a normal operating condition.
-
-Examples:
-
-- Network interruptions
-- Provider throttling
-- File locks
-- Permission issues
-- Disk space exhaustion
-- Process crashes
-- Invalid delta tokens
-
-The system must continue operating whenever possible.
+> **Behaviour lives in the specs.**
+> Error codes and help links, database recovery mode, expired sign-ins and local file failures are specified in [`cloudsync/error-recovery`](../../openspec/specs/cloudsync/error-recovery/spec.md).
+> Retries, back-off, rate limits, dead letters and crash recovery are in [`cloudsync/operation-execution`](../../openspec/specs/cloudsync/operation-execution/spec.md).
+> Translating provider failures into errors, and cancellation, are in [`cloudsync/cloud-provider`](../../openspec/specs/cloudsync/cloud-provider/spec.md).
+> A spent delta token is in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md), and conflicts in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+> This document keeps the reasoning behind them.
+> Where they disagree, the specs win.
 
 ---
 
-### Recovery Before Failure
+## Why Errors Are Expected
 
-Every component should be designed around:
+Network drops, throttling, locked or denied files, full disks, crashes and spent delta tokens are normal for a sync client.
+CloudSync is built to detect a failure, recover where it can, and carry on, rather than stop.
 
-```text
-Detect
-    ↓
-Recover
-    ↓
-Continue
-```
+## Why One Item Must Not Stop the Rest
 
-rather than:
+A failure on one item must not stop the remaining operations, scopes or sync jobs.
+A file that cannot be synchronised is dead-lettered and stays visible; everything else continues.
 
-```text
-Detect
-    ↓
-Stop
-```
+## Why Failure Is a Value
 
----
+Failures that can be expected are returned as `Result` or `Option` values from `AStarDev.FunctionalParadigm`, not thrown, so each caller must decide what a failure means.
+Code that calls a throwing API wraps the call (`Try.Run` / `Try.RunAsync`) and maps the exception to an error value.
+Exceptions remain for programmer errors and framework contracts, such as a hosted service that must stop the host from starting; a few places still catch exceptions directly.
 
-### One Item Must Not Stop Synchronisation
+## Why Cancellation Is Not a Failure
 
-A failure affecting one item must not prevent:
+A cancelled request is the caller changing its mind, not something going wrong.
+So cancellation propagates as `OperationCanceledException` and is never turned into an error value or retried.
 
-```text
-Remaining Operations
-Remaining Scopes
-Remaining Sync Jobs
-```
+## Why Every Error Has a Code
 
-from continuing.
+A short, stable code (`CS-<MODULE>-<NNNN>`) and a help link let a user search for an error and let support match a report to its cause without reading a stack trace.
 
----
+## Why Only Some Failures Retry
 
-### Failure Is A Value
+Retrying only helps when a later attempt can succeed.
+A dropped connection or a timeout is retried with back-off; a refused permission, an unsupported path or a file that cannot be opened is dead-lettered at once, because repeating it changes nothing.
+On Linux, file locks are advisory, so a file that cannot be opened is treated as permanent rather than waited on.
+A file that has gone by the time its operation runs is dead-lettered too; the next scan sees it gone and plans again, so the state still converges.
 
-Any method that can fail returns a `Result<TResult, TError>` (or `Option<T>`
-when a value may be absent) from `AStarDev.FunctionalParadigm`.
+## Why an Expired Sign-In Is Shown, Not Hidden
 
-Expected failures are not signalled with exceptions or `null`. Code that calls
-throwing APIs wraps the call (`Try.Run` / `Try.RunAsync`) and maps the failure
-to an error value; there are no `try`/`catch` blocks in application code.
+When the provider refuses an account's stored sign-in, the account is marked as needing a new sign-in, and clients show "Sign in again".
+CloudSync does not pause the account's queue: operations that fail because of the expired sign-in are dead-lettered like any other permanent failure, and nothing resumes them automatically.
+The user signs in again and retries the dead letters.
 
-Exceptions remain only for programmer errors and framework contracts, for
-example a hosted service that must stop the host from starting.
+## Why a Corrupt Database Stops Synchronisation
 
----
+Synchronising from a database that cannot be trusted could delete or overwrite the wrong files.
+So a failed integrity check at startup puts the daemon into recovery mode: no sync work starts, the file is left untouched for diagnosis, and the daemon still answers status so the user can see what is wrong.
+Only database corruption is detected this way; there is no per-item quarantine.
 
-### Cancellation Is Not A Failure
+## Why Users See Errors
 
-Every async method takes a `CancellationToken` as its last parameter, passes
-it on, and honours it. Cancellation propagates as
-`OperationCanceledException`; it is never converted into an error value or
-retried.
-
----
-
-### User Trust Is More Important Than Hiding Errors
-
-AStarDev.CloudSync should:
-
-```text
-Explain Errors
-```
-
-not:
-
-```text
-Suppress Errors
-```
-
----
-
-## Error Classification
-
-### Transient Errors
-
-Failures likely to succeed when retried.
-
-Examples:
-
-```text
-Network Failure
-Provider Timeout
-Temporary File Lock
-Rate Limiting
-```
-
-Action:
-
-```text
-Retry
-```
-
----
-
-### Permanent Errors
-
-Failures unlikely to succeed without intervention.
-
-Examples:
-
-```text
-Access Denied
-Missing Permissions
-Invalid Configuration
-Unsupported Path
-```
-
-Action:
-
-```text
-Dead Letter
-Notify User
-```
-
----
-
-### Conflict Errors
-
-Intent ambiguity.
-
-Examples:
-
-```text
-Modify + Modify
-Rename + Rename
-Delete + Modify
-```
-
-Action:
-
-```text
-Create Conflict
-```
-
----
-
-### Corruption Errors
-
-Unexpected state inconsistencies.
-
-Examples:
-
-```text
-Invalid Database State
-Broken Snapshot Chain
-Identity Mismatch
-```
-
-Action:
-
-```text
-Quarantine
-Diagnostic Logging
-Recovery Workflow
-```
-
----
-
-## Error Translation
-
-Provider-specific exceptions must not cross architectural boundaries.
-
-Provider:
-
-```text
-GraphException
-HttpException
-```
-
-becomes the following `ProviderError` values:
-
-```csharp
-RateLimited      // carries RetryAfter
-Transient
-AuthenticationFailed
-Permanent
-```
-
-These are a closed set of error values, `ProviderError`, declared in
-`AStarDev.CloudSync.Ports`. A provider returns them inside a `Result`; it does not throw them.
-
-Cancellation is not a failure. If the caller cancels, the provider honours the
-`CancellationToken` and lets `OperationCanceledException` propagate. It is
-never converted into a `ProviderError`.
-
----
-
-## Retry Strategy
-
-### Exponential Backoff
-
-Recommended pattern:
-
-```text
-Attempt 1
-Attempt 2
-Attempt 3
-Attempt 4
-```
-
-with increasing delay between attempts.
-
----
-
-### Maximum Retry Count
-
-Every operation has a bounded retry count.
-
-After the threshold is exceeded:
-
-```text
-DeadLetter
-```
-
----
-
-## Dead Letter Queue
-
-Dead-lettered operations remain visible.
-
-Users may:
-
-```text
-Retry
-Ignore
-Investigate
-```
-
-No automatic deletion.
-
----
-
-## Daemon Recovery
-
-### Startup Recovery
-
-On startup:
-
-```text
-Load Queue
-    ↓
-Locate Running Operations
-    ↓
-Mark Failed
-    ↓
-Requeue Eligible Operations
-```
-
----
-
-### Database Recovery
-
-If database integrity checks fail:
-
-```text
-Enter Recovery Mode
-```
-
-Normal synchronisation stops.
-
-Diagnostics are preserved.
-
----
-
-## Provider Recovery
-
-### Authentication Expired
-
-Action:
-
-```text
-Pause Provider
-Notify User
-Reconnect
-Resume
-```
-
----
-
-### Delta Token Invalid
-
-Action:
-
-```text
-Invalidate Token
-Scoped Reindex
-Acquire New Token
-Resume Delta Mode
-```
-
----
-
-### Rate Limiting
-
-Action:
-
-```text
-Pause Requests
-Backoff
-Resume
-```
-
-The provider module owns provider-specific throttling details.
-
----
-
-## Filesystem Recovery
-
-### Locked File
-
-Action:
-
-```text
-Retry Later
-```
-
----
-
-### Access Denied
-
-Action:
-
-```text
-Dead Letter
-Notify User
-```
-
----
-
-### Missing Path
-
-Action:
-
-```text
-Reconcile Current State
-```
-
-Never assume corruption.
-
----
-
-## Observability Requirements
-
-Every error should record:
-
-- Timestamp
-- Operation Id
-- Item Id
-- Sync Job Id
-- Error Classification
-- Retry Count
-- Root Exception
-
----
-
-## User Experience
-
-Users should see:
-
-```text
-What failed
-Why it failed
-What AStarDev.CloudSync is doing
-Whether action is required
-```
-
-Avoid:
-
-```text
-Unhandled Exceptions
-Raw Stack Traces
-```
-
-in normal workflows.
-
----
+CloudSync explains errors rather than hiding them.
+Users should see what failed, why, what CloudSync is doing about it and whether they need to act, without unhandled exceptions or raw stack traces in normal use.
 
 ## Architectural Summary
 
-AStarDev.CloudSync should be designed to survive:
-
-- Process crashes
-- Provider failures
-- Network loss
-- Invalid tokens
-- Locked files
-- User mistakes
-
-The objective is not to prevent every failure.
-
-The objective is:
-
-```text
-Detect
-Recover
-Continue
-Preserve User Data
-```
+CloudSync is designed to survive process crashes, provider failures, network loss, spent tokens, locked files and user mistakes.
+The objective is not to prevent every failure; it is to detect, recover, continue and preserve user data.

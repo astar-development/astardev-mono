@@ -1,81 +1,51 @@
 # 21 Conflict Resolution UX
 
+> **Behaviour lives in the spec.**
+> What the conflict screens must guarantee (listing waiting conflicts, the four choices, confirmation before sending, keep both promoted without relying on colour) is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+> The reasoning is in document 08.
+> This document keeps the intent of the screens.
+> Where they disagree, the spec wins.
+
 ## Purpose
 
-Defines how CloudSync presents, explains, manages and resolves synchronisation conflicts while preserving correctness, observability, recoverability and user trust.
-
-This document defines presentation and flow. Behavioural rules and the resolution option set are owned by document 08; where this document lists different options, document 08 wins.
+Describes how CloudSync presents and explains conflicts so the user can decide with confidence.
 
 ## Core Principle
 
-Conflicts are preferable to silent data loss. When CloudSync cannot safely determine the correct outcome, it creates a conflict and involves the user.
-
-## Conflict Philosophy
-
-The goal is not to hide conflicts. The goal is to make conflicts understandable, recoverable and safe to resolve.
+When CloudSync cannot safely decide, it asks the user rather than risking silent data loss.
 
 ## User Trust Goals
 
-Users understand what happened, why CloudSync detected a conflict, which versions exist and how to recover from an incorrect choice.
-
-## Conflict Detection
-
-Conflicts occur when local and remote changes cannot be reconciled safely through deterministic rules.
+Users understand what happened, why CloudSync detected a conflict, which versions exist, and what each choice will keep or replace.
 
 ## Dashboard Integration
 
-Conflicts appear in the Attention Required section of the dashboard and contribute to overall trust status.
+Conflicts appear in the Attention Required section of the dashboard and count towards the overall trust status.
 
-## Conflict List Screen
+## Conflict List
 
-A clear list of unresolved conflicts, affected items, conflict age and current status.
+A list of the conflicts that wait for the user, oldest first, with the affected item, how long it has waited and whether it was deferred.
 
-## Conflict Detail View
+## Conflict Detail
 
-Local version details, remote version details, timestamps, sizes, paths and the reason the conflict was created.
+The local and remote sides of the focused conflict, side by side where practical: path, modified time and size, or a note that the side no longer exists, with a sentence on why the conflict was raised.
 
-## Side-by-Side Comparison
+## Choices
 
-Where practical, local and remote metadata are shown side by side to support informed decisions.
-
-## Resolution Options
-
-Keep Local, Keep Remote, Rename Both, Create Copies, Manual Review and future provider-specific workflows. The authoritative MVP set (document 08, slice S21) is keep local, keep remote, keep both, defer and bulk actions.
-
-## Recovery Guarantees
-
-Resolving a conflict never destroys the alternative version immediately. Users retain a recovery path.
-
-## Auditability
-
-Conflict creation, review and resolution are recorded in activity history and observability systems.
-
-## Bulk Resolution
-
-Users may resolve multiple conflicts simultaneously when the chosen action is safe and clearly understood.
+Keep local, keep remote, keep both and defer, for the focused conflict or every ticked one.
+Keep both is the only choice that keeps both versions; keep local and keep remote replace the other side.
+Each choice is confirmed before it is sent.
+Options such as rename both or manual review are not built.
 
 ## Notifications
 
-Conflict notifications explain the impact and provide a direct route to the conflict resolution screen.
+A conflict notification explains its impact and links straight to the conflict.
 
 ## Accessibility and Localisation
 
-Conflict status and meaning never depend solely on colour. All conflict text participates in localisation.
-
-## Relationship to Architecture
-
-Reinforces correctness, observability, recoverability and user trust.
-
-## Success Criteria
-
-Users understand what happened, why the conflict exists, how to resolve it and how to recover from a mistake.
+Conflict status and meaning never depend on colour alone.
+All conflict text is localised.
 
 ## Illustrative Conflict Flow
 
-```text
-Conflict Detected → Explain Conflict → Present Options → User Decision → Confirmation → Recovery Available → Audit Recorded
-```
-
-## Key Principle
-
-If CloudSync cannot guarantee the correctness of an automated decision, the user is asked rather than risking silent data loss.
+Conflict Detected → Explain Conflict → Present Choices → User Decision → Confirmation → Audit Recorded

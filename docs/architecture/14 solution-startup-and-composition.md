@@ -69,98 +69,18 @@ AStarDev.CloudSync.AppHost
 
 ## Startup Sequence
 
-### Stage 1 - Process Start
+> **Behaviour lives in the spec.**
+> The stages, their order, what each recovers, which failures stop the daemon and the progress it reports are specified in
+> [`cloudsync/daemon-startup`](../../openspec/specs/cloudsync/daemon-startup/spec.md).
+> Where this document and the spec disagree, the spec wins.
 
-```text
-Host Starts
-     ↓
-Configuration Loaded
-     ↓
-Logging Initialised
-     ↓
-Single-Instance Lock Claimed
-```
+Why the sequence is shaped this way:
 
-The lock lives beside the IPC socket and is held until the host stops. A second daemon for the same socket fails here, before it touches the database or the running daemon's socket.
-
-Failure here is fatal.
-
-Once the lock is held, the status channel opens (`StatusChannelStage`): the IPC server starts listening but answers only `GetDaemonStatus`, with state `Starting` and the current `StartupStep`.
-Every other request fails with `HandlerFailed` until stage 6.
-Each later stage reports its steps through `StartupProgress`, which pushes `DaemonStatusChanged` to subscribed clients, so the UI can show what startup is doing.
-The channel cannot open earlier: before the lock is held, a second daemon could take over the running daemon's socket.
-A server that cannot listen is fatal.
-
----
-
-### Stage 2 - Infrastructure Initialisation
-
-```text
-Telemetry
-Persistence
-IPC
-Providers
-```
-
-are registered.
-
-No synchronisation begins.
-
-The database is prepared: integrity check, then migrations, then write-ahead
-logging, which lets a reader and a writer work at the same time. On a database in
-normal mode the shipped classification seed is then applied when its version is
-new. A seed that fails is logged and never fails the stage: the daemon works
-without classification. See document 25.
-
----
-
-### Stage 3 - State Recovery
-
-```text
-Load Provider State
-Load Sync Jobs
-Load Pending Operations
-Load Open Conflicts
-```
-
----
-
-### Stage 4 - Queue Recovery
-
-```text
-Find Running Operations
-        ↓
-Mark Failed
-        ↓
-Requeue Eligible Work
-```
-
----
-
-### Stage 5 - Background Services
-
-Start:
-
-```text
-Operation Scheduler
-Operation Workers
-Provider Polling
-Delta Processing
-```
-
----
-
-### Stage 6 - Accept Connections
-
-```text
-Map Every IPC Handler
-        ↓
-Report Running
-        ↓
-Answer UI Requests
-```
-
-The server already listens (stage 1). `IpcHostedService` maps every other handler through the registered route groups, then reports `Running`, so a client sees the full contract only after recovery. Daemon is now ready.
+- The single-instance lock comes first, before the database or the socket is touched, so a second daemon can never damage the running one's state.
+- The status channel opens straight after the lock, and never before it: a client can follow startup from the start, but a second daemon cannot take over the running daemon's socket.
+- Recovery runs before any background work, so work interrupted by the last shutdown is back in the queue before the scheduler starts.
+- Every other request handler is mapped only after the last stage, so a client sees the full contract only once recovery is done.
+- In recovery mode the daemon still finishes starting, so clients can say why it is not syncing.
 
 ---
 
@@ -204,16 +124,7 @@ Provider Behaviour
 
 ## Hosted Services
 
-Typical hosted services:
-
-```text
-QueueSchedulerService
-DeltaProcessingService
-ProviderHealthService
-RecoveryService
-```
-
-Each service should have a single responsibility.
+Each hosted service should have a single responsibility, such as running the startup sequence, serving IPC or pruning old records.
 
 ---
 

@@ -1,0 +1,93 @@
+# Spec Delta
+
+## Purpose
+
+Defines what a cloud provider must offer CloudSync's sync engine and how it must fail: remote access per account behind one provider contract, a stable remote identity, and every provider failure translated into a small closed set of errors the engine can act on.
+
+## ADDED Requirements
+
+### Requirement: Providers access, the engine decides
+A provider SHALL only observe remote state and carry out remote actions: connect, reconnect and disconnect accounts, list children, look up a folder's path, list a scope page by page, read deltas, download, upload, create folders, rename, delete and report drive information.
+It SHALL make no sync decision.
+
+#### Scenario: Engine runs on a fake provider
+- **WHEN** the sync engine runs against the in-memory fake provider
+- **THEN** crawling, delta processing, planning and execution work without OneDrive
+
+### Requirement: Every call names its account
+Every remote call except connecting a new account SHALL name the account it acts for, and each account SHALL keep its own credentials.
+
+#### Scenario: Two accounts
+- **WHEN** two accounts are connected
+- **THEN** each call uses the token of the account it names
+
+### Requirement: Stable remote identity
+A provider SHALL give every remote item an id that stays the same when the item is renamed or moved.
+
+#### Scenario: Remote move
+- **WHEN** an item is moved remotely
+- **THEN** the provider reports it with the same id at the new path
+
+### Requirement: Paged listing and deltas resume
+Listing a scope and reading deltas SHALL return pages with a resume token for the next page.
+The delta token for the next round SHALL be given only with the last page.
+
+#### Scenario: Multi-page delta
+- **WHEN** a delta spans several pages
+- **THEN** each page carries a resume token and only the last carries the next delta token
+
+### Requirement: Upload returns the stored item
+An upload SHALL return the item as the provider now stores it, and the engine SHALL take the baseline's size and modified time from it, so the next delta reporting the item unchanged plans nothing.
+
+#### Scenario: Provider keeps its own modified time
+- **WHEN** a file is uploaded and the provider records a different modified time
+- **THEN** the baseline holds the provider's time and the next unchanged delta plans nothing
+
+### Requirement: Folder path lookup
+Looking up a folder's path SHALL read that one item, and SHALL return none for an unknown id, a file or the drive root.
+
+#### Scenario: Folder lookup
+- **WHEN** the path of a folder is looked up
+- **THEN** one request answers it
+
+### Requirement: Failures are a closed set of errors
+A provider SHALL report every failure as one of: rate limited (with a retry-after time), transient, authentication failed, permanent, or invalid delta token, and SHALL never let a provider exception cross the boundary.
+
+#### Scenario: Throttled
+- **WHEN** the service answers HTTP 429 with a retry-after
+- **THEN** the call fails as rate limited with that time
+
+#### Scenario: Server error or dropped connection
+- **WHEN** the service answers 5xx, 408 or 409, or the connection drops
+- **THEN** the call fails as transient
+
+#### Scenario: Sign-in needed
+- **WHEN** the service answers 401 or sign-in fails
+- **THEN** the call fails as authentication failed and the account is marked as needing sign-in
+
+#### Scenario: Spent delta token
+- **WHEN** the service answers 410 to a delta request
+- **THEN** the call fails as invalid delta token
+
+#### Scenario: Anything else
+- **WHEN** the service answers 403 or another unexpected error
+- **THEN** the call fails as permanent
+
+### Requirement: Cancellation is not a failure
+When the caller cancels, the provider SHALL stop and let the cancellation propagate, never turning it into an error.
+
+#### Scenario: Cancelled during a stalled upload
+- **WHEN** the caller cancels while an upload chunk is stalled
+- **THEN** the cancellation propagates instead of a transient error
+
+### Requirement: Stalled transfers fail as transient
+A request that times out, or an upload chunk or download read that moves no bytes for the stall timeout (default 60 seconds), SHALL fail as transient while the caller has not cancelled.
+A stall timeout that is not positive or is longer than a timer can wait SHALL stop the daemon at start.
+
+#### Scenario: Stalled download
+- **WHEN** a download read moves no bytes for the stall timeout
+- **THEN** the read fails with an I/O error and the operation retries
+
+#### Scenario: Invalid stall timeout
+- **WHEN** the stall timeout is configured as zero
+- **THEN** the daemon fails to start with a validation error

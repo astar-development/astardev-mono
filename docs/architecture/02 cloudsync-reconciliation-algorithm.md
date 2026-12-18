@@ -1,26 +1,29 @@
 # Reconciliation Algorithm
 
-## Design Principles
+> **Behaviour lives in the spec.**
+> Every reconciliation rule (change detection, the decision for each combination of local and remote change, merges, conflicts and bootstrap modes) is specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md).
+> This document keeps the reasoning behind those rules.
+> Where they disagree, the spec wins.
 
-### Rename Is a First-Class Operation
+---
 
-Rename and move operations are first-class state transitions.
+## Why Rename Is a First-Class Operation
 
-They must not be modelled as delete/create operations unless detection fails.
+Rename and move are state transitions of one item, not a delete followed by a create.
 
 ```text
 Rename != Delete + Create
 ```
 
-File identity remains stable while location changes.
+Modelling a rename as delete plus create would re-upload or re-download content that never changed, and would lose the link between the item and its history.
+Identity stays stable while location changes, so the engine can move the item on the other side instead.
+When detection cannot prove a rename, delete plus create is the safe fallback (see [Rename Detection Rules](04%20cloudsync-rename-detection-rules.md)).
 
 ---
 
-### No Silent Data Loss
+## Why Ambiguity Becomes a Conflict
 
 AStarDev.CloudSync must never silently discard user data.
-
-When reconciliation cannot determine a single safe outcome, it must produce a conflict.
 
 ```text
 Ambiguity
@@ -32,11 +35,14 @@ Never
 Guess
 ```
 
+A wrong guess can overwrite or delete the copy the user wanted to keep, and the user would not know until the data is gone.
+A conflict costs the user a decision, but loses nothing.
+
 ---
 
-### Known State Is Mandatory
+## Why Known State Is Mandatory
 
-The reconciler reasons from:
+The reconciler reasons from three inputs:
 
 ```text
 Known State
@@ -46,344 +52,27 @@ Current Local State
 Current Remote State
 ```
 
-It must never attempt to infer intent from Local and Remote alone.
+Local and remote alone cannot show intent.
+If local and remote differ, either side may be the one that changed; only the last reconciled state shows which side moved away from it.
+That is why an item never reconciled can only be created, and why two creations are a conflict unless their content is provably the same.
 
 ---
 
-## Canonical Item State
+## Why Identity, Location and Content Are Separate
 
-```csharp
-public sealed record CanonicalItemState(
-    ItemId ItemId,
-    KnownSnapshot? Known,
-    LocalSnapshot? Local,
-    RemoteSnapshot? Remote);
-```
+Every item has three independent aspects:
 
-### Known Snapshot
+- **Identity** never changes (our item id, the provider item id).
+- **Location** may change (path, parent folder, file name).
+- **Content** may change independently of location (size, fingerprint, modified time, ETag).
 
-Represents the last successfully reconciled state.
-
-```csharp
-public sealed record KnownSnapshot(
-    RelativePath Path,
-    long Size,
-    DateTimeOffset ModifiedUtc,
-    ETag? ETag,
-    ContentFingerprint? Fingerprint);
-```
-
-### Local Snapshot
-
-Represents the current filesystem observation.
-
-```csharp
-public sealed record LocalSnapshot(
-    RelativePath Path,
-    long Size,
-    DateTimeOffset ModifiedUtc,
-    LocalIdentity? Identity,
-    ContentFingerprint? Fingerprint);
-```
-
-### Remote Snapshot
-
-Represents the current OneDrive observation.
-
-```csharp
-public sealed record RemoteSnapshot(
-    RemoteItemId ItemId,
-    RelativePath Path,
-    long Size,
-    DateTimeOffset ModifiedUtc,
-    ETag ETag,
-    CTag? CTag);
-```
+Separating them lets a rename on one side and an edit on the other both survive: they change different aspects, so they can be merged instead of becoming a conflict.
+Only competing changes to the same aspect produce a conflict.
 
 ---
 
-## State Components
-
-Every item consists of three independent aspects.
-
-### Identity
-
-Never changes.
-
-Examples:
-
-```text
-ItemId
-RemoteItemId
-```
-
-### Location
-
-May change.
-
-Examples:
-
-```text
-RelativePath
-Parent Folder
-File Name
-```
-
-### Content
-
-May change independently of location.
-
-Examples:
-
-```text
-Size
-Fingerprint
-ModifiedUtc
-ETag
-```
-
----
-
-## Reconciler Contract
-
-```csharp
-public interface IReconciler
-{
-    SyncDecision Reconcile(CanonicalItemState state);
-}
-```
-
----
-
-## Decision Types
-
-```csharp
-public enum SyncDecisionType
-{
-    NoOp,
-
-    CreateLocal,
-    CreateRemote,
-
-    UpdateLocal,
-    UpdateRemote,
-
-    RenameLocal,
-    RenameRemote,
-
-    DeleteLocal,
-    DeleteRemote,
-
-    Merge,
-
-    Conflict
-}
-```
-
----
-
-## Fundamental Rules
-
-### Rule 1 - No Changes
-
-```text
-Known  = A
-Local  = A
-Remote = A
-```
-
-Decision:
-
-```text
-NoOp
-```
-
----
-
-### Rule 2 - Local Create
-
-```text
-Known  = Missing
-Local  = Exists
-Remote = Missing
-```
-
-Decision:
-
-```text
-CreateRemote
-```
-
----
-
-### Rule 3 - Remote Create
-
-```text
-Known  = Missing
-Local  = Missing
-Remote = Exists
-```
-
-Decision:
-
-```text
-CreateLocal
-```
-
----
-
-### Rule 4 - Local Content Change
-
-```text
-Known  = A
-Local  = B
-Remote = A
-```
-
-Decision:
-
-```text
-UpdateRemote
-```
-
----
-
-### Rule 5 - Remote Content Change
-
-```text
-Known  = A
-Local  = A
-Remote = B
-```
-
-Decision:
-
-```text
-UpdateLocal
-```
-
----
-
-### Rule 6 - Local Rename
-
-```text
-Known:
-    /Reports/Q1.xlsx
-
-Local:
-    /Archive/Q1.xlsx
-
-Remote:
-    /Reports/Q1.xlsx
-```
-
-Decision:
-
-```text
-RenameRemote
-```
-
----
-
-### Rule 7 - Remote Rename
-
-```text
-Known:
-    /Reports/Q1.xlsx
-
-Local:
-    /Reports/Q1.xlsx
-
-Remote:
-    /Archive/Q1.xlsx
-```
-
-Decision:
-
-```text
-RenameLocal
-```
-
----
-
-### Rule 8 - Local Delete
-
-```text
-Known  = Exists
-Local  = Missing
-Remote = Exists
-```
-
-Decision:
-
-```text
-DeleteRemote
-```
-
----
-
-### Rule 9 - Remote Delete
-
-```text
-Known  = Exists
-Local  = Exists
-Remote = Missing
-```
-
-Decision:
-
-```text
-DeleteLocal
-```
-
----
-
-### Rule 10 - Concurrent Modification
-
-```text
-Known  = A
-Local  = B
-Remote = C
-
-Where:
-
-B != A
-C != A
-```
-
-Decision:
-
-```text
-Conflict
-```
-
----
-
-## Orthogonal Changes
-
-Location changes and content changes are treated as independent concerns.
-
-Example:
-
-```text
-Known
-    /Reports/Q1.xlsx
-
-Local
-    /Archive/Q1.xlsx
-
-Remote
-    /Reports/Q1.xlsx (modified)
-```
-
-This is not considered a conflict.
-
-The engine should safely merge the changes:
-
-```text
-Rename
-+
-Content Update
-```
-
-Only competing modifications to the same concern produce conflicts.
+## Why Reconciliation Is Pure
+
+Reconciliation decides from the item state alone, with no I/O.
+A pure decision is deterministic, can be tested exhaustively against the decision table, and can be replayed when diagnosing a sync that went wrong.
+Executing the decision is the job of the operation pipeline (see [Operation Execution Pipeline](05%20operation-execution-pipeline.md)).

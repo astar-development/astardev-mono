@@ -1,454 +1,62 @@
 # Rename Detection Rules
 
-## Design Principles
+> **Behaviour lives in the spec.**
+> When CloudSync treats a path change as a rename, and what evidence it needs, is specified in [`cloudsync/rename-detection`](../../openspec/specs/cloudsync/rename-detection/spec.md).
+> This document keeps the reasoning behind those rules.
+> Where they disagree, the spec wins.
 
-### Identity Is Stronger Than Path
+---
+
+## Why a Missed Rename Beats a False One
+
+The engine prefers a false negative over a false positive:
+
+```text
+False Negative Rename   (acceptable)
+False Positive Rename   (never)
+```
+
+A false positive pairs two unrelated files, so the engine moves one file over another and attaches the wrong history to it.
+That corrupts state tracking and can lose content.
+A false negative only costs efficiency: the file is deleted and created again, and its content is transferred once more.
+Every rule below follows from this.
+
+---
+
+## Why Identity Is Stronger Than Path
 
 A path change does not imply a new item.
+When the stable identity of an item is unchanged, the item has been renamed, even if every path segment changed.
+Moves and renames are the same operation: in both cases the path changed and the identity did not.
 
-```text
-/foo/report.docx
+### Remote: the provider item id is enough
 
-→
+The provider's item id is authoritative and never reused, so a known id at a new path needs no further evidence.
 
-/archive/report.docx
-```
+### Local: filesystem identity needs the size too
 
-is presumed to be a rename until proven otherwise.
-
----
-
-### Rename Detection Is Deterministic
-
-AStarDev.CloudSync must not guess.
-
-Rename detection should be based on known identities and observations.
-
-```text
-Confidence
-    >= Threshold
-
-        → Rename
-
-Otherwise
-
-        → Delete + Create
-```
+A filesystem identity (such as device and inode) survives a rename on the same volume.
+But the filesystem can reuse an identity once a file is deleted, so an equal identity alone could pair a deleted file with an unrelated new one.
+Requiring the same size as well rejects that reuse cheaply.
 
 ---
 
-### Provider Identity Always Wins
+## Why Content Matching Is Restricted
 
-For remote items:
-
-```text
-RemoteItemId
-```
-
-is the authoritative identity.
-
-Example:
-
-```text
-Known
-    ItemId = 123
-    Path   = /foo/report.docx
-
-Remote
-    ItemId = 123
-    Path   = /bar/report.docx
-```
-
-Decision:
-
-```text
-Rename
-```
-
-Even if every path segment changed.
+When filesystem identity is missing (for example, after a copy between volumes), content is the only evidence left.
+A content match needs an equal fingerprint, size and modified time, because a fingerprint alone can match two genuine copies of the same file.
+Two files whose identities are both known and different are different files, whatever their content, so content never overrides identity.
 
 ---
 
-## Detection Sources
+## Why Only Unique Pairings Count
 
-Rename detection uses three independent signals.
-
-### Signal 1 - Stable Identity
-
-Highest confidence.
-
-Examples:
-
-```text
-OneDrive ItemId
-Filesystem Identity
-```
-
-Detection:
-
-```text
-Identity unchanged
-Path changed
-```
-
-Result:
-
-```text
-Rename
-```
+If one missing file matches two new files, or one new file matches two missing files, there is no way to know which pairing is real.
+Guessing would risk a false positive, so an ambiguous match is left as delete plus create.
 
 ---
 
-### Signal 2 - Fingerprint Match
+## Why Timing Is Not Evidence
 
-Medium confidence.
-
-Examples:
-
-```text
-Size
-Hash
-ModifiedUtc
-```
-
-Detection:
-
-```text
-Deleted Item
-+
-Created Item
-with matching fingerprint
-```
-
-Result:
-
-```text
-Likely Rename
-```
-
----
-
-### Signal 3 - Temporal Correlation
-
-Lowest confidence.
-
-Examples:
-
-```text
-Delete observed
-
-immediately followed by
-
-Create observed
-```
-
-This signal alone is never sufficient.
-
----
-
-## Local Rename Detection
-
-### Preferred Rule
-
-Use filesystem identity when available.
-
-```text
-Identity = ABC
-
-Known
-    /foo/report.docx
-
-Current
-    /archive/report.docx
-```
-
-Decision:
-
-```text
-Rename
-```
-
----
-
-### Secondary Rule
-
-If filesystem identity is unavailable:
-
-```text
-Delete
-+
-Create
-```
-
-may be correlated using:
-
-```text
-Size
-Fingerprint
-ModifiedUtc
-```
-
----
-
-## Remote Rename Detection
-
-### Rule
-
-Remote rename detection is based entirely on:
-
-```text
-RemoteItemId
-```
-
-Example:
-
-```text
-Known
-
-ItemId = 777
-Path   = /foo/report.docx
-
-Remote
-
-ItemId = 777
-Path   = /bar/report.docx
-```
-
-Decision:
-
-```text
-Rename
-```
-
-No further evidence required.
-
----
-
-## Rename Classification
-
-AStarDev.CloudSync treats moves and renames as the same operation.
-
-```text
-report.docx
-→
-report-final.docx
-```
-
-and
-
-```text
-/reports/report.docx
-→
-/archive/report.docx
-```
-
-Both become:
-
-```text
-Rename
-```
-
-because:
-
-```text
-Path changed
-Identity unchanged
-```
-
----
-
-## Rename Decision Matrix
-
-### Local Rename
-
-```text
-Known
-    /foo/report.docx
-
-Local
-    /archive/report.docx
-
-Remote
-    /foo/report.docx
-```
-
-Decision:
-
-```text
-RenameRemote
-```
-
----
-
-### Remote Rename
-
-```text
-Known
-    /foo/report.docx
-
-Local
-    /foo/report.docx
-
-Remote
-    /archive/report.docx
-```
-
-Decision:
-
-```text
-RenameLocal
-```
-
----
-
-### Same Rename
-
-```text
-Known
-    /foo/report.docx
-
-Local
-    /archive/report.docx
-
-Remote
-    /archive/report.docx
-```
-
-Decision:
-
-```text
-NoOp
-```
-
----
-
-### Different Rename
-
-```text
-Known
-    /foo/report.docx
-
-Local
-    /archive/report.docx
-
-Remote
-    /work/report.docx
-```
-
-Decision:
-
-```text
-Conflict
-```
-
----
-
-## Rename + Content Change
-
-### Local Rename, Remote Modify
-
-```text
-Known
-    report.docx
-
-Local
-    archive/report.docx
-
-Remote
-    report.docx (modified)
-```
-
-Decision:
-
-```text
-Merge
-```
-
-Result:
-
-```text
-Rename
-+
-Content Update
-```
-
----
-
-### Remote Rename, Local Modify
-
-Decision:
-
-```text
-Merge
-```
-
----
-
-## Rename + Delete
-
-### Local Rename, Remote Delete
-
-Decision:
-
-```text
-Conflict
-```
-
-Reason:
-
-```text
-Keep
-vs
-Delete
-```
-
----
-
-### Remote Rename, Local Delete
-
-Decision:
-
-```text
-Conflict
-```
-
----
-
-## Ambiguous Detection
-
-When AStarDev.CloudSync cannot prove a rename:
-
-```text
-Delete
-+
-Create
-```
-
-must remain:
-
-```text
-Delete
-+
-Create
-```
-
-The engine must never invent a rename.
-
----
-
-## Architectural Rule
-
-The engine should prefer:
-
-```text
-False Negative Rename
-```
-
-over:
-
-```text
-False Positive Rename
-```
-
-A false positive rename can corrupt state tracking.
-A false negative rename typically results in a less efficient sync operation.
+A delete followed closely by a create is common for unrelated files (save-as, editor temp files, build output).
+Timing is therefore never used to prove a rename.
