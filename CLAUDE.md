@@ -82,3 +82,14 @@ Cross-module conventions:
 - Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
 - Do TDD (`.github/CONTRIBUTING.md`): write failing test first.
 - Commits use Conventional Commits: `<type>(<scope>): <subject>`, imperative, lower-case subject.
+
+## OpenSpec
+
+- Keep each requirement under 500 characters; split large ones.
+- Run `openspec validate --strict` before saying specs are done.
+
+## Worktrees and temp space
+
+- Create git worktrees under `~/worktrees/astardev-mono/<branch>`, not `/tmp`: `/tmp` is a quota-limited tmpfs.
+- Keep `TMPDIR` short (e.g. `~/t`) for the Unix socket tests: long paths exceed the socket path limit.
+- Confirm a worktree comes from this repo (not the KB repo) before running subagents in it.
