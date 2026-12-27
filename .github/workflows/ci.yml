@@ -29,10 +29,10 @@ jobs:
     outputs:
       desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             desktop:
@@ -53,15 +53,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.NUGET_PACKAGES }}
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
@@ -112,17 +112,17 @@ jobs:
             args: --solution AStarDev.slnx --filter-namespace "*Integration*" --filter-not-namespace "${DAEMON_TESTS}" --filter-not-namespace "${WEB_TESTS}" --filter-not-class "${CRAWL_TESTS}"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
         if: needs.changes.outputs.desktop == 'true'
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Cache NuGet packages
         if: needs.changes.outputs.desktop == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.NUGET_PACKAGES }}
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
@@ -134,7 +134,7 @@ jobs:
 
       - name: Cache the photo manager's AI models
         if: needs.changes.outputs.desktop == 'true' && matrix.name == 'everything else'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/astardev-photomanager-tests/models
           key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/Ai/AiModel.cs') }}
