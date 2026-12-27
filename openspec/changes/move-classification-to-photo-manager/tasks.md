@@ -44,8 +44,8 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 8. Photo manager: remove duplicates
 
-- [ ] 8.1 Let exact duplicates cover every file, and choose copies in exact sets, with the rules in `photo-manager/duplicate-removal`; verify with view model tests for the last copy, a copy another set keeps and an online-only copy
-- [ ] 8.2 Compare bytes, move to the trash with `gio trash` and show each result; verify with tests for a changed copy, a link, one failure of three and no trash support, using temporary files only
+- [x] 8.1 Let exact duplicates cover every file, and choose copies in exact sets, with the rules in `photo-manager/duplicate-removal`; verify with view model tests for the last copy, a copy another set keeps and an online-only copy
+- [x] 8.2 Compare bytes, move to the trash with `gio trash` and show each result; verify with tests for a changed copy, a link, one failure of three and no trash support, using temporary files only
 
 ## 9. Owner check before anything is dropped
 

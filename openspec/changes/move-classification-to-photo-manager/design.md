@@ -44,6 +44,9 @@ See `proposal.md` for the reasons. What shapes the approach, measured on the own
   The socket is `$XDG_RUNTIME_DIR/astardev-photomanager/photomanager.sock`, overridable with `PhotoManager:SocketPath`, which Aspire sets for both.
 - **"Outside every synced folder" is worked out from CloudSync's sync jobs and scopes.** When CloudSync cannot be asked, the answer is "not yet known", so the scraper never drops a tag by mistake.
 - **Duplicates are compared byte for byte with a kept copy**, not hashed. It needs no QuickXorHash code from the sync engine and is the stronger check.
+  The device and inode of both files are compared first, because a linked folder, a bind mount or a hard link can give one file two paths, and trashing the "copy" would then take the only one.
+- **The kept copy is always the set's keeper**, so "never the last copy" needs no count: to remove the keeper, the user first keeps another copy.
+- **Online-only files are in no exact set.** CloudSync sends a hash only for files on disk, as its own duplicate search did, so the screen gives their number instead.
 - **`FileSearch` stays in CloudSync's database** with only the columns the file listing needs. Its category columns and triggers are dropped with the classification tables.
 - **`ListImageFiles` keeps its name** and gains an option for other files. Renaming it would change every client for no behaviour.
 

@@ -1,15 +1,21 @@
 using System.Globalization;
+using System.Runtime.Versioning;
+using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using AStarDev.PhotoManager.Wallpaper;
 using Avalonia;
 using Avalonia.Media;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.PhotoManager.TestsUnit.Duplicates;
 
+[SupportedOSPlatform("linux")]
 public sealed class DuplicateReviewViewModelShould : IDisposable
 {
     private static readonly LocalisationService English = LocalisationService.Load(typeof(LocalisationService).Assembly, LocalisationService.DefaultLanguage);
@@ -18,6 +24,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
 
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly RecordingSaveFilePicker picker = new();
+    private readonly TemporaryTrash files = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -37,7 +44,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
             (false, "4,032 × 3,024", "2.5 MB", "14/07/2024 18:30:05", "/home/ada/Downloads/beach.jpg", "Ada"),
             (true, "4,032 × 3,024", "2.5 MB", "14/07/2024 18:30:05", "/home/ada/Pictures/beach.jpg", "Ada")
         ]);
-        review.TotalsText.ShouldBe("Sets: 1 · Photos that could go: 1 · Wasted: 2.5 MB");
+        review.TotalsText.ShouldBe("Sets: 1 · Files that could go: 1 · Wasted: 2.5 MB");
     }
 
     [Fact]
@@ -69,18 +76,18 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         await review.ToggleNotDuplicatesCommand.ExecuteAsync(review.Sets[0]);
 
         (review.Sets.Count, review.Sets[0].NotDuplicates, review.Sets[0].ToggleText).ShouldBe((2, true, "Duplicates after all"));
-        review.TotalsText.ShouldBe("Sets: 1 · Photos that could go: 1 · Wasted: 100 B");
+        review.TotalsText.ShouldBe("Sets: 1 · Files that could go: 1 · Wasted: 100 B");
         var reopened = await ReviewAsync();
         reopened.Sets.Select(set => set.WastedText).ShouldBe(["100 B wasted"]);
-        reopened.TotalsText.ShouldBe("Sets: 1 · Photos that could go: 1 · Wasted: 100 B");
+        reopened.TotalsText.ShouldBe("Sets: 1 · Files that could go: 1 · Wasted: 100 B");
 
         reopened.ShowNotDuplicates = true;
-        await reopened.RefreshCommand.ExecuteAsync(null);
+        await reopened.RefreshCommand.ExecutionTask!;
         var dismissed = reopened.Sets.Single(set => set.NotDuplicates);
         await reopened.ToggleNotDuplicatesCommand.ExecuteAsync(dismissed);
 
         (dismissed.NotDuplicates, dismissed.ToggleText).ShouldBe((false, "Not duplicates"));
-        reopened.TotalsText.ShouldBe("Sets: 2 · Photos that could go: 2 · Wasted: 500 B");
+        reopened.TotalsText.ShouldBe("Sets: 2 · Files that could go: 2 · Wasted: 500 B");
     }
 
     [Fact]
@@ -94,15 +101,16 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         review.Accounts.Select(account => account.Name).ShouldBe(["All accounts", "Ada", "Bob"]);
 
         review.SelectedAccount = review.Accounts[2];
-        await review.RefreshCommand.ExecuteAsync(null);
+        await review.RefreshCommand.ExecutionTask!;
         var bob = review.Sets.Select(set => set.WastedText).ToList();
         review.SelectedAccount = review.Accounts[0];
+        await review.RefreshCommand.ExecutionTask!;
         review.FolderFilter = "pictures";
-        await review.RefreshCommand.ExecuteAsync(null);
+        await review.RefreshCommand.ExecutionTask!;
 
         bob.ShouldBe(["100 B wasted"]);
         review.Sets.Select(set => set.WastedText).ShouldBe(["400 B wasted"]);
-        review.TotalsText.ShouldBe("Sets: 1 · Photos that could go: 1 · Wasted: 400 B");
+        review.TotalsText.ShouldBe("Sets: 1 · Files that could go: 1 · Wasted: 400 B");
     }
 
     [Fact]
@@ -117,7 +125,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         review.MessageText.ShouldBe("No duplicates found");
 
         review.SelectedKind = review.Kinds[1];
-        await review.RefreshCommand.ExecuteAsync(null);
+        await review.RefreshCommand.ExecutionTask!;
 
         review.Sets.ShouldHaveSingleItem().Photos.Count.ShouldBe(2);
         review.MessageText.ShouldBeEmpty();
@@ -151,7 +159,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
 
         await review.PrepareExportCommand.ExecuteAsync(null);
 
-        (review.ExportReady, review.ExportText).ShouldBe((true, "Photos to remove: 2 · Space freed: 500 B. Nothing is moved or deleted; the list only names them."));
+        (review.ExportReady, review.ExportText).ShouldBe((true, "Files to remove: 2 · Space freed: 500 B. Nothing is moved or deleted; the list only names them."));
         picker.Asked.ShouldBeEmpty();
     }
 
@@ -185,32 +193,181 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
         var afterPicker = (review.ExportReady, review.ExportText);
         review.CancelExportCommand.Execute(null);
 
-        afterPicker.ShouldBe((true, "Photos to remove: 1 · Space freed: 400 B. Nothing is moved or deleted; the list only names them."));
+        afterPicker.ShouldBe((true, "Files to remove: 1 · Space freed: 400 B. Nothing is moved or deleted; the list only names them."));
         (review.ExportReady, review.ExportText).ShouldBe((false, string.Empty));
     }
 
-    public void Dispose() => temporary.Dispose();
+    [Fact]
+    public async Task move_the_chosen_copies_to_the_trash_once_confirmed_and_show_what_became_of_each()
+    {
+        var keeper = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        var copy = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+        var stuck = await SeedFileAsync("Downloads/stuck.pdf", "same", FileKind.Other);
+        _ = await SeedFileAsync("Pictures/b.txt", "b", FileKind.Other);
+        _ = await SeedFileAsync("Downloads/b.txt", "b", FileKind.Other);
+        var review = await ReviewAsync();
+        var set = review.Sets[0];
+        (set.Photos.Single(photo => photo.IsKeeper).Path, set.Photos[0].Tile.OtherType).ShouldBe((keeper, "PDF"));
+        review.RequestRemovalCommand.CanExecute(null).ShouldBeFalse();
+        foreach (var photo in set.Photos.Where(photo => photo.CanChoose)) photo.IsChosen = true;
 
-    private async Task<DuplicateReviewViewModel> ReviewAsync(int pageSize = DuplicateReviewViewModel.DefaultPageSize)
+        review.RequestRemovalCommand.Execute(null);
+        var asked = (review.ConfirmingRemoval, review.RemovalText);
+        await review.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        asked.ShouldBe((true, "Files to move to the trash: 2 · Size: 8 B. CloudSync will then delete them from the cloud too."));
+        (review.ConfirmingRemoval, review.IsRemoving, review.RemovalText).ShouldBe((false, false, "Moved to the trash: 1 · Left in place: 1"));
+        review.RemovalResults.Count.ShouldBe(2);
+        review.RemovalResults[0].ShouldStartWith($"{stuck}: not moved: ");
+        review.RemovalResults[1].ShouldBe($"{copy}: moved to the trash");
+        (File.Exists(keeper), File.Exists(copy), File.Exists(stuck)).ShouldBe((true, false, true));
+        set.Photos.Where(photo => photo.IsRemoved).Select(photo => (photo.Path, photo.CanKeep, photo.CanChoose, photo.BlockedText)).ShouldBe([(copy, false, false, "Moved to the trash")]);
+        (set.WastedText, review.TotalsText).ShouldBe(("4 B wasted", "Sets: 2 · Files that could go: 2 · Wasted: 5 B"));
+    }
+
+    [Fact]
+    public async Task drop_a_set_from_the_totals_once_one_copy_is_left_and_not_offer_the_trashed_copy_again()
+    {
+        _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        var copy = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+        var review = await ReviewAsync();
+        review.Sets[0].Photos.Single(photo => photo.CanChoose).IsChosen = true;
+
+        review.RequestRemovalCommand.Execute(null);
+        await review.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        (review.Sets[0].HasDuplicates, review.TotalsText).ShouldBe((false, "Sets: 0 · Files that could go: 0 · Wasted: 0 B"));
+        // The index still lists the copy until CloudSync reports it gone.
+        await review.RefreshCommand.ExecuteAsync(null);
+        var trashed = review.Sets[0].Photos.Single(photo => photo.Path == copy);
+        (trashed.CanChoose, trashed.BlockedText).ShouldBe((false, "Not on this machine, so it cannot be removed"));
+    }
+
+    [Fact]
+    public async Task move_nothing_when_the_removal_is_cancelled_or_the_choices_change()
+    {
+        _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        var copy = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+        var review = await ReviewAsync();
+        var chosen = review.Sets[0].Photos.Single(photo => photo.CanChoose);
+        chosen.IsChosen = true;
+
+        review.RequestRemovalCommand.Execute(null);
+        review.CancelRemovalCommand.Execute(null);
+        await review.ConfirmRemovalCommand.ExecuteAsync(null);
+        (review.ConfirmingRemoval, review.RemovalText, chosen.IsChosen).ShouldBe((false, string.Empty, true));
+        review.RequestRemovalCommand.Execute(null);
+        chosen.IsChosen = false;
+        await review.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        (review.ConfirmingRemoval, File.Exists(copy)).ShouldBe((false, true));
+        files.Trashed.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task never_let_the_last_copy_be_chosen()
+    {
+        _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        _ = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+        _ = await SeedFileAsync("Downloads/b.pdf", "same", FileKind.Other);
+        var review = await ReviewAsync();
+        var set = review.Sets[0];
+        foreach (var photo in set.Photos.Where(photo => photo.CanChoose)) photo.IsChosen = true;
+        set.Photos.Select(photo => photo.IsChosen).ShouldBe(set.Photos.Select(photo => !photo.IsKeeper));
+        var wasChosen = set.Photos.First(photo => photo.IsChosen);
+
+        await review.KeepCommand.ExecuteAsync(wasChosen);
+
+        (wasChosen.IsKeeper, wasChosen.CanChoose, wasChosen.IsChosen).ShouldBe((true, false, false));
+        set.Photos.Count(photo => photo.IsChosen).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task not_offer_a_copy_that_a_set_of_similar_photos_keeps()
+    {
+        _ = await SeedFileAsync("Pictures/a.jpg", "same", FileKind.Image, pHash: 0, width: 10);
+        _ = await SeedFileAsync("Downloads/a.jpg", "same", FileKind.Image, pHash: 0, width: 10);
+        _ = await SeedFileAsync("Pictures/small.jpg", "s", FileKind.Image, pHash: 1, width: 5);
+        (await new SimilarPhotos(temporary.Database).RefreshAsync(Token)).ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<SimilarityRefresh, string>>();
+        var review = await ReviewAsync();
+        review.SelectedKind = review.Kinds[1];
+        await review.RefreshCommand.ExecutionTask!;
+        var kept = review.Sets[0].Photos.Single(photo => photo.IsKeeper).Path;
+        review.Sets[0].Photos.ShouldAllBe(photo => !photo.CanChoose && photo.BlockedText.Length == 0);
+
+        review.SelectedKind = review.Kinds[0];
+        await review.RefreshCommand.ExecutionTask!;
+        await review.KeepCommand.ExecuteAsync(review.Sets[0].Photos.Single(photo => photo.Path != kept));
+
+        var copy = review.Sets[0].Photos.Single(photo => photo.Path == kept);
+        (copy.CanChoose, copy.BlockedText).ShouldBe((false, "Cannot be removed: a set of similar photos or a burst keeps it"));
+    }
+
+    [Fact]
+    public async Task not_offer_copies_that_are_not_on_this_machine_nor_any_when_the_keeper_is_not()
+    {
+        _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        var gone = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+        var online = await SeedFileAsync("Downloads/online.pdf", "same", FileKind.Other);
+        File.Delete(gone);
+        await using (var context = temporary.Database.CreateContext())
+        {
+            _ = await context.Photos.IgnoreQueryFilters().Where(photo => photo.LocalPath == online)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.LocalPath, (string?)null).SetProperty(photo => photo.LocalHash, (string?)null), Token);
+        }
+
+        var review = await ReviewAsync();
+
+        var missing = review.Sets.ShouldHaveSingleItem().Photos.Single(photo => !photo.IsKeeper);
+        (missing.Path, missing.CanChoose, missing.BlockedText).ShouldBe((gone, false, "Not on this machine, so it cannot be removed"));
+        review.OnlineOnlyText.ShouldBe("1 files are stored only online, so are in no set and cannot be removed here");
+        await review.KeepCommand.ExecuteAsync(missing);
+        var other = review.Sets[0].Photos.Single(photo => !photo.IsKeeper);
+        (other.CanChoose, other.BlockedText).ShouldBe((false, "Cannot be removed: the copy to keep is not on this machine"));
+    }
+
+    [Fact]
+    public async Task say_why_copies_cannot_be_removed_on_a_machine_without_a_trash()
+    {
+        _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        _ = await SeedFileAsync("Downloads/a.pdf", "same", FileKind.Other);
+
+        var review = await ReviewAsync(remover: new DuplicateRemover(new ProcessRunner(), NullLogger<DuplicateRemover>.Instance, "no-such-tool-for-the-photo-manager"));
+
+        (review.CanRemove, review.RemovalUnavailableText).ShouldBe((false, "Copies cannot be removed here: moving files to the trash needs Linux and the gio tool."));
+        review.Sets[0].Photos.ShouldAllBe(photo => !photo.CanChoose);
+    }
+
+    public void Dispose()
+    {
+        files.Dispose();
+        temporary.Dispose();
+    }
+
+    private async Task<DuplicateReviewViewModel> ReviewAsync(int pageSize = DuplicateReviewViewModel.DefaultPageSize, DuplicateRemover? remover = null)
     {
         var database = await temporary.MigratedAsync();
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetDirectoryName(database.Path)!, "thumbs"), long.MaxValue, TimeProvider.System);
         var review = new DuplicateReviewViewModel(
-            new DuplicateReview(database, new ExactDuplicates(database), new SimilarPhotos(database)), thumbnails, English, CultureInfo.GetCultureInfo("en-GB"),
+            new DuplicateReview(database, new ExactDuplicates(database), new SimilarPhotos(database)), remover ?? files.Remover, thumbnails, English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action(), picker, pageSize);
         await review.RefreshCommand.ExecuteAsync(null);
 
         return review;
     }
 
+    private async Task<string> SeedFileAsync(string name, string content, FileKind kind, long? pHash = null, int? width = null)
+        => (await SeedAsync(files.Write(name, content), content.Length, content, width: width, height: width, pHash: pHash, kind: kind)).LocalPath!;
+
     private async Task<Photo> SeedAsync(
-        string localPath, long size, string hash, Guid? account = null, string accountName = "Ada", int? width = null, int? height = null, DateTime? taken = null, long? pHash = null)
+        string localPath, long size, string hash, Guid? account = null, string accountName = "Ada", int? width = null, int? height = null, DateTime? taken = null, long? pHash = null,
+        FileKind kind = FileKind.Image)
     {
         var database = await temporary.MigratedAsync();
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = account ?? Ada, AccountName = accountName, RelativePath = Path.GetFileName(localPath), LocalPath = localPath, Size = size,
-            LocalHash = hash, Width = width, Height = height, DateTaken = taken, DateTakenEstimated = taken is null ? null : false, PHash = pHash,
+            Kind = kind, LocalHash = hash, Width = width, Height = height, DateTaken = taken, DateTakenEstimated = taken is null ? null : false, PHash = pHash,
             PerceptualHashState = pHash is null ? ProcessingState.Pending : ProcessingState.Done
         };
         await using var context = database.CreateContext();

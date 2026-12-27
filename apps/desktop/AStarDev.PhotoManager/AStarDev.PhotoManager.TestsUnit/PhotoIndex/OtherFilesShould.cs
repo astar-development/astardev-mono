@@ -24,11 +24,14 @@ namespace AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 
 /// <summary>
 /// Gives two files everything the photo screens and workers look for, then runs them all.
-/// The same files are found everywhere as photos, which proves each check looks at them, and nowhere as other files.
+/// The same files are found everywhere as photos, which proves each check looks at them, and as other files only among the exact copies.
 /// </summary>
 public sealed class OtherFilesShould : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+
+    // Exact copies of any kind of file are found and their space counted; no other check covers other files.
+    private static readonly string[] EveryFileChecks = ["exact totals", "exact not hashed", "exact page", "storage savings"];
 
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly FakeTimeProvider time = new(Now);
@@ -36,8 +39,8 @@ public sealed class OtherFilesShould : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task stay_out_of_every_photo_screen_and_worker()
-        => (await FoundAsync(FileKind.Other)).Where(check => check.Value != 0).ShouldBeEmpty();
+    public async Task stay_out_of_every_photo_screen_and_worker_but_be_found_as_exact_copies()
+        => (await FoundAsync(FileKind.Other)).Where(check => check.Value != 0).Select(check => check.Key).ShouldBe(EveryFileChecks);
 
     [Fact]
     public async Task be_found_by_every_check_when_they_are_photos()

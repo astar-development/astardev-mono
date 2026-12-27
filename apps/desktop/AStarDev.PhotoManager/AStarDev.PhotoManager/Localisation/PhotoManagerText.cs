@@ -267,6 +267,46 @@ public static class PhotoManagerText
     public static readonly LocalisationKey DuplicatesExportFailed = LocalisationKey.From("PhotoManager.DuplicatesExportFailed");
     /// <summary>Localisation key for <c>PhotoManager.DuplicatesExportSaveFailed</c>.</summary>
     public static readonly LocalisationKey DuplicatesExportSaveFailed = LocalisationKey.From("PhotoManager.DuplicatesExportSaveFailed");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesOnlineOnly</c>.</summary>
+    public static readonly LocalisationKey DuplicatesOnlineOnly = LocalisationKey.From("PhotoManager.DuplicatesOnlineOnly");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesChoose</c>.</summary>
+    public static readonly LocalisationKey DuplicatesChoose = LocalisationKey.From("PhotoManager.DuplicatesChoose");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesBlockedTrashed</c>.</summary>
+    public static readonly LocalisationKey DuplicatesBlockedTrashed = LocalisationKey.From("PhotoManager.DuplicatesBlockedTrashed");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesBlockedNotHere</c>.</summary>
+    public static readonly LocalisationKey DuplicatesBlockedNotHere = LocalisationKey.From("PhotoManager.DuplicatesBlockedNotHere");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesBlockedKeeperNotHere</c>.</summary>
+    public static readonly LocalisationKey DuplicatesBlockedKeeperNotHere = LocalisationKey.From("PhotoManager.DuplicatesBlockedKeeperNotHere");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesBlockedKept</c>.</summary>
+    public static readonly LocalisationKey DuplicatesBlockedKept = LocalisationKey.From("PhotoManager.DuplicatesBlockedKept");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesBlockedChecking</c>.</summary>
+    public static readonly LocalisationKey DuplicatesBlockedChecking = LocalisationKey.From("PhotoManager.DuplicatesBlockedChecking");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesKeptFailed</c>.</summary>
+    public static readonly LocalisationKey DuplicatesKeptFailed = LocalisationKey.From("PhotoManager.DuplicatesKeptFailed");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesNoTrash</c>.</summary>
+    public static readonly LocalisationKey DuplicatesNoTrash = LocalisationKey.From("PhotoManager.DuplicatesNoTrash");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemove</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemove = LocalisationKey.From("PhotoManager.DuplicatesRemove");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemoveConfirm</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemoveConfirm = LocalisationKey.From("PhotoManager.DuplicatesRemoveConfirm");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemoveYes</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemoveYes = LocalisationKey.From("PhotoManager.DuplicatesRemoveYes");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemoveNo</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemoveNo = LocalisationKey.From("PhotoManager.DuplicatesRemoveNo");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemoving</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemoving = LocalisationKey.From("PhotoManager.DuplicatesRemoving");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesRemoved</c>.</summary>
+    public static readonly LocalisationKey DuplicatesRemoved = LocalisationKey.From("PhotoManager.DuplicatesRemoved");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesResultRemoved</c>.</summary>
+    public static readonly LocalisationKey DuplicatesResultRemoved = LocalisationKey.From("PhotoManager.DuplicatesResultRemoved");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesResultChanged</c>.</summary>
+    public static readonly LocalisationKey DuplicatesResultChanged = LocalisationKey.From("PhotoManager.DuplicatesResultChanged");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesResultMissing</c>.</summary>
+    public static readonly LocalisationKey DuplicatesResultMissing = LocalisationKey.From("PhotoManager.DuplicatesResultMissing");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesResultLink</c>.</summary>
+    public static readonly LocalisationKey DuplicatesResultLink = LocalisationKey.From("PhotoManager.DuplicatesResultLink");
+    /// <summary>Localisation key for <c>PhotoManager.DuplicatesResultFailed</c>.</summary>
+    public static readonly LocalisationKey DuplicatesResultFailed = LocalisationKey.From("PhotoManager.DuplicatesResultFailed");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesTitle</c>.</summary>
     public static readonly LocalisationKey MemoriesTitle = LocalisationKey.From("PhotoManager.MemoriesTitle");
     /// <summary>Localisation key for <c>PhotoManager.MemoriesRefresh</c>.</summary>
