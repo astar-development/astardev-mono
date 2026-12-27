@@ -41,7 +41,7 @@ If the check finds a problem, or the file is not a readable database, the daemon
 - **THEN** the daemon enters recovery mode
 
 ### Requirement: Recovery mode runs no sync work
-In recovery mode the daemon SHALL NOT recover the queue, reconnect accounts, seed classification or start background sync work.
+In recovery mode the daemon SHALL NOT recover the queue, reconnect accounts or start background sync work.
 It SHALL keep answering status queries, report the database as unhealthy, and refuse requests that need sync state with a message saying the database is in recovery.
 
 #### Scenario: Status in recovery mode
@@ -49,7 +49,7 @@ It SHALL keep answering status queries, report the database as unhealthy, and re
 - **THEN** it gets an answer and the database health check is unhealthy
 
 #### Scenario: Request in recovery mode
-- **WHEN** a client asks to tag files while the daemon is in recovery mode
+- **WHEN** a client asks to list files while the daemon is in recovery mode
 - **THEN** the request is rejected with a message saying the database is in recovery
 
 ### Requirement: An expired sign-in marks the account

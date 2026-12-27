@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon, UI and Web, the Wallhaven scraper and the photo manager together locally, with OTLP telemetry wiring.
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
-- `openspec/specs/cloudsync/` — OpenSpec specs: the source of truth for CloudSync behaviour. Read the relevant spec before changing behaviour; propose behaviour changes as an OpenSpec change (`openspec/changes/`).
+- `openspec/specs/cloudsync/` and `openspec/specs/photo-manager/` — OpenSpec specs: the source of truth for CloudSync and photo manager behaviour. Read the relevant spec before changing behaviour; propose behaviour changes as an OpenSpec change (`openspec/changes/`).
 - `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`): rationale, module boundaries and design constraints. A doc that describes behaviour points at its spec; where they disagree, the spec wins.
 - `docs/runbooks/` — manual procedures (fake provider, observability, photo manager schedule).
 
