@@ -36,7 +36,7 @@ Links made by another program through `TagFilesByPath` are user links for the sa
 
 ## Why Another Program Only Adds Terms
 
-The wallpaper scraper and similar tools tag files by local path.
+Other programs can tag files by local path; the wallpaper scraper sends its tags to the photo manager instead.
 They may add missing categories and terms but never change existing ones, so an outside program cannot undo a user's edit or re-activate an ignored term.
 
 ## Why Reclassify Yields to Sync

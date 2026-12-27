@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Contracts;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Scraping;
@@ -9,32 +10,51 @@ namespace AStarDev.WallhavenScraper.TestsUnit.CloudSync;
 
 public sealed class PendingTagsShould : ScrapeFixture
 {
-    private readonly FakeDaemon daemon = new();
+    private readonly FakePhotoManager photoManager = new();
 
     [Fact]
-    public async Task QueueWhenTheDaemonIsUnreachable()
+    public async Task QueueWhenThePhotoManagerIsClosed()
     {
         var path = await DownloadAsync("wall1", (1, "beach", "Nature"));
-        daemon.Reachable = false;
+        photoManager.Reachable = false;
 
         await Sender().SendAsync(TestContext.Current.CancellationToken);
 
         Store.Pending.ShouldBe([new(path, "beach", "Nature")]);
-        daemon.Sent.ShouldBeEmpty();
+        photoManager.Sent.ShouldBeEmpty();
+        photoManager.Disposals.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(CommandOutcome.ValidationError, 2)]
+    [InlineData(CommandOutcome.Rejected, 1)]
+    public async Task KeepARefusedBatchAndTryTheNextOnlyWhenTheBatchItselfIsWrong(CommandOutcome refusal, int batchesSent)
+    {
+        // One tag fills a batch, so each file is sent alone.
+        var first = await DownloadAsync("wall1", (1, new string('a', PendingTagSender.MaxBatchBytes), "Nature"));
+        var second = await DownloadAsync("wall2", (2, "beach", "Nature"));
+        photoManager.Indexed.UnionWith([first, second]);
+        photoManager.Refusals.Enqueue(refusal);
+
+        await Sender().SendAsync(TestContext.Current.CancellationToken);
+
+        photoManager.Sent.Count.ShouldBe(batchesSent);
+        Store.Pending.Select(tag => tag.LocalPath).ShouldBe(batchesSent == 2 ? [first] : [first, second]);
+        photoManager.Disposals.ShouldBe(1);
     }
 
     [Fact]
-    public async Task SendQueuedTagsOnceTheDaemonRecordsTheFile()
+    public async Task SendQueuedTagsOnceThePhotoManagerKnowsTheFile()
     {
         var path = await DownloadAsync("wall1", (1, "beach", "Nature"));
 
         await Sender().SendAsync(TestContext.Current.CancellationToken);
         Store.Pending.ShouldNotBeEmpty();
-        _ = daemon.Recorded.Add(path);
+        _ = photoManager.Indexed.Add(path);
         await Sender().SendAsync(TestContext.Current.CancellationToken);
 
-        daemon.Sent.Count.ShouldBe(2);
-        daemon.Sent.ShouldAllBe(sent => sent.Files.Single().Path == path);
+        photoManager.Sent.Count.ShouldBe(2);
+        photoManager.Sent.ShouldAllBe(sent => sent.Files.Single().Path == path);
         Store.Pending.ShouldBeEmpty();
     }
 
@@ -47,14 +67,14 @@ public sealed class PendingTagsShould : ScrapeFixture
         await Sender().SendAsync(TestContext.Current.CancellationToken);
 
         Store.Pending.ShouldBeEmpty();
-        daemon.Sent.ShouldBeEmpty();
+        photoManager.Sent.ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task DropEntriesOutsideEverySyncScope()
+    public async Task DropEntriesOutsideEverySyncedFolder()
     {
         var path = await DownloadAsync("wall1", (1, "beach", "Nature"));
-        _ = daemon.Outside.Add(path);
+        _ = photoManager.Outside.Add(path);
 
         await Sender().SendAsync(TestContext.Current.CancellationToken);
 
@@ -65,19 +85,19 @@ public sealed class PendingTagsShould : ScrapeFixture
     public async Task SendEveryNonIgnoredTagWithItsCategory()
     {
         var path = await DownloadAsync("wall1", (1, "Jane Doe", "Models"), (2, "beach", "Nature"));
-        _ = daemon.Recorded.Add(path);
+        _ = photoManager.Indexed.Add(path);
 
         await Sender().SendAsync(TestContext.Current.CancellationToken);
 
-        var file = daemon.Sent.ShouldHaveSingleItem().Files.ShouldHaveSingleItem();
+        var file = photoManager.Sent.ShouldHaveSingleItem().Files.ShouldHaveSingleItem();
         file.Path.ShouldBe(path);
-        file.Tags.ShouldBe([new PathTag("Jane Doe", "Models"), new PathTag("beach", "Nature")], ignoreOrder: true);
+        file.Tags.ShouldBe([new TagName("Jane Doe", "Models"), new TagName("beach", "Nature")], ignoreOrder: true);
     }
 
     [Fact]
     public void SplitFilesIntoBatchesWithinTheSizeLimit()
     {
-        PathTags[] files = [.. Enumerable.Range(0, 5).Select(index => new PathTags($"/pictures/{index}.jpg", [new PathTag("beach", "Nature")]))];
+        FileToTag[] files = [.. Enumerable.Range(0, 5).Select(index => new FileToTag($"/pictures/{index}.jpg", [new TagName("beach", "Nature")]))];
 
         var batches = PendingTagSender.Batches(files, maxBytes: 150).ToList();
 
@@ -85,7 +105,7 @@ public sealed class PendingTagsShould : ScrapeFixture
         batches.SelectMany(batch => batch).ShouldBe(files);
     }
 
-    private PendingTagSender Sender() => new(Store, () => daemon, NullLogger<PendingTagSender>.Instance);
+    private PendingTagSender Sender() => new(Store, () => photoManager, NullLogger<PendingTagSender>.Instance);
 
     private async Task<string> DownloadAsync(string wallpaperId, params (long Id, string Name, string Category)[] tags)
     {

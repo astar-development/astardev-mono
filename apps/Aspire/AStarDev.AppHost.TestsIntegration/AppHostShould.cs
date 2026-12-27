@@ -69,6 +69,23 @@ public sealed class AppHostShould
         (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "PhotoManager"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/tmp/run/photomanager.sock")]
+    public async Task give_the_photo_manager_and_the_scraper_the_same_photo_manager_socket_path(string? configured)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AStarDev_AppHost>(configured is null ? [] : [$"PhotoManager:SocketPath={configured}"], cancellationToken);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        foreach (var name in new[] { "PhotoManager", "WallhavenScraper" })
+        {
+            var resource = builder.Resources.Single(candidate => candidate.Name == name);
+            (await EnvironmentValue(builder.ExecutionContext, resource, "PhotoManager__SocketPath", cancellationToken)).ShouldBe(configured ?? AppHostSettings.DefaultPhotoManagerSocketPath());
+        }
+    }
+
     [Fact]
     public async Task send_the_daemon_and_ui_telemetry_to_the_dashboard()
     {

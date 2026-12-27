@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Contracts;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using Microsoft.Extensions.Logging;
@@ -8,12 +9,12 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.WallhavenScraper.CloudSync;
 
 /// <summary>
-/// Sends the queued tags to the CloudSync Daemon with <see cref="TagFilesByPath"/>, then reads <see cref="GetFileTagging"/>: a tagged or out-of-scope
-/// file leaves the queue, a file the Daemon has not recorded yet stays for the next try, and a file gone from disk leaves without being sent.
-/// When the Daemon is down nothing changes, so the queue waits.
+/// Sends the queued tags to the photo manager with <see cref="TagFiles"/>, then reads <see cref="GetTaggingResult"/>: a tagged file or one outside every
+/// synced folder leaves the queue, a file the photo manager does not know yet stays for the next try, and a file gone from disk leaves without being sent.
+/// When the photo manager is closed nothing changes, so the queue waits.
 /// </summary>
 /// <param name="store">The queue.</param>
-/// <param name="clients">Creates an IPC client for each try.</param>
+/// <param name="clients">Creates a client of the photo manager, not of the CloudSync Daemon, for each try.</param>
 /// <param name="logger">Records counts only, never paths.</param>
 internal sealed class PendingTagSender(IPendingTagStore store, Func<IIpcClient> clients, ILogger<PendingTagSender> logger)
 {
@@ -32,33 +33,31 @@ internal sealed class PendingTagSender(IPendingTagStore store, Func<IIpcClient> 
 
         var byPresence = ((Ok<IReadOnlyList<PendingTag>, ScraperError>)loaded).Value
             .GroupBy(tag => tag.LocalPath, StringComparer.Ordinal)
-            .Select(file => new PathTags(file.Key, [.. file.Select(tag => new PathTag(tag.TagText, tag.CategoryName)).Distinct()]))
+            .Select(file => new FileToTag(file.Key, [.. file.Select(tag => new TagName(tag.TagText, tag.CategoryName)).Distinct()]))
             .ToLookup(file => File.Exists(file.Path));
         string[] gone = [.. byPresence[false].Select(file => file.Path)];
         if (gone.Length > 0 && await RemoveAsync(gone, cancellationToken)) CloudSyncLog.GoneDropped(logger, gone.Length);
 
-        List<PathTags> files = [.. byPresence[true]];
+        List<FileToTag> files = [.. byPresence[true]];
         if (files.Count == 0) return;
 
-        if (await DaemonConnection.OpenAsync(clients, cancellationToken) is not Ok<IIpcClient, IpcError> { Value: var client })
+        await using var client = clients();
+        if (await client.ConnectAsync(cancellationToken) is Fail<Unit, IpcError>)
         {
-            CloudSyncLog.DaemonUnavailable(logger, files.Count);
+            CloudSyncLog.PhotoManagerUnavailable(logger, files.Count);
             return;
         }
 
-        await using (client)
+        foreach (var batch in Batches(files, MaxBatchBytes))
         {
-            foreach (var batch in Batches(files, MaxBatchBytes))
-            {
-                if (!await SendBatchAsync(client, batch, cancellationToken)) return;
-            }
+            if (!await SendBatchAsync(client, batch, cancellationToken)) return;
         }
     }
 
     /// <summary>Splits <paramref name="files"/>, in order, into batches whose JSON stays within <paramref name="maxBytes"/>; a larger file goes alone.</summary>
-    internal static IEnumerable<IReadOnlyList<PathTags>> Batches(IEnumerable<PathTags> files, int maxBytes)
+    internal static IEnumerable<IReadOnlyList<FileToTag>> Batches(IEnumerable<FileToTag> files, int maxBytes)
     {
-        List<PathTags> batch = [];
+        List<FileToTag> batch = [];
         var size = 0;
         foreach (var file in files)
         {
@@ -78,26 +77,28 @@ internal sealed class PendingTagSender(IPendingTagStore store, Func<IIpcClient> 
     }
 
     /// <returns>Whether the next batch should be tried.</returns>
-    private async Task<bool> SendBatchAsync(IIpcClient client, IReadOnlyList<PathTags> batch, CancellationToken cancellationToken)
+    private async Task<bool> SendBatchAsync(IIpcClient client, IReadOnlyList<FileToTag> batch, CancellationToken cancellationToken)
     {
-        var taggingId = Guid.NewGuid();
-        var sent = await client.SendAsync(new TagFilesByPath(taggingId, batch), cancellationToken);
+        var requestId = Guid.NewGuid();
+        var sent = await client.SendAsync(new TagFiles(requestId, batch), cancellationToken);
         if (sent is not Ok<CommandResult, IpcError> { Value.Outcome: CommandOutcome.Accepted })
         {
             CloudSyncLog.BatchRefused(logger, batch.Count);
-            return false;
+
+            // Only this batch is wrong, so it must not hold up the others.
+            return sent is Ok<CommandResult, IpcError> { Value.Outcome: CommandOutcome.ValidationError };
         }
 
-        if (await client.QueryAsync(new GetFileTagging(taggingId), cancellationToken) is not Ok<FileTaggingView, IpcError> { Value: var tagging })
+        if (await client.QueryAsync(new GetTaggingResult(requestId), cancellationToken) is not Ok<TaggingResult, IpcError> { Value: var tagging })
         {
             CloudSyncLog.BatchRefused(logger, batch.Count);
             return false;
         }
 
-        string[] done = [.. tagging.Files.Where(file => file.Outcome != PathTaggingOutcome.NotYetKnown).Select(file => file.Path)];
+        string[] done = [.. tagging.Files.Where(file => file.Outcome != TaggingOutcome.NotYetKnown).Select(file => file.Path)];
         if (done.Length > 0 && !await RemoveAsync(done, cancellationToken)) return false;
 
-        CloudSyncLog.BatchSent(logger, Count(tagging, PathTaggingOutcome.Tagged), Count(tagging, PathTaggingOutcome.NotYetKnown), Count(tagging, PathTaggingOutcome.OutsideScope));
+        CloudSyncLog.BatchSent(logger, Count(tagging, TaggingOutcome.Tagged), Count(tagging, TaggingOutcome.NotYetKnown), Count(tagging, TaggingOutcome.Outside));
 
         return true;
     }
@@ -110,5 +111,5 @@ internal sealed class PendingTagSender(IPendingTagStore store, Func<IIpcClient> 
         return false;
     }
 
-    private static int Count(FileTaggingView tagging, PathTaggingOutcome outcome) => tagging.Files.Count(file => file.Outcome == outcome);
+    private static int Count(TaggingResult tagging, TaggingOutcome outcome) => tagging.Files.Count(file => file.Outcome == outcome);
 }

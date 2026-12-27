@@ -9,8 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.WallhavenScraper.CloudSync;
 
 /// <summary>
-/// The link to CloudSync while the app runs: on start and every <see cref="Interval"/> it checks the save roots against the sync scopes and sends the
-/// queued tags. Scraping never waits for it, so a stopped Daemon only delays the tags.
+/// The link to CloudSync and the photo manager while the app runs: on start and every <see cref="Interval"/> it checks the save roots against CloudSync's sync
+/// scopes and sends the queued tags to the photo manager. Scraping never waits for it, so a closed photo manager only delays the tags.
 /// </summary>
 /// <param name="store">Reads the save roots, so a saved change is checked on the next round.</param>
 /// <param name="check">The save root check.</param>
@@ -22,7 +22,7 @@ namespace AStarDev.WallhavenScraper.CloudSync;
 internal sealed partial class CloudSyncViewModel(
     IScraperStore store, SaveRootCheck check, PendingTagSender sender, LocalisationService localisation, TimeProvider time, Action<Action> post, ILogger<CloudSyncViewModel> logger) : ObservableObject
 {
-    /// <summary>How long between rounds. The Daemon records a new file only after its debounce and sync, so a file sent too early is tried again then.</summary>
+    /// <summary>How long between rounds. The photo manager knows a new file only after CloudSync has recorded it, so a file sent too early is tried again then.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
     /// <summary>How long after the app starts a Daemon that is still starting is shown as starting; after that it is shown as not available.</summary>
@@ -31,7 +31,7 @@ internal sealed partial class CloudSyncViewModel(
     private string lastWarning = string.Empty;
     private DateTimeOffset started;
 
-    /// <summary>Why some wallpapers will get no tags in CloudSync; empty when every save root is inside a sync scope.</summary>
+    /// <summary>Why some wallpapers will get no tags; empty when every save root is inside a sync scope.</summary>
     [ObservableProperty]
     public partial string SaveRootWarning { get; private set; } = string.Empty;
 

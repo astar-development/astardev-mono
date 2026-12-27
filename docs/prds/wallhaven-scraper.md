@@ -4,7 +4,8 @@ Source: owner interviews 2026-12-04 and 2026-12-05, KB page
 `decision-cloudsync-second-app-and-file-tools.md`, the owner's scraper config
 export, and the old scraper at
 `astar-dev-mono/apps/desktop/Scraper/AStarDev.WallpaperScraper/`. Status: Draft.
-Date: 2026-12-05.
+Date: 2026-12-05. Since then the scraper sends its tags to the photo manager
+instead of CloudSync; the text below keeps the first plan.
 
 ## Problem
 

@@ -6,6 +6,9 @@ public static class AppHostSettings
     /// <summary>Overrides the socket path every resource is given; <see cref="DefaultSocketPath"/> when unset.</summary>
     public const string SocketPathKey = "Ipc:SocketPath";
 
+    /// <summary>Overrides the socket path the photo manager and the scraper are given; <see cref="DefaultPhotoManagerSocketPath"/> when unset.</summary>
+    public const string PhotoManagerSocketPathKey = "PhotoManager:SocketPath";
+
     /// <summary>When <see langword="true"/>, the Avalonia UI, WallhavenScraper and PhotoManager resources are not added.</summary>
     public const string SkipDesktopAppsKey = "CloudSync:SkipDesktopApps";
 
@@ -20,9 +23,15 @@ public static class AppHostSettings
 
     /// <summary>Builds <c>&lt;XDG_RUNTIME_DIR&gt;/astardev-cloudsync/daemon.sock</c>, or uses a per-user folder under the temp directory when <c>XDG_RUNTIME_DIR</c> is unset.</summary>
     /// <returns>The socket path a running daemon uses by default.</returns>
-    public static string DefaultSocketPath()
+    public static string DefaultSocketPath() => RuntimePath("astardev-cloudsync", "daemon.sock");
+
+    /// <summary>Builds <c>&lt;XDG_RUNTIME_DIR&gt;/astardev-photomanager/photomanager.sock</c>, with the same fallback as <see cref="DefaultSocketPath"/>.</summary>
+    /// <returns>The socket path a running photo manager uses by default.</returns>
+    public static string DefaultPhotoManagerSocketPath() => RuntimePath("astardev-photomanager", "photomanager.sock");
+
+    private static string RuntimePath(string folder, string file)
         => Path.Combine(
             Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtimeDir ? runtimeDir : Path.Combine(Path.GetTempPath(), Environment.UserName),
-            "astardev-cloudsync",
-            "daemon.sock");
+            folder,
+            file);
 }
