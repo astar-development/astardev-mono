@@ -17,6 +17,7 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
 {
     private const int Files = 500_000;
     private const int Terms = 1_000;
+    private const string Hex = "printf('%08X-0000-4000-8000-000000000000', {0})";
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(1);
 
@@ -141,15 +142,32 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
     private static async Task SeedAsync(PhotoDatabase database)
     {
         await using var context = database.CreateContext();
+        await SeedFilesAsync(context);
+        await RunAsync($"WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < 9) INSERT INTO Categories (Id, Name) SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, 'Category ' || n FROM numbers");
+        await RunAsync($"""
+            WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Terms})
+            INSERT INTO Terms (Id, Text, CategoryId, Source, Status)
+            SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, CASE n WHEN {Terms} THEN 'type' ELSE 'term ' || n END, {string.Format(CultureInfo.InvariantCulture, Hex, "n % 10")}, 'Seed', 'Active' FROM numbers
+            """);
+        await RunAsync($"""
+            WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Files - 1}), tags(t) AS (VALUES (0), (1), (2), (3), (4), (5), (6), (7))
+            INSERT INTO FileTags (ItemId, TermId, Origin)
+            SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, {string.Format(CultureInfo.InvariantCulture, Hex, $"CASE t WHEN 7 THEN {Terms} ELSE (n * 13 + t * 101) % {Terms} END")}, 'Automatic' FROM numbers, tags
+            """);
+
+        async Task RunAsync(string sql) => _ = await context.Database.ExecuteSqlRawAsync(sql, Token);
+    }
+
+    /// <summary>Adds the files, numbered from 0 in item id order. The context keeps its connection open with a large cache.</summary>
+    internal static async Task SeedFilesAsync(PhotoIndexDbContext context)
+    {
         await context.Database.OpenConnectionAsync(Token);
-        await RunAsync("PRAGMA cache_size = -500000");
+        _ = await context.Database.ExecuteSqlRawAsync("PRAGMA cache_size = -500000", Token);
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
         var required = await context.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Photos') WHERE \"notnull\" = 1 AND dflt_value IS NULL").ToListAsync(Token);
-        const string Hex = "printf('%08X-0000-4000-8000-000000000000', {0})";
         // Added in id order, as CloudSync lists files and classification tags them; the names are in another order.
-        var id = string.Format(CultureInfo.InvariantCulture, Hex, "n");
         var values = required.ToDictionary(name => name, name => name.EndsWith("State", StringComparison.Ordinal) ? "'Pending'" : name is "TermIds" ? "'[]'" : "0");
-        values["ItemId"] = id;
+        values["ItemId"] = string.Format(CultureInfo.InvariantCulture, Hex, "n");
         values["AccountId"] = "CASE n % 2 WHEN 0 THEN 'A0000000-0000-4000-8000-000000000000' ELSE 'B0000000-0000-4000-8000-000000000000' END";
         values["AccountName"] = "CASE n % 2 WHEN 0 THEN 'ada@example.com' ELSE 'bob@example.com' END";
         values["RelativePath"] = "'Pictures/Holiday ' || (n % 500) || '/A folder of the usual length for a real library/IMG_' || printf('%06d', (n * 31) % 500009) || CASE n % 10 WHEN 0 THEN '.pdf' ELSE '.jpg' END";
@@ -160,20 +178,8 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         var (first, last) = (Binary(new DateTimeOffset(2005, 1, 1, 0, 0, 0, TimeSpan.Zero)), Binary(DateTimeOffset.UtcNow));
         values["ModifiedUtc"] = $"{first} + n * {(last - first) / Files / 2048 * 2048}";
         values["FirstSeenUtc"] = values["ModifiedUtc"];
-        await RunAsync($"WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Files - 1}) INSERT INTO Photos ({string.Join(", ", values.Keys)}) SELECT {string.Join(", ", values.Values)} FROM numbers");
-        await RunAsync($"WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < 9) INSERT INTO Categories (Id, Name) SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, 'Category ' || n FROM numbers");
-        await RunAsync($"""
-            WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Terms})
-            INSERT INTO Terms (Id, Text, CategoryId, Source, Status)
-            SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, CASE n WHEN {Terms} THEN 'type' ELSE 'term ' || n END, {string.Format(CultureInfo.InvariantCulture, Hex, "n % 10")}, 'Seed', 'Active' FROM numbers
-            """);
-        await RunAsync($"""
-            WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Files - 1}), tags(t) AS (VALUES (0), (1), (2), (3), (4), (5), (6), (7))
-            INSERT INTO FileTags (ItemId, TermId, Origin)
-            SELECT {id}, {string.Format(CultureInfo.InvariantCulture, Hex, $"CASE t WHEN 7 THEN {Terms} ELSE (n * 13 + t * 101) % {Terms} END")}, 'Automatic' FROM numbers, tags
-            """);
-
-        async Task RunAsync(string sql) => _ = await context.Database.ExecuteSqlRawAsync(sql, Token);
+        var sql = $"WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Files - 1}) INSERT INTO Photos ({string.Join(", ", values.Keys)}) SELECT {string.Join(", ", values.Values)} FROM numbers";
+        _ = await context.Database.ExecuteSqlRawAsync(sql, Token);
     }
 
     // How EF stores a time with no offset.
