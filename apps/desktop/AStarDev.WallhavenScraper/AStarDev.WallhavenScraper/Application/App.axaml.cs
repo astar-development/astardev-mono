@@ -1,3 +1,4 @@
+using AStarDev.Desktop.WindowPlacement;
 using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
 using AStarDev.SingleInstance;
@@ -15,6 +16,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace AStarDev.WallhavenScraper.Application;
 
@@ -60,7 +62,7 @@ public partial class App : Avalonia.Application
 
         LocalisationHost.Service = host.Services.GetRequiredService<LocalisationService>();
         var settings = host.Services.GetRequiredService<SettingsViewModel>();
-        var window = new MainWindow { DataContext = host.Services.GetRequiredService<MainWindowViewModel>() };
+        var window = CreateWindow(host.Services);
         // Hiding the window to the tray must not end the app; Quit (or a host stop) calls Shutdown.
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var tray = new TrayLifecycle(window.Hide, () =>
@@ -83,6 +85,16 @@ public partial class App : Avalonia.Application
         primary.Instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(tray.Show);
         window.Show();
         await StartAsync(host, settings, cancellationToken);
+    }
+
+    /// <summary>The main window, set to open where it last was: its placement is kept in <paramref name="placementPath"/>, else in the scraper's state folder.</summary>
+    internal static MainWindow CreateWindow(IServiceProvider services, string? placementPath = null)
+    {
+        var window = new MainWindow { DataContext = services.GetRequiredService<MainWindowViewModel>() };
+        var path = placementPath ?? WindowPlacementMemory.DefaultPath(ScraperDatabase.ApplicationName, Environment.GetEnvironmentVariable("XDG_STATE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        WindowPlacementMemory.Attach(window, path, services.GetRequiredService<ILogger<App>>());
+
+        return window;
     }
 
     internal static IHost CreateHost(string? databasePath = null)
