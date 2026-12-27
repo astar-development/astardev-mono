@@ -48,7 +48,7 @@ if (!builder.Configuration.GetValue<bool>(AppHostSettings.SkipDesktopAppsKey))
         .WithEnvironment("ApplicationInsights__ConnectionString", "")
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
 
-    builder.AddDotnetProject("PhotoManager", Project("../../desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj"))
+    builder.AddDotnetProject("PhotoAndFileManager", Project("../../desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.csproj"))
         .WithEnvironment("Ipc__SocketPath", socketPath)
         .WithEnvironment("PhotoManager__SocketPath", photoManagerSocketPath)
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)

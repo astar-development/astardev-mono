@@ -13,7 +13,7 @@ Settings pages; the Run page shows mode pills, run counters, rate-limit state
 and a live gallery of the last 50 saves; the latest wallpaper, blurred, fills
 the background and sets the accent colour.
 
-Goals: see the PRD Goals. Out of scope: lightbox and curation (Photo Manager),
+Goals: see the PRD Goals. Out of scope: lightbox and curation (Photo and File Manager),
 web UI, per-category bars on the Run page, theme switching, any change to what
 is scraped.
 

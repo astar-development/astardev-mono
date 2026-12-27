@@ -49,10 +49,10 @@
     <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.csproj" />
     <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.TestsUnit/AStarDev.Desktop.Theming.TestsUnit.csproj" />
   </Folder>
-  <Folder Name="/apps/desktop/AStarDev.PhotoManager/">
-    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj" />
-    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.Contracts/AStarDev.PhotoManager.Contracts.csproj" />
-    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.TestsUnit/AStarDev.PhotoManager.TestsUnit.csproj" />
+  <Folder Name="/apps/desktop/AStarDev.PhotoAndFileManager/">
+    <Project Path="apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.csproj" />
+    <Project Path="apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.Contracts/AStarDev.PhotoAndFileManager.Contracts.csproj" />
+    <Project Path="apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.TestsUnit/AStarDev.PhotoAndFileManager.TestsUnit.csproj" />
   </Folder>
   <Folder Name="/apps/desktop/AStarDev.WallhavenScraper/">
     <Project Path="apps/desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj" />

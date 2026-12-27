@@ -1,7 +1,7 @@
 using System.Text.Json;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.PhotoManager.Contracts;
+using AStarDev.PhotoAndFileManager.Contracts;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Database;
 using Microsoft.Extensions.Logging;
@@ -9,12 +9,12 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.WallhavenScraper.CloudSync;
 
 /// <summary>
-/// Sends the queued tags to the photo manager with <see cref="TagFiles"/>, then reads <see cref="GetTaggingResult"/>: a tagged file or one outside every
-/// synced folder leaves the queue, a file the photo manager does not know yet stays for the next try, and a file gone from disk leaves without being sent.
-/// When the photo manager is closed nothing changes, so the queue waits.
+/// Sends the queued tags to the photo and file manager with <see cref="TagFiles"/>, then reads <see cref="GetTaggingResult"/>: a tagged file or one outside every
+/// synced folder leaves the queue, a file the photo and file manager does not know yet stays for the next try, and a file gone from disk leaves without being sent.
+/// When the photo and file manager is closed nothing changes, so the queue waits.
 /// </summary>
 /// <param name="store">The queue.</param>
-/// <param name="clients">Creates a client of the photo manager, not of the CloudSync Daemon, for each try.</param>
+/// <param name="clients">Creates a client of the photo and file manager, not of the CloudSync Daemon, for each try.</param>
 /// <param name="logger">Records counts only, never paths.</param>
 internal sealed class PendingTagSender(IPendingTagStore store, Func<IIpcClient> clients, ILogger<PendingTagSender> logger)
 {

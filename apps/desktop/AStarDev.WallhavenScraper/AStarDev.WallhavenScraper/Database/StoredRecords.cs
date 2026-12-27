@@ -27,8 +27,8 @@ public sealed record DownloadedWallpaper(WallpaperId WallpaperId);
 /// <param name="WallpaperId">The Wallhaven wallpaper.</param>
 public sealed record IgnoredWallpaper(WallpaperId WallpaperId);
 
-/// <summary>A tag waiting to be sent to the photo manager for a downloaded file.</summary>
+/// <summary>A tag waiting to be sent to the photo and file manager for a downloaded file.</summary>
 /// <param name="LocalPath">The downloaded file.</param>
 /// <param name="TagText">The tag name.</param>
-/// <param name="CategoryName">The Wallhaven tag category, used as the category name in the photo manager.</param>
+/// <param name="CategoryName">The Wallhaven tag category, used as the category name in the photo and file manager.</param>
 public sealed record PendingTag(string LocalPath, string TagText, string CategoryName);

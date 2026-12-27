@@ -3,7 +3,7 @@ using AStarDev.FunctionalParadigm;
 namespace AStarDev.CloudSync.Ports;
 
 /// <summary>
-/// Lists the stored image files in item id order, a page at a time, for a client that keeps its own index of them, such as the photo manager.
+/// Lists the stored image files in item id order, a page at a time, for a client that keeps its own index of them, such as the photo and file manager.
 /// Every change to a file, its snapshots or its term links gets a higher change number, and removed items are remembered for <see cref="RemovedItemRetentionDays"/> days, so a client can catch up with what changed since its last cursor.
 /// Failure is a <see cref="StoreError"/> value, never an exception; cancellation propagates as <see cref="OperationCanceledException"/>.
 /// </summary>

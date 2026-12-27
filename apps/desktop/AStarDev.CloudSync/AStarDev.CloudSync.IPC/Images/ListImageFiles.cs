@@ -1,7 +1,7 @@
 namespace AStarDev.CloudSync.IPC;
 
 /// <summary>
-/// Asks the daemon for one page of the image files of every account, in item id order, so a client such as the photo manager can keep its own index of them.
+/// Asks the daemon for one page of the image files of every account, in item id order, so a client such as the photo and file manager can keep its own index of them.
 /// The daemon decides from its extension whether a file is an image; <see cref="ImageFileView.Kind"/> says what it decided. Folders and files stored neither on disk nor at the provider are left out.
 /// Pages are read by item id, not by offset: pass the previous page's <see cref="ImageFilePage.NextAfterItemId"/> until it is <see langword="null"/>.
 /// Fails with <see cref="HandlerFailed"/>, carrying a message fit for display, in recovery mode or when the files cannot be read.

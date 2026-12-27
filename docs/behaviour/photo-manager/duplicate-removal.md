@@ -1,6 +1,6 @@
 # Duplicate removal
 
-Defines how the photo manager removes chosen byte-identical copies safely: what may be chosen, the checks before anything moves, and what the user is told afterwards.
+Defines how the photo and file manager removes chosen byte-identical copies safely: what may be chosen, the checks before anything moves, and what the user is told afterwards.
 
 ## Choosing copies to remove
 For a set of exact duplicates the user SHALL be able to choose copies to remove, never every copy of the set and never a copy that another set keeps.

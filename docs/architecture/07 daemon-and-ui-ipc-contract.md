@@ -102,7 +102,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
 ```
 
 - `GetSettings` returns every known setting with its saved value or its default; `SetSetting` refuses an unknown name or a value the setting does not allow.
-- `ListImageFiles` returns one page of the image files of every account, in item id order, so the photo manager can keep its own index. `IncludeVideos` and `IncludeOtherFiles` add the rest.
+- `ListImageFiles` returns one page of the image files of every account, in item id order, so the photo and file manager can keep its own index. `IncludeVideos` and `IncludeOtherFiles` add the rest.
   A file is an image when its extension is in the daemon's `ImageExtensions` list.
   Pages are keyed by item id, never by offset: the client passes the last page's `NextAfterItemId` as `AfterItemId` until it is null, so every page costs the same however deep it is.
   A page holds at most 1,000 entries, and fewer when their estimated JSON size would not fit the 1 MiB frame.
@@ -117,7 +117,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   Tombstones are kept for 30 days and pruned hourly; pruning raises `ChangeCounter.PruneFloor` to the highest change number it forgot, and a `SinceChange` below that floor, or above any number issued, answers an empty page with `FullResyncRequired`, and the client lists everything again.
   The triggers add about 15% to inserting 100,000 items with their snapshots (3.65 s to 4.27 s) and about 0.3 s to updating 100,000 snapshot hashes (0.10 s to 0.42 s).
   Files stored nowhere are left out of a full listing; like the other queries it is refused in recovery mode.
-  The photo manager is its client: it keeps its own index in `$XDG_DATA_HOME/astardev-photomanager/photos.db` (SQLite, WAL), never CloudSync's database, and syncs it on start and every five minutes (`PhotoIndex:SyncInterval`).
+  The photo and file manager is its client: it keeps its own index in `$XDG_DATA_HOME/astardev-photomanager/photos.db` (SQLite, WAL), never CloudSync's database, and syncs it on start and every five minutes (`PhotoIndex:SyncInterval`).
   It commits each page with the listing's progress (the first page's `ChangeCursor` and the last `NextAfterItemId`), so a listing cut short carries on after a restart, and stores the cursor for the next `SinceChange` only once the listing completes.
   It deletes the rows named in `RemovedItemIds`; after `FullResyncRequired` it lists everything again and deletes every row that listing did not see; a file whose local hash changed is queued for metadata and perceptual hashing again.
   A full listing of 500,000 images takes about 7 to 8 s over 500 pages on a developer machine, measured by `ImageFilesVolumeShould` on a copy of a cached seeded database (`LargeLibraryDatabase`, cache folder from `ASTARDEV_TEST_DB_CACHE`, else the temp folder).

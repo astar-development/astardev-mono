@@ -1,21 +1,21 @@
-# Photo manager schedule runbook
+# Photo and file manager schedule runbook
 
-How to run the wallpaper rotation and the daily memories notification while the photo manager is closed, on Fedora (GNOME or KDE Plasma) and Linux Mint (Cinnamon).
+How to run the wallpaper rotation and the daily memories notification while the photo and file manager is closed, on Fedora (GNOME or KDE Plasma) and Linux Mint (Cinnamon).
 
 ## What it installs
 
-Two systemd user timers, each with a service that runs a headless verb of the photo manager and exits:
+Two systemd user timers, each with a service that runs a headless verb of the photo and file manager and exits:
 
 | Timer | Verb | Fires |
 | --- | --- | --- |
-| `astardev-photomanager-wallpaper.timer` | `AStarDev.PhotoManager wallpaper next` | Every `gcd(interval, 60)` minutes on the clock; the verb changes the wallpaper only once the interval has passed since the last change |
-| `astardev-photomanager-memories.timer` | `AStarDev.PhotoManager memories notify` | Daily at the notification time |
+| `astardev-photomanager-wallpaper.timer` | `AStarDev.PhotoAndFileManager wallpaper next` | Every `gcd(interval, 60)` minutes on the clock; the verb changes the wallpaper only once the interval has passed since the last change |
+| `astardev-photomanager-memories.timer` | `AStarDev.PhotoAndFileManager memories notify` | Daily at the notification time |
 
 Both timers have `Persistent=true`, so a run missed while the laptop slept or was off happens once when it wakes or the user logs in.
 The units are written to `$XDG_CONFIG_HOME/systemd/user/` (normally `~/.config/systemd/user/`).
-`ExecStart` is the absolute path of the photo manager that installed them, or `dotnet` and its assembly when it was started with `dotnet AStarDev.PhotoManager.dll`.
-When the photo manager was started with `DOTNET_ROOT` set, the services get the same `DOTNET_ROOT`.
-Install again after moving or republishing the photo manager to another folder.
+`ExecStart` is the absolute path of the photo and file manager that installed them, or `dotnet` and its assembly when it was started with `dotnet AStarDev.PhotoAndFileManager.dll`.
+When the photo and file manager was started with `DOTNET_ROOT` set, the services get the same `DOTNET_ROOT`.
+Install again after moving or republishing the photo and file manager to another folder.
 
 ## Install and remove
 
@@ -38,7 +38,7 @@ systemd itself sets `DBUS_SESSION_BUS_ADDRESS` for user services when the user b
 GNOME's and Plasma's sessions import the rest into the systemd user manager at login; on Mint, Cinnamon's X session runs `dbus-update-activation-environment --systemd --all` from `/etc/X11/Xsession.d/`.
 The timers are wanted by `timers.target`, not `graphical-session.target`, because Cinnamon never starts `graphical-session.target`.
 A timer catching up at login can fire before the session has imported its environment; the verb then exits with code 75 and `RestartForceExitStatus=75` runs it again a minute later.
-The memories service has `KillMode=process`, so the photo manager a notification click opens is not stopped when the verb exits.
+The memories service has `KillMode=process`, so the photo and file manager a notification click opens is not stopped when the verb exits.
 
 Check what the user manager has: `systemctl --user show-environment | grep -E 'XDG_CURRENT_DESKTOP|DISPLAY|DBUS'`.
 

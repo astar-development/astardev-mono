@@ -28,7 +28,7 @@ A slim rail of destinations with the dashboard as the landing screen keeps the a
 
 The Dashboard is not a file browser, the Queue does not resolve conflicts, Providers do not expose reconciliation, and Settings never changes sync state directly.
 Keeping each screen to one job makes it obvious where to look and what an action there can affect.
-CloudSync only syncs accounts: classifying, tagging and finding files is the photo manager's job, so no screen here does it.
+CloudSync only syncs accounts: classifying, tagging and finding files is the photo and file manager's job, so no screen here does it.
 
 ## Why Advanced Screens Sit Under Settings
 

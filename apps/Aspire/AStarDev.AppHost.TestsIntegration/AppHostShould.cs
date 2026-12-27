@@ -18,7 +18,7 @@ public sealed class AppHostShould
         names.ShouldContain("CloudSyncDaemon");
         names.ShouldContain("CloudSync");
         names.ShouldContain("WallhavenScraper");
-        names.ShouldContain("PhotoManager");
+        names.ShouldContain("PhotoAndFileManager");
         names.ShouldContain("CloudSyncWeb");
     }
 
@@ -33,7 +33,7 @@ public sealed class AppHostShould
         var ui = builder.Resources.Single(static resource => resource.Name == "CloudSync");
         ui.Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
         builder.Resources.Single(static resource => resource.Name == "CloudSyncWeb").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
-        builder.Resources.Single(static resource => resource.Name == "PhotoManager").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
+        builder.Resources.Single(static resource => resource.Name == "PhotoAndFileManager").Annotations.OfType<WaitAnnotation>().Select(static wait => wait.Resource.Name).ShouldContain("CloudSyncDaemon");
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class AppHostShould
         daemonPath.ShouldNotBeNullOrWhiteSpace();
         uiPath.ShouldBe(daemonPath);
         (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "WallhavenScraper"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
-        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "PhotoManager"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
+        (await EnvironmentValue(builder.ExecutionContext, builder.Resources.Single(static resource => resource.Name == "PhotoAndFileManager"), "Ipc__SocketPath", cancellationToken)).ShouldBe(daemonPath);
     }
 
     [Theory]
@@ -79,7 +79,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        foreach (var name in new[] { "PhotoManager", "WallhavenScraper" })
+        foreach (var name in new[] { "PhotoAndFileManager", "WallhavenScraper" })
         {
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "PhotoManager__SocketPath", cancellationToken)).ShouldBe(configured ?? AppHostSettings.DefaultPhotoManagerSocketPath());
@@ -94,7 +94,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "CloudSyncWeb", "WallhavenScraper", "PhotoManager" })
+        foreach (var name in new[] { "CloudSyncDaemon", "CloudSync", "CloudSyncWeb", "WallhavenScraper", "PhotoAndFileManager" })
         {
             var resource = builder.Resources.Single(candidate => candidate.Name == name);
             (await EnvironmentValue(builder.ExecutionContext, resource, "OpenTelemetry__OtlpEndpoint", cancellationToken)).ShouldBe("http://localhost:19213");
@@ -109,7 +109,7 @@ public sealed class AppHostShould
 
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var photoManager = builder.Resources.Single(static resource => resource.Name == "PhotoManager");
+        var photoManager = builder.Resources.Single(static resource => resource.Name == "PhotoAndFileManager");
         (await EnvironmentValue(builder.ExecutionContext, photoManager, "DOTNET_ENVIRONMENT", cancellationToken)).ShouldBe(builder.Environment.EnvironmentName);
     }
 
@@ -161,7 +161,7 @@ public sealed class AppHostShould
         names.ShouldContain("CloudSyncWeb");
         names.ShouldNotContain("CloudSync");
         names.ShouldNotContain("WallhavenScraper");
-        names.ShouldNotContain("PhotoManager");
+        names.ShouldNotContain("PhotoAndFileManager");
     }
 
     private static async Task<string?> EnvironmentValue(DistributedApplicationExecutionContext executionContext, IResource resource, string name, CancellationToken cancellationToken)

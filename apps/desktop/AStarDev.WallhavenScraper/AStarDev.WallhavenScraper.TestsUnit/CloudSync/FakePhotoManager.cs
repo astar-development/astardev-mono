@@ -1,13 +1,13 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.PhotoManager.Contracts;
+using AStarDev.PhotoAndFileManager.Contracts;
 
 namespace AStarDev.WallhavenScraper.TestsUnit.CloudSync;
 
-/// <summary>Stands in for the photo manager's IPC client: answers from memory and records every <see cref="TagFiles"/>. Like the photo manager, it knows no other message.</summary>
+/// <summary>Stands in for the photo and file manager's IPC client: answers from memory and records every <see cref="TagFiles"/>. Like the photo and file manager, it knows no other message.</summary>
 internal sealed class FakePhotoManager : IIpcClient
 {
-    /// <summary>When false, connecting fails as it does when the photo manager is closed.</summary>
+    /// <summary>When false, connecting fails as it does when the photo and file manager is closed.</summary>
     public bool Reachable { get; set; } = true;
 
     /// <summary>Paths in the photo index; they are tagged.</summary>

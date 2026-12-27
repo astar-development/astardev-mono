@@ -1,10 +1,10 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.PhotoManager.Classification;
-using AStarDev.PhotoManager.Classification.Requests;
-using AStarDev.PhotoManager.Contracts;
-using AStarDev.PhotoManager.Daemon;
-using AStarDev.PhotoManager.PhotoIndex;
+using AStarDev.PhotoAndFileManager.Classification;
+using AStarDev.PhotoAndFileManager.Classification.Requests;
+using AStarDev.PhotoAndFileManager.Contracts;
+using AStarDev.PhotoAndFileManager.Daemon;
+using AStarDev.PhotoAndFileManager.PhotoIndex;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Composition;
 using AStarDev.WallhavenScraper.Configuration;
@@ -19,8 +19,8 @@ using DaemonConnection = AStarDev.WallhavenScraper.CloudSync.DaemonConnection;
 namespace AStarDev.WallhavenScraper.TestsIntegration.CloudSync;
 
 /// <summary>
-/// The scraper's own queue and sender against the photo manager's own request server and store, over real sockets in a temporary folder.
-/// A second socket stands in for CloudSync, which the photo manager asks for the synced folders.
+/// The scraper's own queue and sender against the photo and file manager's own request server and store, over real sockets in a temporary folder.
+/// A second socket stands in for CloudSync, which the photo and file manager asks for the synced folders.
 /// </summary>
 public sealed class ScraperTagsShould : IAsyncLifetime
 {

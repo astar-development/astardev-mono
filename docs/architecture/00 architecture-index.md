@@ -289,7 +289,7 @@ Key Decisions:
 #### 14. Solution Startup and Composition
 
 Behaviour: daemon startup is specified in [`cloudsync/daemon-startup`](../behaviour/cloudsync/daemon-startup.md); this document keeps the composition rules and the rationale.
-The file listing the photo manager reads has no document; it is specified in [`cloudsync/file-statistics`](../behaviour/cloudsync/file-statistics.md).
+The file listing the photo and file manager reads has no document; it is specified in [`cloudsync/file-statistics`](../behaviour/cloudsync/file-statistics.md).
 
 Purpose:
 
@@ -432,7 +432,7 @@ Key Decisions:
 
 #### 25. File Classification
 
-Moved to the photo manager; behaviour is specified in [`photo-manager/classification`](../behaviour/photo-manager/classification.md).
+Moved to the photo and file manager; behaviour is specified in [`photo-manager/classification`](../behaviour/photo-manager/classification.md).
 
 Purpose:
 
@@ -443,7 +443,7 @@ Says why CloudSync no longer classifies files, and keeps the reasoning that stil
 Key Decisions:
 
 - CloudSync only syncs accounts; it holds no categories, terms or tags.
-- The photo manager copies CloudSync's terms and user tags once, then owns them.
+- The photo and file manager copies CloudSync's terms and user tags once, then owns them.
 
 ---
 

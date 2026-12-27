@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AStarDev.WallhavenScraper\AStarDev.WallhavenScraper.csproj" />
-    <ProjectReference Include="..\..\AStarDev.PhotoManager\AStarDev.PhotoManager\AStarDev.PhotoManager.csproj" />
+    <ProjectReference Include="..\..\AStarDev.PhotoAndFileManager\AStarDev.PhotoAndFileManager\AStarDev.PhotoAndFileManager.csproj" />
   </ItemGroup>
 
 </Project>

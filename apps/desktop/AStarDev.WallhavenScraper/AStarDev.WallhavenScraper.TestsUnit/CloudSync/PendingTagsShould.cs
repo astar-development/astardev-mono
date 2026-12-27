@@ -1,5 +1,5 @@
 using AStarDev.CloudSync.IPC;
-using AStarDev.PhotoManager.Contracts;
+using AStarDev.PhotoAndFileManager.Contracts;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Configuration;
 using AStarDev.WallhavenScraper.Scraping;

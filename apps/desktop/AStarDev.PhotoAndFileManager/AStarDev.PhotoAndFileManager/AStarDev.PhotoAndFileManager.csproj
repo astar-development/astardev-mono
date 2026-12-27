@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AStarDev.PhotoAndFileManager.Contracts\AStarDev.PhotoAndFileManager.Contracts.csproj" />
+    <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
+    <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.SingleInstance\AStarDev.SingleInstance.csproj" />
+    <ProjectReference Include="..\..\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications.csproj" />
+    <ProjectReference Include="..\..\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
+    <ProjectReference Include="..\..\..\..\nuget-packages\core\logging\AStarDev.LoggingOTel\AStarDev.LoggingOTel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AStarDev.PhotoAndFileManager.TestsUnit" />
+    <InternalsVisibleTo Include="AStarDev.WallhavenScraper.TestsIntegration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="Localisation\Strings\**\*.json" WithCulture="false" LogicalName="Localisation/Strings/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Places\GeoNames\cities.tsv.gz;Places\GeoNames\countries.tsv;Places\GeoNames\regions.tsv" LogicalName="Places/GeoNames/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Classification\Seed\*.json" LogicalName="Classification/Seed/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Classification\Lists\*.txt" LogicalName="Classification/Lists/%(Filename)%(Extension)" />
+    <None Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ItemsRepeater" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" />
+    <PackageReference Include="MetadataExtractor" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="Mapsui.Avalonia12" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+</Project>

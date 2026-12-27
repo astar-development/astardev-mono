@@ -23,7 +23,7 @@ internal sealed record PageOutcome(bool Complete, ScrapeCounts Counts);
 
 /// <summary>
 /// Ingests one search page: skips wallpaper ids downloaded or ignored before (the disk is never checked), fetches the rest's tags, stores their flags,
-/// remembers a wallpaper with an ignored tag as ignored, and downloads every other one to its save location, queueing its tags for the photo manager.
+/// remembers a wallpaper with an ignored tag as ignored, and downloads every other one to its save location, queueing its tags for the photo and file manager.
 /// </summary>
 /// <param name="client">Talks to Wallhaven.</param>
 /// <param name="store">Known ids and tag flags.</param>
