@@ -112,6 +112,20 @@ public sealed class KnownSnapshotStoreShould
     }
 
     [Fact]
+    public async Task list_the_baselines_of_a_job_through_the_job_and_path_index()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        await using var command = KnownSnapshotStore.OfJob(context, new SyncJobId(Guid.NewGuid())).CreateDbCommand();
+        command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+        await context.Database.OpenConnectionAsync(Token);
+
+        var plan = await QueryPlanAsync(command);
+
+        plan.ShouldBe(["SEARCH k USING INDEX IX_KnownSnapshots_SyncJobId_Path (SyncJobId=?)"]);
+    }
+
+    [Fact]
     public async Task leave_out_requested_baselines_of_other_jobs()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

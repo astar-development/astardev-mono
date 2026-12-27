@@ -261,6 +261,36 @@ public sealed class OperationStoreShould
     }
 
     [Fact]
+    public async Task discard_the_staged_baselines_of_the_operations_a_deselected_folder_drops_and_keep_the_others()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var scope = new SyncScope(job, new RemoteItemId("docs"), new RelativePath("docs"));
+        (await host.Services.GetRequiredService<ISyncScopeStore>().AddAsync(scope, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var items = new[]
+        {
+            new ProviderItem(new RemoteItemId("inside"), new RelativePath("docs/reports/file.txt"), ItemType.File, 1, Start),
+            new ProviderItem(new RemoteItemId("outside"), new RelativePath("docs/notes.txt"), ItemType.File, 1, Start)
+        };
+        (await host.Services.GetRequiredService<IItemIndexStore>().SavePageAsync(scope, items, CrawlCheckpoint.None, Start, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        var storedItems = (await host.Services.GetRequiredService<IItemStateStore>().ListAsync(job, Token)).ShouldBeOfType<Ok<IReadOnlyList<StoredItem>, StoreError>>().Value;
+        var inside = storedItems.Single(item => item.Path.Value == "docs/reports/file.txt").ItemId;
+        var outside = storedItems.Single(item => item.Path.Value == "docs/notes.txt").ItemId;
+        var dropped = NewOperation(job, inside, OperationStatus.Pending, Start);
+        var running = NewOperation(job, inside, OperationStatus.Running, Start);
+        var elsewhere = NewOperation(job, outside, OperationStatus.Pending, Start);
+        await EnqueueAsync(host.Services.GetRequiredService<IOperationStore>(), dropped, running, elsewhere);
+        foreach (var operation in new[] { dropped, running, elsewhere })
+            (await host.Services.GetRequiredService<IKnownSnapshotStore>().StageAsync(job, operation.Id, operation.ItemId, null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+        var discarded = await host.Services.GetRequiredService<IOperationQueuePruner>().DiscardPendingInSubtreeAsync(job, new RelativePath("docs/reports"), Token);
+
+        discarded.ShouldBeOfType<Ok<int, StoreError>>().Value.ShouldBe(1);
+        await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
+        (await context.StagedKnownSnapshots.Select(row => row.OperationId).ToListAsync(Token)).ShouldBe([running.Id, elsewhere.Id], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task prune_completed_operations_with_the_saved_retention_through_the_pruning_service()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

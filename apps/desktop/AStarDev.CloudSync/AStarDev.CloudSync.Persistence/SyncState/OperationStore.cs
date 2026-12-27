@@ -361,11 +361,11 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         return await RunStoreAsync(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
+            await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             var path = subtree.Value;
             var descendantPrefix = $"{path}/";
-
-            return await context.Database.ExecuteSqlAsync($"""
-                DELETE FROM Operations
+            var discarded = context.Operations.FromSql($"""
+                SELECT * FROM Operations
                 WHERE SyncJobId = {jobId.Value}
                   AND Status = {nameof(OperationStatus.Pending)}
                   AND ItemId IN (
@@ -373,7 +373,12 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                       WHERE SyncJobId = {jobId.Value}
                         AND ({path} = '' OR LocalPath = {path} OR substr(LocalPath, 1, length({descendantPrefix})) = {descendantPrefix})
                   )
-                """, token).ConfigureAwait(false);
+                """);
+            await context.StagedKnownSnapshots.Where(row => discarded.Select(operation => operation.Id).Contains(row.OperationId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
+            var count = await discarded.ExecuteDeleteAsync(token).ConfigureAwait(false);
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+
+            return count;
         }, cancellationToken).ConfigureAwait(false);
     }
 

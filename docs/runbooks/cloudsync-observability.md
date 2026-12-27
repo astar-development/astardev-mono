@@ -129,10 +129,32 @@ The Logs and Traces screens read `telemetry.db`, which keeps a sample so per-ite
 - N is `Telemetry:Sampling:StoreEvery` in the daemon's `appsettings.json` (default 10; 1 stores everything). A stored trace can miss some of its spans.
 - The hourly prune runs a WAL checkpoint after deleting anything, and `VACUUM` only when more than 25% of the database pages are free. Below that the file keeps its size and new entries reuse the free pages.
 
+## What fills cloudsync.db
+
+`cloudsync.db` holds the sync state, so it grows with the number of files and with recent activity. The large tables are:
+
+| Table | Rows | When rows go |
+| --- | --- | --- |
+| `Items`, `ItemSnapshots`, `KnownSnapshots`, `FileSearch` | One or a few per file | When the file is no longer tracked |
+| `Operations` | One per upload, download, rename or delete | Completed ones after the retention setting (30 days by default); pending, running and dead-lettered ones are never pruned |
+| `StagedKnownSnapshots` | One per queued change, waiting for its operation to succeed | When the operation succeeds, or when deselecting its folder discards it |
+
+To see the size of each table with its indexes, in MB (it reads the whole file, so a large one takes a while):
+
+```bash
+sqlite3 -readonly <path to cloudsync.db> \
+  'SELECT s.tbl_name, SUM(d.pgsize) / 1000000 AS mb FROM dbstat AS d JOIN sqlite_schema AS s ON s.name = d.name GROUP BY s.tbl_name ORDER BY mb DESC;'
+```
+
+`PRAGMA freelist_count;` gives the number of free pages, which is what a `VACUUM` gives back; multiply it by `PRAGMA page_size;` for bytes.
+
 ## Shrinking cloudsync.db
 
-The update that moved classification to the photo manager drops several large tables, but SQLite keeps the freed pages, so `cloudsync.db` stays the same size on disk.
-New data reuses those pages, so this step is optional. It needs free disk space of about the size of the smaller file.
+Deleting rows or dropping tables, as the update that moved classification to the photo manager did, does not shrink the file: SQLite keeps the freed pages and new data reuses them.
+CloudSync never runs `VACUUM` on `cloudsync.db` itself, and this step is optional.
+
+`VACUUM` needs free disk space for two copies of the smaller file: one in `/var/tmp` (or the folder in `SQLITE_TMPDIR`), and one in `cloudsync.db-wal` beside the database.
+If you cannot tell how small it will get, allow twice the current size. The copy in step 2 needs its own space as well.
 
 1. Stop the daemon, and check that it has gone: `pgrep -af AStarDev.CloudSync.Daemon` prints nothing.
 2. Keep a copy of `cloudsync.db` if you do not have one.

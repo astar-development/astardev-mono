@@ -15,7 +15,7 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227181225_DropClassification";
+    public override string LastMigrationId => "20261227202926_RemoveOrphanedStagedBaselines";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -303,8 +303,6 @@ partial class CloudSyncDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("ItemId");
-
-                b.HasIndex("SyncJobId");
 
                 b.HasIndex("SyncJobId", "Path");
 
