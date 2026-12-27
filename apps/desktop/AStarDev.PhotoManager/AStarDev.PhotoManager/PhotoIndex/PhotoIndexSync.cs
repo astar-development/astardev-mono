@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Daemon;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,9 @@ namespace AStarDev.PhotoManager.PhotoIndex;
 /// <param name="interval">How long between runs.</param>
 /// <param name="time">Drives the interval.</param>
 /// <param name="logger">Receives counts and failures, never paths.</param>
-internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> create, TimeSpan interval, TimeProvider time, ILogger<PhotoIndexSync> logger) : BackgroundService
+/// <param name="classifier">Tags new and renamed files after each page.</param>
+internal sealed class PhotoIndexSync(
+    PhotoDatabase database, Func<IIpcClient> create, TimeSpan interval, TimeProvider time, ILogger<PhotoIndexSync> logger, PendingFileClassifier? classifier = null) : BackgroundService
 {
     /// <summary>The configuration key that sets the interval between runs, such as <c>00:05:00</c>.</summary>
     public const string IntervalKey = "PhotoIndex:SyncInterval";
@@ -98,6 +101,8 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
             }
 
             (run, indexed) = await CommitAsync(run, page, cancellationToken);
+            if (classifier is not null) await classifier.RunAsync(cancellationToken);
+
             if (page.NextAfterItemId is null)
             {
                 PhotoIndexLog.Synced(logger, indexed);
@@ -130,9 +135,14 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         await using var context = database.CreateContext();
         // Immediate, not deferred: a deferred read-then-write fails at once (SQLITE_BUSY_SNAPSHOT) whenever a worker commits in between; immediate waits for the lock.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        // A photo renamed to another kind of file starts afresh, so its faces, tags and dates go with it.
+        // A photo renamed to another kind of file starts afresh, so its faces, tags and dates go with it; only the terms the user gave it stay.
         var others = page.Files.Where(file => file.Kind == FileKind.Other).Select(file => file.ItemId).ToList();
-        if (others.Count > 0) _ = await context.Photos.Where(photo => others.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
+        if (others.Count > 0)
+        {
+            var renamed = context.Photos.Where(photo => others.Contains(photo.ItemId));
+            context.FileTags.AddRange(await context.FileTags.AsNoTracking().Where(tag => tag.Origin == TagOrigin.User && renamed.Any(photo => photo.ItemId == tag.ItemId)).ToListAsync(cancellationToken));
+            _ = await renamed.ExecuteDeleteAsync(cancellationToken);
+        }
 
         var existing = await context.Photos.IgnoreQueryFilters().Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
         foreach (var file in page.Files)
@@ -168,6 +178,8 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
             photo.EventChecked = false;
             photo.PairsFound = false;
         }
+
+        if (photo.RelativePath != file.RelativePath) photo.ClassificationPending = true;
 
         (photo.AccountId, photo.AccountName, photo.RelativePath, photo.LocalPath, photo.Size) = (file.AccountId, file.AccountName, file.RelativePath, file.LocalPath, file.Size);
         (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.TermIds, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, [.. file.TermIds], run);

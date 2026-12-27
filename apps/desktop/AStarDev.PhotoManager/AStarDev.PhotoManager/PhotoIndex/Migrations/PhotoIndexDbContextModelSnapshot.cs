@@ -15,12 +15,77 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227113110_IndexEveryFile";
+    public override string LastMigrationId => "20261227115758_AddClassification";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Classification.Category", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Categories");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Classification.FileTag", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("TermId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("ItemId", "TermId");
+
+                b.HasIndex("TermId", "ItemId");
+
+                b.ToTable("FileTags");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Classification.Term", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("CategoryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CategoryId", "Text")
+                    .IsUnique();
+
+                b.ToTable("Terms");
+            });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.Album", b =>
             {
@@ -135,6 +200,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.PrimitiveCollection<string>("Categories")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("ClassificationPending")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("ClipFailure")
                     .HasColumnType("TEXT");
@@ -352,6 +420,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TimelineDate", "ItemId", "Kind")
                     .IsDescending(true, false, false);
+
+                b.HasIndex(new[] { "ItemId" }, "IX_Photos_ClassificationPending")
+                    .HasFilter("ClassificationPending");
 
                 b.ToTable("Photos");
             });
@@ -612,6 +683,30 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SecondItemId");
 
                 b.ToTable("SimilarPairs");
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Classification.FileTag", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("AStarDev.PhotoManager.Classification.Term", null)
+                    .WithMany()
+                    .HasForeignKey("TermId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Classification.Term", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.Classification.Category", null)
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("AStarDev.PhotoManager.PhotoIndex.PersonTag", b =>

@@ -1,4 +1,5 @@
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Classification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -52,6 +53,15 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>Photos added to or left out of albums by hand.</summary>
     public DbSet<AlbumItem> AlbumItems => Set<AlbumItem>();
 
+    /// <summary>The categories terms belong to.</summary>
+    public DbSet<Category> Categories => Set<Category>();
+
+    /// <summary>The terms files are tagged with.</summary>
+    public DbSet<Term> Terms => Set<Term>();
+
+    /// <summary>The terms on each file, of every kind.</summary>
+    public DbSet<FileTag> FileTags => Set<FileTag>();
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -60,6 +70,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
         _ = configurationBuilder.Properties<ProcessingState>().HaveConversion<string>();
         _ = configurationBuilder.Properties<TagReview>().HaveConversion<string>();
         _ = configurationBuilder.Properties<FileKind>().HaveConversion<string>();
+        _ = configurationBuilder.Properties<TermSource>().HaveConversion<string>();
+        _ = configurationBuilder.Properties<TermStatus>().HaveConversion<string>();
+        _ = configurationBuilder.Properties<TagOrigin>().HaveConversion<string>();
     }
 
     /// <inheritdoc/>
@@ -94,6 +107,30 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => new { row.EventId, row.Kind });
             _ = photo.HasIndex(row => row.EventChecked);
             _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
+            // Holds only the few files still to classify.
+            _ = photo.HasIndex(row => row.ItemId, "IX_Photos_ClassificationPending").HasFilter("ClassificationPending");
+        });
+        _ = modelBuilder.Entity<Category>(category =>
+        {
+            _ = category.ToTable("Categories").HasKey(row => row.Id);
+            _ = category.Property(row => row.Id).ValueGeneratedNever();
+            _ = category.Property(row => row.Name).UseCollation("NOCASE");
+            _ = category.HasIndex(row => row.Name).IsUnique();
+        });
+        _ = modelBuilder.Entity<Term>(term =>
+        {
+            _ = term.ToTable("Terms").HasKey(row => row.Id);
+            _ = term.Property(row => row.Id).ValueGeneratedNever();
+            _ = term.HasIndex(row => new { row.CategoryId, row.Text }).IsUnique();
+            _ = term.HasOne<Category>().WithMany().HasForeignKey(row => row.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        _ = modelBuilder.Entity<FileTag>(tag =>
+        {
+            _ = tag.ToTable("FileTags").HasKey(row => new { row.ItemId, row.TermId });
+            // Serves the files of a term and the file counts.
+            _ = tag.HasIndex(row => new { row.TermId, row.ItemId });
+            _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
+            _ = tag.HasOne<Term>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Cascade);
         });
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.Start);
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.TripId);

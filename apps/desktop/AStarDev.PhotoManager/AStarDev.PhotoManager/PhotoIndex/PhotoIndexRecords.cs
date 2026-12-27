@@ -215,6 +215,9 @@ internal sealed class Photo
     /// <summary>Whether the file is a photo, a video or another file, such as a document. Other files are hidden from every query that does not ignore the query filter; raw SQL must leave them out itself.</summary>
     public FileKind Kind { get; set; }
 
+    /// <summary>Whether the file is new or renamed since it was last classified.</summary>
+    public bool ClassificationPending { get; set; } = true;
+
     /// <summary>Whether the file is a video rather than a photo, by its extension; videos are read by the video worker and skip every photo stage.</summary>
     public bool IsVideo { get; set; }
 
