@@ -42,6 +42,8 @@ public static class PersistenceServiceCollectionExtensions
         services.AddDbContextFactory<CloudSyncDbContext>((provider, builder) => builder.UseSqlite($"Data Source={provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.Path}").AddInterceptors(provider.GetRequiredService<DatabaseWriteCounter>()));
         services.AddSingleton<DatabaseState>();
         services.AddSingleton<IDatabaseState>(provider => provider.GetRequiredService<DatabaseState>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IntegrityCheckRecord>();
         services.AddSingleton<IDatabaseInitialiser, DatabaseInitialiser>();
 
         return services;

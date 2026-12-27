@@ -14,10 +14,10 @@ internal static partial class PersistenceLog
     [LoggerMessage(EventId = 4002, Level = LogLevel.Debug, Message = "Pruned {Count} telemetry entries older than {Days} days")]
     internal static partial void TelemetryPruned(ILogger logger, int count, int days);
 
-    [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Database {Database} passed its integrity check and is up to date")]
+    [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Database {Database} is ready and up to date")]
     internal static partial void DatabaseReady(ILogger logger, string database);
 
-    [LoggerMessage(EventId = 4004, Level = LogLevel.Critical, Message = "Database {Database} failed its integrity check, entering recovery mode and leaving the file untouched: {Reason} ({ErrorCode})")]
+    [LoggerMessage(EventId = 4004, Level = LogLevel.Critical, Message = "Database {Database} is corrupt, entering recovery mode and leaving the file untouched: {Reason} ({ErrorCode})")]
     internal static partial void DatabaseCorrupt(ILogger logger, string database, string reason, ErrorCode errorCode);
 
     [LoggerMessage(EventId = 4005, Level = LogLevel.Warning, Message = "Operation pruning failed and will be retried: {Reason} ({ErrorCode})")]
@@ -31,4 +31,10 @@ internal static partial class PersistenceLog
 
     [LoggerMessage(EventId = 4008, Level = LogLevel.Debug, Message = "Forgot {Count} removed items older than {Days} days")]
     internal static partial void RemovedItemsPruned(ILogger logger, int count, int days);
+
+    [LoggerMessage(EventId = 4009, Level = LogLevel.Information, Message = "Skipped the integrity check of {Database}: the last stop was clean and a check passed at {Passed:u}")]
+    internal static partial void IntegrityCheckSkipped(ILogger logger, string database, DateTimeOffset passed);
+
+    [LoggerMessage(EventId = 4010, Level = LogLevel.Information, Message = "Checking the integrity of {Database}, which can take several minutes: the last stop was not clean or no check passed in the last 7 days")]
+    internal static partial void IntegrityCheckStarted(ILogger logger, string database);
 }

@@ -5,7 +5,7 @@ using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.Daemon.Startup;
 
-/// <summary>Stage 2: telemetry, persistence, IPC and providers are registered. No synchronisation begins. Prepares the database: integrity check, then migrations, then the classification seed.</summary>
+/// <summary>Stage 2: telemetry, persistence, IPC and providers are registered. No synchronisation begins. Prepares the database: integrity check when one is due, then migrations, then the classification seed.</summary>
 internal sealed class InfrastructureInitialisationStage(IDatabaseInitialiser databaseInitialiser, IDatabaseState databaseState, IClassificationStartup classification, StartupProgress progress) : IStartupStage
 {
     /// <inheritdoc/>

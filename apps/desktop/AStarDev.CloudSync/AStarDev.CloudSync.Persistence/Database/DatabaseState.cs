@@ -13,7 +13,7 @@ internal sealed class DatabaseState : IDatabaseState
     /// <inheritdoc/>
     public string? RecoveryReason => Volatile.Read(ref current).RecoveryReason;
 
-    /// <summary>Records that the integrity check passed and migrations are applied. Does not leave recovery mode once entered.</summary>
+    /// <summary>Records that no corruption was found and migrations are applied. Does not leave recovery mode once entered.</summary>
     public void MarkNormal()
     {
         if (Mode != DatabaseMode.Recovery) Volatile.Write(ref current, new Snapshot(DatabaseMode.Normal, null));
