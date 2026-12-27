@@ -10,7 +10,8 @@ namespace AStarDev.WallhavenScraper.Database;
 /// <param name="path">The database file; its folder is created when it is migrated.</param>
 internal sealed class ScraperDatabase(string path)
 {
-    private const string ApplicationName = "astardev-wallhaven-scraper";
+    /// <summary>The name of the scraper's folder under the user's config and state folders.</summary>
+    public const string ApplicationName = "astardev-wallhaven-scraper";
 
     private const string FileName = "wallhaven-scraper.db";
 
