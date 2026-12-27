@@ -199,7 +199,7 @@ public sealed class DashboardViewModelShould
     private static FileStatisticsView Empty() => new(0, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0);
 
     private static DashboardViewModel Dashboard(FakeDaemon daemon, TimeProvider? time = null)
-        => new(() => daemon, English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), time ?? TimeProvider.System, action => action());
+        => new(new CloudSyncFileStatistics(() => daemon, English), English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), time ?? TimeProvider.System, action => action());
 
     private static async Task WaitForAsync(Func<bool> condition)
     {

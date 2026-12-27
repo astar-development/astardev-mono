@@ -13,9 +13,11 @@
                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
                         <TextBlock IsVisible="{Binding NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.7" />
+                        <TextBlock IsVisible="{Binding !IsPhoto}" Text="{Binding OtherType}" FontSize="24" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                     </Panel>
                 </Button>
-                <StackPanel Orientation="Horizontal" Spacing="2" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <StackPanel IsVisible="{Binding IsPhoto}" Orientation="Horizontal" Spacing="2" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Top">
                     <ToggleButton Classes="mark" Content="★" IsChecked="{Binding IsFavourite, Mode=OneWay}" CommandParameter="{Binding}"
                                   Command="{Binding $parent[UserControl].((photos:PhotoListViewModel)DataContext).ToggleFavouriteCommand}"
                                   ToolTip.Tip="{loc:Loc {x:Static loc:PhotoManagerText.ViewerFavourite}}"

@@ -209,8 +209,12 @@ internal abstract partial class PhotoListViewModel(
     private bool CanOpenFolder() => ViewedPhoto?.Photo.LocalPath is not null;
 
     [RelayCommand(CanExecute = nameof(CanOpenFolder))]
-    private void OpenFolder()
-        => MessageText = folders.Open(Path.GetDirectoryName(ViewedPhoto!.Photo.LocalPath!)!).Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.OpenFolderFailed, ("reason", reason)));
+    private void OpenFolder() => OpenFolderOf(ViewedPhoto!.Photo.LocalPath!);
+
+    /// <summary>Opens the folder that holds a file, or says why it could not.</summary>
+    /// <param name="localPath">The file's absolute path.</param>
+    protected void OpenFolderOf(string localPath)
+        => MessageText = folders.Open(Path.GetDirectoryName(localPath)!).Match(_ => string.Empty, reason => localisation.Format(PhotoManagerText.OpenFolderFailed, ("reason", reason)));
 
     private void ShowViewedImage(PhotoTile tile)
     {

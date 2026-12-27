@@ -90,6 +90,9 @@ internal static class PhotoManagerServiceCollectionExtensions
                 return () => UnixSocketIpc.CreateClient(socketPath);
             })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DaemonLinkViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            // CloudSync answers until the photo manager holds the terms itself.
+            .AddSingleton<IFileStatistics>(provider => HoldsTerms(provider) ? ActivatorUtilities.CreateInstance<IndexFileStatistics>(provider) : ActivatorUtilities.CreateInstance<CloudSyncFileStatistics>(provider))
+            .AddSingleton<IFileSearch>(provider => HoldsTerms(provider) ? ActivatorUtilities.CreateInstance<IndexFileSearch>(provider) : ActivatorUtilities.CreateInstance<CloudSyncFileSearch>(provider))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new PhotoDatabase(
                 PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
@@ -97,13 +100,13 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ClassificationStore>()
             .AddSingleton<ClassificationVocabularyProvider>()
             .AddSingleton(new FileClassifier([new ExtensionSignal(), new FolderSegmentSignal(), new DictionaryTermSignal()]))
-            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PendingFileClassifier>(provider, provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false)))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PendingFileClassifier>(provider, HoldsTerms(provider)))
             .AddSingleton<Func<Result<ClassificationSeed, string>>>(ClassificationSeed.Shipped)
             .AddSingleton<ClassificationSeeder>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<Reclassifier>(provider))
             .AddSingleton<ClassificationSuggestions>()
             .AddSingleton<ClassificationTransfer>()
-            .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false)))
+            .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, HoldsTerms(provider)))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
@@ -268,6 +271,9 @@ internal static class PhotoManagerServiceCollectionExtensions
 
     // A model download can take minutes, so no overall timeout: the read loop stops on cancellation instead.
     private static readonly HttpClient ModelDownloads = new() { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "AStarDev.PhotoManager" } } };
+
+    // Classification is switched on once CloudSync's terms and the user's tags are copied.
+    private static bool HoldsTerms(IServiceProvider provider) => provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false);
 
     private static MainWindowViewModel ShowingMemoriesOnClick(MainWindowViewModel main)
     {

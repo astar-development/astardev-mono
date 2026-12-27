@@ -65,6 +65,25 @@ public sealed class PhotoManagerCompositionShould
     }
 
     [Fact]
+    public void ask_cloudsync_for_searches_and_statistics_until_classification_is_switched_on()
+    {
+        using var host = App.CreateHost();
+
+        _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Search.IFileSearch>().ShouldBeOfType<AStarDev.PhotoManager.Search.CloudSyncFileSearch>();
+        _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.IFileStatistics>().ShouldBeOfType<AStarDev.PhotoManager.Dashboard.CloudSyncFileStatistics>();
+    }
+
+    [Fact]
+    public void answer_searches_and_statistics_itself_once_classification_is_switched_on()
+    {
+        using var host = App.CreateHost();
+        host.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()[AStarDev.PhotoManager.Classification.PendingFileClassifier.EnabledKey] = "true";
+
+        _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Search.IFileSearch>().ShouldBeOfType<AStarDev.PhotoManager.Search.IndexFileSearch>();
+        _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.IFileStatistics>().ShouldBeOfType<AStarDev.PhotoManager.Dashboard.IndexFileStatistics>();
+    }
+
+    [Fact]
     public void claim_its_own_single_instance_lock_under_the_users_runtime_folder()
     {
         using var host = App.CreateHost();

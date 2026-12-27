@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227115758_AddClassification";
+    public override string LastMigrationId => "20261227122606_AddFileSearch";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -685,6 +685,69 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SimilarPairs");
             });
 
+        modelBuilder.Entity("AStarDev.PhotoManager.Search.SearchableFile", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<DateTime?>("DateTaken")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Extension")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("FirstSeenUtc")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("ModifiedUtc")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Size")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Uncategorised")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("ItemId");
+
+                b.HasIndex("AccountId", "Kind");
+
+                b.HasIndex("ModifiedUtc", "ItemId", "Kind");
+
+                b.HasIndex("Name", "ItemId", "Kind");
+
+                b.HasIndex("Size", "ItemId", "Kind");
+
+                b.HasIndex(new[] { "Uncategorised", "Category", "Name", "ItemId", "Kind" }, "IX_FileSearch_Category");
+
+                b.HasIndex(new[] { "Uncategorised", "Category", "Name", "ItemId", "Kind" }, "IX_FileSearch_CategoryDescending")
+                    .IsDescending(false, true, true, true, false);
+
+                b.ToTable("FileSearch");
+            });
+
         modelBuilder.Entity("AStarDev.PhotoManager.Classification.FileTag", b =>
             {
                 b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
@@ -746,6 +809,15 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
                     .WithMany()
                     .HasForeignKey("ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("AStarDev.PhotoManager.Search.SearchableFile", b =>
+            {
+                b.HasOne("AStarDev.PhotoManager.PhotoIndex.Photo", null)
+                    .WithOne()
+                    .HasForeignKey("AStarDev.PhotoManager.Search.SearchableFile", "ItemId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

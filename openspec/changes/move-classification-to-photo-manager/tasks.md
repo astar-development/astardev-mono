@@ -20,9 +20,9 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 4. Photo manager: search and statistics
 
-- [ ] 4.1 Answer search from the index with every filter and order in `photo-manager/file-search`; verify with query tests and a volume test on 500,000 files that each search takes under a second
-- [ ] 4.2 Work out the dashboard's statistics from the index; verify with tests that give the same results as CloudSync's `FileStatisticsStoreShould` cases
-- [ ] 4.3 Add size, modified date and order to the search screen, and show other files by type, in en-GB and es-ES; verify with view model tests
+- [x] 4.1 Answer search from the index with every filter and order in `photo-manager/file-search`; verify with query tests and a volume test on 500,000 files that each search takes under a second
+- [x] 4.2 Work out the dashboard's statistics from the index; verify with tests that give the same results as CloudSync's `FileStatisticsStoreShould` cases
+- [x] 4.3 Add size, modified date and order to the search screen, and show other files by type, in en-GB and es-ES; verify with view model tests
 
 ## 5. Photo manager: Classifications screen
 

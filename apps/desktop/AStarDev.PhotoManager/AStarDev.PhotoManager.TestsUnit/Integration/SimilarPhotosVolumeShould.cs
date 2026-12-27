@@ -75,6 +75,7 @@ public sealed class SimilarPhotosVolumeShould : IDisposable
         var start = new DateTime(2026, 1, 1, 8, 0, 0);
         await using var connection = new SqliteConnection($"Data Source={database.Path}");
         await connection.OpenAsync(Token);
+        await LargePhotoIndexCollection.LeaveSearchTableEmptyAsync(connection, Token);
         await using var transaction = connection.BeginTransaction();
         await using var insert = connection.CreateCommand();
         insert.CommandText = """

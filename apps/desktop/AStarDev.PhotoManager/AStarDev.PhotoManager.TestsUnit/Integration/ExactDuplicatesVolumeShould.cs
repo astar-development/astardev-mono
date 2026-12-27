@@ -12,6 +12,16 @@ public sealed class LargePhotoIndexCollection
 {
     /// <summary>The collection's name.</summary>
     public const string Name = "Large photo index";
+
+    /// <summary>Stops added photos going into the search table, which these tests do not read; filling it takes two minutes for half a million photos.</summary>
+    /// <param name="connection">An open connection to the photo index.</param>
+    /// <param name="cancellationToken">Stops the change.</param>
+    public static async Task LeaveSearchTableEmptyAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var drop = connection.CreateCommand();
+        drop.CommandText = "DROP TRIGGER FileSearch_FileAdded";
+        _ = await drop.ExecuteNonQueryAsync(cancellationToken);
+    }
 }
 
 [Collection(LargePhotoIndexCollection.Name)]
@@ -66,6 +76,7 @@ public sealed class ExactDuplicatesVolumeShould : IDisposable
         var random = new Random(637);
         await using var connection = new SqliteConnection($"Data Source={database.Path}");
         await connection.OpenAsync(Token);
+        await LargePhotoIndexCollection.LeaveSearchTableEmptyAsync(connection, Token);
         await using var transaction = connection.BeginTransaction();
         await using var insert = connection.CreateCommand();
         insert.CommandText = """

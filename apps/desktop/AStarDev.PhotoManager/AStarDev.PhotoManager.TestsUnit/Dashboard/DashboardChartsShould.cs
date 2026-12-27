@@ -135,5 +135,5 @@ public sealed class DashboardChartsShould
     }
 
     private static DashboardViewModel Dashboard(FakeDaemon daemon)
-        => new(() => daemon, English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), TimeProvider.System, action => action());
+        => new(new CloudSyncFileStatistics(() => daemon, English), English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), TimeProvider.System, action => action());
 }

@@ -65,6 +65,7 @@ public sealed class PhotoTimelineVolumeShould : IDisposable
         var database = await temporary.MigratedAsync();
         await using var connection = new SqliteConnection($"Data Source={database.Path}");
         await connection.OpenAsync(Token);
+        await LargePhotoIndexCollection.LeaveSearchTableEmptyAsync(connection, Token);
         await using var transaction = connection.BeginTransaction();
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
