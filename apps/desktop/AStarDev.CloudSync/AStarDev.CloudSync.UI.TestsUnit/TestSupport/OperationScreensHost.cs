@@ -3,6 +3,7 @@ using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.Presentation.TestsUnit.TestSupport;
 using AStarDev.CloudSync.UI.Composition;
+using AStarDev.CloudSync.UI.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 

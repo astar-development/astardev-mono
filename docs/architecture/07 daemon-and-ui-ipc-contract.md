@@ -120,12 +120,12 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   Date taken is not known to the daemon; the photo manager filters by it from its own index.
   The daemon orders by name, size or category (the alphabetically first one, files without a category last in both directions) and says how many files match.
   Size is the size on disk when the file is there, otherwise at the provider; folders and files stored in neither place are left out.
-  A result carries the absolute local path only when the file is on disk, which the UI reads to draw thumbnails, and the first term alphabetically, leaving out one that only repeats the extension.
+  A result carries the absolute local path only when the file is on disk, and the first term alphabetically, leaving out one that only repeats the extension.
   Persistence filters, orders and pages in SQL over a `FileSearch` table that database triggers keep current; it holds each file's path, account, modified time and lower-cased extension, so those filters read one table.
   Name text is matched by a .NET function the store registers on its connection, because SQLite folds neither accents nor non-ASCII case; the triggers never call it.
   Term filters read the chosen terms' links through the `FileLinks` term index and keep the files whose id is in that list, which is about 20 times faster on a million files than testing each file's links in name order.
   `FileSearchVolumeShould` measures a million files: no filter about 40 ms, name about 0.2 to 0.6 s, name with folders about 0.4 to 0.7 s, term text, chosen term, account, modified time or images only about 0.15 to 0.3 s, with page 5,000 close to page 1.
-  `GetSearchCategories` lists, in name order, the categories that hold an active term linked to at least one file, each with those terms in text order and their file counts; the UI shows one dropdown of terms per category.
+  `GetSearchCategories` lists, in name order, the categories that hold an active term linked to at least one file, each with those terms in text order and their file counts.
   A count includes only files `SearchFiles` can return, so filtering by a term finds as many files as its count says.
 - `GetFileStatistics` counts the files of every account, or of one account, optionally only those whose extension marks them as images.
   It returns the file count and total size; how many files were first seen (`Items.CreatedUtc`) since midnight today, Monday this week and the first of this month in the daemon's local time; counts per size band, largest band first, every band listed;
@@ -160,7 +160,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   Empty files and files with no local hash yet are left out, and the reply says how many non-empty files on disk have no hash, so an empty list is not mistaken for a complete one.
   One absolute path reached through two sync jobs counts as one file.
   Groups are ordered by wasted space (size times the copies beyond the first), and the reply carries the total wasted space of every group.
-  Each group carries its first copies (at most 5) in path order, each with its absolute local path for thumbnails, its categories and first term; `GetDuplicateCopies` pages the rest of one group (at most 100 per call) by account, size and hash, so no reply exceeds the 1 MiB frame.
+  Each group carries its first copies (at most 5) in path order, each with its absolute local path, its categories and first term; `GetDuplicateCopies` pages the rest of one group (at most 100 per call) by account, size and hash, so no reply exceeds the 1 MiB frame.
   `GetDuplicateGroups` optionally filters by file name words (with `IncludeFolders`), minimum size, size strictly less than a number of bytes, term text (with `TermInsideWords`) and chosen terms, matched as in `SearchFiles`.
   The filters are combined with AND, and a group matches when any of its copies matches, then keeps every copy and its full wasted space.
   The totals in the reply cover the matching groups only.

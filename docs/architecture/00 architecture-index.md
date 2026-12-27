@@ -355,7 +355,7 @@ Defines the navigation rail, screens, status bar and tray lifecycle.
 
 Key Decisions:
 
-- Ten primary destinations, landing on the Dashboard; advanced screens sit under Settings.
+- Eight primary destinations, landing on the Dashboard; advanced screens sit under Settings.
 - Closing the window minimises to the tray.
 
 ---

@@ -1,7 +1,7 @@
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Exports;
 using AStarDev.CloudSync.Presentation.Localisation;
-using AStarDev.CloudSync.Presentation.Platform;
+using AStarDev.CloudSync.UI.Platform;
 using AStarDev.FunctionalParadigm;
 
 namespace AStarDev.CloudSync.UI.Exports;

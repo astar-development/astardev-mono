@@ -1,9 +1,9 @@
 # 25 File Classification
 
 > **Behaviour lives in the specs.**
-> Categories, terms and links, the seed, classifying files as they sync, suggestions, tagging by path, reclassify, export and import and the Classifications screen are specified in
+> Categories, terms and links, the seed, classifying files as they sync, suggestions, tagging by path, reclassify, export and import are specified in
 > [`cloudsync/file-classification`](../../openspec/specs/cloudsync/file-classification/spec.md).
-> The Search screen and duplicate removal are in [`cloudsync/file-search`](../../openspec/specs/cloudsync/file-search/spec.md).
+> Searching files and duplicate removal are in [`cloudsync/file-search`](../../openspec/specs/cloudsync/file-search/spec.md).
 > This document keeps the reasoning and the design constraints behind them.
 > Where they disagree, the specs win.
 

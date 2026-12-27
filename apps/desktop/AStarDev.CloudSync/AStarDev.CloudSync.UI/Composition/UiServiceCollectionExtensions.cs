@@ -20,7 +20,6 @@ using AStarDev.CloudSync.UI.Notifications;
 using AStarDev.CloudSync.UI.Onboarding;
 using AStarDev.CloudSync.UI.Platform;
 using AStarDev.CloudSync.Presentation.Providers;
-using AStarDev.CloudSync.UI.Search;
 using AStarDev.CloudSync.UI.Startup;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;

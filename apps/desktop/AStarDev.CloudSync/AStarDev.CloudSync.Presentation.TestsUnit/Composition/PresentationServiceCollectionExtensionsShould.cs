@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Audit;
-using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Composition;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Conflicts;
@@ -16,7 +15,6 @@ using AStarDev.CloudSync.Presentation.Notifications;
 using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.Presentation.Queue;
-using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.Settings;
 using AStarDev.CloudSync.Presentation.SyncScopes;
 using AStarDev.CloudSync.Presentation.Theming;
@@ -32,7 +30,6 @@ public sealed class PresentationServiceCollectionExtensionsShould
         .AddSingleton<Func<IIpcClient>>(() => new FakeIpcClient([], available: true))
         .AddSingleton<IExportSink>(new NoSink())
         .AddSingleton<IUriLauncher>(new FakeUriLauncher())
-        .AddSingleton<IFilePicker>(new FakeFilePicker(null))
         .AddSingleton<IFolderPicker>(new FakeFolderPicker(null))
         .AddSingleton<IThemeService>(new FakeThemeService())
         .AddSingleton<Func<INotificationService>>(() => new FakeNotificationService())
@@ -83,15 +80,13 @@ public sealed class PresentationServiceCollectionExtensionsShould
         var screens = scope.ServiceProvider.GetServices<IScreen>().ToList();
 
         screens.Select(screen => screen.Id).ShouldBe(
-            [ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Search, ScreenId.Classifications, ScreenId.Audit, ScreenId.Diagnostics, ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Providers, ScreenId.Settings],
+            [ScreenId.Dashboard, ScreenId.Activity, ScreenId.Conflicts, ScreenId.Queue, ScreenId.History, ScreenId.Audit, ScreenId.Diagnostics, ScreenId.Metrics, ScreenId.Logs, ScreenId.Traces, ScreenId.Providers, ScreenId.Settings],
             ignoreOrder: true);
         screens.OfType<DashboardViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DashboardViewModel>());
         screens.OfType<ActivityViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ActivityViewModel>());
         screens.OfType<ConflictsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ConflictsViewModel>());
         screens.OfType<QueueViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<QueueViewModel>());
         screens.OfType<HistoryViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<HistoryViewModel>());
-        screens.OfType<SearchViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<SearchViewModel>());
-        screens.OfType<ClassificationsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<ClassificationsViewModel>());
         screens.OfType<AuditViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<AuditViewModel>());
         screens.OfType<DiagnosticsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<DiagnosticsViewModel>());
         screens.OfType<MetricsViewModel>().Single().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<MetricsViewModel>());

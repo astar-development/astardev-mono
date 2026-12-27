@@ -7,7 +7,7 @@ public sealed class ScreenRoutesShould
 {
     [Theory]
     [InlineData(ScreenId.Dashboard, "/dashboard")]
-    [InlineData(ScreenId.Classifications, "/classifications")]
+    [InlineData(ScreenId.Diagnostics, "/diagnostics")]
     public void give_each_screen_a_kebab_case_route(ScreenId screen, string route) => ScreenRoutes.RouteOf(screen).ShouldBe(route);
 
     [Fact]
@@ -25,6 +25,8 @@ public sealed class ScreenRoutesShould
     [Theory]
     [InlineData("")]
     [InlineData("not-a-screen")]
+    [InlineData("classifications")]
+    [InlineData("search")]
     public void find_no_screen_for_another_path(string path) => ScreenRoutes.ScreenOf(path).ShouldBeNull();
 
     [Fact]

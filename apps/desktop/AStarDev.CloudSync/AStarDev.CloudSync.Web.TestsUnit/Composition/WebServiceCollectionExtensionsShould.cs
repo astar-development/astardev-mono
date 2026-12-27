@@ -44,7 +44,6 @@ public sealed class WebServiceCollectionExtensionsShould
 
         scope.ServiceProvider.GetRequiredService<IUriLauncher>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IExportSink>().ShouldNotBeNull();
-        scope.ServiceProvider.GetRequiredService<IFilePicker>().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<BrowserFilePicker>());
         scope.ServiceProvider.GetRequiredService<IThemeService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<INotificationService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<Func<INavigationService>>().ShouldNotBeNull();

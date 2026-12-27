@@ -36,7 +36,7 @@ Binding to the loopback address keeps it reachable only from the user's own mach
 
 ## Why Platform Adapters
 
-Saving a file, opening a link, picking a folder and showing a thumbnail work differently in a browser.
+Saving a file, opening a link and picking a folder work differently in a browser.
 Shared view models depend only on interfaces; each UI supplies its own implementation, so neither UI's needs leak into shared code.
 
 ## What Stays Desktop-Only

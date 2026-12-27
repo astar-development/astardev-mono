@@ -35,26 +35,6 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
 
     public Func<GetLogs, Result<LogsView, IpcError>> LogsReply { get; set; } = _ => new Ok<LogsView, IpcError>(new LogsView([]));
 
-    public Func<GetClassificationTerms, Result<ClassificationTermsView, IpcError>> ClassificationTermsReply { get; set; } = _ => new Ok<ClassificationTermsView, IpcError>(new ClassificationTermsView([], [], 0));
-
-    public Func<GetClassificationSuggestions, Result<ClassificationSuggestionsView, IpcError>> SuggestionsReply { get; set; } = _ => new Ok<ClassificationSuggestionsView, IpcError>(new ClassificationSuggestionsView([], 0));
-
-    public Result<ReclassifyStatusView, IpcError> ReclassifyStatusReply { get; set; } = new Ok<ReclassifyStatusView, IpcError>(new ReclassifyStatusView(false, 0, null));
-
-    public Func<GetTermFiles, Result<TermFilesView, IpcError>> TermFilesReply { get; set; } = _ => new Ok<TermFilesView, IpcError>(new TermFilesView(0, []));
-
-    public Func<SearchFiles, Result<FileSearchView, IpcError>> SearchReply { get; set; } = _ => new Ok<FileSearchView, IpcError>(new FileSearchView(0, []));
-
-    public Func<GetDuplicateGroups, Result<DuplicateGroupsView, IpcError>> DuplicateGroupsReply { get; set; } = _ => new Ok<DuplicateGroupsView, IpcError>(new DuplicateGroupsView(0, 0, 0, []));
-
-    public Func<GetDuplicateCopies, Result<DuplicateCopiesView, IpcError>> DuplicateCopiesReply { get; set; } = _ => new Ok<DuplicateCopiesView, IpcError>(new DuplicateCopiesView(0, []));
-
-    public Result<DuplicateRemovalSupportView, IpcError> DuplicateRemovalSupportReply { get; set; } = new Ok<DuplicateRemovalSupportView, IpcError>(new DuplicateRemovalSupportView(DuplicateRemovalSupport.Available));
-
-    public Func<GetDuplicateRemoval, Result<DuplicateRemovalView, IpcError>> DuplicateRemovalReply { get; set; } = _ => new Ok<DuplicateRemovalView, IpcError>(new DuplicateRemovalView([]));
-
-    public Result<SearchCategoriesView, IpcError> SearchCategoriesReply { get; set; } = new Ok<SearchCategoriesView, IpcError>(new SearchCategoriesView([]));
-
     public Func<GetTraces, Result<TracesView, IpcError>> TracesReply { get; set; } = _ => new Ok<TracesView, IpcError>(new TracesView([]));
 
     public Result<DiagnosticsView, IpcError> DiagnosticsReply { get; set; } = new Ok<DiagnosticsView, IpcError>(new DiagnosticsView(DaemonState.Running, "1.0.0", DateTimeOffset.UnixEpoch, []));
@@ -68,10 +48,6 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
     public Func<GetAudit, Result<AuditView, IpcError>> AuditReply { get; set; } = _ => new Ok<AuditView, IpcError>(new AuditView(0, []));
 
     public Func<IQuery<ExportView>, Result<ExportView, IpcError>> ExportReply { get; set; } = _ => new Ok<ExportView, IpcError>(new ExportView(""));
-
-    public Func<ExportClassification, Result<ClassificationExportPartView, IpcError>> ClassificationExportReply { get; set; } = _ => new Ok<ClassificationExportPartView, IpcError>(new ClassificationExportPartView([], 1));
-
-    public Result<ClassificationImportSummaryView, IpcError> ImportSummaryReply { get; set; } = new Ok<ClassificationImportSummaryView, IpcError>(new ClassificationImportSummaryView(0, 0));
 
     public Result<SettingsView, IpcError> SettingsReply { get; set; } = new Ok<SettingsView, IpcError>(new SettingsView(new Dictionary<string, string>()));
 
@@ -135,18 +111,6 @@ internal sealed class FakeIpcClient(List<string> calls, bool available) : IIpcCl
             ExportHistory or ExportAudit => (Result<TResult, IpcError>)(object)ExportReply((IQuery<ExportView>)query),
             GetAudit audit => (Result<TResult, IpcError>)(object)AuditReply(audit),
             GetLogs logs => (Result<TResult, IpcError>)(object)LogsReply(logs),
-            GetClassificationTerms terms => (Result<TResult, IpcError>)(object)ClassificationTermsReply(terms),
-            GetClassificationSuggestions suggestions => (Result<TResult, IpcError>)(object)SuggestionsReply(suggestions),
-            GetReclassifyStatus => (Result<TResult, IpcError>)(object)ReclassifyStatusReply,
-            ExportClassification export => (Result<TResult, IpcError>)(object)ClassificationExportReply(export),
-            GetClassificationImportSummary => (Result<TResult, IpcError>)(object)ImportSummaryReply,
-            GetTermFiles files => (Result<TResult, IpcError>)(object)TermFilesReply(files),
-            SearchFiles search => (Result<TResult, IpcError>)(object)SearchReply(search),
-            GetSearchCategories => (Result<TResult, IpcError>)(object)SearchCategoriesReply,
-            GetDuplicateGroups groups => (Result<TResult, IpcError>)(object)DuplicateGroupsReply(groups),
-            GetDuplicateCopies copies => (Result<TResult, IpcError>)(object)DuplicateCopiesReply(copies),
-            GetDuplicateRemovalSupport => (Result<TResult, IpcError>)(object)DuplicateRemovalSupportReply,
-            GetDuplicateRemoval removal => (Result<TResult, IpcError>)(object)DuplicateRemovalReply(removal),
             GetTraces traces => (Result<TResult, IpcError>)(object)TracesReply(traces),
             GetDiagnostics => (Result<TResult, IpcError>)(object)DiagnosticsReply,
             GetDriveInfo => (Result<TResult, IpcError>)(object)DriveInfoReply,

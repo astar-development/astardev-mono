@@ -36,9 +36,9 @@ public sealed class WebNavigationServiceShould : BunitContext
     {
         var service = Create();
 
-        var result = service.Navigate(ScreenId.Search);
+        var result = service.Navigate(ScreenId.Queue);
 
-        result.ShouldBeOfType<Fail<Unit, NavigationError>>().Error.Value.ShouldBeOfType<ScreenNotRegistered>().Screen.ShouldBe(ScreenId.Search);
+        result.ShouldBeOfType<Fail<Unit, NavigationError>>().Error.Value.ShouldBeOfType<ScreenNotRegistered>().Screen.ShouldBe(ScreenId.Queue);
         Browser.ToBaseRelativePath(Browser.Uri).ShouldBe(string.Empty);
     }
 

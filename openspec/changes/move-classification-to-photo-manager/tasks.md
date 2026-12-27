@@ -53,12 +53,12 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 10. CloudSync: remove the screens
 
-- [ ] 10.1 Remove the Classifications and Search screens, thumbnails, import picker and their texts from Presentation, UI and Web; verify navigation, route and localisation tests with eight destinations
-- [ ] 10.2 Update architecture docs 19 and 26; verify no doc names a removed screen
+- [x] 10.1 Remove the Classifications and Search screens, thumbnails, import picker and their texts from Presentation, UI and Web; verify navigation, route and localisation tests with eight destinations
+- [x] 10.2 Update architecture docs 19 and 26; verify no doc names a removed screen
 
 ## 11. CloudSync: remove classification, search and statistics
 
-- [ ] 11.1 Remove the handlers, IPC messages, ports, stores, startup step, seed and error codes, and the `Classification` project with its tests; verify the architecture tests and a full build pass
+- [ ] 11.1 Remove the handlers, IPC messages, ports, stores, startup step and its text, seed, error codes and the search thumbnail settings, and the `Classification` project with its tests; verify the architecture tests and a full build pass
 - [ ] 11.2 Add the migration that drops the classification tables, their triggers and the category columns of `FileSearch`; verify on a seeded pre-migration database that files, sync state and the change cursor survive and the listing still works
 - [ ] 11.3 Update architecture docs 00, 07, 11, 15 and 25, the observability runbook (with the `VACUUM` step), `CLAUDE.md` and the website's error catalogue; verify the repository and website tests pass
 
