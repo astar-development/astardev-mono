@@ -133,22 +133,6 @@ public sealed class ReclassifierShould : IDisposable
         (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
     }
 
-    [Theory]
-    [InlineData(true, 1)]
-    [InlineData(false, 0)]
-    public async Task seed_and_reclassify_at_startup_only_when_switched_on(bool enabled, int tags)
-    {
-        _ = await fixture.AddFilesAsync("1.jpg");
-        fixture.Seed = SeedOf("1", ("jpg", "Colour"));
-        using var startup = new ClassificationStartup(new ClassificationSeeder(fixture.Store, () => fixture.Seed, NullLogger<ClassificationSeeder>.Instance), fixture.Reclassifier, enabled);
-
-        await startup.StartAsync(Token);
-        await startup.ExecuteTask.ShouldNotBeNull();
-
-        (await fixture.TagsAsync()).Count.ShouldBe(tags);
-        Ok(await fixture.Store.TermsAsync(Token)).Count.ShouldBe(tags);
-    }
-
     public void Dispose() => fixture.Dispose();
 
     private async Task<List<ClassifiableFile>> FilesAsync(params string[] paths)

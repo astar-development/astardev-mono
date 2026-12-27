@@ -1,8 +1,11 @@
 using System.Globalization;
 using AStarDev.PhotoManager.Application;
-using AStarDev.PhotoManager.Classification;
+using AStarDev.PhotoManager.Classification.Copying;
 using AStarDev.PhotoManager.Classification.Screen;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.TestsUnit.Daemon;
+using Microsoft.Extensions.Logging.Abstractions;
 using static AStarDev.PhotoManager.TestsUnit.Classification.ClassificationFixture;
 
 namespace AStarDev.PhotoManager.TestsUnit.Classification.Screen;
@@ -232,13 +235,21 @@ public sealed class ClassificationsViewModelShould : IDisposable
     }
 
     [Fact]
-    public async Task read_nothing_until_the_photo_manager_holds_the_terms()
+    public async Task read_nothing_until_the_photo_manager_holds_the_terms_and_then_show_them()
     {
         await SeedAsync();
 
-        var screen = await OpenedAsync(available: false);
+        var ready = new ClassificationReady();
 
-        (screen.IsAvailable, screen.Terms.Count).ShouldBe((false, 0));
+        var screen = await OpenedAsync(ready: ready);
+        await screen.OpenCommand.ExecuteAsync(null);
+
+        (screen.Copy.IsReady, screen.Terms.Count).ShouldBe((false, 0));
+
+        ready.Set();
+        await screen.OpenCommand.ExecutionTask!;
+
+        (screen.Copy.IsReady, screen.Terms.Count).ShouldBe((true, 3));
     }
 
     [Fact]
@@ -261,14 +272,15 @@ public sealed class ClassificationsViewModelShould : IDisposable
         await screen.ReloadFilesCommand.ExecutionTask!;
     }
 
-    private async Task<ClassificationsViewModel> OpenedAsync(int pageSize = 200, bool available = true)
+    private async Task<ClassificationsViewModel> OpenedAsync(int pageSize = 200, ClassificationReady? ready = null)
     {
         var english = LocalisationService.Load(typeof(LocalisationService).Assembly, LocalisationService.DefaultLanguage);
         var british = CultureInfo.GetCultureInfo("en-GB");
         var pickers = new NoPickers();
         var screen = new ClassificationsViewModel(fixture.Store, new ClassificationEditorViewModel(fixture.Store, english),
             new ClassificationSuggestionsViewModel(fixture.Suggestions, english, british), new ClassificationReclassifyViewModel(fixture.Reclassifier, fixture.Store, english, british, action => action()),
-            new ClassificationTransferViewModel(fixture.Transfer, pickers, pickers, english), english, british, available, pageSize);
+            new ClassificationTransferViewModel(fixture.Transfer, pickers, pickers, english), english, british,
+            new ClassificationCopyViewModel(new ClassificationCopy(() => new FakeDaemon(), fixture.Database, NullLogger<ClassificationCopy>.Instance), ready ?? fixture.Ready, english, british, action => action()), pageSize);
         await screen.OpenCommand.ExecuteAsync(null);
 
         return screen;

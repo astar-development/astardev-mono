@@ -7,6 +7,7 @@ using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Classification;
+using AStarDev.PhotoManager.Classification.Copying;
 using AStarDev.PhotoManager.Classification.Engine;
 using AStarDev.PhotoManager.Classification.Requests;
 using AStarDev.PhotoManager.Classification.Screen;
@@ -67,13 +68,13 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the photo grid and viewer (thumbnails cached under <c>$XDG_CACHE_HOME/astardev-photomanager/thumbs</c>, capped at <c>PhotoIndex:ThumbnailCacheBytes</c>, 2 GiB by default)
     /// the map (OpenStreetMap tiles cached under <c>$XDG_CACHE_HOME/astardev-photomanager/tiles</c>, capped at <c>Map:TileCacheBytes</c>, 500 MiB by default)
     /// the duplicate review (exact copies, similar photos and bursts, with the user's decisions kept in the photo index, and its removal list saved through the platform's save dialog)
-    /// each photo's country and town sent to CloudSync's Place category every <c>PhotoIndex:SyncInterval</c>
+    /// each photo's country and town stored as Place tags every <c>PhotoIndex:SyncInterval</c>
     /// the day's memories (place names from the embedded GeoNames gazetteer) and their daily notification (through <c>notify-send</c>), the rotating desktop wallpaper (set through <c>gsettings</c> on the desktop <c>XDG_CURRENT_DESKTOP</c> names)
     /// the systemd user timers that run the wallpaper and the memories notification while the app is closed (units under <c>$XDG_CONFIG_HOME/systemd/user/</c>)
     /// the AI models (downloaded on first use under <c>$XDG_DATA_HOME/astardev-photomanager/models</c> and run on the CPU with <c>Ai:Threads</c> threads, a quarter of the processors by default)
-    /// the face grouper (faces grouped into people once the face worker is idle), the people screen and the people tag sender (named people as CloudSync <c>People</c> terms),
-    /// the AI tagger (photos scored against CloudSync's Object, Colour, Clothing, Car and Scene terms every <c>PhotoIndex:SyncInterval</c>, accepted tags sent to CloudSync) and its review screen
-    /// the socket other programs send tags to (<c>PhotoManager:SocketPath</c>), once classification is switched on
+    /// the face grouper (faces grouped into people once the face worker is idle), the people screen and the people tag sender (named people as <c>People</c> tags),
+    /// the AI tagger (photos scored against the Object, Colour, Clothing, Car and Scene terms every <c>PhotoIndex:SyncInterval</c>) and its review screen
+    /// the socket other programs send tags to (<c>PhotoManager:SocketPath</c>), once CloudSync's terms and tags are copied
     /// the settings page, and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
@@ -94,9 +95,8 @@ internal static class PhotoManagerServiceCollectionExtensions
                 return () => UnixSocketIpc.CreateClient(socketPath);
             })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DaemonLinkViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
-            // CloudSync answers until the photo manager holds the terms itself.
-            .AddSingleton<IFileStatistics>(provider => HoldsTerms(provider) ? ActivatorUtilities.CreateInstance<IndexFileStatistics>(provider) : ActivatorUtilities.CreateInstance<CloudSyncFileStatistics>(provider))
-            .AddSingleton<IFileSearch>(provider => HoldsTerms(provider) ? ActivatorUtilities.CreateInstance<IndexFileSearch>(provider) : ActivatorUtilities.CreateInstance<CloudSyncFileSearch>(provider))
+            .AddSingleton<IFileStatistics, IndexFileStatistics>()
+            .AddSingleton<IFileSearch, IndexFileSearch>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DashboardViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton(provider => new PhotoDatabase(
                 PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
@@ -104,7 +104,9 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ClassificationStore>()
             .AddSingleton<ClassificationVocabularyProvider>()
             .AddSingleton(new FileClassifier([new ExtensionSignal(), new FolderSegmentSignal(), new DictionaryTermSignal()]))
-            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PendingFileClassifier>(provider, HoldsTerms(provider)))
+            .AddSingleton<ClassificationReady>()
+            .AddSingleton<ClassificationCopy>()
+            .AddSingleton<PendingFileClassifier>()
             .AddSingleton<Func<Result<ClassificationSeed, string>>>(ClassificationSeed.Shipped)
             .AddSingleton<ClassificationSeeder>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<Reclassifier>(provider))
@@ -115,12 +117,13 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationReclassifyViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<IOpenFilePicker, AvaloniaOpenFilePicker>()
             .AddSingleton<ClassificationTransferViewModel>()
-            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationsViewModel>(provider, CultureInfo.CurrentCulture, HoldsTerms(provider)))
-            .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, HoldsTerms(provider)))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationCopyViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationsViewModel>(provider, CultureInfo.CurrentCulture))
+            .AddHostedService<ClassificationStartup>()
             .AddSingleton<SyncedFolders>()
             .AddSingleton<TagRequestHandler>()
             .AddHostedService(provider => ActivatorUtilities.CreateInstance<TagRequestServer>(provider,
-                PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")), HoldsTerms(provider)))
+                PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
@@ -286,9 +289,6 @@ internal static class PhotoManagerServiceCollectionExtensions
 
     // A model download can take minutes, so no overall timeout: the read loop stops on cancellation instead.
     private static readonly HttpClient ModelDownloads = new() { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "AStarDev.PhotoManager" } } };
-
-    // Classification is switched on once CloudSync's terms and the user's tags are copied.
-    private static bool HoldsTerms(IServiceProvider provider) => provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false);
 
     private static MainWindowViewModel ShowingMemoriesOnClick(MainWindowViewModel main)
     {

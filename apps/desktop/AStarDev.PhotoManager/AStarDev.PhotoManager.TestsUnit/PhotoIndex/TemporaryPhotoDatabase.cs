@@ -1,4 +1,5 @@
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,9 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
 
     public PhotoDatabase Database { get; }
 
+    /// <summary>The categories, terms and tags in the database.</summary>
+    public ClassificationStore Classification => new(Database);
+
     public async Task<PhotoDatabase> MigratedAsync()
     {
         (await Database.MigrateAsync(TestContext.Current.CancellationToken)).ShouldBeOfType<Ok<Unit, string>>();
@@ -26,6 +30,45 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
         await using var context = Database.CreateContext();
 
         return await context.Photos.OrderBy(photo => photo.RelativePath).ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Tags a file for the user, adding missing categories and terms.</summary>
+    public async Task TagAsync(Guid itemId, params (string Category, string Text)[] terms)
+        => (await Classification.ChangeTagsAsync([], [new ItemTerms(itemId, terms)], TestContext.Current.CancellationToken)).ShouldBeOfType<Ok<Unit, ClassificationError>>();
+
+    /// <summary>Gives a term another status.</summary>
+    public async Task SetStatusAsync(string text, TermStatus status)
+    {
+        await using var context = Database.CreateContext();
+        (await context.Terms.Where(term => term.Text == text).ExecuteUpdateAsync(setters => setters.SetProperty(term => term.Status, status), TestContext.Current.CancellationToken)).ShouldBe(1);
+    }
+
+    /// <summary>Every tagged file, of any kind, by path, with its tags by category and text, such as <c>a.jpg: Place:paris Scene:beach</c>.</summary>
+    public async Task<List<string>> TagsAsync()
+    {
+        await using var context = Database.CreateContext();
+        var rows = await (from tag in context.FileTags
+                          join photo in context.Photos.IgnoreQueryFilters() on tag.ItemId equals photo.ItemId
+                          join term in context.Terms on tag.TermId equals term.Id
+                          join category in context.Categories on term.CategoryId equals category.Id
+                          orderby photo.RelativePath, category.Name, term.Text
+                          select new { photo.RelativePath, Tag = $"{category.Name}:{term.Text}" }).ToListAsync(TestContext.Current.CancellationToken);
+
+        return [.. rows.GroupBy(row => row.RelativePath).Select(file => $"{file.Key}: {string.Join(' ', file.Select(row => row.Tag))}")];
+    }
+
+    /// <summary>Takes every tag off every file, behind the back of the code that stored them.</summary>
+    public async Task RemoveTagsAsync()
+    {
+        await using var context = Database.CreateContext();
+        _ = await context.FileTags.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Makes every added tag fail, or with <paramref name="refuse"/> false lets them be added again.</summary>
+    public async Task RefuseTagsAsync(bool refuse)
+    {
+        await using var context = Database.CreateContext();
+        _ = await context.Database.ExecuteSqlRawAsync(refuse ? "CREATE TRIGGER RefuseTags BEFORE INSERT ON FileTags BEGIN SELECT RAISE(FAIL, 'refused'); END" : "DROP TRIGGER RefuseTags", TestContext.Current.CancellationToken);
     }
 
     /// <summary>Writes a photo into a database migrated only part of the way, whose table lacks the newer columns the model has.</summary>

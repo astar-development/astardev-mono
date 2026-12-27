@@ -165,4 +165,26 @@ public static class ClassificationsText
     public static readonly LocalisationKey InvalidTermCategory = LocalisationKey.From("Classifications.InvalidTermCategory");
     /// <summary>Localisation key for <c>Classifications.InvalidTermState</c>.</summary>
     public static readonly LocalisationKey InvalidTermState = LocalisationKey.From("Classifications.InvalidTermState");
+    /// <summary>Localisation key for <c>Classifications.CopyWaitingForCloudSync</c>.</summary>
+    public static readonly LocalisationKey CopyWaitingForCloudSync = LocalisationKey.From("Classifications.CopyWaitingForCloudSync");
+    /// <summary>Localisation key for <c>Classifications.CopyWaitingForIndex</c>.</summary>
+    public static readonly LocalisationKey CopyWaitingForIndex = LocalisationKey.From("Classifications.CopyWaitingForIndex");
+    /// <summary>Localisation key for <c>Classifications.CopyRunning</c>.</summary>
+    public static readonly LocalisationKey CopyRunning = LocalisationKey.From("Classifications.CopyRunning");
+    /// <summary>Localisation key for <c>Classifications.CopyFailed</c>.</summary>
+    public static readonly LocalisationKey CopyFailed = LocalisationKey.From("Classifications.CopyFailed");
+    /// <summary>Localisation key for <c>Classifications.CopyIncomplete</c>.</summary>
+    public static readonly LocalisationKey CopyIncomplete = LocalisationKey.From("Classifications.CopyIncomplete");
+    /// <summary>Localisation key for <c>Classifications.CopyReasonFiles</c>.</summary>
+    public static readonly LocalisationKey CopyReasonFiles = LocalisationKey.From("Classifications.CopyReasonFiles");
+    /// <summary>Localisation key for <c>Classifications.CopyReasonChanged</c>.</summary>
+    public static readonly LocalisationKey CopyReasonChanged = LocalisationKey.From("Classifications.CopyReasonChanged");
+    /// <summary>Localisation key for <c>Classifications.CopyComplete</c>.</summary>
+    public static readonly LocalisationKey CopyComplete = LocalisationKey.From("Classifications.CopyComplete");
+    /// <summary>Localisation key for <c>Classifications.CopyCounts</c>.</summary>
+    public static readonly LocalisationKey CopyCounts = LocalisationKey.From("Classifications.CopyCounts");
+    /// <summary>Localisation key for <c>Classifications.CopyNotNeeded</c>.</summary>
+    public static readonly LocalisationKey CopyNotNeeded = LocalisationKey.From("Classifications.CopyNotNeeded");
+    /// <summary>Localisation key for <c>Classifications.CopyStopped</c>.</summary>
+    public static readonly LocalisationKey CopyStopped = LocalisationKey.From("Classifications.CopyStopped");
 }

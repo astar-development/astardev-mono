@@ -137,7 +137,7 @@ public sealed class PerceptualHashWorkerShould : IDisposable
     [Fact]
     public async Task hash_a_photo_again_when_the_sync_resets_it_because_its_content_changed()
     {
-        var daemon = new FakeDaemon { Statistics = new FileStatisticsView(1, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0) };
+        var daemon = new FakeDaemon();
         var listed = daemon.Images.Add("Pictures/photo.jpg") with { LocalPath = Scene(1) };
         daemon.Images.Put(listed);
         var database = await temporary.MigratedAsync();

@@ -18,7 +18,7 @@ internal sealed record MemorySection(string Heading, IReadOnlyList<PhotoTile> Ph
 /// <summary>
 /// The day's memories, the app's opening view: on this day in earlier years grouped by year, then a few favourites and forgotten photos, as <see cref="MemoryPicker.TodayAsync"/> picks them.
 /// The selection stays the same all day; <see cref="RefreshCommand"/> asks for another. A photo opens in the shared viewer, where it can be starred or hidden.
-/// Each heading names the most common place among its photos: the CloudSync place tag, else the town nearest the photo's GPS position.
+/// Each heading names the most common place among its photos: the place tag, else the town nearest the photo's GPS position.
 /// </summary>
 /// <param name="picker">Picks the day's photos.</param>
 /// <param name="gazetteer">Names the town nearest a photo's GPS position.</param>
@@ -57,26 +57,32 @@ internal sealed partial class MemoriesViewModel(
     /// <inheritdoc/>
     protected override IList<PhotoTile> ViewerPhotos => tiles;
 
-    [RelayCommand]
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    // Takes no token: a second load would cancel the first, which then throws on the UI thread.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task LoadAsync()
     {
-        var picked = await picker.TodayAsync(count, refresh, cancellationToken);
-        var favourites = await Marks.FavouritesAsync(cancellationToken);
-        var loaded = await picked.Bind(groups => favourites.Map(starred => (groups, starred)))
-            .MapAsync(found => Task.Run(() => Build(found.groups, found.starred), cancellationToken));
+        var asked = refresh;
+        var picked = await picker.TodayAsync(count, refresh, CancellationToken.None);
+        var favourites = await Marks.FavouritesAsync(CancellationToken.None);
+        var places = await picker.PlacesAsync([.. picked.Match(groups => groups.SelectMany(group => group.Photos).Select(photo => photo.ItemId), _ => [])], CancellationToken.None);
+        var loaded = await picked.Bind(groups => favourites.Bind(starred => places.Map(tags => (groups, starred, tags))))
+            .MapAsync(found => Task.Run(() => Build(found.groups, found.starred, found.tags), CancellationToken.None));
+
+        // Another selection was asked for meanwhile; that one shows.
+        if (asked != refresh) return;
 
         _ = loaded.Tap(Show, reason => MessageText = Localisation.Format(PhotoManagerText.MemoriesFailed, ("reason", reason)));
 
         // A failure here only lets these photos be picked again sooner, so it is not worth a message.
-        if (tiles.Count > 0) _ = await picker.MarkShownAsync([.. tiles.Select(tile => tile.ItemId)], cancellationToken);
+        if (tiles.Count > 0) _ = await picker.MarkShownAsync([.. tiles.Select(tile => tile.ItemId)], CancellationToken.None);
     }
 
-    [RelayCommand]
-    private Task RefreshAsync(CancellationToken cancellationToken)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RefreshAsync()
     {
         refresh++;
 
-        return LoadAsync(cancellationToken);
+        return LoadAsync();
     }
 
     private void Show(IReadOnlyList<MemorySection> sections)
@@ -91,10 +97,10 @@ internal sealed partial class MemoriesViewModel(
     }
 
     // Off the UI thread: the first place lookup reads the gazetteer.
-    private List<MemorySection> Build(IReadOnlyList<MemoryGroup> groups, IReadOnlySet<Guid> favourites)
-        => [.. groups.Select(group => new MemorySection(Heading(group), [.. group.Photos.Select(photo => new PhotoTile(photo) { IsFavourite = favourites.Contains(photo.ItemId) })]))];
+    private List<MemorySection> Build(IReadOnlyList<MemoryGroup> groups, IReadOnlySet<Guid> favourites, Dictionary<Guid, string> places)
+        => [.. groups.Select(group => new MemorySection(Heading(group, places), [.. group.Photos.Select(photo => new PhotoTile(photo) { IsFavourite = favourites.Contains(photo.ItemId) })]))];
 
-    private string Heading(MemoryGroup group)
+    private string Heading(MemoryGroup group, Dictionary<Guid, string> places)
     {
         var yearsAgo = time.GetLocalNow().Year - group.Year;
         var year = group.Year?.ToString(CultureInfo.InvariantCulture);
@@ -110,15 +116,15 @@ internal sealed partial class MemoriesViewModel(
             _ => Localisation.Format(PhotoManagerText.MemoriesForgottenFrom, ("year", year))
         };
 
-        return MostCommonPlace(group.Photos) is { } place ? Localisation.Format(PhotoManagerText.MemoriesHeadingWithPlace, ("when", when), ("place", place)) : when;
+        return MostCommonPlace(group.Photos, places) is { } place ? Localisation.Format(PhotoManagerText.MemoriesHeadingWithPlace, ("when", when), ("place", place)) : when;
     }
 
     // The first of the most common, in the photos' order, wins a tie.
-    private string? MostCommonPlace(IReadOnlyList<Photo> photos)
-        => photos.Select(Place).OfType<string>().GroupBy(place => place, StringComparer.Ordinal).MaxBy(same => same.Count())?.Key;
+    private string? MostCommonPlace(IReadOnlyList<Photo> photos, Dictionary<Guid, string> places)
+        => photos.Select(photo => Place(photo, places)).OfType<string>().GroupBy(place => place, StringComparer.Ordinal).MaxBy(same => same.Count())?.Key;
 
-    private string? Place(Photo photo)
-        => photo.Places.FirstOrDefault() is { } tag ? Culture.TextInfo.ToTitleCase(tag)
+    private string? Place(Photo photo, Dictionary<Guid, string> places)
+        => places.GetValueOrDefault(photo.ItemId) is { } tag ? Culture.TextInfo.ToTitleCase(tag)
             : photo is { Latitude: { } latitude, Longitude: { } longitude } ? gazetteer.Nearest(latitude, longitude).ToNullable()
             : null;
 }

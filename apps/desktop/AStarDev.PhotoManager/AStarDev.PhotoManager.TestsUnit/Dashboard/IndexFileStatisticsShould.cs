@@ -178,9 +178,9 @@ public sealed class IndexFileStatisticsShould : IDisposable
     {
         await fixture.ExecuteAsync("DROP TABLE FileSearch");
 
-        var failure = (await Statistics().ReadAsync(null, false, 20, Token)).ShouldBeOfType<Fail<DashboardFigures, StatisticsFailure>>().Error;
+        var failure = (await Statistics().ReadAsync(null, false, 20, Token)).ShouldBeOfType<Fail<DashboardFigures, string>>().Error;
 
-        (failure.Message.StartsWith("The statistics could not be loaded: ", StringComparison.Ordinal), failure.RetrySoon).ShouldBe((true, false), failure.Message);
+        failure.ShouldStartWith("The statistics could not be loaded: ");
     }
 
     public void Dispose() => fixture.Dispose();
@@ -190,7 +190,7 @@ public sealed class IndexFileStatisticsShould : IDisposable
     private async Task<FileStatisticsView> ReadAsync(bool photosOnly = false) => (await FiguresAsync(photosOnly: photosOnly)).Statistics;
 
     private async Task<DashboardFigures> FiguresAsync(Guid? account = null, bool photosOnly = false, int largest = 20)
-        => (await Statistics().ReadAsync(account, photosOnly, largest, Token)).ShouldBeOfType<Ok<DashboardFigures, StatisticsFailure>>().Value;
+        => (await Statistics().ReadAsync(account, photosOnly, largest, Token)).ShouldBeOfType<Ok<DashboardFigures, string>>().Value;
 
     private async Task AddAsync(params (string Path, long Size)[] files)
     {

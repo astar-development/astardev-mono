@@ -12,7 +12,7 @@ internal sealed class TagSettings(PhotoDatabase database)
     /// <summary>The setting's key.</summary>
     public const string ThresholdKey = "AiTags:Threshold";
 
-    /// <summary>The similarity an unreviewed tag must reach to be sent to CloudSync, until the user sets another.</summary>
+    /// <summary>The similarity an unreviewed tag must reach to be put on the photo, until the user sets another.</summary>
     public const float DefaultThreshold = 0.5f;
 
     /// <summary>The lowest threshold the user may set: the floor below which tags are not kept.</summary>

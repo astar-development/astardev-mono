@@ -16,13 +16,15 @@ public sealed class TagRequestsShould : IAsyncLifetime
     private readonly ClassificationFixture fixture = new();
     private readonly FakeDaemon daemon = new();
     private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("tag-requests-");
+    private readonly ClassificationReady ready = new();
     private readonly TagRequestServer server;
     private readonly IIpcClient client;
 
     public TagRequestsShould()
     {
         var socket = Path.Combine(folder.FullName, "run", "photos.sock");
-        server = ServerOn(socket, true);
+        ready.Set();
+        server = ServerOn(socket, ready);
         client = UnixSocketIpc.CreateClient(socket);
         var job = new SyncJobView(Guid.NewGuid(), Guid.NewGuid(), "Ada", "/photos", default);
         daemon.Jobs.Add((job, [new SyncScopeView("1") { Path = "Pictures" }, new SyncScopeView("2") { Path = "Pictures/Private", IsExcluded = true }]));
@@ -220,16 +222,17 @@ public sealed class TagRequestsShould : IAsyncLifetime
     }
 
     [Fact]
-    public async Task not_listen_until_classification_is_switched_on_and_run_on_when_it_cannot_listen()
+    public async Task not_listen_until_the_terms_are_copied_and_run_on_when_it_cannot_listen()
     {
-        using var off = ServerOn(Path.Combine(folder.FullName, "off.sock"), false);
-        using var impossible = ServerOn(Path.Combine(folder.FullName, new string('x', 200)), true);
+        using var off = ServerOn(Path.Combine(folder.FullName, "off.sock"), new ClassificationReady());
+        using var impossible = ServerOn(Path.Combine(folder.FullName, new string('x', 200)), ready);
 
         await off.StartAsync(Token);
         await impossible.StartAsync(Token);
-        await Task.WhenAll(off.ExecuteTask!, impossible.ExecuteTask!).WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await impossible.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
         File.Exists(off.SocketPath).ShouldBeFalse();
+        await off.StopAsync(Token);
     }
 
     public async ValueTask DisposeAsync()
@@ -241,8 +244,8 @@ public sealed class TagRequestsShould : IAsyncLifetime
         folder.Delete(true);
     }
 
-    private TagRequestServer ServerOn(string socket, bool enabled)
-        => new(new TagRequestHandler(fixture.Store, new SyncedFolders(() => daemon, TimeSpan.FromMilliseconds(500)), NullLogger<TagRequestHandler>.Instance), NullLogger<TagRequestServer>.Instance, socket, enabled);
+    private TagRequestServer ServerOn(string socket, ClassificationReady listenOnce)
+        => new(new TagRequestHandler(fixture.Store, new SyncedFolders(() => daemon, TimeSpan.FromMilliseconds(500)), NullLogger<TagRequestHandler>.Instance), NullLogger<TagRequestServer>.Instance, socket, listenOnce);
 
     private async Task<List<(string Path, TaggingOutcome Outcome)>> TagAsync(params string[] paths)
     {

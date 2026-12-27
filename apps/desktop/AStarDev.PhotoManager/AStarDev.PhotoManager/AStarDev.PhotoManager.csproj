@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AStarDev.PhotoManager.TestsUnit" />
+    <InternalsVisibleTo Include="AStarDev.WallhavenScraper.TestsIntegration" />
   </ItemGroup>
 
   <ItemGroup>

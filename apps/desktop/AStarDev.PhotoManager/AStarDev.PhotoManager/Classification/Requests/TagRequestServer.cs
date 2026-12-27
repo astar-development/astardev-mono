@@ -10,8 +10,8 @@ namespace AStarDev.PhotoManager.Classification.Requests;
 /// <param name="handler">Answers the requests.</param>
 /// <param name="logger">Receives failures, never paths or tags.</param>
 /// <param name="socketPath">The socket file; see <see cref="PhotoManagerSocket"/>.</param>
-/// <param name="enabled">Whether to listen; see <see cref="PendingFileClassifier.EnabledKey"/>. A term added before CloudSync's are copied could clash with the copy.</param>
-internal sealed class TagRequestServer(TagRequestHandler handler, ILogger<TagRequestServer> logger, string socketPath, bool enabled) : BackgroundService
+/// <param name="ready">Listening waits for this.</param>
+internal sealed class TagRequestServer(TagRequestHandler handler, ILogger<TagRequestServer> logger, string socketPath, ClassificationReady ready) : BackgroundService
 {
     /// <summary>The socket file.</summary>
     public string SocketPath => socketPath;
@@ -19,14 +19,13 @@ internal sealed class TagRequestServer(TagRequestHandler handler, ILogger<TagReq
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!enabled) return;
-
         await using var server = UnixSocketIpc.CreateServer(socketPath, error => ClassificationLog.TagRequestConnectionFailed(logger, error.Value?.GetType().Name), logger);
         server.MapCommand<TagFiles>(handler.HandleAsync);
         server.MapCommand<UntagFiles>(handler.HandleAsync);
         server.MapQuery<GetTaggingResult, TaggingResult>(handler.HandleAsync);
         try
         {
+            await ready.WaitAsync(stoppingToken);
             if (await server.StartAsync(stoppingToken) is Fail<Unit, IpcError> { Error: var error })
             {
                 ClassificationLog.TagRequestsNotServed(logger, error is ListenFailed failed ? failed.Reason : error.Value?.GetType().Name);

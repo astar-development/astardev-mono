@@ -1,26 +1,30 @@
-using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Tags;
-using AStarDev.PhotoManager.TestsUnit.Daemon;
+using AStarDev.PhotoManager.TestsUnit.Classification;
 
 namespace AStarDev.PhotoManager.TestsUnit.Tags;
 
-public sealed class TagVocabularyShould
+public sealed class TagVocabularyShould : IDisposable
 {
-    private readonly FakeDaemon daemon = new();
+    private readonly ClassificationFixture fixture = new();
 
     [Fact]
-    public async Task read_the_active_terms_of_the_chosen_categories_page_by_page_with_the_scene_starters()
+    public async Task read_the_active_terms_of_the_chosen_categories_with_the_scene_starters()
     {
-        daemon.Terms.AddRange(Enumerable.Range(0, 600).Select(index => ("Place", $"town {index}", false)));
-        daemon.Terms.AddRange([("Object", "Chair", false), ("object", "lamp", true), ("Object", "lake", false), ("Colour", "red", false), ("Clothing", "hat", false), ("Car", "audi", false),
-            ("Scene", "beach", true), ("Scene", "harbour", false)]);
+        foreach (var (name, terms) in new[]
+        {
+            ("Place", "paris"), ("object", "chair -lamp lake"), ("Colour", "red"), ("Clothing", "hat"), ("Car", "audi"), ("Scene", "-beach harbour")
+        })
+        {
+            var category = await fixture.AddCategoryAsync(name);
+            foreach (var term in terms.Split(' ')) _ = await fixture.AddTermAsync(term.TrimStart('-'), category.Id, status: term[0] == '-' ? TermStatus.Ignored : TermStatus.Active);
+        }
 
-        var labels = (await TagVocabulary.ReadAsync(daemon, TestContext.Current.CancellationToken)).ShouldBeOfType<Ok<IReadOnlyList<TagLabel>, string>>().Value;
+        var labels = ClassificationFixture.Ok(await TagVocabulary.ReadAsync(fixture.Store, TestContext.Current.CancellationToken));
 
         labels.Where(label => label.Category != TagVocabulary.Scene).ShouldBe([new("Car", "audi"), new("Clothing", "hat"), new("Colour", "red"), new("Object", "chair"), new("Object", "lake")]);
         labels.Where(label => label.Category == TagVocabulary.Scene).Select(label => label.Term)
             .ShouldBe(TagVocabulary.SceneStarters.Where(term => term is not "beach" and not "lake").Append("harbour").Order(StringComparer.Ordinal));
-        daemon.TermsAsked.Select(page => page.Skip).ShouldBe([0, 500]);
     }
 
     [Fact]
@@ -41,4 +45,6 @@ public sealed class TagVocabularyShould
         TagVocabulary.Key(labels).ShouldNotBe(TagVocabulary.Key([new("Scene", "beach")]));
         TagVocabulary.Key(labels).Length.ShouldBe(16);
     }
+
+    public void Dispose() => fixture.Dispose();
 }

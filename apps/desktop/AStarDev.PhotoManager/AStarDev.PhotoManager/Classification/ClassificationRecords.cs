@@ -106,6 +106,11 @@ internal sealed record PathTerms(string Path, IReadOnlyList<(string Category, st
     public override string ToString() => "PathTerms(redacted)";
 }
 
+/// <summary>A file in the index, and terms named by their category and text.</summary>
+/// <param name="ItemId">CloudSync's item id.</param>
+/// <param name="Terms">The terms; one with a blank category or text is skipped.</param>
+internal sealed record ItemTerms(Guid ItemId, IReadOnlyList<(string Category, string Text)> Terms);
+
 /// <summary>A finished reclassify.</summary>
 /// <param name="CompletedUtc">When it finished.</param>
 /// <param name="SeedVersion">The seed applied at that time; empty when there was none.</param>

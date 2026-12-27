@@ -182,8 +182,7 @@ internal sealed class PhotoIndexSync(
         if (photo.RelativePath != file.RelativePath) photo.ClassificationPending = true;
 
         (photo.AccountId, photo.AccountName, photo.RelativePath, photo.LocalPath, photo.Size) = (file.AccountId, file.AccountName, file.RelativePath, file.LocalPath, file.Size);
-        (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.TermIds, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, [.. file.TermIds], run);
-        (photo.Categories, photo.Places) = ([.. file.Categories], [.. file.Places]);
+        (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, run);
         photo.IsVideo = VideoExtensions.IsVideo(file.RelativePath);
         photo.Kind = photo.IsVideo ? FileKind.Video : file.Kind;
     }

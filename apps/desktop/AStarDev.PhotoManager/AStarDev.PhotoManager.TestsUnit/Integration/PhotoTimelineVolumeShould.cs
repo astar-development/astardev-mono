@@ -69,9 +69,9 @@ public sealed class PhotoTimelineVolumeShould : IDisposable
         await using var transaction = connection.BeginTransaction();
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
-            INSERT INTO Photos (ItemId, AccountId, AccountName, RelativePath, Size, ModifiedUtc, FirstSeenUtc, TermIds, Categories, Places, ListedInRun, MetadataState, PerceptualHashState, PairsFound,
+            INSERT INTO Photos (ItemId, AccountId, AccountName, RelativePath, Size, ModifiedUtc, FirstSeenUtc, ListedInRun, MetadataState, PerceptualHashState, PairsFound,
                                 DateTaken, DateTakenEstimated)
-            VALUES ($item, $account, 'Account', $relative, 1000, 0, 0, '[]', '[]', '[]', 1, 'Done', 'Pending', 0, $taken, $estimated)
+            VALUES ($item, $account, 'Account', $relative, 1000, 0, 0, 1, 'Done', 'Pending', 0, $taken, $estimated)
             """;
         var parameters = new[] { "$item", "$account", "$relative", "$taken", "$estimated" }.Select(name => insert.Parameters.Add(new SqliteParameter { ParameterName = name })).ToArray();
         await using var mark = connection.CreateCommand();

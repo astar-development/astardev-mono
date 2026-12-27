@@ -1,10 +1,10 @@
-using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.People;
 using AStarDev.PhotoManager.PhotoIndex;
-using AStarDev.PhotoManager.TestsUnit.Daemon;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AStarDev.PhotoManager.TestsUnit.People;
@@ -14,7 +14,6 @@ public sealed class PersonTagSenderShould : IDisposable
     private static readonly DateTimeOffset Modified = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly TemporaryPhotoDatabase temporary = new();
-    private readonly FakeDaemon daemon = new();
     private int photos;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -24,14 +23,15 @@ public sealed class PersonTagSenderShould : IDisposable
     [Fact]
     public async Task tag_each_photo_of_a_named_person_once()
     {
-        var anna = await PersonAsync(0, 2, "Anna");
+        _ = await PersonAsync(0, 2, "Anna");
         _ = await PersonAsync(1, 2, null);
 
         await RunAsync();
-        await RunAsync();
 
-        daemon.Sent.ShouldHaveSingleItem().ShouldBeOfType<TagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/1.jpg: People:Anna", "/photos/2.jpg: People:Anna"], ignoreOrder: true);
-        anna.ShouldNotBe(Guid.Empty);
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:anna", "Pictures/2.jpg: People:anna"]);
+        await temporary.RemoveTagsAsync();
+        await RunAsync();
+        (await temporary.TagsAsync()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -43,7 +43,21 @@ public sealed class PersonTagSenderShould : IDisposable
 
         await RunAsync();
 
-        daemon.Sent.ShouldHaveSingleItem().ShouldBeOfType<TagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/1.jpg: People:Anna People:Ben"]);
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:anna People:ben"]);
+    }
+
+    [Fact]
+    public async Task tag_a_photo_that_is_not_on_disk()
+    {
+        _ = await PersonAsync(0, 1, "Anna");
+        await using (var context = temporary.Database.CreateContext())
+        {
+            _ = await context.Photos.ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.LocalPath, (string?)null), Token);
+        }
+
+        await RunAsync();
+
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:anna"]);
     }
 
     [Fact]
@@ -51,14 +65,11 @@ public sealed class PersonTagSenderShould : IDisposable
     {
         var anna = await PersonAsync(0, 2, "Anna");
         await RunAsync();
-        daemon.Sent.Clear();
 
         _ = await Store.NameAsync(anna, "Annie", Token);
         await RunAsync();
 
-        daemon.Sent[0].ShouldBeOfType<UntagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/1.jpg: People:Anna", "/photos/2.jpg: People:Anna"], ignoreOrder: true);
-        daemon.Sent[1].ShouldBeOfType<TagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/1.jpg: People:Annie", "/photos/2.jpg: People:Annie"], ignoreOrder: true);
-        daemon.Sent.Count.ShouldBe(2);
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:annie", "Pictures/2.jpg: People:annie"]);
     }
 
     [Fact]
@@ -67,51 +78,33 @@ public sealed class PersonTagSenderShould : IDisposable
         var anna = await PersonAsync(0, 2, "Anna");
         var ben = await PersonAsync(1, 1, "Ben");
         await RunAsync();
-        daemon.Sent.Clear();
 
         _ = await Store.NotAPersonAsync([(await FacesOfAsync(anna))[0]], Token);
         _ = await Store.IgnoreAsync([ben], Token);
         await RunAsync();
 
-        daemon.Sent.ShouldHaveSingleItem().ShouldBeOfType<UntagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/1.jpg: People:Anna", "/photos/3.jpg: People:Ben"], ignoreOrder: true);
-        daemon.Sent.Clear();
-        await RunAsync();
-        daemon.Sent.ShouldBeEmpty();
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/2.jpg: People:anna"]);
     }
 
     [Fact]
-    public async Task send_a_photo_again_while_cloudsync_does_not_know_its_file_yet()
+    public async Task keep_every_change_pending_when_it_cannot_be_stored()
     {
-        _ = await PersonAsync(0, 2, "Anna");
-        daemon.NotYetKnown.Add("/photos/2.jpg");
+        var anna = await PersonAsync(0, 1, "Anna");
         await RunAsync();
-        daemon.NotYetKnown.Clear();
-        daemon.Sent.Clear();
-
+        _ = await Store.NameAsync(anna, "Annie", Token);
+        await temporary.RefuseTagsAsync(true);
         await RunAsync();
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:anna"]);
+        await temporary.RefuseTagsAsync(false);
 
-        daemon.Sent.ShouldHaveSingleItem().ShouldBeOfType<TagFilesByPath>().Files.Select(Describe).ShouldBe(["/photos/2.jpg: People:Anna"]);
-    }
-
-    [Fact]
-    public async Task send_nothing_while_cloudsync_is_down_and_everything_once_it_is_back()
-    {
-        _ = await PersonAsync(0, 1, "Anna");
-        daemon.Reachable = false;
-        await RunAsync();
-        daemon.Sent.ShouldBeEmpty();
-
-        daemon.Reachable = true;
         await RunAsync();
 
-        daemon.Sent.ShouldHaveSingleItem().ShouldBeOfType<TagFilesByPath>();
+        (await temporary.TagsAsync()).ShouldBe(["Pictures/1.jpg: People:annie"]);
     }
 
     public void Dispose() => temporary.Dispose();
 
-    private static string Describe(PathTags file) => $"{file.Path}: {string.Join(' ', file.Tags.Select(tag => $"{tag.Category}:{tag.Text}"))}";
-
-    private Task RunAsync() => new PersonTagSender(temporary.Database, () => daemon, TimeSpan.FromMinutes(5), TimeProvider.System, NullLogger<PersonTagSender>.Instance).RunAsync(Token);
+    private Task RunAsync() => new PersonTagSender(temporary.Database, temporary.Classification, new ClassificationReady(), TimeSpan.FromMinutes(5), TimeProvider.System, NullLogger<PersonTagSender>.Instance).RunAsync(Token);
 
     private async Task<Guid> PersonAsync(int axis, int faces, string? name, int? samePhotoAs = null)
     {
@@ -140,7 +133,7 @@ public sealed class PersonTagSenderShould : IDisposable
     }
 
     private static Task<Guid> PhotoIdAsync(PhotoIndexDbContext context, int number)
-        => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(context.Photos.Where(photo => photo.LocalPath == $"/photos/{number}.jpg").Select(photo => photo.ItemId), Token);
+        => context.Photos.Where(photo => photo.LocalPath == $"/photos/{number}.jpg").Select(photo => photo.ItemId).SingleAsync(Token);
 
     private async Task<List<Guid>> FacesOfAsync(Guid person)
         => [.. ((Ok<IReadOnlyList<FaceSummary>, string>)await Store.FacesAsync(person, Token)).Value.OrderBy(face => face.Path).Select(face => face.Id)];

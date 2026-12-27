@@ -1,6 +1,7 @@
 using AStarDev.SingleInstance;
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Contracts;
 using AStarDev.WallhavenScraper.Application;
 using AStarDev.WallhavenScraper.CloudSync;
 using AStarDev.WallhavenScraper.Database;
@@ -31,7 +32,7 @@ internal static class ScraperServiceCollectionExtensions
     /// <summary>
     /// Registers the database at <paramref name="databasePath"/>, the localised texts for the current UI culture, the settings editor, the tag flag editor, the
     /// Hot, Top and Categories scrapes with their Wallhaven client: API key on <c>/api/</c> requests only, at most 40 API requests a minute, 429 retries and 2-3 s pacing,
-    /// the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default),
+    /// the CloudSync link over the Daemon's IPC socket (<c>Ipc:SocketPath</c>, else the CloudSync UI's default), the tag queue's sender over the photo manager's socket (see <see cref="PhotoManagerSocket"/>),
     /// and the main window's navigation rail over those pages, with the UI preferences file beside the database.
     /// </summary>
     /// <example>
@@ -73,7 +74,13 @@ internal static class ScraperServiceCollectionExtensions
                 return () => UnixSocketIpc.CreateClient(socketPath);
             })
             .AddSingleton<SaveRootCheck>()
-            .AddSingleton<PendingTagSender>()
+            // The registered client factory reaches CloudSync only; the photo manager's is given to its one user and never registered.
+            .AddSingleton(provider =>
+            {
+                var socketPath = PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+
+                return ActivatorUtilities.CreateInstance<PendingTagSender>(provider, (Func<IIpcClient>)(() => UnixSocketIpc.CreateClient(socketPath)));
+            })
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<CloudSyncViewModel>(provider, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<MainWindowViewModel>()
             .AddHttpClient<WallhavenClient>(client => client.Timeout = WallhavenClient.Timeout)

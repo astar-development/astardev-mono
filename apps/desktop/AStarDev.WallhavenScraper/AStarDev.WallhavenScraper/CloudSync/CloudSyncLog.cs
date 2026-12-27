@@ -2,16 +2,16 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.WallhavenScraper.CloudSync;
 
-/// <summary>The CloudSync link's log messages. Counts only: no file path, so no personal folder names reach the logs.</summary>
+/// <summary>The log messages of the links to CloudSync and the photo manager. Counts only: no file path, so no personal folder names reach the logs.</summary>
 internal static partial class CloudSyncLog
 {
-    [LoggerMessage(EventId = 400, Level = LogLevel.Information, Message = "Tags sent to CloudSync: {Tagged} files tagged, {Waiting} not recorded yet, {Outside} outside every sync scope")]
+    [LoggerMessage(EventId = 400, Level = LogLevel.Information, Message = "Tags sent to the photo manager: {Tagged} files tagged, {Waiting} not known yet, {Outside} outside every synced folder")]
     public static partial void BatchSent(ILogger logger, int tagged, int waiting, int outside);
 
-    [LoggerMessage(EventId = 401, Level = LogLevel.Debug, Message = "CloudSync daemon not available; {Files} files keep their queued tags")]
-    public static partial void DaemonUnavailable(ILogger logger, int files);
+    [LoggerMessage(EventId = 401, Level = LogLevel.Debug, Message = "Photo manager not running; {Files} files keep their queued tags")]
+    public static partial void PhotoManagerUnavailable(ILogger logger, int files);
 
-    [LoggerMessage(EventId = 402, Level = LogLevel.Warning, Message = "CloudSync did not take a batch of {Files} files; they stay queued")]
+    [LoggerMessage(EventId = 402, Level = LogLevel.Warning, Message = "The photo manager did not take a batch of {Files} files; they stay queued")]
     public static partial void BatchRefused(ILogger logger, int files);
 
     [LoggerMessage(EventId = 403, Level = LogLevel.Information, Message = "Queued tags of {Files} files dropped: the files no longer exist")]

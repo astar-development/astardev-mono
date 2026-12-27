@@ -1,10 +1,10 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.Search;
-using AStarDev.PhotoManager.TestsUnit.Daemon;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
 using Avalonia;
 using Avalonia.Media;
@@ -20,7 +20,7 @@ public sealed class PhotoSearchViewModelShould : IDisposable
     private static readonly Guid Holiday = Guid.NewGuid();
 
     private readonly TemporaryPhotoDatabase temporary = new();
-    private readonly FakeDaemon daemon = new();
+    private readonly FakeSearch fake = new();
     private readonly OpenedFolders folders = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -52,14 +52,14 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
         await search.SearchCommand.ExecuteAsync(null);
 
-        var asked = daemon.SearchAsked.ShouldHaveSingleItem();
-        (asked.Name, asked.Term, asked.IncludeFolders, asked.TermInsideWords, asked.AccountId, asked.ImagesOnly, asked.Skip).ShouldBe(("spain beach", "sea", true, true, (Guid?)Work, true, 0));
+        var (asked, skip) = fake.Asked.ShouldHaveSingleItem();
+        (asked.Name, asked.Term, asked.IncludeFolders, asked.TermInsideWords, asked.AccountId, asked.PhotosOnly, skip).ShouldBe(("spain beach", "sea", true, true, (Guid?)Work, true, 0));
         asked.TermIds.ShouldBe([Beach]);
 
         search.ImagesOnly = false;
         await search.SearchCommand.ExecuteAsync(null);
 
-        daemon.SearchAsked[^1].ImagesOnly.ShouldBeFalse();
+        fake.Asked[^1].Criteria.PhotosOnly.ShouldBeFalse();
     }
 
     [Fact]
@@ -77,44 +77,22 @@ public sealed class PhotoSearchViewModelShould : IDisposable
     }
 
     [Fact]
-    public async Task show_results_as_tiles_from_the_photo_index_when_indexed_and_page_on()
+    public async Task show_results_as_tiles_and_page_on()
     {
-        await SeedAsync(new Photo { ItemId = Id(1), AccountName = "work@example.com", RelativePath = "a/1.jpg", LocalPath = "/p/a/1.jpg", DateTaken = new DateTime(2020, 1, 1) });
-        foreach (var number in Enumerable.Range(1, 150)) daemon.SearchResults.Add(Result(number));
+        foreach (var number in Enumerable.Range(1, 150)) fake.Results.Add(Result(number));
         var search = await OpenedAsync(pageSize: 100);
 
         await search.SearchCommand.ExecuteAsync(null);
 
         search.Photos.Count.ShouldBe(100);
-        search.Photos[0].Photo.DateTaken.ShouldBe(new DateTime(2020, 1, 1));
         (search.Photos[1].Photo.RelativePath, search.Photos[1].Photo.LocalPath, search.Photos[1].Photo.AccountName).ShouldBe(("a/2.jpg", "/p/a/2.jpg", "work@example.com"));
         search.SummaryText.ShouldBe("Matches: 150");
         search.HasMore.ShouldBeTrue();
 
         await search.LoadMoreCommand.ExecuteAsync(null);
 
-        daemon.SearchAsked[^1].Skip.ShouldBe(100);
+        fake.Asked[^1].Skip.ShouldBe(100);
         (search.Photos.Count, search.HasMore).ShouldBe((150, false));
-    }
-
-    [Fact]
-    public async Task keep_only_photos_taken_in_the_date_range_reading_on_through_the_results()
-    {
-        await SeedAsync(
-            new Photo { ItemId = Id(3), RelativePath = "a/3.jpg", DateTaken = new DateTime(2019, 6, 1) },
-            new Photo { ItemId = Id(5), RelativePath = "a/5.jpg", DateTaken = new DateTime(2019, 12, 31, 23, 0, 0) },
-            new Photo { ItemId = Id(6), RelativePath = "a/6.jpg", DateTaken = new DateTime(2020, 1, 1) });
-        foreach (var number in Enumerable.Range(1, 6)) daemon.SearchResults.Add(Result(number));
-        var search = await OpenedAsync(pageSize: 2);
-        search.TakenFrom = new DateTime(2019, 1, 1);
-        search.TakenTo = new DateTime(2019, 12, 31);
-
-        await search.SearchCommand.ExecuteAsync(null);
-
-        search.Photos.Select(tile => tile.ItemId).ShouldBe([Id(3), Id(5)]);
-        daemon.SearchAsked.Select(asked => asked.Skip).ShouldBe([0, 2, 4]);
-        search.HasMore.ShouldBeFalse();
-        search.SummaryText.ShouldBe("Showing the matches taken on the chosen dates.");
     }
 
     [Fact]
@@ -130,10 +108,10 @@ public sealed class PhotoSearchViewModelShould : IDisposable
     [Fact]
     public async Task say_why_a_search_failed_and_keep_the_photos_shown()
     {
-        daemon.SearchResults.Add(Result(1));
+        fake.Results.Add(Result(1));
         var search = await OpenedAsync();
         await search.SearchCommand.ExecuteAsync(null);
-        daemon.SearchFailure = "disk full";
+        fake.Failure = "The search failed: disk full";
 
         await search.SearchCommand.ExecuteAsync(null);
 
@@ -142,20 +120,9 @@ public sealed class PhotoSearchViewModelShould : IDisposable
     }
 
     [Fact]
-    public async Task say_cloudsync_is_not_running_when_it_cannot_be_reached()
-    {
-        daemon.Reachable = false;
-        var search = await OpenedAsync();
-
-        await search.SearchCommand.ExecuteAsync(null);
-
-        search.MessageText.ShouldStartWith("CloudSync is not running.");
-    }
-
-    [Fact]
     public async Task star_a_found_photo()
     {
-        daemon.SearchResults.Add(Result(1));
+        fake.Results.Add(Result(1));
         var search = await OpenedAsync();
         await search.SearchCommand.ExecuteAsync(null);
 
@@ -174,9 +141,8 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
         await search.SearchCommand.ExecuteAsync(null);
 
-        var asked = daemon.SearchAsked.ShouldHaveSingleItem();
-        // CloudSync leaves its bounds out.
-        (asked.LargerThan, asked.SmallerThan).ShouldBe((1_499, 2_000_001));
+        var asked = fake.Asked.ShouldHaveSingleItem().Criteria;
+        (asked.SmallestSize, asked.LargestSize).ShouldBe((1_500, 2_000_000));
         (asked.ModifiedFrom, asked.ModifiedBefore).ShouldBe((new DateTimeOffset(new DateTime(2024, 6, 1)), new DateTimeOffset(new DateTime(2024, 6, 3))));
     }
 
@@ -192,19 +158,19 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
         await search.SearchCommand.ExecuteAsync(null);
 
-        daemon.SearchAsked.ShouldBeEmpty();
+        fake.Asked.ShouldBeEmpty();
         search.MessageText.ShouldBe("Enter each size as a number of zero or more.");
     }
 
     [Fact]
     public async Task order_the_files_already_found_again_when_the_order_changes()
     {
-        daemon.SearchResults.Add(Result(1));
+        fake.Results.Add(Result(1));
         var search = await OpenedAsync();
-        search.Orders.Select(order => order.Text).ShouldBe(["Name", "Size", "Category"]);
+        search.Orders.Select(order => order.Text).ShouldBe(["Name", "Size", "Modified date", "Category"]);
 
         search.SelectedOrder = search.Orders[1];
-        daemon.SearchAsked.ShouldBeEmpty();
+        fake.Asked.ShouldBeEmpty();
 
         search.NameFilter = "lake";
         await search.SearchCommand.ExecuteAsync(null);
@@ -212,7 +178,7 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         search.Descending = true;
         await search.ReorderCommand.ExecutionTask!;
 
-        daemon.SearchAsked.Select(asked => (asked.Name, asked.Sort, asked.Descending)).ShouldBe([("lake", FileSearchOrder.Size, false), ("lake", FileSearchOrder.Size, true)]);
+        fake.Asked.Select(asked => (asked.Criteria.Name, asked.Criteria.Sort, asked.Criteria.Descending)).ShouldBe([("lake", FileSearchSort.Size, false), ("lake", FileSearchSort.Size, true)]);
         search.Photos.Count.ShouldBe(1);
     }
 
@@ -231,7 +197,6 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         search.Photos.Select(tile => (tile.Name, tile.OtherType)).ShouldBe([("plan.pdf", "PDF"), ("README", "(no extension)"), ("scan.jpg", null)]);
         search.Photos[0].Caption.ShouldBe("plan.pdf\ndocs/plan.pdf\n1.5 KB · ada");
         search.SummaryText.ShouldBe("Matches: 3");
-        search.Orders.Select(order => order.Text).ShouldBe(["Name", "Size", "Modified date", "Category"]);
     }
 
     [Fact]
@@ -267,7 +232,8 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
     private static Guid Id(int number) => Guid.Parse($"00000000-0000-0000-0000-{number:D12}");
 
-    private static FileSearchResultView Result(int number) => new(Id(number), $"a/{number}.jpg", 10, ["Place"], "work@example.com", $"/p/a/{number}.jpg", null);
+    private static FoundFile Result(int number)
+        => new(new Photo { ItemId = Id(number), RelativePath = $"a/{number}.jpg", Size = 10, AccountName = "work@example.com", LocalPath = $"/p/a/{number}.jpg" }, null, ["Place"]);
 
     private async Task SeedAsync(params Photo[] photos)
     {
@@ -279,10 +245,9 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
     private async Task<PhotoSearchViewModel> OpenedAsync(int pageSize = PhotoSearchViewModel.DefaultPageSize, IFileSearch? source = null)
     {
-        daemon.Accounts.Add(new AccountView(Work, "work@example.com", "OneDrive", AccountState.Connected));
-        daemon.SearchCategories = new SearchCategoriesView([new SearchCategoryView(Holiday, "Place", [new SearchTermView(Beach, "beach", 3), new SearchTermView(Lake, "lake", 1)])]);
+        fake.Options = new SearchOptions([new AccountOption(Work, "work@example.com")], [new SearchCategoryView(Holiday, "Place", [new SearchTermView(Beach, "beach", 3), new SearchTermView(Lake, "lake", 1)])]);
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetTempPath(), $"thumbs-{Guid.NewGuid():N}"), long.MaxValue, TimeProvider.System);
-        var search = new PhotoSearchViewModel(source ?? new CloudSyncFileSearch(() => daemon, temporary.Database, English), new PhotoMarkStore(temporary.Database), thumbnails, folders, English, CultureInfo.GetCultureInfo("en-GB"),
+        var search = new PhotoSearchViewModel(source ?? fake, new PhotoMarkStore(temporary.Database), thumbnails, folders, English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action(), pageSize);
         await search.StartCommand.ExecuteAsync(null);
 
@@ -291,8 +256,6 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
     private sealed class SlowSearch(IFileSearch search) : IFileSearch
     {
-        public IReadOnlyList<FileSearchSort> Sorts => search.Sorts;
-
         public Task<AStarDev.FunctionalParadigm.Result<SearchOptions, string>> OptionsAsync(CancellationToken cancellationToken) => search.OptionsAsync(cancellationToken);
 
         public async Task<AStarDev.FunctionalParadigm.Result<FileSearchPage, string>> SearchAsync(FileSearchCriteria criteria, int skip, int take, CancellationToken cancellationToken)

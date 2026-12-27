@@ -370,8 +370,6 @@ public static class PhotoManagerText
     public static readonly LocalisationKey SearchRun = LocalisationKey.From("PhotoManager.SearchRun");
     /// <summary>Localisation key for <c>PhotoManager.SearchSummary</c>.</summary>
     public static readonly LocalisationKey SearchSummary = LocalisationKey.From("PhotoManager.SearchSummary");
-    /// <summary>Localisation key for <c>PhotoManager.SearchSummaryTaken</c>.</summary>
-    public static readonly LocalisationKey SearchSummaryTaken = LocalisationKey.From("PhotoManager.SearchSummaryTaken");
     /// <summary>Localisation key for <c>PhotoManager.SearchEmpty</c>.</summary>
     public static readonly LocalisationKey SearchEmpty = LocalisationKey.From("PhotoManager.SearchEmpty");
     /// <summary>Localisation key for <c>PhotoManager.SearchFailed</c>.</summary>

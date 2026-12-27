@@ -9,19 +9,16 @@ namespace AStarDev.PhotoManager.Classification;
 /// <param name="vocabulary">The terms to look for.</param>
 /// <param name="classifier">Finds a file's terms.</param>
 /// <param name="logger">Receives failures, never paths.</param>
-/// <param name="enabled">Whether to classify at all; while off, files stay pending.</param>
-internal sealed class PendingFileClassifier(ClassificationStore store, ClassificationVocabularyProvider vocabulary, FileClassifier classifier, ILogger<PendingFileClassifier> logger, bool enabled)
+/// <param name="ready">Files stay pending until this is.</param>
+internal sealed class PendingFileClassifier(ClassificationStore store, ClassificationVocabularyProvider vocabulary, FileClassifier classifier, ILogger<PendingFileClassifier> logger, ClassificationReady ready)
 {
-    /// <summary>The configuration key that switches classification on. Off until CloudSync's terms and tags have been copied, so nothing is classified twice.</summary>
-    public const string EnabledKey = "Classification:Enabled";
-
     private const int BatchSize = 1000;
     private const int MaxAttempts = 3;
 
     /// <summary>Classifies every pending file, or logs why it could not and leaves the rest for the next run. Only cancellation is thrown.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        while (enabled)
+        while (ready.IsReady)
         {
             var pending = await store.PendingFilesAsync(BatchSize, cancellationToken);
             if (pending is Ok<IReadOnlyList<ClassifiableFile>, ClassificationError> { Value.Count: 0 }) return;

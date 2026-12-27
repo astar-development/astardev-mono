@@ -13,15 +13,15 @@ namespace AStarDev.PhotoManager.Tags;
 
 /// <summary>One AI tag waiting for review: the photo, the term and its category, and the score.</summary>
 /// <param name="Tile">The photo.</param>
-/// <param name="Category">The CloudSync category.</param>
-/// <param name="Term">The CloudSync term.</param>
+/// <param name="Category">The category.</param>
+/// <param name="Term">The term.</param>
 /// <param name="Label">The term and its category, such as "beach (Scene)".</param>
 /// <param name="ScoreText">The confidence, such as "62%".</param>
 internal sealed record TagReviewItem(PhotoTile Tile, string Category, string Term, string Label, string ScoreText);
 
 /// <summary>
 /// The AI tag review: the tags that reach the threshold and nobody has reviewed, lowest score first, so the doubtful ones come first.
-/// Accepting keeps a tag whatever its score; rejecting means it is never sent, and the tagger removes it from CloudSync at its next run.
+/// Accepting keeps a tag whatever its score; rejecting means it is never put on the photo, or the tagger takes it off at its next run.
 /// </summary>
 /// <param name="database">The photo index.</param>
 /// <param name="settings">The threshold.</param>

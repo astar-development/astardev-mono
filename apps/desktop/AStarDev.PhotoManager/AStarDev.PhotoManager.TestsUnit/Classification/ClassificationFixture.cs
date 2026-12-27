@@ -24,13 +24,17 @@ internal sealed class ClassificationFixture : IDisposable
         Suggestions = new ClassificationSuggestions(Store);
         Transfer = new ClassificationTransfer(Store, Suggestions);
         Reclassifier = ReclassifierWith(2);
-        Pending = new PendingFileClassifier(Store, Vocabulary, Classifier, NullLogger<PendingFileClassifier>.Instance, true);
+        Pending = new PendingFileClassifier(Store, Vocabulary, Classifier, NullLogger<PendingFileClassifier>.Instance, Ready);
+        Ready.Set();
         Seeder = new ClassificationSeeder(Store, () => Seed, NullLogger<ClassificationSeeder>.Instance);
     }
 
     public static FileClassifier Classifier { get; } = new([new ExtensionSignal(), new FolderSegmentSignal(), new DictionaryTermSignal()]);
 
     public PhotoDatabase Database => temporary.Database;
+
+    /// <summary>Set from the start, as after the copy from CloudSync.</summary>
+    public ClassificationReady Ready { get; } = new();
 
     public ClassificationStore Store { get; }
 

@@ -1,4 +1,5 @@
 using AStarDev.PhotoManager.Contracts;
+using AStarDev.PhotoManager.Classification.Copying;
 using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoManager.Classification;
@@ -32,4 +33,10 @@ internal static partial class ClassificationLog
 
     [LoggerMessage(EventId = 238, Level = LogLevel.Warning, Message = "The connection for tag requests failed: {Reason}")]
     public static partial void TagRequestConnectionFailed(ILogger logger, string? reason);
+
+    [LoggerMessage(EventId = 239, Level = LogLevel.Information, Message = "The copy of CloudSync's classifications is {State}: {TermsStored} of {TermsSent} terms and {TagsStored} of {TagsSent} tags stored")]
+    public static partial void Copied(ILogger logger, CopyState state, int termsStored, int termsSent, long tagsStored, long tagsSent);
+
+    [LoggerMessage(EventId = 240, Level = LogLevel.Warning, Message = "CloudSync's classifications were not copied and will be tried again; the Classifications screen says why")]
+    public static partial void CopyFailed(ILogger logger);
 }

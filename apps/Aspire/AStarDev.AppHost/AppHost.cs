@@ -16,6 +16,10 @@ static string Project(string relative)
 
 var socketPath = builder.Configuration[AppHostSettings.SocketPathKey] is { Length: > 0 } configuredSocketPath ? configuredSocketPath : AppHostSettings.DefaultSocketPath();
 
+var photoManagerSocketPath = builder.Configuration[AppHostSettings.PhotoManagerSocketPathKey] is { Length: > 0 } configuredPhotoManagerSocketPath
+    ? configuredPhotoManagerSocketPath
+    : AppHostSettings.DefaultPhotoManagerSocketPath();
+
 var otlpEndpoint = builder.Configuration["ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL"] ?? "";
 
 var daemon = builder.AddDotnetProject("CloudSyncDaemon", Project("../../desktop/AStarDev.CloudSync/AStarDev.CloudSync.Daemon/AStarDev.CloudSync.Daemon.csproj"))
@@ -40,11 +44,13 @@ if (!builder.Configuration.GetValue<bool>(AppHostSettings.SkipDesktopAppsKey))
 
     builder.AddDotnetProject("WallhavenScraper", Project("../../desktop/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper/AStarDev.WallhavenScraper.csproj"))
         .WithEnvironment("Ipc__SocketPath", socketPath)
+        .WithEnvironment("PhotoManager__SocketPath", photoManagerSocketPath)
         .WithEnvironment("ApplicationInsights__ConnectionString", "")
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint);
 
     builder.AddDotnetProject("PhotoManager", Project("../../desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj"))
         .WithEnvironment("Ipc__SocketPath", socketPath)
+        .WithEnvironment("PhotoManager__SocketPath", photoManagerSocketPath)
         .WithEnvironment("OpenTelemetry__OtlpEndpoint", otlpEndpoint)
         .WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
         .WaitFor(daemon);

@@ -2,6 +2,7 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Albums;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Events;
@@ -12,7 +13,6 @@ using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Places;
 using AStarDev.PhotoManager.Storage;
 using AStarDev.PhotoManager.Tags;
-using AStarDev.PhotoManager.TestsUnit.Daemon;
 using AStarDev.PhotoManager.TestsUnit.Wallpaper;
 using AStarDev.PhotoManager.Timeline;
 using AStarDev.PhotoManager.Wallpaper;
@@ -109,20 +109,20 @@ public sealed class OtherFilesShould : IDisposable
         var wallpaper = new WallpaperChanger(database, picker, new FakeProcessRunner(), time, "KDE", NullLogger<WallpaperChanger>.Instance);
         found["wallpaper folders"] = Value(await wallpaper.PhotoFoldersAsync(Token)).Count;
 
-        found["place tags"] = await TaggedAsync(daemon => new PlaceTagSender(database, () => daemon, TimeSpan.FromMinutes(5), time, NullLogger<PlaceTagSender>.Instance).RunAsync(Token));
-        found["person tags"] = await TaggedAsync(daemon => new PersonTagSender(database, () => daemon, TimeSpan.FromMinutes(5), time, NullLogger<PersonTagSender>.Instance).RunAsync(Token));
-        found["AI tags"] = await TaggedAsync(daemon => new PhotoTagger(database, () => daemon, LoadText, new TagSettings(database), TimeSpan.FromMinutes(5), time, NullLogger<PhotoTagger>.Instance).RunAsync(Token));
+        found["place tags"] = await TaggedAsync(new PlaceTagSender(database, temporary.Classification, new ClassificationReady(), TimeSpan.FromMinutes(5), time, NullLogger<PlaceTagSender>.Instance).RunAsync(Token));
+        found["person tags"] = await TaggedAsync(new PersonTagSender(database, temporary.Classification, new ClassificationReady(), TimeSpan.FromMinutes(5), time, NullLogger<PersonTagSender>.Instance).RunAsync(Token));
+        found["AI tags"] = await TaggedAsync(new PhotoTagger(database, temporary.Classification, new ClassificationReady(), LoadText, new TagSettings(database), TimeSpan.FromMinutes(5), time, NullLogger<PhotoTagger>.Instance).RunAsync(Token));
 
         return found;
     }
 
-    private static async Task<int> TaggedAsync(Func<FakeDaemon, Task> run)
+    private async Task<int> TaggedAsync(Task run)
     {
-        var daemon = new FakeDaemon();
-        daemon.Terms.Add(("Object", "dog", false));
-        await run(daemon);
+        await run;
+        var tagged = await temporary.TagsAsync();
+        await temporary.RemoveTagsAsync();
 
-        return daemon.Sent.OfType<TagFilesByPath>().Sum(command => command.Files.Count);
+        return tagged.Count;
     }
 
     private static Task<Result<Func<string, float[]>, string>> LoadText(CancellationToken cancellationToken)

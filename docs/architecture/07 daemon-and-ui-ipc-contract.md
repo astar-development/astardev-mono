@@ -179,7 +179,7 @@ Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
   `AssignTerm`, `PromoteSuggestion`, `IgnoreSuggestion` and `CreateTerm` are safe to send twice.
   A term the user edits becomes a user term; an ignored term is kept, never deleted, so it never comes back as a suggestion.
   Every change drops the daemon's cached vocabulary, and the new vocabulary applies to files classified from then on; a reclassify applies it to the rest.
-- `TagFilesByPath` lets another program on the machine, such as the wallpaper scraper, tag the files it saves into a synced folder.
+- `TagFilesByPath` lets another program on the machine tag the files it saves into a synced folder.
   Under a caller-chosen `TaggingId` it names, per file, its absolute local path and its tags, each a term text and a category name.
   The whole command must fit the 1 MiB frame, so a large set of files is sent as several commands.
   The daemon finds each path under the local root of every sync job and keeps it when the job's scopes cover it (document 25's `ScopeCoverage`), then looks the file up by its path below the root.
