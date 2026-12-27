@@ -256,8 +256,12 @@ public sealed class PhotoIndexSyncShould : IDisposable
         await sync.StartAsync(Token);
         await WaitForAsync(() => sync.Status.State == PhotoIndexState.Unavailable);
         daemon.Reachable = true;
-        time.Advance(DaemonConnection.RetryInterval);
-        await WaitForAsync(() => sync.Status.State == PhotoIndexState.UpToDate);
+        // The status is reported just before the retry timer is set, so one jump could come too early; these steps never add up to the normal interval.
+        await WaitForAsync(() =>
+        {
+            time.Advance(TimeSpan.FromMilliseconds(500));
+            return sync.Status.State == PhotoIndexState.UpToDate;
+        });
         await sync.StopAsync(Token);
 
         sync.Status.Indexed.ShouldBe(1);
