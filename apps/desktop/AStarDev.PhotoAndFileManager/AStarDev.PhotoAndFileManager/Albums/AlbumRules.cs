@@ -74,13 +74,13 @@ internal sealed record AlbumRules(
         if (TermId is { } term)
         {
             var tagged = WithTerm(context, term);
-            photos = photos.Where(photo => tagged.Contains(photo.ItemId));
+            photos = photos.Where(photo => tagged.Contains(photo.FileKey));
         }
 
         if (Category is { Length: > 0 } category)
         {
             var tagged = InCategory(context, category);
-            photos = photos.Where(photo => tagged.Contains(photo.ItemId));
+            photos = photos.Where(photo => tagged.Contains(photo.FileKey));
         }
 
         if (FavouritesOnly) photos = photos.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite));
@@ -120,13 +120,12 @@ internal sealed record AlbumRules(
         => (TermId is { } term ? await WithTerm(context, term).CountAsync(cancellationToken) : 0)
             + (Category is { Length: > 0 } category ? await InCategory(context, category).CountAsync(cancellationToken) : 0);
 
-    private static IQueryable<Guid> WithTerm(PhotoIndexDbContext context, Guid termId)
-        => context.FileTags.Where(tag => tag.TermId == termId && context.Terms.Any(term => term.Id == termId && term.Status == TermStatus.Active)).Select(tag => tag.ItemId);
+    private static IQueryable<long> WithTerm(PhotoIndexDbContext context, Guid termId)
+        => context.FileTags.Where(tag => tag.Term.Id == termId && tag.Term.Status == TermStatus.Active).Select(tag => tag.FileKey);
 
-    private static IQueryable<Guid> InCategory(PhotoIndexDbContext context, string name)
+    private static IQueryable<long> InCategory(PhotoIndexDbContext context, string name)
         => from category in context.Categories
-           join term in context.Terms on category.Id equals term.CategoryId
-           join tag in context.FileTags on term.Id equals tag.TermId
-           where category.Name == name && term.Status == TermStatus.Active
-           select tag.ItemId;
+           join tag in context.FileTags on category.Id equals tag.Term.CategoryId
+           where category.Name == name && tag.Term.Status == TermStatus.Active
+           select tag.FileKey;
 }

@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227144516_DropClassificationColumns";
+    public override string LastMigrationId => "20261227211055_CompactFileTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -42,19 +42,19 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("AStarDev.PhotoAndFileManager.Classification.FileTag", b =>
             {
-                b.Property<Guid>("ItemId")
-                    .HasColumnType("TEXT");
+                b.Property<long>("FileKey")
+                    .HasColumnType("INTEGER");
 
-                b.Property<Guid>("TermId")
-                    .HasColumnType("TEXT");
+                b.Property<long>("TermKey")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Origin")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
-                b.HasKey("ItemId", "TermId");
+                b.HasKey("FileKey", "TermKey");
 
-                b.HasIndex("TermId", "ItemId");
+                b.HasIndex("TermKey", "FileKey");
 
                 b.ToTable("FileTags");
             });
@@ -75,6 +75,11 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<long>("TermKey")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0L);
+
                 b.Property<string>("Text")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -85,6 +90,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Terms");
+
+                b.HasAnnotation("Sqlite:UseSqlReturningClause", false);
             });
 
         modelBuilder.Entity("AStarDev.PhotoAndFileManager.PhotoIndex.Album", b =>
@@ -253,6 +260,11 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FaceVersion")
                     .HasColumnType("TEXT");
 
+                b.Property<long>("FileKey")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0L);
+
                 b.Property<long>("FirstSeenUtc")
                     .HasColumnType("INTEGER");
 
@@ -413,6 +425,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("ClassificationPending");
 
                 b.ToTable("Photos");
+
+                b.HasAnnotation("Sqlite:UseSqlReturningClause", false);
             });
 
         modelBuilder.Entity("AStarDev.PhotoAndFileManager.PhotoIndex.PhotoEmbedding", b =>
@@ -693,6 +707,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<long>("FileKey")
+                    .HasColumnType("INTEGER");
+
                 b.Property<long>("FirstSeenUtc")
                     .HasColumnType("INTEGER");
 
@@ -720,6 +737,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("ItemId");
 
+                b.HasIndex("FileKey");
+
                 b.HasIndex("AccountId", "Kind");
 
                 b.HasIndex("ModifiedUtc", "ItemId", "Kind");
@@ -740,15 +759,19 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("AStarDev.PhotoAndFileManager.PhotoIndex.Photo", null)
                     .WithMany()
-                    .HasForeignKey("ItemId")
+                    .HasForeignKey("FileKey")
+                    .HasPrincipalKey("FileKey")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("AStarDev.PhotoAndFileManager.Classification.Term", null)
+                b.HasOne("AStarDev.PhotoAndFileManager.Classification.Term", "Term")
                     .WithMany()
-                    .HasForeignKey("TermId")
+                    .HasForeignKey("TermKey")
+                    .HasPrincipalKey("TermKey")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("Term");
             });
 
         modelBuilder.Entity("AStarDev.PhotoAndFileManager.Classification.Term", b =>

@@ -231,7 +231,7 @@ public sealed class ClassificationCopyShould : IDisposable
         // The totals are asked for last, once every tag was stored.
         Held.Refuse = query =>
         {
-            if (query is GetClassificationTerms { Take: 1 }) fixture.ExecuteAsync("DELETE FROM FileTags WHERE ItemId = (SELECT ItemId FROM Photos WHERE RelativePath = 'b.pdf')").GetAwaiter().GetResult();
+            if (query is GetClassificationTerms { Take: 1 }) fixture.ExecuteAsync("DELETE FROM FileTags WHERE FileKey = (SELECT FileKey FROM Photos WHERE RelativePath = 'b.pdf')").GetAwaiter().GetResult();
 
             return null;
         };

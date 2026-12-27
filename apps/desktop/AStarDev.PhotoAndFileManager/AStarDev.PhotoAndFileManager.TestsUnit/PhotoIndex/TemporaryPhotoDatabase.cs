@@ -48,11 +48,10 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
     {
         await using var context = Database.CreateContext();
         var rows = await (from tag in context.FileTags
-                          join photo in context.Photos.IgnoreQueryFilters() on tag.ItemId equals photo.ItemId
-                          join term in context.Terms on tag.TermId equals term.Id
-                          join category in context.Categories on term.CategoryId equals category.Id
-                          orderby photo.RelativePath, category.Name, term.Text
-                          select new { photo.RelativePath, Tag = $"{category.Name}:{term.Text}" }).ToListAsync(TestContext.Current.CancellationToken);
+                          join photo in context.Photos.IgnoreQueryFilters() on tag.FileKey equals photo.FileKey
+                          join category in context.Categories on tag.Term.CategoryId equals category.Id
+                          orderby photo.RelativePath, category.Name, tag.Term.Text
+                          select new { photo.RelativePath, Tag = $"{category.Name}:{tag.Term.Text}" }).ToListAsync(TestContext.Current.CancellationToken);
 
         return [.. rows.GroupBy(row => row.RelativePath).Select(file => $"{file.Key}: {string.Join(' ', file.Select(row => row.Tag))}")];
     }
@@ -87,6 +86,24 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
 
         var sql = $"INSERT INTO Photos ({string.Join(", ", values.Keys)}) VALUES ({string.Join(", ", Enumerable.Range(0, values.Count).Select(index => $"{{{index}}}"))})";
         _ = await context.Database.ExecuteSqlRawAsync(sql, values.Values, token);
+    }
+
+    /// <summary>Tags a file in a database whose <c>FileTags</c> still holds text ids, adding a missing category and term.</summary>
+    /// <param name="context">A context on that database.</param>
+    /// <param name="itemId">The file's item id.</param>
+    /// <param name="category">The category's name.</param>
+    /// <param name="text">The term's text.</param>
+    /// <param name="origin">Who tagged the file.</param>
+    public static async Task TagBeforeUpgradeAsync(PhotoIndexDbContext context, Guid itemId, string category, string text, TagOrigin origin = TagOrigin.User)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (item, newCategory, newTerm) = (itemId.ToString().ToUpperInvariant(), Guid.NewGuid().ToString().ToUpperInvariant(), Guid.NewGuid().ToString().ToUpperInvariant());
+        _ = await context.Database.ExecuteSqlAsync($"INSERT OR IGNORE INTO Categories (Id, Name) VALUES ({newCategory}, {category})", token);
+        _ = await context.Database.ExecuteSqlAsync($"INSERT OR IGNORE INTO Terms (Id, Text, CategoryId, Source, Status) SELECT {newTerm}, {text}, Id, 'User', 'Active' FROM Categories WHERE Name = {category}", token);
+        _ = await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO FileTags (ItemId, TermId, Origin)
+            SELECT {item}, t.Id, {origin.ToString()} FROM Terms t JOIN Categories c ON c.Id = t.CategoryId WHERE c.Name = {category} AND t.Text = {text}
+            """, token);
     }
 
     public void Dispose()

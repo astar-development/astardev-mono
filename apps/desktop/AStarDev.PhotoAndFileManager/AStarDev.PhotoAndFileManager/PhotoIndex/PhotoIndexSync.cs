@@ -137,10 +137,12 @@ internal sealed class PhotoIndexSync(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // A photo renamed to another kind of file starts afresh, so its faces, tags and dates go with it; only the terms the user gave it stay.
         var others = page.Files.Where(file => file.Kind == FileKind.Other).Select(file => file.ItemId).ToList();
+        var kept = new Dictionary<Guid, List<long>>();
         if (others.Count > 0)
         {
             var renamed = context.Photos.Where(photo => others.Contains(photo.ItemId));
-            context.FileTags.AddRange(await context.FileTags.AsNoTracking().Where(tag => tag.Origin == TagOrigin.User && renamed.Any(photo => photo.ItemId == tag.ItemId)).ToListAsync(cancellationToken));
+            kept = (await (from photo in renamed join tag in context.FileTags on photo.FileKey equals tag.FileKey where tag.Origin == TagOrigin.User select new { photo.ItemId, tag.TermKey }).ToListAsync(cancellationToken))
+                .GroupBy(tag => tag.ItemId, tag => tag.TermKey).ToDictionary(tags => tags.Key, tags => tags.ToList());
             _ = await renamed.ExecuteDeleteAsync(cancellationToken);
         }
 
@@ -157,6 +159,13 @@ internal sealed class PhotoIndexSync(
             ? (null, null, null)
             : (nextRun.Cursor, nextRun.SinceChange, nextRun.AfterItemId);
         _ = await context.SaveChangesAsync(cancellationToken);
+        if (kept.Count > 0)
+        {
+            // Put back once the files are saved, because a file added again has another key.
+            context.FileTags.AddRange(context.Photos.Local.Where(photo => kept.ContainsKey(photo.ItemId))
+                .SelectMany(photo => kept[photo.ItemId], (photo, termKey) => new FileTag { FileKey = photo.FileKey, TermKey = termKey, Origin = TagOrigin.User }));
+            _ = await context.SaveChangesAsync(cancellationToken);
+        }
 
         if (removed.Count > 0) _ = await context.Photos.IgnoreQueryFilters().Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
         if (complete && run.SinceChange is null) _ = await context.Photos.IgnoreQueryFilters().Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);

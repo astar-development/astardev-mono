@@ -21,7 +21,7 @@ internal sealed class IndexFileSearch(PhotoDatabase database, LocalisationServic
         // SQLite blocks the thread it runs on, and the screen asks from the UI thread.
         => (await Task.Run(() => database.ReadAsync(async (context, token) =>
         {
-            var counts = await context.FileTags.GroupBy(tag => tag.TermId).Select(tags => new { tags.Key, Count = tags.Count() }).ToDictionaryAsync(row => row.Key, row => row.Count, token);
+            var counts = await context.TermFileCounts().ToDictionaryAsync(row => row.TermId, row => row.Count, token);
             var terms = (await context.Terms.AsNoTracking().Where(term => term.Status == TermStatus.Active).OrderBy(term => term.Text).ToListAsync(token))
                 .Where(term => counts.ContainsKey(term.Id)).ToLookup(term => term.CategoryId, term => new SearchTermView(term.Id, term.Text, counts[term.Id]));
             var categories = await context.Categories.AsNoTracking().OrderBy(category => category.Name).ToListAsync(token);
@@ -128,7 +128,7 @@ internal sealed class IndexFileSearch(PhotoDatabase database, LocalisationServic
     }
 
     private static IQueryable<SearchableFile> TaggedWith(PhotoIndexDbContext context, IQueryable<SearchableFile> files, List<Guid> termIds)
-        => files.Where(file => context.FileTags.Where(tag => termIds.Contains(tag.TermId)).Select(tag => tag.ItemId).Contains(file.ItemId));
+        => files.Where(file => context.FileTags.Where(tag => termIds.Contains(tag.Term.Id)).Select(tag => tag.FileKey).Contains(file.FileKey));
 
     private static IQueryable<SearchableFile> Order(IQueryable<SearchableFile> files, FileSearchCriteria criteria) => (criteria.Sort, criteria.Descending) switch
     {
@@ -143,11 +143,11 @@ internal sealed class IndexFileSearch(PhotoDatabase database, LocalisationServic
     };
 
     private static async Task<ILookup<Guid, string>> CategoriesAsync(PhotoIndexDbContext context, List<Guid> ids, CancellationToken cancellationToken)
-        => (await (from tag in context.FileTags
-                   where ids.Contains(tag.ItemId)
-                   join term in context.Terms on tag.TermId equals term.Id
-                   where term.Status == TermStatus.Active
-                   join category in context.Categories on term.CategoryId equals category.Id
-                   select new { tag.ItemId, category.Name }).Distinct().ToListAsync(cancellationToken))
+        => (await (from file in context.SearchableFiles
+                   where ids.Contains(file.ItemId)
+                   join tag in context.FileTags on file.FileKey equals tag.FileKey
+                   where tag.Term.Status == TermStatus.Active
+                   join category in context.Categories on tag.Term.CategoryId equals category.Id
+                   select new { file.ItemId, category.Name }).Distinct().ToListAsync(cancellationToken))
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToLookup(row => row.ItemId, row => row.Name);
 }

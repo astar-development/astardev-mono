@@ -107,10 +107,9 @@ internal sealed class ClassificationFixture : IDisposable
     {
         await using var context = Database.CreateContext();
         var rows = await (from tag in context.FileTags
-                          join file in context.Photos.IgnoreQueryFilters() on tag.ItemId equals file.ItemId
-                          join term in context.Terms on tag.TermId equals term.Id
-                          orderby file.RelativePath, term.Text
-                          select new { file.RelativePath, term.Text, tag.Origin }).ToListAsync(Token);
+                          join file in context.Photos.IgnoreQueryFilters() on tag.FileKey equals file.FileKey
+                          orderby file.RelativePath, tag.Term.Text
+                          select new { file.RelativePath, tag.Term.Text, tag.Origin }).ToListAsync(Token);
 
         return rows.ConvertAll(row => (row.RelativePath, row.Text, row.Origin));
     }

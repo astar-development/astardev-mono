@@ -11,6 +11,9 @@ internal sealed class SearchableFile
     /// <summary>The file; deleting it deletes the row.</summary>
     public Guid ItemId { get; set; }
 
+    /// <summary>The number the file's tags are stored under: <see cref="PhotoIndex.Photo.FileKey"/>.</summary>
+    public long FileKey { get; set; }
+
     /// <summary>The last segment of <see cref="Path"/>.</summary>
     public string Name { get; set; } = string.Empty;
 

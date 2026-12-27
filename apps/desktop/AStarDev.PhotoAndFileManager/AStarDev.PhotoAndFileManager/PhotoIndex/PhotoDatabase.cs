@@ -20,6 +20,8 @@ internal sealed class PhotoDatabase(string path, ILoggerFactory? loggerFactory =
 
     private const int BusySnapshotErrorCode = 517;
 
+    private static readonly TimeSpan MigrationRetryDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly SemaphoreSlim migrationGate = new(1, 1);
 
     private readonly PhotoDatabaseTransactionDiagnostics transactionDiagnostics = new((loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<PhotoDatabaseTransactionDiagnostics>());
@@ -73,7 +75,9 @@ internal sealed class PhotoDatabase(string path, ILoggerFactory? loggerFactory =
                 // SQLite blocks the thread it runs on, a migration of a large index takes seconds, and the first to ask can be the UI thread.
                 await Task.Run(async () =>
                 {
+                    await using var migrating = await HoldMigrationFileAsync(token);
                     await using var context = CreateContext();
+                    await ReleaseAbandonedLockAsync(context, token);
                     await context.Database.MigrateAsync(token);
                     _ = await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", token);
                 }, token);
@@ -121,6 +125,29 @@ internal sealed class PhotoDatabase(string path, ILoggerFactory? loggerFactory =
 
             return await read(context, token);
         }, cancellationToken).ToResultAsync(exception => exception.Message);
+    }
+
+    // Only one process migrates at a time. The system lets go of the file when a process dies, however it dies.
+    private async Task<FileStream> HoldMigrationFileAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            try
+            {
+                return new FileStream(Path + ".migrating", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException exception) when (exception.GetType() == typeof(IOException) && File.Exists(Path + ".migrating"))
+            {
+                await Task.Delay(MigrationRetryDelay, cancellationToken);
+            }
+        }
+    }
+
+    // EF commits a row as its own lock and waits for ever for one a killed process left. While this process holds the file, no other is migrating, so any such row is left over.
+    private static async Task ReleaseAbandonedLockAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+    {
+        if (await context.Database.SqlQuery<int>($"SELECT count(*) AS Value FROM sqlite_master WHERE name = '__EFMigrationsLock'").SingleAsync(cancellationToken) > 0)
+            _ = await context.Database.ExecuteSqlAsync($"DELETE FROM __EFMigrationsLock", cancellationToken);
     }
 
     private static string OperationName(string callerMemberName, string sourceFilePath)

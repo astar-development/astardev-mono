@@ -59,15 +59,23 @@ internal enum TagOrigin
 /// <summary>A term on a file. Deleted with the file or the term.</summary>
 internal sealed class FileTag
 {
-    /// <summary>CloudSync's item id of the file.</summary>
-    public Guid ItemId { get; set; }
+    /// <summary>The file, by <see cref="PhotoIndex.Photo.FileKey"/>.</summary>
+    public long FileKey { get; set; }
+
+    /// <summary>The term, by the number the database gave it.</summary>
+    public long TermKey { get; set; }
 
     /// <summary>The term.</summary>
-    public Guid TermId { get; set; }
+    public Term Term { get; set; } = null!;
 
     /// <summary>Who tagged the file.</summary>
     public TagOrigin Origin { get; set; }
 }
+
+/// <summary>How many files a term is on.</summary>
+/// <param name="TermId">The term.</param>
+/// <param name="Count">The files, of every kind.</param>
+internal sealed record TermFileCount(Guid TermId, int Count);
 
 /// <summary>A file to classify.</summary>
 /// <param name="ItemId">CloudSync's item id.</param>

@@ -99,7 +99,7 @@ public partial class _20261227122606_AddFileSearch : Migration
     // lower() folds ASCII only, which covers file extensions.
     private static string ExtensionOf(string name) => $"(CASE WHEN instr({name}, '.') > 0 THEN lower(substr({name}, length(rtrim({name}, replace({name}, '.', ''))) + 1)) ELSE '' END)";
 
-    private static string Insert(string row)
+    internal static string Insert(string row)
     {
         var name = NameOf($"{row}.RelativePath");
 
@@ -107,7 +107,7 @@ public partial class _20261227122606_AddFileSearch : Migration
             + $"SELECT {row}.ItemId, {name}, {row}.RelativePath, {ExtensionOf(name)}, {row}.Kind, {row}.Size, {row}.AccountId, {row}.ModifiedUtc, {row}.FirstSeenUtc, {row}.DateTaken, 1, ''";
     }
 
-    private static void CreateFileTriggers(MigrationBuilder migrationBuilder)
+    internal static void CreateFileTriggers(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql($"CREATE TRIGGER FileSearch_FileAdded AFTER INSERT ON Photos BEGIN {Insert("NEW")}; END;");
         var name = NameOf("NEW.RelativePath");
@@ -120,7 +120,7 @@ public partial class _20261227122606_AddFileSearch : Migration
             """);
     }
 
-    private static void CreateCategoryTriggers(MigrationBuilder migrationBuilder)
+    internal static void CreateCategoryTriggers(MigrationBuilder migrationBuilder)
     {
         // Classification adds millions of tags, so an added tag is compared with the category held, not worked out from every tag of the file.
         migrationBuilder.Sql("""

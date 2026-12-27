@@ -168,10 +168,9 @@ public sealed class ScraperTagsShould : IAsyncLifetime
     {
         await using var context = photos.CreateContext();
         var rows = await (from tag in context.FileTags
-                          join file in context.Photos on tag.ItemId equals file.ItemId
-                          join term in context.Terms on tag.TermId equals term.Id
-                          join category in context.Categories on term.CategoryId equals category.Id
-                          select new { file.LocalPath, term.Text, category.Name }).ToListAsync(Token);
+                          join file in context.Photos on tag.FileKey equals file.FileKey
+                          join category in context.Categories on tag.Term.CategoryId equals category.Id
+                          select new { file.LocalPath, tag.Term.Text, category.Name }).ToListAsync(Token);
 
         return rows.ConvertAll(row => (row.LocalPath!, row.Text, row.Name));
     }
