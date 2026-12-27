@@ -1,6 +1,6 @@
 # Navigation and shell
 
-Defines how users move around the CloudSync client: the primary destinations and advanced screens, deep links into a screen, the startup screen, the status bar, and, for the desktop client, a single running instance and a window that closes to the tray.
+Defines how users move around the CloudSync client: the primary destinations and advanced screens, deep links into a screen, the startup screen, the status bar, and, for the desktop client, a single running instance, a window that closes to the tray and a window that reopens where it was.
 
 ## Primary destinations
 The client SHALL offer eight primary destinations, in this order: Dashboard, Queue, Conflicts, Activity, History, Audit, Providers and Settings.
@@ -76,3 +76,36 @@ The client SHALL exit only through the tray menu's exit command.
 ### Example: Exit
 - **WHEN** the user chooses exit from the tray menu
 - **THEN** the client exits
+
+## The desktop window reopens where it was
+The desktop client SHALL remember its main window's monitor, position, size and maximised state, and SHALL open the window there each time it shows, including the first time after starting hidden in the tray.
+It SHALL save them when the window hides to the tray and when the client exits, and SHALL place the window before it first shows, without waiting for the daemon.
+A move, resize or maximise SHALL count once the window has rested for a fifth of a second.
+
+A maximised window SHALL reopen maximised on the same monitor, and un-maximising it SHALL return it to its last normal position and size.
+A minimised window SHALL reopen in its last normal or maximised state, never minimised.
+The position SHALL be kept relative to the monitor, so the window follows a monitor that has moved in the desktop layout.
+
+When the saved monitor is missing, or fewer than 100 logical pixels of the title bar would be on any monitor, the window SHALL open centred and fully visible on the primary monitor, at the saved size reduced to fit.
+A window saved as maximised SHALL still open maximised: on its own monitor, or on the primary one when that is missing.
+A window that hangs over the edge of a monitor but can still be dragged by its title bar SHALL be left where it was.
+
+The placement SHALL be kept in `astardev-cloudsync/window-placement.json` under `$XDG_STATE_HOME`, or under `~/.local/state` when that is unset or not an absolute path.
+With no saved placement, or one that cannot be read, the window SHALL open at its default size and position.
+A failed read or save SHALL be logged and SHALL NOT stop the client.
+
+### Example: Restart
+- **WHEN** the user moves and resizes the window, exits from the tray menu and starts the client again
+- **THEN** the window opens on the same monitor at the same position and size
+
+### Example: Maximised on the second monitor
+- **WHEN** the client exits while its window is maximised on the second monitor, and starts again
+- **THEN** the window opens maximised on the second monitor
+
+### Example: Monitor disconnected
+- **WHEN** the client starts and the monitor its window was on is no longer connected
+- **THEN** the window opens fully visible on the primary monitor
+
+### Example: Corrupt file
+- **WHEN** the client starts and the placement file cannot be read
+- **THEN** the failure is logged and the window opens at its default size

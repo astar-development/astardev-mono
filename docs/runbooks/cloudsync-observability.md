@@ -93,6 +93,7 @@ Every log message is a `[LoggerMessage]` method in its module's block of event i
 | UI | 7000 to 7999 |
 | SingleInstance | 8000 to 8999 |
 | none (the removed Classification module; do not reuse) | 9000 to 9999 |
+| Desktop.WindowPlacement (shared by the desktop apps) | 12000 to 12999 |
 
 `LogEventIdsArchitectureTestsShouldEnsure` fails the build when an id is used twice or sits outside its module's block.
 

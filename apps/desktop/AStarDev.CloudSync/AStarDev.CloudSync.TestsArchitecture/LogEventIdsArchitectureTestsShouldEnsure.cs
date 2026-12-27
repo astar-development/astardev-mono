@@ -16,7 +16,8 @@ public sealed class LogEventIdsArchitectureTestsShouldEnsure
         ["AStarDev.CloudSync.UI"] = 7000,
         ["AStarDev.SingleInstance"] = 8000,
         ["AStarDev.CloudSync.Presentation"] = 10000,
-        ["AStarDev.CloudSync.Web"] = 11000
+        ["AStarDev.CloudSync.Web"] = 11000,
+        ["AStarDev.Desktop.WindowPlacement"] = 12000
     };
 
     private const int BlockSize = 1000;

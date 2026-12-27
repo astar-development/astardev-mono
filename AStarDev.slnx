@@ -49,6 +49,10 @@
     <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.csproj" />
     <Project Path="apps/desktop/AStarDev.Desktop.Theming/AStarDev.Desktop.Theming.TestsUnit/AStarDev.Desktop.Theming.TestsUnit.csproj" />
   </Folder>
+  <Folder Name="/apps/desktop/AStarDev.Desktop.WindowPlacement/">
+    <Project Path="apps/desktop/AStarDev.Desktop.WindowPlacement/AStarDev.Desktop.WindowPlacement/AStarDev.Desktop.WindowPlacement.csproj" />
+    <Project Path="apps/desktop/AStarDev.Desktop.WindowPlacement/AStarDev.Desktop.WindowPlacement.TestsUnit/AStarDev.Desktop.WindowPlacement.TestsUnit.csproj" />
+  </Folder>
   <Folder Name="/apps/desktop/AStarDev.PhotoAndFileManager/">
     <Project Path="apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.csproj" />
     <Project Path="apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager.Contracts/AStarDev.PhotoAndFileManager.Contracts.csproj" />
