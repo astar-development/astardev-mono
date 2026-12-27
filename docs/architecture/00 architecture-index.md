@@ -432,7 +432,7 @@ Key Decisions:
 
 #### 25. File Classification
 
-Moved to the photo manager; behaviour is specified in `photo-manager/classification`.
+Moved to the photo manager; behaviour is specified in [`photo-manager/classification`](../../openspec/specs/photo-manager/classification/spec.md).
 
 Purpose:
 

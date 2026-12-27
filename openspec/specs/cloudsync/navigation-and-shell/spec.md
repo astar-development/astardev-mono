@@ -7,7 +7,7 @@ Defines how users move around the CloudSync client: the primary destinations and
 ## Requirements
 
 ### Requirement: Primary destinations
-The client SHALL offer ten primary destinations, in this order: Dashboard, Queue, Conflicts, Activity, History, Audit, Providers, Classifications, Search and Settings.
+The client SHALL offer eight primary destinations, in this order: Dashboard, Queue, Conflicts, Activity, History, Audit, Providers and Settings.
 It SHALL land on the Dashboard, with its entry selected.
 Every screen SHALL have a localised title and glyph.
 

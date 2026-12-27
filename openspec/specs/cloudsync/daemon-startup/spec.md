@@ -49,7 +49,7 @@ A server that cannot listen SHALL fail the stage.
 - **THEN** the open status channel stage fails and the daemon does not start
 
 ### Requirement: Startup progress
-The daemon SHALL report its state as starting with the current step, in this order as reached: starting services, preparing database, loading classification, loading accounts, signing in, recovering operations, counting conflicts, resuming sync, accepting connections.
+The daemon SHALL report its state as starting with the current step, in this order as reached: starting services, preparing database, loading accounts, signing in, recovering operations, counting conflicts, resuming sync, accepting connections.
 Signing in SHALL name the account and resuming sync SHALL name the job; the daemon SHALL end on running and ready.
 
 #### Scenario: Steps pushed
@@ -58,7 +58,6 @@ Signing in SHALL name the account and resuming sync SHALL name the job; the daem
 
 ### Requirement: Preparing the database
 Infrastructure initialisation SHALL prepare the database, and a database that cannot be reached or migrated SHALL fail the stage.
-On a database in normal mode it SHALL then apply the shipped classification seed, which `cloudsync/file-classification` describes; in recovery mode it SHALL NOT.
 
 #### Scenario: Database unreachable
 - **WHEN** the database cannot be reached
@@ -66,7 +65,7 @@ On a database in normal mode it SHALL then apply the shipped classification seed
 
 #### Scenario: Recovery mode
 - **WHEN** the database is in recovery mode
-- **THEN** the stage succeeds without seeding, so the daemon can report recovery mode
+- **THEN** the stage succeeds, so the daemon can report recovery mode
 
 ### Requirement: Stored accounts are reconnected
 State recovery SHALL reconnect each stored account silently, reporting each one it signs in to.

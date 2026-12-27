@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what the localhost web client guarantees beyond the shared client behaviour: who can reach it, one daemon connection per browser tab, routes and deep links, and how browser-specific needs such as downloads, uploads, folder picking, help links, themes and thumbnails are met.
+Defines what the localhost web client guarantees beyond the shared client behaviour: who can reach it, one daemon connection per browser tab, routes and deep links, and how browser-specific needs such as downloads, folder picking, help links and themes are met.
 
 ## Requirements
 
@@ -48,13 +48,6 @@ Onboarding, the tray and desktop notifications SHALL remain desktop-only.
 - **WHEN** the daemon link is down
 - **THEN** the status bar shows the shared disconnected texts with unknown health
 
-### Requirement: Web platform adapters
-The web client SHALL supply every platform contract the shared view models need: exports are downloaded by the browser; an import file is uploaded to a temporary copy deleted afterwards, and a file over the import limit is refused with its size without uploading; help links open in a new tab.
-
-#### Scenario: Import too large
-- **WHEN** the user chooses an import file over the limit
-- **THEN** it is not uploaded and its size is shown
-
 ### Requirement: Server folder picker
 The folder picker SHALL browse the server's folders, which are the user's, starting at home.
 It SHALL list folders only, in name order, without hidden folders or links, say when a folder cannot be read, and open only names it listed.
@@ -70,9 +63,9 @@ The web client SHALL start dark, apply a known theme by name ignoring case and a
 - **WHEN** a saved theme name is unknown
 - **THEN** the current theme stays
 
-### Requirement: Web thumbnails
-The web client SHALL serve thumbnails through its own endpoint, streaming only supported local images within the size limit and never reading an online-only, missing or unsupported file.
+### Requirement: Browser downloads and links
+The web client SHALL supply every platform contract the shared view models need: exports are downloaded by the browser, and help links open in a new tab.
 
-#### Scenario: Unsupported file
-- **WHEN** a thumbnail is requested for an unsupported file
-- **THEN** the endpoint answers not found without reading it
+#### Scenario: Export
+- **WHEN** the user exports from a web page
+- **THEN** the browser downloads the file
