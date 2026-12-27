@@ -97,6 +97,15 @@ internal sealed record TermFilesPage(int Total, IReadOnlyList<TermFile> Files);
 /// <param name="TermIds">The terms.</param>
 internal sealed record FileTerms(ClassifiableFile File, IReadOnlyList<Guid> TermIds);
 
+/// <summary>A file named by its local path, and terms named by their category and text.</summary>
+/// <param name="Path">The absolute local path.</param>
+/// <param name="Terms">The terms; one with a blank category or text is skipped.</param>
+internal sealed record PathTerms(string Path, IReadOnlyList<(string Category, string Text)> Terms)
+{
+    /// <summary>Returns a redacted form, because the path comes from the user's files.</summary>
+    public override string ToString() => "PathTerms(redacted)";
+}
+
 /// <summary>A finished reclassify.</summary>
 /// <param name="CompletedUtc">When it finished.</param>
 /// <param name="SeedVersion">The seed applied at that time; empty when there was none.</param>

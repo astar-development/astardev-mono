@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
+  </ItemGroup>
+
+</Project>

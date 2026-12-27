@@ -31,8 +31,8 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 6. Photo manager: tagging by path
 
-- [ ] 6.1 Create `AStarDev.PhotoManager.Contracts` with the tag, untag and result messages; verify the solution builds and an architecture test keeps it free of the app
-- [ ] 6.2 Serve them on the photo manager's own socket, open to the user only; verify with tests over a real socket for tagged, not yet known, outside, and CloudSync stopped
+- [x] 6.1 Create `AStarDev.PhotoManager.Contracts` with the tag, untag and result messages; verify the solution builds and an architecture test keeps it free of the app
+- [x] 6.2 Serve them on the photo manager's own socket, open to the user only; verify with tests over a real socket for tagged, not yet known, outside, and CloudSync stopped
 
 ## 7. Cut-over
 

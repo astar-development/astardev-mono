@@ -107,6 +107,24 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         (await store.FileCountsAsync(Token)).ShouldBeOfType<Ok<IReadOnlyDictionary<Guid, int>, ClassificationError>>().Value.Count.ShouldBe(Terms + 1);
         Report("file count of every term", watch);
 
+        // The 1,000 files of one request, with a new tag each time.
+        List<string> request;
+        await using (var context = database.CreateContext())
+        {
+            request = [.. (await context.Photos.OrderBy(photo => photo.ItemId).Skip(200_000).Take(1_000).Select(photo => photo.LocalPath!).ToListAsync(Token))];
+        }
+
+        var fastestRequest = TimeSpan.MaxValue;
+        for (var attempt = 0; attempt < 3 && fastestRequest >= Limit; attempt++)
+        {
+            var started = Stopwatch.StartNew();
+            (await store.TagPathsAsync([.. request.Select(path => new PathTerms(path, [("Category 1", $"sent {attempt}")]))], Token)).ShouldBeOfType<Ok<HashSet<string>, ClassificationError>>().Value.Count.ShouldBe(1_000);
+            if (started.Elapsed < fastestRequest) fastestRequest = started.Elapsed;
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"tag request for 1,000 files: {fastestRequest.TotalMilliseconds:F0} ms");
+        if (fastestRequest >= Limit) slow.Add($"tag request: {fastestRequest.TotalMilliseconds:F0} ms");
+
         watch.Restart();
         var figures = (await new IndexFileStatistics(database, english, TimeProvider.System).ReadAsync(null, false, 20, Token)).ShouldBeOfType<Ok<DashboardFigures, StatisticsFailure>>().Value;
         Report("statistics", watch);
@@ -135,7 +153,7 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         values["AccountId"] = "CASE n % 2 WHEN 0 THEN 'A0000000-0000-4000-8000-000000000000' ELSE 'B0000000-0000-4000-8000-000000000000' END";
         values["AccountName"] = "CASE n % 2 WHEN 0 THEN 'ada@example.com' ELSE 'bob@example.com' END";
         values["RelativePath"] = "'Pictures/Holiday ' || (n % 500) || '/A folder of the usual length for a real library/IMG_' || printf('%06d', (n * 31) % 500009) || CASE n % 10 WHEN 0 THEN '.pdf' ELSE '.jpg' END";
-        values["LocalPath"] = "'/home/ada/OneDrive/Pictures/' || n";
+        values["LocalPath"] = "'/home/ada/OneDrive/' || " + values["RelativePath"];
         values["Kind"] = "CASE n % 10 WHEN 0 THEN 'Other' ELSE 'Image' END";
         values["Size"] = "(n * 7907) % 2000000000";
         values["DateTaken"] = "datetime('2000-01-01', '+' || (n % 9000) || ' days')";

@@ -24,6 +24,15 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>The accounts <see cref="GetAccounts"/> lists.</summary>
     public List<AccountView> Accounts { get; } = [];
 
+    /// <summary>The sync jobs <see cref="GetSyncJobs"/> lists, with the folders <see cref="GetSyncScopes"/> lists for each.</summary>
+    public List<(SyncJobView Job, SyncScopeView[] Scopes)> Jobs { get; } = [];
+
+    /// <summary>When set, <see cref="GetSyncJobs"/> is never answered.</summary>
+    public bool JobsHang { get; set; }
+
+    /// <summary>When set, <see cref="GetSyncScopes"/> fails with this message.</summary>
+    public string? ScopesFailure { get; set; }
+
     /// <summary>What <see cref="GetFileStatistics"/> answers.</summary>
     public FileStatisticsView Statistics { get; set; } = new(0, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0);
 
@@ -88,6 +97,10 @@ internal sealed class FakeDaemon : IIpcClient
 
     public Task<Result<TResult, IpcError>> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken)
     {
+        if (query is GetSyncJobs && JobsHang) return Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith<Result<TResult, IpcError>>(_ => throw new OperationCanceledException(cancellationToken), TaskScheduler.Default);
+
+        if (query is GetSyncScopes && ScopesFailure is { } unscoped) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(unscoped)));
+
         if (query is GetFileStatistics statistics)
         {
             StatisticsAsked.Add(statistics);
@@ -121,6 +134,8 @@ internal sealed class FakeDaemon : IIpcClient
         {
             GetDaemonStatus => new DaemonStatusView(State, "test", DateTimeOffset.UnixEpoch),
             GetAccounts => new AccountsView([.. Accounts]),
+            GetSyncJobs => new SyncJobsView([.. Jobs.Select(job => job.Job)]),
+            GetSyncScopes scopes => new SyncScopesView(Jobs.Single(job => job.Job.Id == scopes.SyncJobId).Scopes, []),
             GetFileStatistics => Statistics,
             GetSearchCategories => SearchCategories,
             GetProviders => new ProvidersView([], [.. Insights]),

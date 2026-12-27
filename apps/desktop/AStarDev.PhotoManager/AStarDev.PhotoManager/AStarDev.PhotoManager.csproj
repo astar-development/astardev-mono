@@ -4,6 +4,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AStarDev.PhotoManager.Contracts\AStarDev.PhotoManager.Contracts.csproj" />
     <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.IPC\AStarDev.CloudSync.IPC.csproj" />
     <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.SingleInstance\AStarDev.SingleInstance.csproj" />
     <ProjectReference Include="..\..\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications.csproj" />
