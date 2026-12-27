@@ -61,19 +61,7 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
     /// <summary>The user settings that were changed from their defaults.</summary>
     public DbSet<SettingEntity> Settings => Set<SettingEntity>();
 
-    /// <summary>Classification categories.</summary>
-    public DbSet<CategoryEntity> Categories => Set<CategoryEntity>();
-
-    /// <summary>Classification terms.</summary>
-    public DbSet<TermEntity> Terms => Set<TermEntity>();
-
-    /// <summary>Facts classification remembers between runs.</summary>
-    public DbSet<ClassificationStateEntity> ClassificationState => Set<ClassificationStateEntity>();
-
-    /// <summary>Links between items and classification terms.</summary>
-    public DbSet<FileLinkEntity> FileLinks => Set<FileLinkEntity>();
-
-    /// <summary>The searchable values of every file, written by database triggers.</summary>
+    /// <summary>The name and size of every file, for the file listing, written by database triggers.</summary>
     public DbSet<FileSearchEntity> FileSearch => Set<FileSearchEntity>();
 
     /// <summary>Saves inside a <c>persistence.save</c> span; see <see cref="PersistenceTelemetry"/>.</summary>
@@ -111,10 +99,6 @@ internal sealed class CloudSyncDbContext(DbContextOptions<CloudSyncDbContext> op
         modelBuilder.ApplyConfiguration(new ItemEntityConfiguration());
         modelBuilder.ApplyConfiguration(new ItemSnapshotEntityConfiguration());
         modelBuilder.ApplyConfiguration(new ProviderStateEntityConfiguration());
-        modelBuilder.ApplyConfiguration(new CategoryEntityConfiguration());
-        modelBuilder.ApplyConfiguration(new TermEntityConfiguration());
-        modelBuilder.ApplyConfiguration(new ClassificationStateEntityConfiguration());
-        modelBuilder.ApplyConfiguration(new FileLinkEntityConfiguration());
         modelBuilder.ApplyConfiguration(new FileSearchEntityConfiguration());
         modelBuilder.ApplyConfiguration(new RemovedFolderEntityConfiguration());
         modelBuilder.ApplyConfiguration(new PendingFolderMoveEntityConfiguration());

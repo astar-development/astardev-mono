@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification.Copying;
 
 namespace AStarDev.PhotoManager.TestsUnit.Daemon;
 
@@ -28,7 +29,7 @@ internal sealed class FakeClassifications
     {
         var held = Categories.Find(candidate => candidate.Name == category);
         if (held is null) Categories.Add(held = new ClassificationCategoryView(Guid.NewGuid(), category));
-        var term = new ClassificationTermView(Guid.NewGuid(), text, held.Id, source, ignored, 0);
+        var term = new ClassificationTermView(Guid.NewGuid(), text, held.Id, source, ignored);
         Terms.Add(term);
 
         return term;

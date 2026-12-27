@@ -2,7 +2,7 @@ using AStarDev.CloudSync.IPC;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>The extensions that mark a file as an image, in lower case and without the dot. <see cref="GetFileStatistics.ImagesOnly"/> and <see cref="ListImageFiles"/> both use this one list, so they agree on what an image is.</summary>
+/// <summary>The extensions that mark a file as an image, in lower case and without the dot. <see cref="ListImageFiles"/> uses this one list.</summary>
 internal static class ImageExtensions
 {
     /// <summary>Every image extension.</summary>

@@ -3,7 +3,6 @@
   "Startup.Waiting": "Esperando al daemon de CloudSync...",
   "Startup.Step.StartingServices": "Iniciando servicios...",
   "Startup.Step.PreparingDatabase": "Comprobando la base de datos y aplicando migraciones...",
-  "Startup.Step.LoadingClassification": "Cargando términos de clasificación...",
   "Startup.Step.LoadingAccounts": "Cargando cuentas...",
   "Startup.Step.SigningIn": "Iniciando sesión en {detail}...",
   "Startup.Step.RecoveringOperations": "Recuperando operaciones interrumpidas...",

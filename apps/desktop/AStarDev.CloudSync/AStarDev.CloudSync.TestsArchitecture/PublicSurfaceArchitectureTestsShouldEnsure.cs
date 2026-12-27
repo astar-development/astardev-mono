@@ -11,55 +11,41 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
     [Fact]
     public void the_domain_exposes_only_its_approved_public_types()
         => ShouldExposeExactly(typeof(ItemId).Assembly,
-            "Account", "AccountId", "AccountStatus", "BootstrapMode", "CanonicalItemState", "CanonicalItemStateExtensions", "Category", "CategoryId", "Conflict", "ConflictId", "ConflictStatus", "ConflictType", "ContentFingerprint", "CTag", "DeltaToken", "ETag", "ItemId", "ItemType",
+            "Account", "AccountId", "AccountStatus", "BootstrapMode", "CanonicalItemState", "CanonicalItemStateExtensions", "Conflict", "ConflictId", "ConflictStatus", "ConflictType", "ContentFingerprint", "CTag", "DeltaToken", "ETag", "ItemId", "ItemType",
             "KnownSnapshot", "LocalIdentity", "LocalSnapshot", "Operation", "OperationId", "OperationPriority", "OperationStatus", "OperationType", "QuickXorHash",
-            "RelativePath", "RemoteItemId", "RemoteSnapshot", "ScopeCoverage", "SnapshotId", "SyncJob", "SyncJobId", "SyncScope", "Term", "TermId", "TermSource",
-            "TermStatus");
+            "RelativePath", "RemoteItemId", "RemoteSnapshot", "ScopeCoverage", "SnapshotId", "SyncJob", "SyncJobId", "SyncScope");
 
     [Fact]
     public void the_ports_expose_only_their_approved_public_types()
         => ShouldExposeExactly(typeof(ICloudProvider).Assembly,
-            "AccountAlreadyExists", "AccountNotFound", "AuthenticationFailed", "CategoryAlreadyExists", "CategoryNotEmpty", "CategoryNotFound", "ChangeKind", "ClassifiableFile", "ClassificationError", "ConflictNotFound", "CrawlCheckpoint", "DeadLetterCountChanged", "IAccountStore",
-            "ICategoryStore", "IClassifiableFileSource", "IClassificationStateStore", "ICloudProvider", "IConflictStore", "IEventJournal", "IFileClassificationStore", "IItemIndexStore", "IItemStateStore", "IJobAccounts", "IKnownSnapshotStore", "IStagedKnownSnapshotStore", "ILocalObservationStore",
-            "IOperationQueuePruner", "IReclassifyRunStore", "IRemovedFolderStore", "RemovedFolder", "IFolderMoveStore", "FolderMove", "PendingFolderMoves", "InvalidDeltaToken", "InvalidImportFile", "InvalidSettingValue", "InvalidTermText", "IOperationStore", "IPlanStore", "ISettingsStore",
-            "ISyncPauseStore", "IProviderStateStore", "JournalEntry", "JournalPageQuery", "KnownEntry", "ISyncJobStore", "ISyncScopeStore", "ISyncScopeUpsertStore", "ITelemetryStore", "ITelemetryWriter", "ITermStore", "ItemNotFound", "ItemTermLinks", "OperationNotDeadLettered",
+            "AccountAlreadyExists", "AccountNotFound", "AuthenticationFailed", "ChangeKind", "ConflictNotFound", "CrawlCheckpoint", "DeadLetterCountChanged", "IAccountStore",
+            "ICloudProvider", "IConflictStore", "IEventJournal", "IItemIndexStore", "IItemStateStore", "IJobAccounts", "IKnownSnapshotStore", "IStagedKnownSnapshotStore", "ILocalObservationStore",
+            "IOperationQueuePruner", "IRemovedFolderStore", "RemovedFolder", "IFolderMoveStore", "FolderMove", "PendingFolderMoves", "InvalidDeltaToken", "InvalidSettingValue", "IOperationStore", "IPlanStore", "ISettingsStore",
+            "ISyncPauseStore", "IProviderStateStore", "JournalEntry", "JournalPageQuery", "KnownEntry", "ISyncJobStore", "ISyncScopeStore", "ISyncScopeUpsertStore", "ITelemetryStore", "ITelemetryWriter", "OperationNotDeadLettered",
             "OperationNotRunning", "Permanent", "ProviderAccount",
-            "ProviderChange", "ProviderFeature", "ProviderDeltaPage", "ProviderDriveInfo", "ProviderError", "ProviderItem", "ProviderSnapshotPage", "RateLimited", "ReclassifyRun", "RemoteItemTermLinks", "SettingNames", "StorageFailed", "StoredItem", "StoreError", "SyncJobAlreadyExists",
+            "ProviderChange", "ProviderFeature", "ProviderDeltaPage", "ProviderDriveInfo", "ProviderError", "ProviderItem", "ProviderSnapshotPage", "RateLimited", "SettingNames", "StorageFailed", "StoredItem", "StoreError", "SyncJobAlreadyExists",
             "SyncJobNotFound", "UploadRequest",
-            "Page`1", "IPlanInputVersion", "OperationCounts", "PlanBatch", "PlannedConflict", "PlannedWork", "SyncScopeAlreadyExists", "SyncScopeNotFound", "TelemetryEntry", "TelemetryKind", "TelemetryQuery", "TermAlreadyExists", "TermFile", "TermFilesPage", "TermNotFound", "IFileSearchStore",
-            "FileSearchCriteria", "FileSearchSort", "FoundFile", "FileSearchPage", "IDuplicateStore", "DuplicateCriteria", "DuplicateGroupKey", "DuplicateGroup", "DuplicateCopy", "DuplicateGroupsPage", "Transient", "UnknownSetting",
-            "IFileStatisticsStore", "FileStatisticsCriteria", "FileStatistics", "SizeBandCount", "LargeFile", "ExtensionCount", "CategoryCount",
-            "IImageFileStore", "ImageFileCriteria", "ImageFileListing", "ImageFileEntry", "ListedImageFile", "UserFileLink", "UserFileLinksPage");
+            "Page`1", "IPlanInputVersion", "OperationCounts", "PlanBatch", "PlannedConflict", "PlannedWork", "SyncScopeAlreadyExists", "SyncScopeNotFound", "TelemetryEntry", "TelemetryKind", "TelemetryQuery",
+            "Transient", "UnknownSetting",
+            "IImageFileStore", "ImageFileCriteria", "ImageFileListing", "ImageFileEntry", "ListedImageFile");
 
     [Fact]
     public void ipc_exposes_only_its_approved_public_types_and_no_transport()
         => ShouldExposeExactly(typeof(IPC.IIpcServer).Assembly,
             [
-             "AccountConnected", "AccountDisconnected", "AccountState", "AccountView", "AccountsView", "ActivitiesView", "ActivityChanged", "ActivityState", "ActivityView", "AddLocalFolderScope", "AddSyncScope", "AssignTerm", "AuditEntryView", "AuditView", "ClassificationCategoryView",
-             "ClassificationExportPartView", "ClassificationImportSummaryView", "GetClassificationImportSummary", "ClassificationTransferLimits", "ExportClassification", "ImportClassification", "ClassificationSuggestionView", "ClassificationSuggestionsView", "ClassificationTermSort",
-             "ClassificationTermView", "ClassificationTermsView", "CommandOutcome", "CommandResult", "ConflictChoice", "ConflictDetected", "ConflictResolved", "ConflictSideView", "ConflictView", "ConflictsView", "ConnectAccount",
-             "ConnectionFailed", "ConnectionLost", "CrawlPhase", "CrawlProgressChanged", "CreateCategory", "CreateSyncJob", "CreateTerm", "DeleteCategory", "DeleteTerm", "DaemonState", "DaemonStatusChanged", "DaemonStatusView", "DashboardChanged", "DashboardOperationView", "DashboardProviderView",
+             "AccountConnected", "AccountDisconnected", "AccountState", "AccountView", "AccountsView", "ActivitiesView", "ActivityChanged", "ActivityState", "ActivityView", "AddLocalFolderScope", "AddSyncScope", "AuditEntryView", "AuditView",
+             "CommandOutcome", "CommandResult", "ConflictChoice", "ConflictDetected", "ConflictResolved", "ConflictSideView", "ConflictView", "ConflictsView", "ConnectAccount",
+             "ConnectionFailed", "ConnectionLost", "CrawlPhase", "CrawlProgressChanged", "CreateSyncJob", "DaemonState", "DaemonStatusChanged", "DaemonStatusView", "DashboardChanged", "DashboardOperationView", "DashboardProviderView",
              "DashboardSetup", "DashboardStage", "DashboardView", "DeadLetterResolution", "DeadLetterView", "DeadLettersView", "ResolveAllDeadLetters", "DiagnosticsView", "DisconnectAccount", "DriveInfoView", "ExportAudit", "ExportHistory", "ExportView", "FrameTooLarge",
-             "AccountRunningView", "GetAccounts", "GetProviders", "PromoteSuggestion", "ProviderCapability", "ProviderInsightsView", "ProviderView", "ProvidersView", "GetActivities", "GetAudit", "GetClassificationSuggestions", "GetClassificationTerms", "GetReclassifyStatus", "GetTermFiles",
+             "AccountRunningView", "GetAccounts", "GetProviders", "ProviderCapability", "ProviderInsightsView", "ProviderView", "ProvidersView", "GetActivities", "GetAudit",
              "GetConflicts", "GetDaemonStatus", "GetDashboardSnapshot", "GetDeadLetters", "GetDiagnostics", "GetDriveInfo", "GetHistory", "GetLogs", "GetQueue", "GetMetrics", "GetRemoteFolders", "GetRemoteRootSummary", "GetSettings", "GetSyncJobs", "GetSyncScopes", "GetSyncStatus", "GetTraces",
              "HandlerFailed", "HealthCheckView", "HistoryEntryView", "HistoryView", "QueueChanged", "QueuedOperationView", "QueueView", "ICommand",
-             "IEvent", "IgnoreOperation", "IgnoreSuggestion", "IIpcClient", "IIpcServer", "IpcError", "IQuery`1", "ListenFailed", "LogEntryView", "LogsView", "MalformedFrame", "MetricSampleView", "MetricsView", "NotConnected", "ProviderHealthState", "ReclassifyProgressChanged",
-             "ReclassifyStatusView", "RemoteFolderView", "RemoteFoldersView", "RemoteRootSummaryView",
-             "RemoveSyncScope", "RenameCategory", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartReclassify", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
-             "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "UpdateTerm", "SyncStatusView", "TermFileView", "TermFilesView", "SearchFiles", "FileSearchOrder", "FileSearchView", "FileSearchResultView", "GetSearchCategories",
-             "SearchCategoriesView", "SearchCategoryView", "SearchTermView",
-             "ListImageFiles", "ImageFilePage", "ImageFileView", "VideoExtensions", "FileKind", "ListUserFileTags", "UserFileTagView", "UserFileTagsView",
-             "GetFileStatistics", "FileStatisticsView", "NewFilesView", "DailyNewFilesView", "SizeBandView", "LargestFileView", "FileTypeView", "CategoryCountView",
-             "GetDuplicateGroups", "GetDuplicateCopies", "DuplicateGroupsView", "DuplicateGroupView", "DuplicateCopiesView", "DuplicateCopyView", "RemoveDuplicateCopies", "DuplicateRemovalGroup", "GetDuplicateRemoval",
-             "DuplicateRemovalView", "DuplicateCopyRemovalView", "DuplicateRemovalOutcome", "GetDuplicateRemovalSupport", "DuplicateRemovalSupportView", "DuplicateRemovalSupport",
-             "TagFilesByPath", "UntagFilesByPath", "PathTags", "PathTag", "GetFileTagging", "FileTaggingView", "PathTaggingView", "PathTaggingOutcome",
+             "IEvent", "IgnoreOperation", "IIpcClient", "IIpcServer", "IpcError", "IQuery`1", "ListenFailed", "LogEntryView", "LogsView", "MalformedFrame", "MetricSampleView", "MetricsView", "NotConnected", "ProviderHealthState",
+             "RemoteFolderView", "RemoteFoldersView", "RemoteRootSummaryView",
+             "RemoveSyncScope", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
+             "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "SyncStatusView",
+             "ListImageFiles", "ImageFilePage", "ImageFileView", "VideoExtensions", "FileKind",
              "TracesView", "UnixSocketIpc"]);
-
-    [Fact]
-    public void classification_exposes_only_its_approved_public_types()
-        => ShouldExposeExactly(typeof(Classification.ClassificationServiceCollectionExtensions).Assembly,
-            "ClassificationImportSummary", "ClassificationServiceCollectionExtensions", "ClassificationSuggestion", "ExternalTag", "IClassificationReclassifier", "IClassificationStartup", "IClassificationSuggestions", "IClassificationTagger", "IClassificationTermEditor", "IClassificationTransfer",
-            "ReclassifyAlreadyRunning", "ReclassifyCompleted", "ReclassifyFailed", "ReclassifyNotNeeded", "ReclassifyOutcome", "ReclassifyProgress", "SuggestionHint");
 
     [Fact]
     public void the_daemon_exposes_no_public_types()

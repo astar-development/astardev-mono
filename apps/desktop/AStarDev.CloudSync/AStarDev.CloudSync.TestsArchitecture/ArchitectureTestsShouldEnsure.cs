@@ -129,7 +129,7 @@ public sealed class ArchitectureTestsShouldEnsure
     {
         var scraper = typeof(WallhavenScraper.Application.App).Assembly;
         ShouldNotDependOn(scraper,
-            "AStarDev.CloudSync.Classification", "AStarDev.CloudSync.Daemon", "AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors",
+            "AStarDev.CloudSync.Daemon", "AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors",
             "AStarDev.CloudSync.FakeProvider", "AStarDev.CloudSync.Observability", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.Persistence",
             "AStarDev.CloudSync.Ports", "AStarDev.CloudSync.SyncEngine", "AStarDev.CloudSync.UI");
         scraper.GetReferencedAssemblies().Select(reference => reference.Name!)

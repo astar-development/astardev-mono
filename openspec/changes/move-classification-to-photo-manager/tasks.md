@@ -49,7 +49,7 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 9. Owner check before anything is dropped
 
-- [ ] 9.1 Owner: compare the sent and stored counts, spot-check known tags and searches, and keep a copy of `cloudsync.db`; verified by the owner's written go-ahead on the group 10 pull request
+- [x] 9.1 Owner: compare the sent and stored counts, spot-check known tags and searches, and keep a copy of `cloudsync.db`; verified by the owner's written go-ahead on the group 10 pull request
 
 ## 10. CloudSync: remove the screens
 
@@ -58,9 +58,9 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 11. CloudSync: remove classification, search and statistics
 
-- [ ] 11.1 Remove the handlers, IPC messages, ports, stores, startup step and its text, seed, error codes and the search thumbnail settings, and the `Classification` project with its tests; verify the architecture tests and a full build pass
-- [ ] 11.2 Add the migration that drops the classification tables, their triggers and the category columns of `FileSearch`; verify on a seeded pre-migration database that files, sync state and the change cursor survive and the listing still works
-- [ ] 11.3 Update architecture docs 00, 07, 11, 15 and 25, the observability runbook (with the `VACUUM` step), `CLAUDE.md` and the website's error catalogue; verify the repository and website tests pass
+- [x] 11.1 Remove the handlers, IPC messages, ports, stores, startup step and its text, seed, error codes and the search thumbnail settings, and the `Classification` project with its tests; verify the architecture tests and a full build pass
+- [x] 11.2 Add the migration that drops the classification tables, their triggers and the category columns of `FileSearch`; verify on a seeded pre-migration database that files, sync state and the change cursor survive and the listing still works
+- [x] 11.3 Update architecture docs 00, 07, 11, 15 and 25, the observability runbook (with the `VACUUM` step), `CLAUDE.md` and the website's error catalogue; verify the repository and website tests pass
 
 ## Workflow follow-up
 

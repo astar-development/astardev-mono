@@ -82,8 +82,6 @@ AStarDev.CloudSync.Ports
 
 AStarDev.CloudSync.SyncEngine
 
-AStarDev.CloudSync.Classification
-
 AStarDev.CloudSync.Persistence
 
 AStarDev.CloudSync.OneDrive
@@ -248,41 +246,6 @@ Avalonia
 
 ---
 
-## AStarDev.CloudSync.Classification
-
-Purpose:
-
-```text
-File Classification
-```
-
-Contains:
-
-- Classification engine: tokeniser, phrase matching, signals, combiner
-- Suggestion scanning, seed parsing, vocabulary provider
-- Reclassify logic and the classify-on-sync hook
-
-Dependencies:
-
-```text
-Domain
-Ports
-Errors
-AStarDev.FunctionalParadigm
-```
-
-Must Not Contain:
-
-```text
-EF Core
-Avalonia
-Sync Decisions
-```
-
-Only the Daemon references this module. See document 25.
-
----
-
 ## AStarDev.CloudSync.Persistence
 
 Purpose:
@@ -295,7 +258,7 @@ Contains:
 
 - `Database`: the sync `DbContext`, database configuration and lifecycle, SQLite support, and sync migrations
 - `SyncState`: entities and stores for accounts, jobs, scopes, items, operations, snapshots, and the event journal
-- `Classification`: persistence for categories, terms, file links, classification state, and reclassification runs
+- `Images`: the file listing the photo manager reads, and the names and sizes it uses
 - `Settings`: persisted settings and their definitions
 - `Telemetry`: a second SQLite file, `telemetry.db`, with its own `TelemetryDbContext`, store, background services, and migrations, for logs, spans and metric samples.
   It lives in Persistence (it needs only Ports and EF Core, so no boundary reason to split it out) and is kept apart from the sync database so telemetry volume and failures never touch sync state
@@ -400,7 +363,7 @@ Contains:
 - Schedulers
 - Background Services
 - Composition Root
-- Responsibility folders for Accounts, Audit, Classification, Configuration, IPC, Observability, Sync, Host, Infrastructure, and Startup
+- Responsibility folders for Accounts, Audit, Configuration, IPC, Observability, Sync, Host, Infrastructure, and Startup
 
 Source files retain the existing `AStarDev.CloudSync.Daemon` namespace and public/internal identities. The folders are implementation navigation boundaries, not additional namespace or module boundaries.
 
@@ -649,16 +612,6 @@ IPC
 Domain
 ```
 
-```text
-Daemon
-    ↓
-Classification
-    ↓
-Ports
-    ↓
-Domain
-```
-
 ---
 
 ### Forbidden
@@ -703,18 +656,6 @@ Persistence
 Persistence
     ↓
 SyncEngine
-```
-
-```text
-Classification
-    ↓
-Persistence, SyncEngine, OneDrive, IPC, UI, Observability, Daemon
-```
-
-```text
-Domain, Ports, Persistence, SyncEngine, OneDrive, IPC, UI, Observability
-    ↓
-Classification
 ```
 
 ```text

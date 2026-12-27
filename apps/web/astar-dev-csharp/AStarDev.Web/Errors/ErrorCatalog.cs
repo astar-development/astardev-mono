@@ -5,7 +5,6 @@ public static class ErrorCatalog
 {
     private static readonly Dictionary<string, string> headings = new()
     {
-        ["CLASSIFY"] = "File classification",
         ["DAEMON"] = "Background service",
         ["DB"] = "Database",
         ["IPC"] = "Communication between the app and the background service",
@@ -18,17 +17,9 @@ public static class ErrorCatalog
     /// <summary>Every entry, ordered by code.</summary>
     public static IReadOnlyList<ErrorHelpEntry> All { get; } =
     [
-        new("CS-CLASSIFY-0001", "Built-in classification data is invalid",
-            "The classification data shipped with CloudSync is missing or does not make sense, for example a term names a category that the data does not define.",
-            "Retrying will not help because the fault is in the application build. Install a newer or repaired build of CloudSync, and include this code when reporting the issue."),
-
         new("CS-DAEMON-0001", "Background service did not start",
             "A stage of the CloudSync background service's startup failed, for example because another instance already holds it, the database could not be prepared, or stored data could not be read.",
             "Check the application log for the name of the failed stage and its cause, resolve that cause, and start CloudSync again."),
-
-        new("CS-DAEMON-0002", "Could not move a file to the trash",
-            "CloudSync tried to move a duplicate copy to the desktop trash with gio trash, but the move failed, for example because the drive has no trash folder or the file cannot be moved. The file was left where it was; CloudSync never deletes it permanently instead.",
-            "Check that the gio tool is installed and that the drive holding the file supports a trash folder, then try again. You can also move or delete the file yourself."),
 
         new("CS-DB-0001", "Database is unavailable",
             "CloudSync could not reach or prepare its database, for example because its folder is missing or cannot be written to, or the file is locked. The same code is logged when the database fails its integrity check and CloudSync enters recovery mode, leaving the file untouched.",
@@ -141,38 +132,6 @@ public static class ErrorCatalog
         new("CS-PORTS-0017", "Setting value is not valid",
             "The value does not fit the setting, for example text where a number of days is expected. Nothing was written.",
             "Enter a value of the kind the setting expects and save it again."),
-
-        new("CS-PORTS-0018", "Category was not found",
-            "No classification category matches the request.",
-            "Refresh the categories, add the category if it is missing, and try again."),
-
-        new("CS-PORTS-0019", "Category already exists",
-            "A category with the same identity or the same name, ignoring upper and lower case, is already stored. Nothing was written.",
-            "Use the existing category or choose a different name."),
-
-        new("CS-PORTS-0020", "Category is not empty",
-            "The category still holds terms, so it cannot be removed. Nothing was changed.",
-            "Move or remove the category's terms, then remove the category."),
-
-        new("CS-PORTS-0021", "Term was not found",
-            "No classification term matches the request.",
-            "Refresh the terms, add the term if it is missing, and try again."),
-
-        new("CS-PORTS-0022", "Term already exists",
-            "The category already holds a term with the same text, or the term's identity is already taken. Nothing was written.",
-            "Use the existing term or enter different text."),
-
-        new("CS-PORTS-0023", "File or folder was not found",
-            "No synchronised item matches the request, so it cannot be linked to a term. Nothing was written.",
-            "Refresh the view and check that the item is still synchronised, then try again."),
-
-        new("CS-PORTS-0024", "Term text is empty",
-            "The text is empty once surrounding spaces are removed, so it cannot be a term. Nothing was written.",
-            "Enter some text for the term and try again."),
-
-        new("CS-PORTS-0025", "Import file is not valid",
-            "The file offered for import is not a valid classification export. Nothing was written.",
-            "Read the reason shown with the error and choose a valid classification export file."),
 
         new("CS-PORTS-0026", "List of failed operations has changed",
             "The number of given-up (dead-lettered) operations is not the number expected, because some were added or resolved since the list was last read. Nothing was changed.",

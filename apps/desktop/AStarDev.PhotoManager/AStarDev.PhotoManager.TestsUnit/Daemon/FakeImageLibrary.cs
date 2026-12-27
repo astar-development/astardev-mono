@@ -35,7 +35,7 @@ internal sealed class FakeImageLibrary
     /// <summary>Adds a new image file.</summary>
     public ImageFileView Add(string relativePath, string? hash = "hash-1", FileKind kind = FileKind.Image)
     {
-        var file = new ImageFileView(Guid.NewGuid(), Account, "ada@example.com", relativePath, $"/home/ada/OneDrive/{relativePath}", 1_000, hash, Modified, Modified, [Guid.NewGuid()]) { Kind = kind };
+        var file = new ImageFileView(Guid.NewGuid(), Account, "ada@example.com", relativePath, $"/home/ada/OneDrive/{relativePath}", 1_000, hash, Modified, Modified) { Kind = kind };
         Put(file);
 
         return file;

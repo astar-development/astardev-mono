@@ -3,7 +3,7 @@ namespace AStarDev.CloudSync.IPC;
 /// <summary>What a listed file is, decided by the daemon from its extension.</summary>
 public enum FileKind
 {
-    /// <summary>A file <see cref="GetFileStatistics.ImagesOnly"/> counts.</summary>
+    /// <summary>A file whose extension the daemon counts as an image.</summary>
     Image,
 
     /// <summary>A file whose extension is in <see cref="VideoExtensions.All"/>.</summary>

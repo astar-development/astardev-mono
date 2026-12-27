@@ -11,14 +11,13 @@ public sealed class LargeLibraryDatabaseShould : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task build_a_migrated_library_with_images_on_and_off_disk_and_linked_terms()
+    public async Task build_a_migrated_library_with_images_on_and_off_disk()
     {
         var path = await LargeLibraryDatabase.GetOrBuildAsync(Key(), Token);
 
         (await CountAsync(path, "SELECT COUNT(*) FROM FileSearch")).ShouldBe(Images);
         (await CountAsync(path, "SELECT COUNT(*) FROM Items WHERE NOT IsOnDisk")).ShouldBeGreaterThan(0);
         (await CountAsync(path, "SELECT COUNT(*) FROM ItemSnapshots WHERE SnapshotSource = 'Local' AND Hash IS NOT NULL")).ShouldBeGreaterThan(0);
-        (await CountAsync(path, "SELECT COUNT(*) FROM FileLinks")).ShouldBeGreaterThan(0);
         (await CountAsync(path, $"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId = '{LargeLibraryDatabase.LatestMigrationId}'")).ShouldBe(1);
     }
 

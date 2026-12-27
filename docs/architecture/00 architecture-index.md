@@ -289,7 +289,7 @@ Key Decisions:
 #### 14. Solution Startup and Composition
 
 Behaviour: daemon startup is specified in [`cloudsync/daemon-startup`](../../openspec/specs/cloudsync/daemon-startup/spec.md); this document keeps the composition rules and the rationale.
-The file statistics and image listing other programs read have no document; they are specified in [`cloudsync/file-statistics`](../../openspec/specs/cloudsync/file-statistics/spec.md).
+The file listing the photo manager reads has no document; it is specified in [`cloudsync/file-statistics`](../../openspec/specs/cloudsync/file-statistics/spec.md).
 
 Purpose:
 
@@ -432,19 +432,18 @@ Key Decisions:
 
 #### 25. File Classification
 
-Behaviour: specified in [`cloudsync/file-classification`](../../openspec/specs/cloudsync/file-classification/spec.md) and [`cloudsync/file-search`](../../openspec/specs/cloudsync/file-search/spec.md); this document keeps the rationale.
+Moved to the photo manager; behaviour is specified in `photo-manager/classification`.
 
 Purpose:
 
 ```text
-Defines how synced files are classified into categories and terms.
+Says why CloudSync no longer classifies files, and keeps the reasoning that still holds.
 ```
 
 Key Decisions:
 
-- Classification is its own module; only the Daemon references it.
-- Links key on the item, in the one CloudSync database.
-- Bulk writes are batched; a second database file is not used.
+- CloudSync only syncs accounts; it holds no categories, terms or tags.
+- The photo manager copies CloudSync's terms and user tags once, then owns them.
 
 ---
 

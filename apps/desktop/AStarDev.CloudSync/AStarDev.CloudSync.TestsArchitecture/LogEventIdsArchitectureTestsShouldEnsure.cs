@@ -15,7 +15,6 @@ public sealed class LogEventIdsArchitectureTestsShouldEnsure
         ["AStarDev.CloudSync.Daemon"] = 6000,
         ["AStarDev.CloudSync.UI"] = 7000,
         ["AStarDev.SingleInstance"] = 8000,
-        ["AStarDev.CloudSync.Classification"] = 9000,
         ["AStarDev.CloudSync.Presentation"] = 10000,
         ["AStarDev.CloudSync.Web"] = 11000
     };

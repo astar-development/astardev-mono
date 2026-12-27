@@ -105,7 +105,6 @@ public sealed class ImageFilesQueryShould
         page.Files.Select(file => file.LocalPath).ShouldBe([Path.Combine("/home/ada/OneDrive", "Pictures/beach.jpg"), null]);
         var file = page.Files[0];
         (file.ItemId, file.RelativePath, file.Size, file.LocalHash, file.AccountName).ShouldBe((onDisk.ItemId.Value, "Pictures/beach.jpg", 10L, "hash", "ada@example.com"));
-        file.TermIds.ShouldBe([TermGuid]);
         page.RemovedItemIds.ShouldBe([removed.ItemId.Value]);
         (page.NextAfterItemId, page.ChangeCursor).ShouldBe((remoteOnly.ItemId.Value, Cursor));
     }
@@ -131,37 +130,9 @@ public sealed class ImageFilesQueryShould
         JsonSerializer.SerializeToUtf8Bytes(page, Wire).Length.ShouldBeLessThan(FrameSize - 4096);
     }
 
-    [Fact]
-    public async Task PassOnEachFilesCategoriesAndPlaces()
-    {
-        var entry = File("Paris/beach.jpg", isOnDisk: true);
-        var some = (Option<ListedImageFile>.Some)entry.File;
-        var store = new StubStore([entry with { File = Option.Some(some.Value with { Categories = ["Photo", "Place"], Places = ["paris"] }) }]);
-
-        var file = (await PageAsync(Query(store), new ListImageFiles())).Files.ShouldHaveSingleItem();
-
-        file.Categories.ShouldBe(["Photo", "Place"]);
-        file.Places.ShouldBe(["paris"]);
-    }
-
-    [Fact]
-    public async Task CountTheCategoriesAndPlacesWhenCuttingAPageToFitOneMessage()
-    {
-        var places = Enumerable.Range(0, 100).Select(index => $"{new string('é', 20)}{index}").ToList();
-        var entries = Enumerable.Range(0, 1000).Select(index => File($"{index}.jpg", isOnDisk: true))
-            .Select(entry => entry with { File = Option.Some(((Option<ListedImageFile>.Some)entry.File).Value with { Categories = places, Places = places }) }).ToList();
-
-        var page = await PageAsync(Query(new StubStore(entries)), new ListImageFiles());
-
-        page.Files.Count.ShouldBeInRange(1, 999);
-        JsonSerializer.SerializeToUtf8Bytes(page, Wire).Length.ShouldBeLessThan(FrameSize - 4096);
-    }
-
-    private static readonly Guid TermGuid = Guid.NewGuid();
-
     private static ImageFileEntry File(string path, bool isOnDisk)
         => new(new ItemId(Guid.NewGuid()), Option.Some(new ListedImageFile(new AccountId(Guid.NewGuid()), "ada@example.com", new RelativePath(path), "/home/ada/OneDrive", isOnDisk, 10,
-            isOnDisk ? Option.Some("hash") : Option.None<string>(), Now, Now, [new TermId(TermGuid)])));
+            isOnDisk ? Option.Some("hash") : Option.None<string>(), Now, Now)));
 
     private static ImageFilesQuery Query(IImageFileStore store, DatabaseMode mode = DatabaseMode.Normal) => new(store, new StubDatabaseState(mode));
 
