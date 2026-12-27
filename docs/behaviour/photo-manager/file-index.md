@@ -1,9 +1,9 @@
 # File index
 
-Defines which of CloudSync's files the photo manager indexes, how it keeps up with changes, and which screens show files that are not photos or videos.
+Defines which of CloudSync's files the photo and file manager indexes, how it keeps up with changes, and which screens show files that are not photos or videos.
 
 ## Every synced file is indexed
-The photo manager SHALL index every file CloudSync lists, of every account, and record whether it is a photo, a video or another file.
+The photo and file manager SHALL index every file CloudSync lists, of every account, and record whether it is a photo, a video or another file.
 It SHALL learn about files only through CloudSync's file listing and SHALL NOT open CloudSync's database.
 
 ### Example: Document synced
@@ -11,7 +11,7 @@ It SHALL learn about files only through CloudSync's file listing and SHALL NOT o
 - **THEN** it is indexed as another file
 
 ### Example: Upgrade
-- **WHEN** a photo manager that indexed only photos and videos is upgraded
+- **WHEN** a photo and file manager that indexed only photos and videos is upgraded
 - **THEN** it lists every file once and keeps what it knew about each photo
 
 ## Photo screens show photos and videos only
@@ -23,7 +23,7 @@ Search, statistics, classification and exact duplicates SHALL cover every file.
 - **THEN** the timeline does not show it and no photo processing reads it
 
 ## The index works without CloudSync
-Search, statistics, classification and tags SHALL work from the photo manager's own database while CloudSync is stopped.
+Search, statistics, classification and tags SHALL work from the photo and file manager's own database while CloudSync is stopped.
 
 ### Example: CloudSync stopped
 - **WHEN** the user searches while CloudSync is stopped

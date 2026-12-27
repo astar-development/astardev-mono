@@ -132,12 +132,12 @@ jobs:
         if: needs.changes.outputs.desktop == 'true'
         run: dotnet sln AStarDev.slnx remove $(git ls-files 'apps/web/*.csproj')
 
-      - name: Cache the photo manager's AI models
+      - name: Cache the photo and file manager's AI models
         if: needs.changes.outputs.desktop == 'true' && matrix.name == 'everything else'
         uses: actions/cache@v6
         with:
           path: ~/.cache/astardev-photomanager-tests/models
-          key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/Ai/AiModel.cs') }}
+          key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager/Ai/AiModel.cs') }}
 
       - name: Build web integration tests for Playwright
         if: needs.changes.outputs.desktop == 'true' && matrix.name == 'web pages'

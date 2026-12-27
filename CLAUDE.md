@@ -7,14 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 .NET monorepo (`net11.0`, single solution `AStarDev.slnx`, central package versions in `Directory.Packages.props`). Contents:
 
 - `apps/desktop/AStarDev.CloudSync/` — OneDrive sync client: headless **Daemon** + Avalonia **UI**, talk over Unix socket IPC. Most code and architecture docs cover this.
-- `apps/desktop/AStarDev.WallhavenScraper/` — Avalonia app that scrapes Wallhaven wallpapers and sends their tags to the photo manager.
-- `apps/desktop/AStarDev.PhotoManager/` — Avalonia photo manager (local only); owns classification, tags, search, statistics and duplicate removal; reads CloudSync's file listing over IPC, never its database (epic #622).
-- `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon, UI and Web, the Wallhaven scraper and the photo manager together locally, with OTLP telemetry wiring.
+- `apps/desktop/AStarDev.WallhavenScraper/` — Avalonia app that scrapes Wallhaven wallpapers and sends their tags to the photo and file manager.
+- `apps/desktop/AStarDev.PhotoAndFileManager/` — Avalonia photo and file manager (local only); owns classification, tags, search, statistics and duplicate removal; reads CloudSync's file listing over IPC, never its database (epic #622).
+- `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon, UI and Web, the Wallhaven scraper and the photo and file manager together locally, with OTLP telemetry wiring.
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
-- `docs/behaviour/cloudsync/` and `docs/behaviour/photo-manager/` — behaviour specs: the source of truth for CloudSync and photo manager behaviour. Read the relevant spec before changing behaviour, and update it in the same PR as the change.
+- `docs/behaviour/cloudsync/` and `docs/behaviour/photo-manager/` — behaviour specs: the source of truth for CloudSync and photo and file manager behaviour. Read the relevant spec before changing behaviour, and update it in the same PR as the change.
 - `docs/architecture/` — numbered design docs (start at `00 architecture-index.md`): rationale, module boundaries and design constraints. A doc that describes behaviour points at its spec; where they disagree, the spec wins.
-- `docs/runbooks/` — manual procedures (fake provider, observability, photo manager schedule).
+- `docs/runbooks/` — manual procedures (fake provider, observability, photo and file manager schedule).
 
 ## Target platform
 

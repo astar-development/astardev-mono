@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AStarDev.CloudSync.Persistence.Migrations;
 
 /// <summary>
-/// Drops the terms, tags and search values, which the photo manager now holds, and leaves <c>FileSearch</c> with only what the file listing reads.
+/// Drops the terms, tags and search values, which the photo and file manager now holds, and leaves <c>FileSearch</c> with only what the file listing reads.
 /// Written in SQL because EF would rebuild <c>FileSearch</c> outside the migration's transaction, and its triggers on <c>Items</c> and <c>ItemSnapshots</c> forbid that.
 /// </summary>
 internal sealed partial class DropClassification : Migration

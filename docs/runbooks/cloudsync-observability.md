@@ -10,7 +10,7 @@ the single source for the expected names is `TelemetryContract.cs` there.
 dotnet run --project apps/Aspire/AStarDev.AppHost
 ```
 
-- AppHost starts the daemon (resource `CloudSyncDaemon`) and then the UI (resource `CloudSync`), the web UI (`CloudSyncWeb`) and the photo manager (`PhotoManager`); the Wallhaven scraper (`WallhavenScraper`) starts alongside.
+- AppHost starts the daemon (resource `CloudSyncDaemon`) and then the UI (resource `CloudSync`), the web UI (`CloudSyncWeb`) and the photo and file manager (`PhotoAndFileManager`); the Wallhaven scraper (`WallhavenScraper`) starts alongside.
 - The dashboard opens at `http://localhost:15144` (profile `http`) or `https://localhost:17274` (profile `https`); the login link is printed in the console.
 - AppHost passes its dashboard OTLP address to both processes as `OpenTelemetry__OtlpEndpoint`, and Aspire adds `OTEL_SERVICE_NAME`,
   `OTEL_RESOURCE_ATTRIBUTES` and the OTLP API key header. The processes take their resource name and instance id from those, so telemetry
@@ -150,7 +150,7 @@ sqlite3 -readonly <path to cloudsync.db> \
 
 ## Shrinking cloudsync.db
 
-Deleting rows or dropping tables, as the update that moved classification to the photo manager did, does not shrink the file: SQLite keeps the freed pages and new data reuses them.
+Deleting rows or dropping tables, as the update that moved classification to the photo and file manager did, does not shrink the file: SQLite keeps the freed pages and new data reuses them.
 CloudSync never runs `VACUUM` on `cloudsync.db` itself, and this step is optional.
 
 `VACUUM` needs free disk space for two copies of the smaller file: one in `/var/tmp` (or the folder in `SQLITE_TMPDIR`), and one in `cloudsync.db-wal` beside the database.

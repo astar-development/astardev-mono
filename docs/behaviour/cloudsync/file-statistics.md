@@ -1,6 +1,6 @@
 # File statistics
 
-Defines the read-only listing other programs, such as the photo manager, use over IPC to learn about CloudSync's files: paged, incremental, and covering images, videos and other files as asked, without ever reading CloudSync's database.
+Defines the read-only listing other programs, such as the photo and file manager, use over IPC to learn about CloudSync's files: paged, incremental, and covering images, videos and other files as asked, without ever reading CloudSync's database.
 
 ## What counts as an image
 One list of image extensions, compared ignoring case, SHALL decide what an image is for the file listing.

@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:AStarDev.PhotoAndFileManager.Localisation"
+             xmlns:photos="using:AStarDev.PhotoAndFileManager.Photos"
+             xmlns:schedule="using:AStarDev.PhotoAndFileManager.Schedule"
+             xmlns:wallpaper="using:AStarDev.PhotoAndFileManager.Wallpaper"
+             x:Class="AStarDev.PhotoAndFileManager.Wallpaper.WallpaperView"
+             x:DataType="wallpaper:WallpaperViewModel">
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.tiles ContentPresenter">
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Panel>
+            <StackPanel Spacing="12" Margin="0,12,0,0">
+            <CheckBox IsChecked="{Binding IsEnabled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperEnabled}}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperInterval}}" />
+                <NumericUpDown Value="{Binding IntervalMinutes}" Minimum="1" Maximum="1440" Increment="5" FormatString="0" MinWidth="140"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperInterval}}" />
+                <TextBlock VerticalAlignment="Center" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRepeatDays}}" />
+                <NumericUpDown Value="{Binding RepeatDays}" Minimum="0" Maximum="365" Increment="1" FormatString="0" MinWidth="140"
+                               AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRepeatDays}}" />
+                <Button Command="{Binding ChangeNowCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperChangeNow}}" />
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperHint}}" />
+            <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperExcludedFolders}}" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperExcludedFoldersHint}}" />
+                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                    <TreeView ItemsSource="{Binding Folders}">
+                        <TreeView.Styles>
+                            <Style Selector="TreeViewItem" x:DataType="wallpaper:FolderNode">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            </Style>
+                        </TreeView.Styles>
+                        <TreeView.ItemTemplate>
+                            <TreeDataTemplate x:DataType="wallpaper:FolderNode" ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding !IsCovered}" MinWidth="0" Padding="0"
+                                              AutomationProperties.Name="{Binding Name}" />
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                                    <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="{Binding Count, StringFormat='({0:N0})'}" />
+                                </StackPanel>
+                            </TreeDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </ScrollViewer>
+                <TextBlock FontSize="12" Opacity="0.7" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperExcludedNow}}"
+                           IsVisible="{Binding !!ExcludedFolders.Count}" />
+                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding ExcludedFolders}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,2">
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding}" />
+                                    <Button Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperRemoveExcludedFolder}}"
+                                            Command="{Binding $parent[ItemsControl].((wallpaper:WallpaperViewModel)DataContext).RemoveExcludedFolderCommand}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12" DataContext="{Binding Schedule}" x:DataType="schedule:ScheduleViewModel">
+                <Button Command="{Binding InstallCommand}" IsVisible="{Binding !IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstall}}" />
+                <Button Command="{Binding RemoveCommand}" IsVisible="{Binding IsInstalled}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleRemove}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsInstalled}" Text="{loc:Loc {x:Static loc:PhotoManagerText.ScheduleInstalled}}" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Spacing="8" IsVisible="{Binding CurrentPhoto, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock FontSize="18" FontWeight="SemiBold" Text="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperCurrent}}" />
+                <ItemsControl Classes="tiles" ItemsSource="{Binding CurrentPhotos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Button Command="{Binding ShowPhotoCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.WallpaperShowPhoto}}" />
+            </StackPanel>
+            </StackPanel>
+            <photos:PhotoViewerView />
+        </Panel>
+    </ScrollViewer>
+</UserControl>

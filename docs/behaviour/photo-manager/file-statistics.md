@@ -1,6 +1,6 @@
 # File statistics
 
-Defines the counts on the photo manager's dashboard: files and their size, new files, size bands, largest files, types and categories, worked out from its own index.
+Defines the counts on the photo and file manager's dashboard: files and their size, new files, size bands, largest files, types and categories, worked out from its own index.
 
 ## File statistics
 The dashboard SHALL count the indexed files and their total size, for every account or one, and for photos only when asked.

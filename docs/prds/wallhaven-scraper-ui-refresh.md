@@ -130,7 +130,7 @@ sign when a run is held by Wallhaven's rate limit.
 
 Interview 2026-12-13:
 
-- The scraper is for watching runs; Photo Manager does management.
+- The scraper is for watching runs; Photo and File Manager does management.
 - Gallery holds the last 50 saves of the current run; the owner suggested 25-50.
 - Blurred backdrop: yes. Nav rail: yes, like CloudSync. Lightbox: no.
 - Run page: mode pills, counters and the rate-limit countdown; no per-category

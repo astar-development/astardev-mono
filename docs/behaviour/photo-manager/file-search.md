@@ -1,6 +1,6 @@
 # File search
 
-Defines finding indexed files of every account by name, term, size, dates, account and type, answered from the photo manager's own index.
+Defines finding indexed files of every account by name, term, size, dates, account and type, answered from the photo and file manager's own index.
 
 ## Search filters
 Search SHALL combine every filter with AND: account, name, term text, terms, size range, date taken, modified date and photos only, which is on by default.

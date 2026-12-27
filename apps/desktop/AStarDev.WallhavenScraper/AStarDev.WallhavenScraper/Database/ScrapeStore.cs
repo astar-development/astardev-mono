@@ -23,7 +23,7 @@ internal interface IScrapeStore
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
     Task<Result<Unit, ScraperError>> SaveTagFlagsAsync(IReadOnlyList<TagFlag> flags, CancellationToken cancellationToken);
 
-    /// <summary>Remembers a downloaded wallpaper, so it is never fetched again, and queues its <paramref name="tags"/> for the photo manager in the same save.</summary>
+    /// <summary>Remembers a downloaded wallpaper, so it is never fetched again, and queues its <paramref name="tags"/> for the photo and file manager in the same save.</summary>
     /// <returns><see cref="Unit"/>; or a <see cref="ScraperError"/> when nothing was saved.</returns>
     Task<Result<Unit, ScraperError>> RecordDownloadedAsync(WallpaperId wallpaperId, IReadOnlyList<PendingTag> tags, CancellationToken cancellationToken);
 
@@ -40,7 +40,7 @@ internal interface IScrapeStore
     Task<Result<Unit, ScraperError>> SaveScrapedOnAsync(WallhavenTagId category, DateOnly day, CancellationToken cancellationToken);
 }
 
-/// <summary>The tags queued for the photo manager, one row per tag of a downloaded file.</summary>
+/// <summary>The tags queued for the photo and file manager, one row per tag of a downloaded file.</summary>
 internal interface IPendingTagStore
 {
     /// <summary>Every queued tag.</summary>

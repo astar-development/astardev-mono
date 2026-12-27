@@ -1,6 +1,6 @@
 # Classification
 
-Defines how the photo manager groups files by meaning: categories and terms, the shipped seed, classifying files from their extension, folders and name, suggestions, reclassifying, export and import, the Classifications screen, and the one-time copy of CloudSync's terms and tags.
+Defines how the photo and file manager groups files by meaning: categories and terms, the shipped seed, classifying files from their extension, folders and name, suggestions, reclassifying, export and import, the Classifications screen, and the one-time copy of CloudSync's terms and tags.
 
 ## Categories, terms and file tags
 A category SHALL group terms; a term SHALL belong to one category, be active or ignored, and record its source: seed, user, auto, suggested or external.
@@ -23,7 +23,7 @@ Replacing a file's automatic tags SHALL leave its user tags in place, and a user
 - **THEN** the user tag stays and only automatic tags change
 
 ## Shipped seed
-The photo manager SHALL apply the shipped categories and terms once per seed version, after the copy from CloudSync has finished.
+The photo and file manager SHALL apply the shipped categories and terms once per seed version, after the copy from CloudSync has finished.
 Terms already stored SHALL be left as they are.
 A seed that cannot be loaded, or names an unknown category, SHALL fail without recording its version.
 
@@ -68,7 +68,7 @@ It SHALL start over when the vocabulary changes during the run, up to three pass
 - **THEN** it is refused, saying one is already running
 
 ## Reclassify at startup
-The photo manager SHALL start a reclassify when none was ever finished or a newer seed was applied since the last finished one.
+The photo and file manager SHALL start a reclassify when none was ever finished or a newer seed was applied since the last finished one.
 A cancelled or failed run SHALL NOT count as finished.
 
 ### Example: Newer seed
@@ -108,7 +108,7 @@ It SHALL never delete, SHALL start no reclassify, and SHALL report what it added
 - **THEN** no duplicate category or term is stored
 
 ## Classifications screen
-The photo manager SHALL have a Classifications screen that lists every term with its category, source and file count a page at a time, filtered by text and ordered by term, category or file count, reversing on a second choice.
+The photo and file manager SHALL have a Classifications screen that lists every term with its category, source and file count a page at a time, filtered by text and ordered by term, category or file count, reversing on a second choice.
 Selecting a term SHALL list its files with the account holding each, or say it has none.
 
 ### Example: Order chosen twice
@@ -124,12 +124,12 @@ A blank or taken name, or removing a category that holds terms, SHALL be refused
 - **THEN** the reason is shown and the typed name stays
 
 ## Copying CloudSync's terms and tags
-On first use the photo manager SHALL copy every category, every term with its identity, source and status, and every user tag from CloudSync, then never copy them again.
+On first use the photo and file manager SHALL copy every category, every term with its identity, source and status, and every user tag from CloudSync, then never copy them again.
 The copy SHALL carry on where it stopped after an interruption, and no seed or classification SHALL run before it has finished.
-When it finishes, the photo manager SHALL show how many terms and tags CloudSync sent and how many it stored.
+When it finishes, the photo and file manager SHALL show how many terms and tags CloudSync sent and how many it stored.
 
 ### Example: Interrupted
-- **WHEN** the photo manager stops halfway through the copy
+- **WHEN** the photo and file manager stops halfway through the copy
 - **THEN** the next start continues it and stores each tag once
 
 ### Example: CloudSync stopped
@@ -145,9 +145,9 @@ When it finishes, the photo manager SHALL show how many terms and tags CloudSync
 - **THEN** the difference is shown with its reason and the copy is not reported as complete
 
 ## CloudSync without classification
-When CloudSync answers that it no longer holds classifications, the photo manager SHALL record the copy as not needed, say so, and start from the shipped seed.
-Terms and tags that an interrupted copy had already stored SHALL be kept, and the photo manager SHALL say that the copy was stopped, with its counts.
+When CloudSync answers that it no longer holds classifications, the photo and file manager SHALL record the copy as not needed, say so, and start from the shipped seed.
+Terms and tags that an interrupted copy had already stored SHALL be kept, and the photo and file manager SHALL say that the copy was stopped, with its counts.
 
 ### Example: New machine
-- **WHEN** the photo manager first starts beside a CloudSync that only syncs
+- **WHEN** the photo and file manager first starts beside a CloudSync that only syncs
 - **THEN** the shipped seed is applied and every file is classified
