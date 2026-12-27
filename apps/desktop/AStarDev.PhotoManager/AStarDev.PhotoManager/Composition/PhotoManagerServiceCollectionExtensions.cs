@@ -198,6 +198,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
             .AddSingleton<ExactDuplicates>()
             .AddSingleton<DuplicateReview>()
+            .AddSingleton<DuplicateRemover>()
             .AddSingleton<ISaveFilePicker, AvaloniaSaveFilePicker>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<DuplicateReviewViewModel>(provider, CultureInfo.CurrentCulture,
                 (Func<Stream, IImage>)(stream => new Bitmap(stream)), (Action<Action>)(action => Dispatcher.UIThread.Post(action))))

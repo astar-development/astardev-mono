@@ -27,13 +27,16 @@
         <Style Selector="Border.photo.keeper">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
         </Style>
+        <Style Selector="Border.photo.removed">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
         <Style Selector="TextBlock.detail">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8" IsEnabled="{Binding !IsRemoving}">
             <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" MinWidth="180"
                       PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.DuplicateKindExact}}"
                       AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKind}}">
@@ -65,10 +68,27 @@
         </WrapPanel>
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Opacity="0.75" Text="{Binding NotHashedText}"
                    IsVisible="{Binding NotHashedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Opacity="0.75" Text="{Binding OnlineOnlyText}"
+                   IsVisible="{Binding OnlineOnlyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding RemovalUnavailableText}"
+                   IsVisible="{Binding RemovalUnavailableText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,0" IsVisible="{Binding CanRemove}">
+            <Button Margin="0,0,16,0" IsVisible="{Binding !ConfirmingRemoval}" Command="{Binding RequestRemovalCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesRemove}}" />
+            <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding RemovalText}" AutomationProperties.LiveSetting="Polite" />
+            <Button Margin="0,0,8,0" IsVisible="{Binding ConfirmingRemoval}" Command="{Binding ConfirmRemovalCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesRemoveYes}}" />
+            <Button IsVisible="{Binding ConfirmingRemoval}" Command="{Binding CancelRemovalCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesRemoveNo}}" />
+        </WrapPanel>
+        <ListBox DockPanel.Dock="Top" MaxHeight="160" Margin="0,4,0,0" ItemsSource="{Binding RemovalResults}" IsVisible="{Binding RemovalResults.Count}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding MessageText}" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <ScrollViewer x:Name="Scroller" Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
-            <ItemsRepeater x:Name="SetList" ItemsSource="{Binding Sets}">
+            <ItemsRepeater x:Name="SetList" ItemsSource="{Binding Sets}" IsEnabled="{Binding !IsRemoving}">
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="dup:ReviewSetViewModel">
                         <Border Classes="set" Classes.dismissed="{Binding NotDuplicates}">
@@ -78,7 +98,7 @@
                                     <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding KeeperText}" />
                                     <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" IsVisible="{Binding NotDuplicates}"
                                                Text="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesMarkedNotDuplicates}}" />
-                                    <Button Content="{Binding ToggleText}" CommandParameter="{Binding}"
+                                    <Button Content="{Binding ToggleText}" CommandParameter="{Binding}" IsVisible="{Binding HasDuplicates}"
                                             Command="{Binding $parent[UserControl].((dup:DuplicateReviewViewModel)DataContext).ToggleNotDuplicatesCommand}" />
                                 </WrapPanel>
                                 <ItemsControl ItemsSource="{Binding Photos}">
@@ -89,21 +109,26 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="dup:ReviewPhoto">
-                                            <Border Classes="photo" Classes.keeper="{Binding IsKeeper}">
+                                            <Border Classes="photo" Classes.keeper="{Binding IsKeeper}" Classes.removed="{Binding IsRemoved}">
                                                 <StackPanel Spacing="2">
                                                     <Panel Height="160">
                                                         <Image Source="{Binding Tile.Thumbnail}" Stretch="Uniform" AutomationProperties.Name="{Binding Tile.Name}" />
                                                         <TextBlock IsVisible="{Binding Tile.NoPreview}" Text="{loc:Loc {x:Static loc:PhotoManagerText.NoPreview}}"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+                                                        <TextBlock IsVisible="{Binding !Tile.IsPhoto}" Text="{Binding Tile.OtherType}" FontSize="24" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Panel>
                                                     <TextBlock IsVisible="{Binding IsKeeper}" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColor}"
                                                                Text="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKeeperBadge}}" />
-                                                    <TextBlock Classes="detail" Text="{Binding Resolution}" />
+                                                    <TextBlock Classes="detail" IsVisible="{Binding Tile.IsPhoto}" Text="{Binding Resolution}" />
                                                     <TextBlock Classes="detail" Text="{Binding Size}" />
-                                                    <TextBlock Classes="detail" Text="{Binding Date}" />
+                                                    <TextBlock Classes="detail" IsVisible="{Binding Tile.IsPhoto}" Text="{Binding Date}" />
                                                     <TextBlock Classes="detail" Text="{Binding Account}" />
                                                     <SelectableTextBlock FontSize="12" Opacity="0.75" TextWrapping="Wrap" Text="{Binding Path}" />
-                                                    <Button IsVisible="{Binding !IsKeeper}" CommandParameter="{Binding}" Margin="0,4,0,0"
+                                                    <CheckBox IsVisible="{Binding CanChoose}" IsChecked="{Binding IsChosen}" Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesChoose}}" />
+                                                    <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding BlockedText}"
+                                                               IsVisible="{Binding BlockedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                    <Button IsVisible="{Binding CanKeep}" CommandParameter="{Binding}" Margin="0,4,0,0"
                                                             Command="{Binding $parent[UserControl].((dup:DuplicateReviewViewModel)DataContext).KeepCommand}"
                                                             Content="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKeepThis}}" />
                                                 </StackPanel>

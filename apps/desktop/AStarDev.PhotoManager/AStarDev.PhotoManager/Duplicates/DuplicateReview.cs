@@ -10,7 +10,7 @@ namespace AStarDev.PhotoManager.Duplicates;
 /// <summary>Which sets of duplicates to review.</summary>
 internal enum DuplicateKind
 {
-    /// <summary>Byte-for-byte copies, from <see cref="ExactDuplicates"/>.</summary>
+    /// <summary>Byte-for-byte copies of any kind of file, from <see cref="ExactDuplicates"/>.</summary>
     Exact,
 
     /// <summary>Photos that look alike, from <see cref="SimilarPhotos"/>.</summary>
@@ -58,7 +58,8 @@ internal sealed record ReviewSet(
 /// <param name="RedundantPhotos">How many photos could go, keeping one per set.</param>
 /// <param name="WastedBytes">The space the sets waste.</param>
 /// <param name="NotHashed">How many photos are not hashed yet, so are in no set.</param>
-internal sealed record ReviewTotals(int Sets, long RedundantPhotos, long WastedBytes, long NotHashed);
+/// <param name="OnlineOnly">For exact copies, how many files are stored only online, so are in no set; 0 for the other kinds.</param>
+internal sealed record ReviewTotals(int Sets, long RedundantPhotos, long WastedBytes, long NotHashed, long OnlineOnly = 0);
 
 /// <summary>
 /// Sets of exact duplicates, similar photos or bursts, each with a suggested keeper (<see cref="KeeperRules"/>) and the user's decisions, which are kept in the
@@ -98,9 +99,11 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
             var decisions = await context.DuplicateDecisions.AsNoTracking().ToDictionaryAsync(decision => decision.SetKey, token);
             var page = new List<ReviewSet>();
             var cursor = after?.PageKey;
+            // A caller that wants everything gets it in one read: similar photos work out every set again for each batch.
+            var batchSize = Math.Max(BatchSize, take);
             while (page.Count < take)
             {
-                var batch = await BatchAsync(kind, cursor, BatchSize, token);
+                var batch = await BatchAsync(kind, cursor, batchSize, token);
                 foreach (var (pageKey, wasted, photos) in batch.TakeWhile(_ => page.Count < take))
                 {
                     var key = DecisionKey(kind, photos);
@@ -112,7 +115,7 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
                     page.Add(WithDecision(new ReviewSet(kind, key, wasted, photos, suggested, suggested.Keeper, suggested.Reason, false, pageKey), decision));
                 }
 
-                if (batch.Count < BatchSize) break;
+                if (batch.Count < batchSize) break;
 
                 cursor = batch[^1].PageKey;
             }
@@ -129,11 +132,41 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
         {
             var dismissed = (await context.DuplicateDecisions.Where(decision => decision.NotDuplicates).Select(decision => decision.SetKey).ToListAsync(token)).ToHashSet(StringComparer.Ordinal);
             var sets = (await BatchAsync(kind, null, int.MaxValue, token)).Where(set => filter.Matches(set.Photos) && !dismissed.Contains(DecisionKey(kind, set.Photos))).ToList();
-            var notHashed = kind == DuplicateKind.Exact
-                ? Value(await exact.TotalsAsync(token)).NotHashed
-                : Value(await similar.TotalsAsync(SimilarKind.Similar, token)).NotHashed;
+            var totals = new ReviewTotals(sets.Count, sets.Sum(set => (long)set.Photos.Count - 1), sets.Sum(set => set.WastedBytes), 0);
+            if (kind != DuplicateKind.Exact) return totals with { NotHashed = Value(await similar.TotalsAsync(SimilarKind.Similar, token)).NotHashed };
 
-            return new ReviewTotals(sets.Count, sets.Sum(set => (long)set.Photos.Count - 1), sets.Sum(set => set.WastedBytes), notHashed);
+            var every = Value(await exact.TotalsAsync(token));
+
+            return totals with { NotHashed = every.NotHashed, OnlineOnly = every.OnlineOnly };
+        }, cancellationToken);
+
+    /// <summary>
+    /// The photos the sets of similar photos and the bursts keep, leaving out sets marked not duplicates; none of them may be removed as an exact copy.
+    /// A burst with a shot not scored yet, and no keeper chosen by the user, keeps every shot: scoring them here would decode each one.
+    /// </summary>
+    /// <returns>The kept photos' absolute paths; or why the photo index could not be read.</returns>
+    public Task<Result<IReadOnlySet<string>, string>> KeptPathsAsync(CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlySet<string>>(async (context, token) =>
+        {
+            var decisions = await context.DuplicateDecisions.AsNoTracking().ToDictionaryAsync(decision => decision.SetKey, token);
+            var kept = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var kind in new[] { DuplicateKind.Similar, DuplicateKind.Burst })
+            {
+                foreach (var (_, _, photos) in await BatchAsync(kind, null, int.MaxValue, token))
+                {
+                    var decision = decisions.GetValueOrDefault(DecisionKey(kind, photos));
+                    if (decision?.NotDuplicates == true) continue;
+
+                    var chosen = photos.FirstOrDefault(photo => photo.LocalPath is not null && photo.LocalPath == decision?.KeeperPath);
+                    IEnumerable<Photo> keepers = chosen is not null ? [chosen]
+                        : kind == DuplicateKind.Similar ? [KeeperRules.Suggest(photos).Keeper]
+                        : photos.Any(photo => photo.LocalPath is not null && photo.Sharpness is null) ? photos
+                        : [KeeperRules.Suggest(photos, photos.Where(photo => photo.Sharpness is not null).ToDictionary(photo => photo.ItemId, photo => photo.Sharpness!.Value)).Keeper];
+                    kept.UnionWith(keepers.Select(photo => photo.LocalPath).OfType<string>());
+                }
+            }
+
+            return kept;
         }, cancellationToken);
 
     /// <summary>Keeps <paramref name="keeper"/> in place of the suggested photo; choosing the suggested photo again forgets the choice.</summary>
@@ -150,11 +183,11 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
     public Task<Result<ReviewSet, string>> MarkNotDuplicatesAsync(ReviewSet set, bool notDuplicates, CancellationToken cancellationToken)
         => SaveAsync(set, decision => decision.NotDuplicates = notDuplicates, cancellationToken);
 
-    /// <summary>The accounts that hold photos in the photo index, by name.</summary>
+    /// <summary>The accounts that hold files in the photo index, by name.</summary>
     /// <returns>The accounts; or why the photo index could not be read.</returns>
     public Task<Result<IReadOnlyList<AccountOption>, string>> AccountsAsync(CancellationToken cancellationToken)
         => database.ReadAsync<IReadOnlyList<AccountOption>>(async (context, token) =>
-            (await context.Photos.Select(photo => new { photo.AccountId, photo.AccountName }).Distinct().ToListAsync(token))
+            (await context.Photos.IgnoreQueryFilters().Select(photo => new { photo.AccountId, photo.AccountName }).Distinct().ToListAsync(token))
             .Select(account => new AccountOption(account.AccountId, account.AccountName)).OrderBy(account => account.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), cancellationToken);
 
     private static ReviewSet WithDecision(ReviewSet set, DuplicateDecision? decision)

@@ -53,7 +53,7 @@ public sealed class ExactDuplicatesShould : IDisposable
         _ = await SeedAsync("/home/ada/OneDrive/Pictures/a.jpg", 100, "hash-1", relativePath: "a.jpg");
 
         (await PageAsync(null, 10)).ShouldBeEmpty();
-        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(0, 0, 0, 0));
+        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(0, 0, 0, 0, 0));
 
         _ = await SeedAsync("/home/ada/OneDrive/Backup/a.jpg", 100, "hash-1");
 
@@ -64,7 +64,7 @@ public sealed class ExactDuplicatesShould : IDisposable
     }
 
     [Fact]
-    public async Task count_photos_not_hashed_yet_without_grouping_them()
+    public async Task count_photos_not_hashed_yet_or_only_online_without_grouping_them()
     {
         _ = await SeedAsync("/home/ada/OneDrive/a.jpg", 100, null);
         _ = await SeedAsync("/home/ada/OneDrive/b.jpg", 100, null);
@@ -72,7 +72,7 @@ public sealed class ExactDuplicatesShould : IDisposable
         _ = await SeedAsync(null, 100, null, relativePath: "cloud-only.jpg");
 
         (await PageAsync(null, 10)).ShouldBeEmpty();
-        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(0, 0, 0, 2));
+        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(0, 0, 0, 2, 1));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class ExactDuplicatesShould : IDisposable
             .ShouldBe([("large-pair", 100L), ("medium-three", 60L), ("tie-a", 50L), ("tie-b", 50L), ("small-many", 40L)]);
         third.Count.ShouldBe(1);
         (await PageAsync(third[^1].Key, 2)).ShouldBeEmpty();
-        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(5, 4 + 1 + 2 + 1 + 1, 300, 1));
+        (await TotalsAsync()).ShouldBe(new ExactDuplicateTotals(5, 4 + 1 + 2 + 1 + 1, 300, 1, 0));
     }
 
     [Fact]

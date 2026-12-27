@@ -15,9 +15,17 @@ Only copies on this machine SHALL be offered for removal, and at least one kept 
 - **WHEN** the user chooses all but one copy of a set
 - **THEN** the last one cannot be chosen
 
-#### Scenario: Online-only copy
-- **WHEN** a copy is stored only online
+#### Scenario: Copy another set keeps
+- **WHEN** a set of similar photos or a burst keeps a copy
 - **THEN** it cannot be chosen, and the reason is shown
+
+#### Scenario: Online-only copy
+- **WHEN** a file is stored only online, so CloudSync gives no hash for it
+- **THEN** it is in no set, and the screen says how many such files there are and that they cannot be removed
+
+#### Scenario: Copy gone from this machine
+- **WHEN** a listed copy, or the copy to keep, is no longer on this machine
+- **THEN** no copy that depends on it can be chosen, and the reason is shown
 
 ### Requirement: Confirmation
 Removal SHALL need a confirmation that says how many files and how much space, and that CloudSync will delete them from the cloud too.
@@ -29,7 +37,7 @@ A cancelled confirmation SHALL remove nothing.
 
 ### Requirement: Checks before moving anything
 Before a set's copies are moved, each chosen copy SHALL be compared byte for byte with a kept copy on disk.
-When any differs, is missing or is a link, nothing in that set SHALL be moved.
+When any differs, is missing, is a link or is the kept copy itself under another path, nothing in that set SHALL be moved.
 
 #### Scenario: Copy changed
 - **WHEN** a chosen copy changed after the set was listed

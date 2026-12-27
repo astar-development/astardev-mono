@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
+using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,7 +20,7 @@ namespace AStarDev.PhotoManager.Duplicates;
 /// <param name="Name">The name shown in the picker.</param>
 internal sealed record DuplicateKindOption(DuplicateKind Kind, string Name);
 
-/// <summary>One photo of a set under review, with the details that tell copies apart.</summary>
+/// <summary>One file of a set under review, a photo unless it is an exact copy of another kind, with the details that tell copies apart.</summary>
 /// <param name="tile">The photo and its thumbnail.</param>
 /// <param name="resolution">Its width and height, or "Unknown".</param>
 /// <param name="size">Its file size.</param>
@@ -46,7 +49,40 @@ internal sealed partial class ReviewPhoto(PhotoTile tile, string resolution, str
 
     /// <summary>Whether it is the set's keeper.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanKeep))]
     public partial bool IsKeeper { get; set; }
+
+    /// <summary>Whether it was on this machine when its page was read.</summary>
+    public bool IsOnDisk { get; init; }
+
+    /// <summary>Whether it was moved to the trash from this screen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanKeep))]
+    public partial bool IsRemoved { get; set; }
+
+    /// <summary>Whether it can be made the keeper.</summary>
+    public bool CanKeep => !IsKeeper && !IsRemoved;
+
+    /// <summary>Whether it can be chosen for removal.</summary>
+    [ObservableProperty]
+    public partial bool CanChoose { get; private set; }
+
+    /// <summary>Whether the user chose to remove it.</summary>
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+
+    /// <summary>Why it cannot be chosen; empty when it can, or when the screen shows why in another way.</summary>
+    [ObservableProperty]
+    public partial string BlockedText { get; private set; } = string.Empty;
+
+    /// <summary>Offers it for removal, or takes the offer and the choice back and says why.</summary>
+    /// <param name="offered">Whether it can be chosen.</param>
+    /// <param name="blockedText">Why not; empty when there is nothing to say.</param>
+    public void Offer(bool offered, string blockedText)
+    {
+        (CanChoose, BlockedText) = (offered, blockedText);
+        IsChosen &= offered;
+    }
 }
 
 /// <summary>One set under review: its photos side by side, the keeper and why, and whether the user marked it not duplicates.</summary>
@@ -67,13 +103,18 @@ internal sealed partial class ReviewSetViewModel : ObservableObject
 
     /// <summary>The set as last read or changed.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDuplicates))]
     public partial ReviewSet Set { get; private set; }
 
     /// <summary>The photos side by side.</summary>
     public IReadOnlyList<ReviewPhoto> Photos { get; }
 
     /// <summary>The space the set wastes.</summary>
-    public string WastedText { get; }
+    [ObservableProperty]
+    public partial string WastedText { get; set; }
+
+    /// <summary>Whether two copies or more are left, so the set can still be marked not duplicates.</summary>
+    public bool HasDuplicates => Set.Photos.Count > 1;
 
     /// <summary>Which photo is kept and why.</summary>
     [ObservableProperty]
@@ -116,9 +157,11 @@ internal sealed partial class ReviewSetViewModel : ObservableObject
 /// The duplicate review screen: exact copies, similar photos or bursts, narrowed to an account and a folder, most wasted space first, one page at a time as the list scrolls.
 /// Each set shows its photos side by side with the suggested keeper and why; the user can keep another photo or mark the set not duplicates, and both are remembered.
 /// A set marked not duplicates stays in view, marked, until the next refresh, and leaves the totals at once.
-/// The removal list export shows how many photos and bytes it names before asking where to save it, as CSV or JSON; it never moves or deletes a photo.
+/// The removal list export shows how many files and bytes it names before asking where to save it, as CSV or JSON; it never moves or deletes a file.
+/// Exact copies can be chosen and, once the user confirms, moved to the trash; never the keeper, a copy another set keeps or one that is not on this machine.
 /// </summary>
 /// <param name="review">Reads the sets and keeps the decisions.</param>
+/// <param name="remover">Moves the chosen copies to the trash.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="localisation">The texts.</param>
 /// <param name="culture">Formats dates, numbers and sizes.</param>
@@ -128,6 +171,7 @@ internal sealed partial class ReviewSetViewModel : ObservableObject
 /// <param name="pageSize">How many sets one page holds.</param>
 internal sealed partial class DuplicateReviewViewModel(
     DuplicateReview review,
+    DuplicateRemover remover,
     ThumbnailCache thumbnails,
     LocalisationService localisation,
     CultureInfo culture,
@@ -145,6 +189,10 @@ internal sealed partial class DuplicateReviewViewModel(
     private int generation;
     private ReviewTotals? totals;
     private RemovalList? removals;
+    private CancellationTokenSource refresh = new();
+    private IReadOnlySet<string>? keptElsewhere;
+    private string keptFailure = string.Empty;
+    private IReadOnlyList<(ReviewSetViewModel Set, SetRemoval Removal)> pending = [];
 
     /// <summary>The kinds of duplicates to choose from.</summary>
     public IReadOnlyList<DuplicateKindOption> Kinds { get; } =
@@ -201,6 +249,38 @@ internal sealed partial class DuplicateReviewViewModel(
     [ObservableProperty]
     public partial string ExportText { get; private set; } = string.Empty;
 
+    /// <summary>How many files are stored only online, so are in no set; empty when none or for the other kinds.</summary>
+    [ObservableProperty]
+    public partial string OnlineOnlyText { get; private set; } = string.Empty;
+
+    /// <summary>Whether copies can be removed here: exact copies, on a machine with a trash.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RequestRemovalCommand))]
+    public partial bool CanRemove { get; private set; }
+
+    /// <summary>Why exact copies cannot be removed at all; empty when they can.</summary>
+    [ObservableProperty]
+    public partial string RemovalUnavailableText { get; private set; } = string.Empty;
+
+    /// <summary>Whether the user is asked to confirm the removal.</summary>
+    [ObservableProperty]
+    public partial bool ConfirmingRemoval { get; private set; }
+
+    /// <summary>Whether copies are being compared and moved; the sets cannot be changed meanwhile.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RequestRemovalCommand))]
+    public partial bool IsRemoving { get; private set; }
+
+    /// <summary>The question to confirm, that the removal is under way, or how it went; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string RemovalText { get; private set; } = string.Empty;
+
+    /// <summary>What became of each file of the last removal.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> RemovalResults { get; private set; } = [];
+
+    private bool CanRequestRemoval => CanRemove && !IsRemoving && Sets.Any(set => set.Photos.Any(photo => photo.IsChosen));
+
     private DuplicateKind Kind => SelectedKind?.Kind ?? DuplicateKind.Exact;
 
     private ReviewFilter Filter => new(SelectedAccount?.Id, FolderFilter, ShowNotDuplicates);
@@ -221,42 +301,77 @@ internal sealed partial class DuplicateReviewViewModel(
 
     /// <summary>Reads the accounts, the totals and the first page again for the chosen kind and filters; an answer that arrives after a newer refresh started is dropped.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    private async Task RefreshAsync()
     {
+        // The command takes no token: the toolkit would cancel the earlier run itself, and that run would then throw on the UI thread.
+        await refresh.CancelAsync();
+        refresh = new CancellationTokenSource();
+        var cancellationToken = refresh.Token;
         var started = ++generation;
+        ClearRemoval();
+        (keptElsewhere, keptFailure, OnlineOnlyText) = (null, string.Empty, string.Empty);
         (loading, HasMore, totals, TotalsText, NotHashedText, MessageText) = (false, true, null, string.Empty, string.Empty, string.Empty);
         foreach (var set in Sets) HideThumbnails(set);
         Sets.Clear();
+        RequestRemovalCommand.NotifyCanExecuteChanged();
         var (kind, filter) = (Kind, Filter);
-        var accounts = await review.AccountsAsync(cancellationToken);
-        var read = await review.TotalsAsync(kind, filter, cancellationToken);
-        if (started != generation) return;
+        CanRemove = kind == DuplicateKind.Exact && remover.CanTrash;
+        RemovalUnavailableText = kind == DuplicateKind.Exact && !CanRemove ? localisation.Get(PhotoManagerText.DuplicatesNoTrash) : string.Empty;
+        try
+        {
+            // SQLite blocks the thread it runs on, so no read runs on the UI thread.
+            var accounts = await Task.Run(() => review.AccountsAsync(cancellationToken), cancellationToken);
+            var read = await Task.Run(() => review.TotalsAsync(kind, filter, cancellationToken), cancellationToken);
+            if (started != generation) return;
 
-        _ = accounts.Tap(ShowAccounts);
-        _ = read.Tap(ShowTotals, reason => MessageText = localisation.Format(PhotoManagerText.DuplicatesFailed, ("reason", reason)));
-        await LoadMoreAsync(cancellationToken);
+            _ = accounts.Tap(ShowAccounts);
+            _ = read.Tap(ShowTotals, reason => MessageText = localisation.Format(PhotoManagerText.DuplicatesFailed, ("reason", reason)));
+            await LoadMoreAsync();
+            if (started != generation || !CanRemove) return;
+
+            var kept = await Task.Run(() => review.KeptPathsAsync(cancellationToken), cancellationToken);
+            if (started != generation) return;
+
+            _ = kept.Tap(paths => keptElsewhere = paths, reason => RemovalUnavailableText = keptFailure = localisation.Format(PhotoManagerText.DuplicatesKeptFailed, ("reason", reason)));
+            foreach (var set in Sets) OfferCopies(set);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer refresh took over.
+        }
     }
 
     [RelayCommand]
-    private async Task LoadMoreAsync(CancellationToken cancellationToken)
+    private async Task LoadMoreAsync()
     {
         if (loading || !HasMore) return;
 
         loading = true;
         var started = generation;
+        var cancellationToken = refresh.Token;
+        var (kind, filter, after) = (Kind, Filter, Sets.Count == 0 ? null : Sets[^1].Set);
         try
         {
-            var page = await review.PageAsync(Kind, Filter, Sets.Count == 0 ? null : Sets[^1].Set, pageSize, cancellationToken);
+            var (page, onDisk) = await Task.Run(async () =>
+            {
+                var read = await review.PageAsync(kind, filter, after, pageSize, cancellationToken);
+
+                return (read, OnDisk(read));
+            }, cancellationToken);
             if (started != generation) return;
 
             _ = page.Tap(
                 sets =>
                 {
-                    foreach (var set in sets) Sets.Add(Describe(set));
+                    foreach (var set in sets) Sets.Add(Describe(set, onDisk));
                     HasMore = sets.Count == pageSize;
                     MessageText = Sets.Count == 0 ? localisation.Get(PhotoManagerText.DuplicatesEmpty) : string.Empty;
                 },
                 reason => MessageText = localisation.Format(PhotoManagerText.DuplicatesFailed, ("reason", reason)));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer refresh took over.
         }
         finally
         {
@@ -267,18 +382,22 @@ internal sealed partial class DuplicateReviewViewModel(
     [RelayCommand]
     private async Task KeepAsync(ReviewPhoto photo, CancellationToken cancellationToken)
     {
-        if (Sets.FirstOrDefault(set => set.Photos.Contains(photo)) is not { } set) return;
+        if (IsRemoving || photo.IsRemoved || Sets.FirstOrDefault(set => set.Photos.Contains(photo)) is not { } set) return;
 
-        _ = (await review.SetKeeperAsync(set.Set, photo.Tile.Photo, cancellationToken)).Tap(set.Apply, SaveFailed);
+        ClearRemoval();
+        _ = (await review.SetKeeperAsync(set.Set, photo.Tile.Photo, cancellationToken)).Tap(changed => Apply(set, changed), SaveFailed);
     }
 
     [RelayCommand]
     private async Task ToggleNotDuplicatesAsync(ReviewSetViewModel set, CancellationToken cancellationToken)
     {
+        if (IsRemoving) return;
+
+        ClearRemoval();
         _ = (await review.MarkNotDuplicatesAsync(set.Set, !set.NotDuplicates, cancellationToken)).Tap(
             marked =>
             {
-                set.Apply(marked);
+                Apply(set, marked);
                 if (totals is null) return;
 
                 var sign = marked.NotDuplicates ? -1 : 1;
@@ -290,12 +409,58 @@ internal sealed partial class DuplicateReviewViewModel(
             SaveFailed);
     }
 
+    /// <summary>Asks the user to confirm removing the chosen copies, saying how many and their size; nothing is moved yet.</summary>
+    [RelayCommand(CanExecute = nameof(CanRequestRemoval))]
+    private void RequestRemoval()
+    {
+        ClearRemoval();
+        pending =
+        [
+            .. Sets.Select(set => (Set: set, Chosen: set.Photos.Where(photo => photo.IsChosen).ToList())).Where(set => set.Chosen.Count > 0)
+                .Select(set => (set.Set, new SetRemoval(set.Set.Set.Keeper.LocalPath!, [.. set.Chosen.Select(photo => photo.Path)])))
+        ];
+        if (pending.Count == 0) return;
+
+        ConfirmingRemoval = true;
+        RemovalText = localisation.Format(PhotoManagerText.DuplicatesRemoveConfirm,
+            ("files", pending.Sum(set => set.Removal.Copies.Count).ToString("N0", culture)),
+            ("bytes", ByteSize.Format(pending.Sum(set => set.Removal.Copies.Count * set.Set.Set.Keeper.Size), culture)));
+    }
+
+    /// <summary>Moves the copies the user confirmed to the trash and shows what became of each. The sets stay in view, their removed copies marked, until the next refresh.</summary>
+    [RelayCommand]
+    private async Task ConfirmRemovalAsync()
+    {
+        if (pending.Count == 0 || IsRemoving) return;
+
+        var (confirmed, started) = (pending, generation);
+        ClearRemoval();
+        (IsRemoving, RemovalText) = (true, localisation.Get(PhotoManagerText.DuplicatesRemoving));
+        try
+        {
+            var results = await Task.Run(() => remover.RemoveAsync([.. confirmed.Select(set => set.Removal)], CancellationToken.None));
+            var removed = results.Where(result => result.Outcome == RemovalOutcome.Removed).Select(result => result.Path).ToHashSet(StringComparer.Ordinal);
+            foreach (var (set, _) in confirmed) TakeOut(set, removed, started == generation);
+            RemovalText = localisation.Format(PhotoManagerText.DuplicatesRemoved, ("moved", removed.Count.ToString("N0", culture)), ("left", (results.Count - removed.Count).ToString("N0", culture)));
+            // Those left in place first: they are what the user may have to act on.
+            RemovalResults = [.. results.OrderBy(result => result.Outcome == RemovalOutcome.Removed).Select(result => localisation.Format(ResultText(result.Outcome), ("path", result.Path), ("detail", result.Detail)))];
+        }
+        finally
+        {
+            IsRemoving = false;
+        }
+    }
+
+    /// <summary>Drops the question without moving anything; the choices stay.</summary>
+    [RelayCommand]
+    private void CancelRemoval() => ClearRemoval();
+
     /// <summary>Reads the removal list for every kind of set, ignoring the filters so it is complete, and shows its totals; nothing is saved yet.</summary>
     [RelayCommand]
     private async Task PrepareExportAsync(CancellationToken cancellationToken)
     {
         CancelExport();
-        _ = (await RemovalList.ReadAsync(review, cancellationToken)).Tap(
+        _ = (await Task.Run(() => RemovalList.ReadAsync(review, cancellationToken), cancellationToken)).Tap(
             list =>
             {
                 (removals, ExportReady) = (list, true);
@@ -335,6 +500,77 @@ internal sealed partial class DuplicateReviewViewModel(
 
     partial void OnShowNotDuplicatesChanged(bool value) => RefreshCommand.Execute(null);
 
+    private static LocalisationKey ResultText(RemovalOutcome outcome) => outcome switch
+    {
+        RemovalOutcome.Removed => PhotoManagerText.DuplicatesResultRemoved,
+        RemovalOutcome.Changed => PhotoManagerText.DuplicatesResultChanged,
+        RemovalOutcome.Missing => PhotoManagerText.DuplicatesResultMissing,
+        RemovalOutcome.Link => PhotoManagerText.DuplicatesResultLink,
+        _ => PhotoManagerText.DuplicatesResultFailed
+    };
+
+    private static HashSet<string> OnDisk(Result<IReadOnlyList<ReviewSet>, string> page)
+        => page.Match(sets => sets.SelectMany(set => set.Photos).Select(photo => photo.LocalPath).OfType<string>().Where(File.Exists).ToHashSet(StringComparer.Ordinal), _ => []);
+
+    // While files are being moved the text says so, and stays.
+    private void ClearRemoval()
+    {
+        (pending, ConfirmingRemoval, RemovalResults) = ([], false, []);
+        if (!IsRemoving) RemovalText = string.Empty;
+    }
+
+    private void Apply(ReviewSetViewModel set, ReviewSet changed)
+    {
+        set.Apply(changed);
+        OfferCopies(set);
+    }
+
+    private void OfferCopies(ReviewSetViewModel set)
+    {
+        var keeperOnDisk = set.Photos.Any(photo => photo.IsKeeper && photo.IsOnDisk);
+        foreach (var photo in set.Photos)
+        {
+            LocalisationKey? blocked = photo.IsRemoved ? PhotoManagerText.DuplicatesBlockedTrashed
+                : !CanRemove || photo.IsKeeper || set.NotDuplicates || keptFailure.Length > 0 ? null
+                : !photo.IsOnDisk ? PhotoManagerText.DuplicatesBlockedNotHere
+                : !keeperOnDisk ? PhotoManagerText.DuplicatesBlockedKeeperNotHere
+                : keptElsewhere is null ? PhotoManagerText.DuplicatesBlockedChecking
+                : keptElsewhere.Contains(photo.Path) ? PhotoManagerText.DuplicatesBlockedKept
+                : null;
+            var offered = blocked is null && CanRemove && !photo.IsKeeper && !set.NotDuplicates && keptElsewhere is not null;
+            photo.Offer(offered, blocked is { } why ? localisation.Get(why) : string.Empty);
+        }
+    }
+
+    // shortcut: a refresh counts trashed copies again until CloudSync reports them gone; leave out files missing from disk if that takes long enough to confuse.
+    // Marks the set's removed copies and leaves them out of its figures and, unless a refresh read the totals again meanwhile, out of the totals.
+    private void TakeOut(ReviewSetViewModel set, HashSet<string> removed, bool countTotals)
+    {
+        var gone = set.Photos.Where(photo => !photo.IsRemoved && removed.Contains(photo.Path)).ToList();
+        if (gone.Count == 0) return;
+
+        foreach (var photo in gone) photo.IsRemoved = true;
+        var before = set.Set;
+        var freed = gone.Count * before.Keeper.Size;
+        Apply(set, before with { Photos = [.. before.Photos.Where(photo => !removed.Contains(photo.LocalPath!))], WastedBytes = before.WastedBytes - freed });
+        set.WastedText = Wasted(set.Set.WastedBytes);
+        if (countTotals && totals is not null)
+        {
+            ShowTotals(totals with { Sets = totals.Sets - (set.HasDuplicates ? 0 : 1), RedundantPhotos = totals.RedundantPhotos - gone.Count, WastedBytes = totals.WastedBytes - freed });
+        }
+    }
+
+    // Any change to the choices withdraws the question: it named other files.
+    private void ChoiceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ReviewPhoto.IsChosen)) return;
+
+        ClearRemoval();
+        RequestRemovalCommand.NotifyCanExecuteChanged();
+    }
+
+    private string Wasted(long bytes) => localisation.Format(PhotoManagerText.DuplicatesWasted, ("wasted", ByteSize.Format(bytes, culture)));
+
     private void SaveFailed(string reason) => MessageText = localisation.Format(PhotoManagerText.DuplicatesSaveFailed, ("reason", reason));
 
     private void ShowAccounts(IReadOnlyList<AccountOption> accounts)
@@ -356,9 +592,10 @@ internal sealed partial class DuplicateReviewViewModel(
             PhotoManagerText.DuplicatesTotals,
             ("sets", shown.Sets.ToString("N0", culture)), ("photos", shown.RedundantPhotos.ToString("N0", culture)), ("wasted", ByteSize.Format(shown.WastedBytes, culture)));
         NotHashedText = shown.NotHashed == 0 ? string.Empty : localisation.Format(PhotoManagerText.DuplicatesNotHashed, ("count", shown.NotHashed.ToString("N0", culture)));
+        OnlineOnlyText = shown.OnlineOnly == 0 ? string.Empty : localisation.Format(PhotoManagerText.DuplicatesOnlineOnly, ("count", shown.OnlineOnly.ToString("N0", culture)));
     }
 
-    private ReviewSetViewModel Describe(ReviewSet set)
+    private ReviewSetViewModel Describe(ReviewSet set, HashSet<string> onDisk)
     {
         var unknown = localisation.Get(PhotoManagerText.DetailUnknown);
         var photos = set.Photos.Select(photo =>
@@ -369,9 +606,24 @@ internal sealed partial class DuplicateReviewViewModel(
                 : unknown;
             var date = taken is null ? unknown : photo.DateTakenEstimated == true ? localisation.Format(PhotoManagerText.DetailDateEstimated, ("date", taken)) : taken;
 
-            return new ReviewPhoto(new PhotoTile(photo), resolution, ByteSize.Format(photo.Size, culture), date, photo.LocalPath ?? photo.RelativePath, photo.AccountName);
-        }).ToList();
+            var path = photo.LocalPath ?? photo.RelativePath;
+            var shown = new ReviewPhoto(new PhotoTile(photo) { OtherType = OtherType(photo) }, resolution, ByteSize.Format(photo.Size, culture), date, path, photo.AccountName) { IsOnDisk = onDisk.Contains(path) };
+            shown.PropertyChanged += ChoiceChanged;
 
-        return new ReviewSetViewModel(set, photos, localisation.Format(PhotoManagerText.DuplicatesWasted, ("wasted", ByteSize.Format(set.WastedBytes, culture))), localisation);
+            return shown;
+        }).ToList();
+        var described = new ReviewSetViewModel(set, photos, Wasted(set.WastedBytes), localisation);
+        OfferCopies(described);
+
+        return described;
+    }
+
+    private string? OtherType(Photo photo)
+    {
+        if (photo.Kind != FileKind.Other) return null;
+
+        var extension = Path.GetExtension(photo.RelativePath).TrimStart('.');
+
+        return extension.Length == 0 ? localisation.Get(PhotoManagerText.NoExtension) : extension.ToUpper(culture);
     }
 }

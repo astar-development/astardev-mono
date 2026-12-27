@@ -55,9 +55,16 @@ public sealed class ExactDuplicatesVolumeShould : IDisposable
         var all = first.ToList();
         while ((await duplicates.PageAsync(all[^1].Key, 1000, Token)).ShouldBeOfType<Ok<IReadOnlyList<ExactDuplicateSet>, string>>().Value is { Count: > 0 } page) all.AddRange(page);
         walking.Stop();
+        // What the review screen reads when it opens: its own totals and the copies other sets keep.
+        var reviewing = Stopwatch.StartNew();
+        var review = new DuplicateReview(temporary.Database, duplicates, new SimilarPhotos(temporary.Database));
+        (await review.TotalsAsync(DuplicateKind.Exact, new ReviewFilter(), Token)).ShouldBeOfType<Ok<ReviewTotals, string>>().Value.Sets.ShouldBe(Sets);
+        _ = (await review.KeptPathsAsync(Token)).ShouldBeOfType<Ok<IReadOnlySet<string>, string>>();
+        reviewing.Stop();
 
         TestContext.Current.TestOutputHelper?.WriteLine($"{Photos} photos seeded in {seeding.Elapsed.TotalSeconds:F1} s; totals in {totalling.ElapsedMilliseconds} ms; "
-            + $"first page of 100 sets in {paging.ElapsedMilliseconds} ms; all {all.Count} sets in pages of 1000 in {walking.Elapsed.TotalSeconds:F1} s.");
+            + $"first page of 100 sets in {paging.ElapsedMilliseconds} ms; all {all.Count} sets in pages of 1000 in {walking.Elapsed.TotalSeconds:F1} s; "
+            + $"review totals and kept copies in {reviewing.ElapsedMilliseconds} ms.");
         totals.Sets.ShouldBe(Sets);
         totals.RedundantCopies.ShouldBe(Sets);
         totals.NotHashed.ShouldBe(NotHashed);

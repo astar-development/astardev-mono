@@ -174,6 +174,27 @@ public sealed class DuplicateReviewShould : IDisposable
     }
 
     [Fact]
+    public async Task keep_every_shot_of_a_burst_until_all_are_scored_and_then_only_the_sharpest()
+    {
+        var first = await SeedAsync("/p/1.jpg", 100, "1", taken: Noon, pHash: 0, camera: true);
+        var second = await SeedAsync("/p/2.jpg", 100, "2", taken: Noon.AddSeconds(1), pHash: 1, camera: true);
+        var database = temporary.Database;
+        await RefreshAsync();
+        var review = new DuplicateReview(database, new ExactDuplicates(database), new SimilarPhotos(database));
+
+        var before = (await review.KeptPathsAsync(Token)).ShouldBeOfType<Ok<IReadOnlySet<string>, string>>().Value;
+        await using (var context = database.CreateContext())
+        {
+            _ = await context.Photos.ExecuteUpdateAsync(setters => setters.SetProperty(photo => photo.Sharpness, photo => photo.ItemId == second.ItemId ? 9d : 1d), Token);
+        }
+
+        var after = (await review.KeptPathsAsync(Token)).ShouldBeOfType<Ok<IReadOnlySet<string>, string>>().Value;
+
+        before.ShouldBe([first.LocalPath!, second.LocalPath!], ignoreOrder: true);
+        after.ShouldBe([second.LocalPath!]);
+    }
+
+    [Fact]
     public async Task list_the_accounts_that_hold_photos()
     {
         _ = await SeedAsync("/home/bob/a.jpg", 100, "a", Bob, "Bob");
