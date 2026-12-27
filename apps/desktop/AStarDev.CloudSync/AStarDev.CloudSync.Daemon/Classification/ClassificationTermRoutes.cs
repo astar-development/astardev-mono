@@ -3,13 +3,14 @@ using AStarDev.CloudSync.IPC;
 namespace AStarDev.CloudSync.Daemon;
 
 /// <summary>Routes for classification categories, terms, suggestions, the files of a term and tagging files by path.</summary>
-internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery termFiles, SuggestionsQuery suggestions, ClassificationCommands classification, TagFilesByPathHandler tagging) : IIpcRouteGroup
+internal sealed class ClassificationTermRoutes(TermsQuery terms, TermFilesQuery termFiles, UserFileTagsQuery userTags, SuggestionsQuery suggestions, ClassificationCommands classification, TagFilesByPathHandler tagging) : IIpcRouteGroup
 {
     /// <inheritdoc/>
     public void Map(IIpcServer server)
     {
         server.MapQuery<GetClassificationTerms, ClassificationTermsView>(terms.HandleAsync);
         server.MapQuery<GetTermFiles, TermFilesView>(termFiles.HandleAsync);
+        server.MapQuery<ListUserFileTags, UserFileTagsView>(userTags.HandleAsync);
         server.MapQuery<GetClassificationSuggestions, ClassificationSuggestionsView>(suggestions.HandleAsync);
         server.MapCommand<AssignTerm>(classification.AssignAsync);
         server.MapCommand<PromoteSuggestion>(classification.PromoteAsync);

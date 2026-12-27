@@ -56,6 +56,13 @@ public interface IFileClassificationStore
     /// <returns>The page and the term's total; empty with a total of zero when no file has the term or the term is unknown. Fails only with <see cref="StorageFailed"/>.</returns>
     Task<Result<TermFilesPage, ClassificationError>> GetFilesForTermAsync(TermId termId, int skip, int take, CancellationToken cancellationToken);
 
+    /// <summary>Reads one page of the links the user or another program made, for a client that copies them. Links to files stored nowhere are left out, as <see cref="IImageFileStore"/> leaves out those files.</summary>
+    /// <param name="after">Only links that sort after this one, in the store's item then term id order; none starts at the first.</param>
+    /// <param name="take">The most links to return, at least one.</param>
+    /// <param name="cancellationToken">Cancelling abandons the read.</param>
+    /// <returns>The page, and on the first page the total of every page. Fails only with <see cref="StorageFailed"/>.</returns>
+    Task<Result<UserFileLinksPage, ClassificationError>> ListUserLinksAsync(Option<UserFileLink> after, int take, CancellationToken cancellationToken);
+
     /// <summary>Counts the items linked to each term.</summary>
     /// <param name="cancellationToken">Cancelling abandons the read.</param>
     /// <returns>The count per term; a term with no items is absent. Fails only with <see cref="StorageFailed"/>.</returns>

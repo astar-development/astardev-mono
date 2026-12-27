@@ -54,6 +54,18 @@ public sealed class ImageFileMessagesShould
 
         copy.Categories.ShouldBeEmpty();
         copy.Places.ShouldBeEmpty();
+        copy.Kind.ShouldBe(FileKind.Image);
+    }
+
+    [Fact]
+    public void fit_a_full_page_of_user_tags_in_one_message()
+    {
+        var page = new UserFileTagsView([.. Enumerable.Range(0, new ListUserFileTags().Take).Select(_ => new UserFileTagView(Guid.NewGuid(), Guid.NewGuid()))], true, long.MaxValue);
+
+        var json = IpcJson.ToElement(page).ShouldSucceed();
+
+        System.Text.Encoding.UTF8.GetByteCount(json.GetRawText()).ShouldBeLessThan(1024 * 1024 - 4096);
+        IpcJson.FromElement<UserFileTagsView>(json).ShouldSucceed().Tags.ShouldBe(page.Tags);
     }
 
     [Fact]

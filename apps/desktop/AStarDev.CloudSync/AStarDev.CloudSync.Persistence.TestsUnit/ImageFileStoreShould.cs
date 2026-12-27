@@ -36,6 +36,46 @@ public sealed class ImageFileStoreShould
     }
 
     [Fact]
+    public async Task list_every_file_except_the_named_extensions_when_asked()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var others = new List<ItemId> { await AddAsync(host, job, "notes.txt", local: 1), await AddAsync(host, job, "README", local: 1) };
+        var image = await AddAsync(host, job, "a.JPG", local: 1);
+        await AddAsync(host, job, "Folder", local: 1, type: ItemType.Folder);
+        await AddAsync(host, job, "gone.txt", local: ILocalObservationStore.DeletedSize);
+
+        var withoutImages = await ListAsync(host, Criteria() with { AllExcept = true });
+        var everything = await ListAsync(host, Criteria() with { Extensions = [], AllExcept = true });
+
+        withoutImages.Entries.Select(entry => entry.ItemId).ShouldBe(others, ignoreOrder: true);
+        everything.Entries.Select(entry => entry.ItemId).ShouldBe([.. others, image], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task page_through_the_user_links_of_stored_files_with_their_total()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var job = await JobAsync(host);
+        var (first, second) = (await AddAsync(host, job, "a.jpg", local: 1), await AddAsync(host, job, "notes.txt", local: 1));
+        var gone = await AddAsync(host, job, "gone.jpg", local: ILocalObservationStore.DeletedSize);
+        var category = await AddCategoryAsync(host, "Place", Token);
+        var beach = await AddTermAsync(host, category.Id, "beach", Token);
+        var sea = await AddTermAsync(host, category.Id, "sea", Token);
+        var store = host.Services.GetRequiredService<IFileClassificationStore>();
+        var expected = new List<UserFileLink> { new(first, beach.Id), new(first, sea.Id), new(second, beach.Id) };
+        foreach (var link in expected.Append(new UserFileLink(gone, beach.Id))) Ok(await store.AssignUserLinkAsync(link.ItemId, link.TermId, Token));
+        Ok(await store.ReplaceAutoLinksAsync([new ItemTermLinks(second, [sea.Id])], Token));
+
+        var page = Ok(await store.ListUserLinksAsync(Option.None<UserFileLink>(), 2, Token));
+        var rest = Ok(await store.ListUserLinksAsync(Option.Some(page.Links[^1]), 2, Token));
+
+        (page.Links.Count, page.HasMore, page.Total).ShouldBe((2, true, Option.Some(3L)));
+        (rest.Links.Count, rest.HasMore, rest.Total).ShouldBe((1, false, Option.None<long>()));
+        page.Links.Concat(rest.Links).ShouldBe(expected.OrderBy(link => $"{link.ItemId.Value}{link.TermId.Value}".ToUpperInvariant(), StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task carry_the_account_paths_size_local_hash_dates_and_active_terms_of_each_file()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);

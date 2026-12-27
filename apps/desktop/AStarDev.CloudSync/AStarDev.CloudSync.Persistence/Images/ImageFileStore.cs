@@ -30,7 +30,7 @@ internal sealed class ImageFileStore(IDbContextFactory<CloudSyncDbContext> conte
                 LEFT JOIN ItemSnapshots AS l ON l.ItemId = i.Id AND l.SnapshotSource = 'Local'
                 LEFT JOIN ItemSnapshots AS r ON r.ItemId = i.Id AND r.SnapshotSource = 'Remote'
                 WHERE f.ItemId > {0} AND f.Size >= {1} AND i.ChangeNumber > {2}
-                  AND EXISTS (SELECT 1 FROM json_each({3}) WHERE f.Name LIKE '%.' || value)
+                  AND EXISTS (SELECT 1 FROM json_each({3}) WHERE f.Name LIKE '%.' || value) <> {6}
                 ORDER BY f.ItemId LIMIT {4})
             UNION ALL
             SELECT * FROM (
@@ -89,7 +89,7 @@ internal sealed class ImageFileStore(IDbContextFactory<CloudSyncDbContext> conte
         var (smallest, changedAfter, removedAfter) = since is { } from ? (long.MinValue, from, from) : (0L, -1L, long.MaxValue);
         var extensions = JsonSerializer.Serialize(criteria.Extensions);
 
-        var rows = await context.Database.SqlQueryRaw<PageRow>(PageSql, after, smallest, changedAfter, extensions, criteria.Take + 1, removedAfter).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await context.Database.SqlQueryRaw<PageRow>(PageSql, after, smallest, changedAfter, extensions, criteria.Take + 1, removedAfter, criteria.AllExcept).ToListAsync(cancellationToken).ConfigureAwait(false);
         var page = rows.Take(criteria.Take).ToList();
         var ids = page.Where(row => row.Size >= 0).Select(row => new ItemId(row.ItemId)).ToList();
         var terms = (await (from link in context.FileLinks.AsNoTracking()
