@@ -23,7 +23,6 @@ public sealed class DaemonArchitectureTestsShouldEnsure
             .Order();
 
         references.ShouldBe([
-            "AStarDev.CloudSync.Classification",
             "AStarDev.CloudSync.Domain",
             "AStarDev.CloudSync.Errors",
             "AStarDev.CloudSync.FakeProvider",

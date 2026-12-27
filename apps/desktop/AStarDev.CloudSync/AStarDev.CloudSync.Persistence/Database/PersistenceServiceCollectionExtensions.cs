@@ -72,17 +72,8 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<ISettingsStore, SettingsStore>();
         services.AddSingleton<ISyncPauseStore, SettingsStore>();
         services.AddSingleton<IProviderStateStore, ProviderStateStore>();
-        services.AddSingleton<ICategoryStore, CategoryStore>();
-        services.AddSingleton<ITermStore, TermStore>();
-        services.AddSingleton<IFileClassificationStore, FileClassificationStore>();
-        services.AddSingleton<IClassificationStateStore, ClassificationStateStore>();
-        services.AddSingleton<IFileSearchStore, FileSearchStore>();
-        services.AddSingleton<IFileStatisticsStore, FileStatisticsStore>();
         services.AddSingleton<ImageFileStore>();
         services.AddSingleton<IImageFileStore>(provider => provider.GetRequiredService<ImageFileStore>());
-        services.AddSingleton<IDuplicateStore, DuplicateStore>();
-        services.AddSingleton<IClassifiableFileSource, ClassifiableFileSource>();
-        services.AddSingleton<IReclassifyRunStore, ReclassifyRunStore>();
 
         return services;
     }

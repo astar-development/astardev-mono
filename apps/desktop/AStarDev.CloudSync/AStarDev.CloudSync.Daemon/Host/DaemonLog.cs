@@ -66,25 +66,4 @@ internal static partial class DaemonLog
 
     [LoggerMessage(EventId = 6030, Level = LogLevel.Warning, Message = "The drive information of the providers screen could not be read: {Message} ({ErrorCode})")]
     internal static partial void DriveInfoUnavailable(ILogger logger, string message, ErrorCode errorCode);
-
-    [LoggerMessage(EventId = 6031, Level = LogLevel.Warning, Message = "A classification command was refused: {Message} ({ErrorCode})")]
-    internal static partial void ClassificationCommandRefused(ILogger logger, string message, ErrorCode errorCode);
-
-    [LoggerMessage(EventId = 6032, Level = LogLevel.Warning, Message = "Tagging files by path was refused: {Message} ({ErrorCode})")]
-    internal static partial void TagFilesByPathRefused(ILogger logger, string message, ErrorCode errorCode);
-
-    [LoggerMessage(EventId = 6033, Level = LogLevel.Information, Message = "Files tagged by path: {Tagged} tagged, {NotYetKnown} not yet known, {OutsideScope} outside every sync scope")]
-    internal static partial void FilesTaggedByPath(ILogger logger, int tagged, int notYetKnown, int outsideScope);
-
-    [LoggerMessage(EventId = 6034, Level = LogLevel.Information, Message = "Files untagged by path: {Removed} links removed, {Untagged} files untagged, {NotYetKnown} not yet known, {OutsideScope} outside every sync scope")]
-    internal static partial void FilesUntaggedByPath(ILogger logger, int removed, int untagged, int notYetKnown, int outsideScope);
-
-    [LoggerMessage(EventId = 6040, Level = LogLevel.Warning, Message = "A duplicate copy could not be moved to the trash and stays in place ({ErrorCode})")]
-    internal static partial void DuplicateCopyNotTrashed(ILogger logger, ErrorCode errorCode);
-
-    [LoggerMessage(EventId = 6041, Level = LogLevel.Information, Message = "A duplicate group was left untouched: {Outcome}")]
-    internal static partial void DuplicateGroupUntouched(ILogger logger, DuplicateRemovalOutcome outcome);
-
-    [LoggerMessage(EventId = 6042, Level = LogLevel.Information, Message = "A duplicate copy was moved to the trash")]
-    internal static partial void DuplicateCopyTrashed(ILogger logger);
 }

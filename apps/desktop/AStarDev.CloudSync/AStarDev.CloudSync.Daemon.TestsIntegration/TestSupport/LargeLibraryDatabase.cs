@@ -22,12 +22,12 @@ internal sealed record LargeLibraryKey(string CacheDirectory, string MigrationId
 
 /// <summary>
 /// A migrated cloudsync.db holding many image files, built once into a temp cache and copied for each test, for volume tests only.
-/// Two accounts with one job each; every tenth file is only at the provider; every fifth is linked to one of ten terms.
+/// Two accounts with one job each; every tenth file is only at the provider.
 /// </summary>
 internal static class LargeLibraryDatabase
 {
     /// <summary>Raise this whenever the seeded content changes, so cached libraries are rebuilt.</summary>
-    public const int SeederVersion = 1;
+    public const int SeederVersion = 2;
 
     /// <summary>The local root of every seeded job.</summary>
     public const string LocalRoot = "/home/ada/OneDrive";
@@ -155,10 +155,6 @@ internal static class LargeLibraryDatabase
             SELECT AccountId, 'library-' || Number, $ticks, 'library-' || Number || '@example.com', 4, 'OneDrive', 'Connected' FROM SeedJob;
         INSERT INTO SyncJobs (Id, AccountId, BootstrapMode, CreatedUtc, Enabled, LocalRootPath, Name, RemoteRootId, UpdatedUtc)
             SELECT JobId, AccountId, 'Merge', $ticks, 1, $root || Number, 'OneDrive', 'root', $ticks FROM SeedJob;
-        INSERT INTO Categories (Id, Name) VALUES ('C0000000-0000-0000-0000-000000000001', 'Place');
-        WITH RECURSIVE t(k) AS (SELECT 0 UNION ALL SELECT k + 1 FROM t WHERE k < 9)
-        INSERT INTO Terms (Id, CategoryId, Source, Status, Text)
-            SELECT printf('70000000-0000-0000-0000-%012d', k), 'C0000000-0000-0000-0000-000000000001', 'Seed', 'Active', 'term-' || k FROM t;
         INSERT INTO Items (Id, SyncJobId, ItemType, RemoteItemId, LocalPath, IsOnDisk, CreatedUtc, UpdatedUtc)
             SELECT s.Id, j.JobId, 'File', 'remote-' || s.i, 'Pictures/' || (s.i % 500) || '/IMG_' || s.i || CASE s.i % 3 WHEN 0 THEN '.jpg' WHEN 1 THEN '.png' ELSE '.heic' END,
                    s.i % 10 <> 0, $ticks + s.i, $ticks + s.i
@@ -167,8 +163,6 @@ internal static class LargeLibraryDatabase
             SELECT upper(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(6))), Id, 1000000 + i, $ticks,
                    CASE WHEN i % 10 <> 0 THEN substr(hex(randomblob(20)), 1, 27) || '=' END, $ticks, CASE WHEN i % 10 <> 0 THEN 'Local' ELSE 'Remote' END
             FROM Seed;
-        INSERT INTO FileLinks (ItemId, TermId, Origin)
-            SELECT Id, printf('70000000-0000-0000-0000-%012d', (i / 5) % 10), 'Auto' FROM Seed WHERE i % 5 = 0;
         """;
 }
 

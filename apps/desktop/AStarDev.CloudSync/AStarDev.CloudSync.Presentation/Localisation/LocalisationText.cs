@@ -1062,8 +1062,6 @@ public static class StartupText
     public static readonly LocalisationKey Step_CountingConflicts = LocalisationKey.From("Startup.Step.CountingConflicts");
     /// <summary>Localisation key for <c>Startup.Step.LoadingAccounts</c>.</summary>
     public static readonly LocalisationKey Step_LoadingAccounts = LocalisationKey.From("Startup.Step.LoadingAccounts");
-    /// <summary>Localisation key for <c>Startup.Step.LoadingClassification</c>.</summary>
-    public static readonly LocalisationKey Step_LoadingClassification = LocalisationKey.From("Startup.Step.LoadingClassification");
     /// <summary>Localisation key for <c>Startup.Step.PreparingDatabase</c>.</summary>
     public static readonly LocalisationKey Step_PreparingDatabase = LocalisationKey.From("Startup.Step.PreparingDatabase");
     /// <summary>Localisation key for <c>Startup.Step.RecoveringOperations</c>.</summary>

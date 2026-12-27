@@ -84,7 +84,7 @@ public sealed class CutOverVolumeShould : IDisposable
 
     private static ClassificationTermsView Page(GetClassificationTerms query)
         => new([.. Enumerable.Range(1, 10).Select(number => new ClassificationCategoryView(Id(number), $"Category {number}"))],
-            [.. Enumerable.Range(1, Terms).Skip(query.Skip).Take(query.Take).Select(number => new ClassificationTermView(Id(number), $"term {number}", Id((number % 10) + 1), "User", false, 0))], Terms);
+            [.. Enumerable.Range(1, Terms).Skip(query.Skip).Take(query.Take).Select(number => new ClassificationTermView(Id(number), $"term {number}", Id((number % 10) + 1), "User", false))], Terms);
 
     private static UserFileTagsView Page(ListUserFileTags query)
     {

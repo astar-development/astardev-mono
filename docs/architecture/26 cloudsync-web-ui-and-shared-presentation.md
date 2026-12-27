@@ -48,7 +48,7 @@ The application shell and single-instance lock, the tray, desktop notifications,
 These are enforced by NetArchTest rather than specified as behaviour:
 
 - Presentation must not depend on Avalonia, ASP.NET Core, the UI or the Web projects.
-- Web must not depend on Avalonia, the UI, Daemon, Persistence, SyncEngine, Classification, Ports, OneDrive or the fake provider.
+- Web must not depend on Avalonia, the UI, Daemon, Persistence, SyncEngine, Ports, OneDrive or the fake provider.
 - UI must not depend on ASP.NET Core or Web; IPC must not depend on Avalonia, ASP.NET Core, Presentation or Web.
 - Presentation and Web have their own log event id ranges.
 

@@ -21,14 +21,11 @@ public sealed class MigrationsShould
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
         tables.ShouldBe([
             "Accounts",
-            "Categories",
             "ChangeCounter",
-            "ClassificationState",
             "Conflicts",
             "CrawlCheckpoints",
             "DeltaStates",
             "EventJournal",
-            "FileLinks",
             "FileSearch",
             "ItemSnapshots",
             "Items",
@@ -41,8 +38,7 @@ public sealed class MigrationsShould
             "Settings",
             "StagedKnownSnapshots",
             "SyncJobs",
-            "SyncScopes",
-            "Terms"]);
+            "SyncScopes"]);
     }
 
     [Fact]
@@ -53,8 +49,8 @@ public sealed class MigrationsShould
         await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
 
         (await NamesAsync(host.DatabasePath, "trigger")).ShouldBe([
-            "Changes_ItemAdded", "Changes_ItemChanged", "Changes_ItemRemoved", "Changes_LinkAdded", "Changes_LinkRemoved", "Changes_SnapshotAdded", "Changes_SnapshotChanged", "Changes_SnapshotRemoved", "Changes_TermChanged",
-            "FileSearch_CategoryRenamed", "FileSearch_ItemAdded", "FileSearch_ItemChanged", "FileSearch_LinkAdded", "FileSearch_LinkRemoved", "FileSearch_SnapshotAdded", "FileSearch_SnapshotChanged", "FileSearch_SnapshotRemoved", "FileSearch_TermChanged"]);
+            "Changes_ItemAdded", "Changes_ItemChanged", "Changes_ItemRemoved", "Changes_SnapshotAdded", "Changes_SnapshotChanged", "Changes_SnapshotRemoved",
+            "FileSearch_ItemAdded", "FileSearch_ItemChanged", "FileSearch_SnapshotAdded", "FileSearch_SnapshotChanged", "FileSearch_SnapshotRemoved"]);
     }
 
     [Fact]
@@ -67,7 +63,7 @@ public sealed class MigrationsShould
         var second = await initialiser.InitialiseAsync(Token);
 
         second.ShouldBeOfType<Ok<Unit, DatabaseError>>();
-        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(23);
+        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(19);
     }
 
     [Fact]

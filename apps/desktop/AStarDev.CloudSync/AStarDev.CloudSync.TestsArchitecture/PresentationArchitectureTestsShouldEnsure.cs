@@ -13,7 +13,6 @@ public sealed class PresentationArchitectureTestsShouldEnsure
         "AStarDev.CloudSync.Daemon",
         "AStarDev.CloudSync.Persistence",
         "AStarDev.CloudSync.SyncEngine",
-        "AStarDev.CloudSync.Classification",
         "AStarDev.CloudSync.Ports",
         "AStarDev.CloudSync.OneDrive",
         "AStarDev.CloudSync.FakeProvider"

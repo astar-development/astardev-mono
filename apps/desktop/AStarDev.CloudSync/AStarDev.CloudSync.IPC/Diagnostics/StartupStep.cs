@@ -12,9 +12,6 @@ public enum StartupStep
     /// <summary>The database file is checked for corruption and pending migrations are applied.</summary>
     PreparingDatabase,
 
-    /// <summary>The built-in classification terms are loaded into the database.</summary>
-    LoadingClassification,
-
     /// <summary>The stored accounts are read.</summary>
     LoadingAccounts,
 

@@ -92,7 +92,7 @@ Every log message is a `[LoggerMessage]` method in its module's block of event i
 | Daemon | 6000 to 6999 |
 | UI | 7000 to 7999 |
 | SingleInstance | 8000 to 8999 |
-| Classification | 9000 to 9999 |
+| none (the removed Classification module; do not reuse) | 9000 to 9999 |
 
 `LogEventIdsArchitectureTestsShouldEnsure` fails the build when an id is used twice or sits outside its module's block.
 
@@ -128,6 +128,18 @@ The Logs and Traces screens read `telemetry.db`, which keeps a sample so per-ite
 - Logs at Information and below, and other spans, are stored first and then every Nth time, counted per category and event id (logs) or per span name (spans).
 - N is `Telemetry:Sampling:StoreEvery` in the daemon's `appsettings.json` (default 10; 1 stores everything). A stored trace can miss some of its spans.
 - The hourly prune runs a WAL checkpoint after deleting anything, and `VACUUM` only when more than 25% of the database pages are free. Below that the file keeps its size and new entries reuse the free pages.
+
+## Shrinking cloudsync.db
+
+The update that moved classification to the photo manager drops several large tables, but SQLite keeps the freed pages, so `cloudsync.db` stays the same size on disk.
+New data reuses those pages, so this step is optional. It needs free disk space of about the size of the smaller file.
+
+1. Stop the daemon, and check that it has gone: `pgrep -af AStarDev.CloudSync.Daemon` prints nothing.
+2. Keep a copy of `cloudsync.db` if you do not have one.
+3. Run `sqlite3 <path to cloudsync.db> 'VACUUM; PRAGMA integrity_check;'` and check that it prints `ok`.
+4. Start the daemon again.
+
+A test library of 500,000 files and 4.6 million tags went from 1.9 GB to 370 MB in about 5 seconds.
 
 ## Adding telemetry
 

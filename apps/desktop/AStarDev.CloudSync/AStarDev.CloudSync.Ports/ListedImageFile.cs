@@ -13,7 +13,6 @@ namespace AStarDev.CloudSync.Ports;
 /// <param name="LocalHash">The content hash last read from disk; none when the file is not on disk or was not hashed.</param>
 /// <param name="ModifiedUtc">When the file was last modified, on disk when it is there, otherwise at the provider.</param>
 /// <param name="FirstSeenUtc">When the file was first seen.</param>
-/// <param name="TermIds">The file's active classification terms.</param>
 public sealed record ListedImageFile(
     AccountId AccountId,
     string AccountName,
@@ -23,15 +22,8 @@ public sealed record ListedImageFile(
     long Size,
     Option<string> LocalHash,
     DateTimeOffset ModifiedUtc,
-    DateTimeOffset FirstSeenUtc,
-    IReadOnlyList<TermId> TermIds)
+    DateTimeOffset FirstSeenUtc)
 {
-    /// <summary>The names of the categories of the file's active terms, in ordinal order, each once.</summary>
-    public IReadOnlyList<string> Categories { get; init; } = [];
-
-    /// <summary>The text of the file's active terms in the <c>Place</c> category, in ordinal order.</summary>
-    public IReadOnlyList<string> Places { get; init; } = [];
-
     /// <summary>Returns a redacted form, because the paths come from the user's files.</summary>
     public override string ToString() => "ListedImageFile(redacted)";
 }

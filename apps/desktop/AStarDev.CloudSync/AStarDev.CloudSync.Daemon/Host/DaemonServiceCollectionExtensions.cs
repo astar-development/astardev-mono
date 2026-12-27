@@ -1,4 +1,3 @@
-using AStarDev.CloudSync.Classification;
 using AStarDev.CloudSync.Daemon.Startup;
 using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Observability;
@@ -16,7 +15,7 @@ namespace AStarDev.CloudSync.Daemon;
 internal static class DaemonServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers telemetry first, so everything after it is observed, then options, health checks, persistence, classification, the cloud provider, the sync engine, the single-instance guard, the startup stages, the IPC handlers, the IPC route groups and the hosted services. In debug builds the
+    /// Registers telemetry first, so everything after it is observed, then options, health checks, persistence, the cloud provider, the sync engine, the single-instance guard, the startup stages, the IPC handlers, the IPC route groups and the hosted services. In debug builds the
     /// provider switch comes last, so <c>CloudSync:Provider=Fake</c> can replace the provider. <see cref="StartupHostedService"/> is registered
     /// before <see cref="IpcHostedService"/>, so the IPC server only listens once every startup stage has finished.
     /// </summary>
@@ -30,7 +29,7 @@ internal static class DaemonServiceCollectionExtensions
     public static IServiceCollection AddCloudSyncDaemon(this IServiceCollection services)
         => services
             .AddTelemetryAndOptions()
-            .AddPersistenceAndClassification()
+            .AddPersistenceAndSampling()
             .AddProviderAndSyncEngine()
             .AddStartupAndInfrastructure()
             .AddIpcHandlers()
@@ -45,10 +44,9 @@ internal static class DaemonServiceCollectionExtensions
             .AddHealthChecks()
             .Services;
 
-    private static IServiceCollection AddPersistenceAndClassification(this IServiceCollection services)
+    private static IServiceCollection AddPersistenceAndSampling(this IServiceCollection services)
         => services
             .AddCloudSyncPersistence()
-            .AddClassification()
             .AddOptions<TelemetrySamplingOptions>().BindConfiguration(ApplicationConstants.TelemetrySamplingConfigurationSection)
             .Services
             .AddSingleton<TelemetrySampler>()
@@ -74,7 +72,6 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton(provider => DaemonInstance.OptionsFor(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath))
             .AddStartupStages()
             .AddHostedService<StartupHostedService>()
-            .AddHostedService<ClassificationReclassifyService>()
             .AddSingleton(TimeProvider.System)
             .AddSingleton(provider => UnixSocketIpc.CreateServer(provider.GetRequiredService<IOptions<IpcOptions>>().Value.SocketPath, logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger("AStarDev.CloudSync.IPC")))
             .AddSingleton<AuditJournal>()
@@ -126,23 +123,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<DiagnosticsQuery>();
         services.AddSingleton<MetricsQuery>();
         services.AddSingleton<ProvidersQuery>();
-        services.AddSingleton<TermsQuery>();
-        services.AddSingleton<TermFilesQuery>();
-        services.AddSingleton<UserFileTagsQuery>();
-        services.AddSingleton<FileSearchQuery>();
-        services.AddSingleton<SearchCategoriesQuery>();
-        services.AddSingleton<FileStatisticsQuery>();
         services.AddSingleton<ImageFilesQuery>();
-        services.AddSingleton<DuplicateGroupsQuery>();
-        services.AddSingleton<IFileTrash>(_ => new GioFileTrash(GioFileTrash.Executable));
-        services.AddSingleton<RemoveDuplicateCopiesHandler>();
-        services.AddSingleton<SuggestionsQuery>();
-        services.AddSingleton<ReclassifyTracker>();
-        services.AddSingleton<StartReclassifyHandler>();
-        services.AddSingleton<ReclassifyStatusQuery>();
-        services.AddSingleton<ClassificationCommands>();
-        services.AddSingleton<TagFilesByPathHandler>();
-        services.AddSingleton<ClassificationTransferHandler>();
         return services;
     }
 
@@ -156,12 +137,7 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton<IIpcRouteGroup, SettingsRoutes>()
             .AddSingleton<IIpcRouteGroup, AuditRoutes>()
             .AddSingleton<IIpcRouteGroup, ObservabilityRoutes>()
-            .AddSingleton<IIpcRouteGroup, SearchRoutes>()
-            .AddSingleton<IIpcRouteGroup, StatisticsRoutes>()
-            .AddSingleton<IIpcRouteGroup, DuplicateRoutes>()
-            .AddSingleton<IIpcRouteGroup, ClassificationTermRoutes>()
-            .AddSingleton<IIpcRouteGroup, ClassificationTransferRoutes>()
-            .AddSingleton<IIpcRouteGroup, ClassificationReclassifyRoutes>();
+            .AddSingleton<IIpcRouteGroup, ImageRoutes>();
 
     private static IServiceCollection AddHealthChecksAndHostedServices(this IServiceCollection services)
     {

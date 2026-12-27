@@ -5,7 +5,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using static AStarDev.CloudSync.Persistence.TestsUnit.ClassificationTestData;
 
 namespace AStarDev.CloudSync.Persistence.TestsUnit;
 
@@ -53,65 +52,16 @@ public sealed class ImageFileStoreShould
     }
 
     [Fact]
-    public async Task page_through_the_user_links_of_stored_files_with_their_total()
-    {
-        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
-        var job = await JobAsync(host);
-        var (first, second) = (await AddAsync(host, job, "a.jpg", local: 1), await AddAsync(host, job, "notes.txt", local: 1));
-        var gone = await AddAsync(host, job, "gone.jpg", local: ILocalObservationStore.DeletedSize);
-        var category = await AddCategoryAsync(host, "Place", Token);
-        var beach = await AddTermAsync(host, category.Id, "beach", Token);
-        var sea = await AddTermAsync(host, category.Id, "sea", Token);
-        var store = host.Services.GetRequiredService<IFileClassificationStore>();
-        var expected = new List<UserFileLink> { new(first, beach.Id), new(first, sea.Id), new(second, beach.Id) };
-        foreach (var link in expected.Append(new UserFileLink(gone, beach.Id))) Ok(await store.AssignUserLinkAsync(link.ItemId, link.TermId, Token));
-        Ok(await store.ReplaceAutoLinksAsync([new ItemTermLinks(second, [sea.Id])], Token));
-
-        var page = Ok(await store.ListUserLinksAsync(Option.None<UserFileLink>(), 2, Token));
-        var rest = Ok(await store.ListUserLinksAsync(Option.Some(page.Links[^1]), 2, Token));
-
-        (page.Links.Count, page.HasMore, page.Total).ShouldBe((2, true, Option.Some(3L)));
-        (rest.Links.Count, rest.HasMore, rest.Total).ShouldBe((1, false, Option.None<long>()));
-        page.Links.Concat(rest.Links).ShouldBe(expected.OrderBy(link => $"{link.ItemId.Value}{link.TermId.Value}".ToUpperInvariant(), StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public async Task carry_the_account_paths_size_local_hash_dates_and_active_terms_of_each_file()
+    public async Task carry_the_account_paths_size_local_hash_and_dates_of_each_file()
     {
         await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
         var job = await JobAsync(host);
         var item = await AddAsync(host, job, "Pictures/beach.jpg", local: 10, remote: 20, hash: "local-hash", created: LongAgo.AddDays(-3), modified: LongAgo.AddDays(-1));
-        var category = await AddCategoryAsync(host, "Place", Token);
-        var beach = await AddTermAsync(host, category.Id, "beach", Token);
-        var ignored = await AddTermAsync(host, category.Id, "sea", Token);
-        await LinkAsync(host, item, beach.Id, ignored.Id);
-        Ok(await host.Services.GetRequiredService<ITermStore>().UpdateAsync(ignored with { Status = TermStatus.Ignored }, Token));
 
         var file = (await ListAsync(host, Criteria())).Entries.ShouldHaveSingleItem().File.ShouldBeOfType<Option<ListedImageFile>.Some>().Value;
 
         (file.AccountId, file.AccountName, file.Path.Value, file.LocalRootPath, file.IsOnDisk, file.Size).ShouldBe((job.AccountId, "ada@example.com", "Pictures/beach.jpg", job.LocalRootPath, true, 10L));
         (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc).ShouldBe((Option.Some("local-hash"), LongAgo.AddDays(-1), LongAgo.AddDays(-3)));
-        file.TermIds.ShouldBe([beach.Id]);
-    }
-
-    [Fact]
-    public async Task carry_the_categories_of_each_files_active_terms_and_the_text_of_its_active_place_terms()
-    {
-        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
-        var job = await JobAsync(host);
-        var item = await AddAsync(host, job, "Documents/Paris/beach.jpg", local: 10, remote: 10, hash: "hash", created: LongAgo, modified: LongAgo);
-        var place = await AddCategoryAsync(host, "Place", Token);
-        var document = await AddCategoryAsync(host, "Document", Token);
-        var paris = await AddTermAsync(host, place.Id, "paris", Token);
-        var london = await AddTermAsync(host, place.Id, "london", Token);
-        var documents = await AddTermAsync(host, document.Id, "documents", Token);
-        await LinkAsync(host, item, paris.Id, london.Id, documents.Id);
-        Ok(await host.Services.GetRequiredService<ITermStore>().UpdateAsync(london with { Status = TermStatus.Ignored }, Token));
-
-        var file = (await ListAsync(host, Criteria())).Entries.ShouldHaveSingleItem().File.ShouldBeOfType<Option<ListedImageFile>.Some>().Value;
-
-        file.Categories.ShouldBe(["Document", "Place"]);
-        file.Places.ShouldBe(["paris"]);
     }
 
     [Fact]
@@ -169,40 +119,6 @@ public sealed class ImageFileStoreShould
         var listing = await ChangesAsync(host, cursor);
 
         listing.Entries.Select(entry => entry.File.ShouldBeOfType<Option<ListedImageFile>.Some>().Value.Path.Value).ShouldBe(["hashed.jpg", "Pictures/moved.jpg"], ignoreOrder: true);
-    }
-
-    [Fact]
-    public async Task list_a_file_whose_term_links_were_added_or_removed_after_the_cursor()
-    {
-        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
-        var job = await JobAsync(host);
-        var linked = await AddAsync(host, job, "linked.jpg", local: 1);
-        var unlinked = await AddAsync(host, job, "unlinked.jpg", local: 1);
-        await AddAsync(host, job, "untouched.jpg", local: 1);
-        var term = await AddTermAsync(host, (await AddCategoryAsync(host, "Place", Token)).Id, "beach", Token);
-        await LinkAsync(host, unlinked, term.Id);
-        var cursor = await CursorAsync(host);
-
-        await LinkAsync(host, linked, term.Id);
-        await LinkAsync(host, unlinked);
-
-        (await ChangesAsync(host, cursor)).Entries.Select(entry => entry.ItemId).ShouldBe([linked, unlinked], ignoreOrder: true);
-    }
-
-    [Fact]
-    public async Task list_the_files_of_a_term_that_was_ignored_after_the_cursor()
-    {
-        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
-        var job = await JobAsync(host);
-        var item = await AddAsync(host, job, "beach.jpg", local: 1);
-        var term = await AddTermAsync(host, (await AddCategoryAsync(host, "Place", Token)).Id, "beach", Token);
-        await LinkAsync(host, item, term.Id);
-        var cursor = await CursorAsync(host);
-
-        Ok(await host.Services.GetRequiredService<ITermStore>().UpdateAsync(term with { Status = TermStatus.Ignored }, Token));
-
-        var file = (await ChangesAsync(host, cursor)).Entries.ShouldHaveSingleItem().File.ShouldBeOfType<Option<ListedImageFile>.Some>().Value;
-        file.TermIds.ShouldBeEmpty();
     }
 
     [Fact]
@@ -397,7 +313,4 @@ public sealed class ImageFileStoreShould
 
         return id;
     }
-
-    private static async Task LinkAsync(PersistenceTestHost host, ItemId item, params TermId[] terms)
-        => Ok(await host.Services.GetRequiredService<IFileClassificationStore>().ReplaceAutoLinksAsync([new ItemTermLinks(item, terms)], Token));
 }

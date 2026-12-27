@@ -13,6 +13,9 @@ public sealed class StoreFullTicksShould
 {
     private const string PreviousMigration = "20261128145537_AddEventJournalTypeIndex";
 
+    // The one after it drops data and cannot be migrated down.
+    private const string LastReversibleMigration = "20261212160057_AddFileSearchPath";
+
     private static readonly DateTimeOffset East = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.FromHours(5.5)).AddTicks(123_456);
 
     private static readonly DateTimeOffset West = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.FromHours(-8)).AddTicks(654_321);
@@ -39,7 +42,7 @@ public sealed class StoreFullTicksShould
     {
         await using var host = PersistenceTestHost.Create();
         await AddOperationInBinaryFormatAsync(host);
-        await host.Services.GetRequiredService<IDatabaseInitialiser>().InitialiseAsync(Token);
+        await MigrateToAsync(host, LastReversibleMigration);
 
         await MigrateToAsync(host, PreviousMigration);
         var stored = await StoredAsync(host);
@@ -50,7 +53,7 @@ public sealed class StoreFullTicksShould
     private static async Task<Operation> AddOperationInBinaryFormatAsync(PersistenceTestHost host)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(host.DatabasePath)!);
-        await MigrateToAsync(host);
+        await MigrateToAsync(host, LastReversibleMigration);
         var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
         var operation = new Operation(new OperationId(Guid.NewGuid()), job, new ItemId(Guid.NewGuid()), OperationType.UploadFile, OperationPriority.Background, OperationStatus.Pending, 0, West, null, East);
         (await host.Services.GetRequiredService<IOperationStore>().EnqueueAsync(operation, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
@@ -61,7 +64,7 @@ public sealed class StoreFullTicksShould
         return operation;
     }
 
-    private static async Task MigrateToAsync(PersistenceTestHost host, string? migration = null)
+    private static async Task MigrateToAsync(PersistenceTestHost host, string migration)
     {
         await using var context = await host.Services.GetRequiredService<IDbContextFactory<CloudSyncDbContext>>().CreateDbContextAsync(Token);
         await context.GetService<IMigrator>().MigrateAsync(migration, Token);

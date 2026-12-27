@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `apps/desktop/AStarDev.CloudSync/` — OneDrive sync client: headless **Daemon** + Avalonia **UI**, talk over Unix socket IPC. Most code and architecture docs cover this.
 - `apps/desktop/AStarDev.WallhavenScraper/` — Avalonia app that scrapes Wallhaven wallpapers and sends their tags to the photo manager.
-- `apps/desktop/AStarDev.PhotoManager/` — Avalonia photo manager (local only); reads CloudSync's file statistics over IPC, never its database (epic #622).
+- `apps/desktop/AStarDev.PhotoManager/` — Avalonia photo manager (local only); owns classification, tags, search, statistics and duplicate removal; reads CloudSync's file listing over IPC, never its database (epic #622).
 - `apps/Aspire/` — Aspire AppHost runs CloudSync Daemon, UI and Web, the Wallhaven scraper and the photo manager together locally, with OTLP telemetry wiring.
 - `apps/web/astar-dev-csharp/` (`AStarDev.Web`, Blazor) and `apps/web/fab4kids-csharp/` (`Fab4Kids.Web`) — websites, own CI/deploy workflows.
 - `nuget-packages/` — published libs: `AStarDev.FunctionalParadigm` (`Result`/`Option`/`Exceptional` types), `AStarDev.LoggingExtensions`, `AStarDev.LoggingOTel`, `AStarDev.Utilities`.
@@ -53,7 +53,6 @@ Module boundaries defined in `docs/architecture/11 solution-structure-and-module
 - **Domain** — identities, value objects, entities, rules. Depends on nothing, no I/O, never returns `Result`.
 - **Ports** — boundary contracts: `ICloudProvider`, provider models, `ProviderError`, state-store interfaces. Depends on Domain + FunctionalParadigm only.
 - **SyncEngine** — reconciliation, operation planning/execution, conflicts, crawl/delta.
-- **Classification** — file classification (Domain, Ports, Errors).
 - **Persistence** — SQLite/EF Core state store implementing Ports interfaces.
 - **OneDrive** — Graph-based `ICloudProvider`; no sync decisions. **FakeProvider** = in-memory alternative for testing.
 - **IPC** — Daemon/UI contract; must not depend on UI, Web, Presentation, Daemon or Persistence.

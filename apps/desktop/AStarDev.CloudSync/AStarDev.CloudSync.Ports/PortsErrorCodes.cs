@@ -22,14 +22,6 @@ internal static class PortsErrorCodes
     public static readonly ErrorCode ConflictNotFound = Of("CS-PORTS-0015");
     public static readonly ErrorCode UnknownSetting = Of("CS-PORTS-0016");
     public static readonly ErrorCode InvalidSettingValue = Of("CS-PORTS-0017");
-    public static readonly ErrorCode CategoryNotFound = Of("CS-PORTS-0018");
-    public static readonly ErrorCode CategoryAlreadyExists = Of("CS-PORTS-0019");
-    public static readonly ErrorCode CategoryNotEmpty = Of("CS-PORTS-0020");
-    public static readonly ErrorCode TermNotFound = Of("CS-PORTS-0021");
-    public static readonly ErrorCode TermAlreadyExists = Of("CS-PORTS-0022");
-    public static readonly ErrorCode ItemNotFound = Of("CS-PORTS-0023");
-    public static readonly ErrorCode InvalidTermText = Of("CS-PORTS-0024");
-    public static readonly ErrorCode InvalidImportFile = Of("CS-PORTS-0025");
     public static readonly ErrorCode DeadLetterCountChanged = Of("CS-PORTS-0026");
 
     private static ErrorCode Of(string value) => ErrorCode.Create(value) is Ok<ErrorCode, InvalidErrorCode> ok ? ok.Value : default;

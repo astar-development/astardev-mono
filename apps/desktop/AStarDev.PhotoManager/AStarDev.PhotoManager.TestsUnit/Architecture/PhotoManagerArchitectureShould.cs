@@ -7,7 +7,7 @@ public sealed class PhotoManagerArchitectureShould
 {
     private static readonly string[] Forbidden =
     [
-        "AStarDev.CloudSync.Persistence", "AStarDev.CloudSync.SyncEngine", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.Daemon", "AStarDev.CloudSync.Classification",
+        "AStarDev.CloudSync.Persistence", "AStarDev.CloudSync.SyncEngine", "AStarDev.CloudSync.OneDrive", "AStarDev.CloudSync.Daemon",
         "AStarDev.CloudSync.Ports", "AStarDev.CloudSync.UI", "AStarDev.CloudSync.Presentation", "AStarDev.CloudSync.Web"
     ];
 
