@@ -90,7 +90,7 @@ internal sealed record ReclassifyRun(DateTimeOffset CompletedUtc, string SeedVer
 
 /// <summary>Why a change to categories, terms or tags was refused or failed.</summary>
 /// <param name="Reason">What went wrong.</param>
-/// <param name="Detail">The name or text it was about, or the database's message.</param>
+/// <param name="Detail">The name or text it was about, the database's message, or the localisation key of what is wrong with an import file.</param>
 internal sealed record ClassificationError(ClassificationFailure Reason, string? Detail = null)
 {
     /// <summary>Returns the reason only, because the detail can hold the user's text.</summary>
@@ -108,6 +108,9 @@ internal enum ClassificationFailure
 
     /// <summary>Another category has that name.</summary>
     CategoryNameTaken,
+
+    /// <summary>Nothing is left of the category's name once it is trimmed.</summary>
+    CategoryNameEmpty,
 
     /// <summary>The category still holds terms.</summary>
     CategoryNotEmpty,
