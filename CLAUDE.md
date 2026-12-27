@@ -78,6 +78,8 @@ Cross-module conventions:
   Markdown: one sentence per line; wrap a sentence over 300 characters the same way.
   `tests/AStarDev.Repository.TestsArchitecture` enforces it; generated code, localisation JSON, lock files, test fixture data, SVG and lines with no space before column 300 are exempt.
 - Public members need XML doc comments; async methods take `CancellationToken`; never use `.Result`/`.Wait()`.
+- In SQLite migrations, never use EF `DropColumn` or `AlterColumn` on a table that has triggers: EF rebuilds the table and drops them.
+  Use raw `ALTER TABLE ... DROP COLUMN`, or recreate every trigger in the same migration.
 - Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
 - Do TDD (`.github/CONTRIBUTING.md`): write failing test first.
 - Commits use Conventional Commits: `<type>(<scope>): <subject>`, imperative, lower-case subject.
