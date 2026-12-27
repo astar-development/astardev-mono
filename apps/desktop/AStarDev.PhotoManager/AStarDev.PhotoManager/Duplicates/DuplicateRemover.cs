@@ -58,13 +58,15 @@ internal sealed class DuplicateRemover(IProcessRunner runner, ILogger<DuplicateR
         var results = new List<RemovalResult>();
         foreach (var set in sets)
         {
+            // Comparing large files takes a while, so each file must still look as it did before when its turn to move comes.
+            var stamps = set.Copies.Append(set.Keeper).Distinct(StringComparer.Ordinal).ToDictionary(path => path, Stamp, StringComparer.Ordinal);
             if (await ProblemAsync(set, cancellationToken) is { } problem)
             {
                 results.AddRange(set.Copies.Select(copy => problem with { Path = copy }));
                 continue;
             }
 
-            foreach (var copy in set.Copies) results.Add(await TrashAsync(set.Keeper, copy, cancellationToken));
+            foreach (var copy in set.Copies) results.Add(await TrashAsync(set.Keeper, copy, stamps, cancellationToken));
         }
 
         var moved = results.Count(result => result.Outcome == RemovalOutcome.Removed);
@@ -122,11 +124,17 @@ internal sealed class DuplicateRemover(IProcessRunner runner, ILogger<DuplicateR
         }
     }
 
+    private static (long Length, DateTime Modified) Stamp(string path) => new FileInfo(path) is { Exists: true } file ? (file.Length, file.LastWriteTimeUtc) : default;
+
     private static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-    private async Task<RemovalResult> TrashAsync(string keeper, string copy, CancellationToken cancellationToken)
+    private async Task<RemovalResult> TrashAsync(string keeper, string copy, Dictionary<string, (long, DateTime)> stamps, CancellationToken cancellationToken)
     {
-        if (!File.Exists(keeper)) return new(copy, RemovalOutcome.Missing, keeper);
+        foreach (var path in new[] { keeper, copy })
+        {
+            if (!File.Exists(path)) return new(copy, RemovalOutcome.Missing, path);
+            if (Stamp(path) != stamps[path]) return new(copy, RemovalOutcome.Changed, path);
+        }
 
         // Trust the disk, not the exit code: a file still in place was not trashed.
         return (await runner.RunAsync(trashTool, ["trash", "--", copy], cancellationToken)).Match(

@@ -129,7 +129,7 @@
   "PhotoManager.DuplicatesExportSaved": "Lista de eliminación guardada en {path}",
   "PhotoManager.DuplicatesExportFailed": "No se pudo leer la lista de eliminación: {reason}",
   "PhotoManager.DuplicatesExportSaveFailed": "No se pudo guardar la lista de eliminación: {reason}",
-  "PhotoManager.DuplicatesOnlineOnly": "{count} archivos solo están en línea, así que no están en ningún grupo y no se pueden eliminar aquí",
+  "PhotoManager.DuplicatesOnlineOnly": "Archivos que solo están en línea, sin grupo y que no se pueden eliminar aquí: {count}",
   "PhotoManager.DuplicatesChoose": "Eliminar esta copia",
   "PhotoManager.DuplicatesBlockedTrashed": "Movida a la papelera",
   "PhotoManager.DuplicatesBlockedNotHere": "No está en este equipo, así que no se puede eliminar",

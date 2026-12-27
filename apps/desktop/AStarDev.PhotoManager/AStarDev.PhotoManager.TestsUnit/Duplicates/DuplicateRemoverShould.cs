@@ -102,6 +102,18 @@ public sealed class DuplicateRemoverShould : IDisposable
     }
 
     [Fact]
+    public async Task stop_moving_a_set_when_the_kept_copy_changes_after_the_comparison()
+    {
+        var keeper = files.Write("keep.pdf", "same");
+        var first = files.Write("a edits.pdf", "same");
+        var second = files.Write("b.pdf", "same");
+
+        (await RemoveAsync(new SetRemoval(keeper, [first, second]))).ShouldBe([new(first, RemovalOutcome.Removed, string.Empty), new(second, RemovalOutcome.Changed, keeper)]);
+
+        File.Exists(second).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task not_count_a_file_as_removed_while_it_is_still_in_its_folder()
     {
         var keeper = files.Write("keep.pdf", "same");

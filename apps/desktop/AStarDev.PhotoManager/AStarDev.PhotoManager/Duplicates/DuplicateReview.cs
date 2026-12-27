@@ -140,21 +140,34 @@ internal sealed class DuplicateReview(PhotoDatabase database, ExactDuplicates ex
             return totals with { NotHashed = every.NotHashed, OnlineOnly = every.OnlineOnly };
         }, cancellationToken);
 
-    /// <summary>The photos the sets of similar photos and the bursts keep, leaving out sets marked not duplicates; none of them may be removed as an exact copy.</summary>
-    /// <returns>The keepers' absolute paths; or why the photo index could not be read.</returns>
-    public async Task<Result<IReadOnlySet<string>, string>> KeptPathsAsync(CancellationToken cancellationToken)
-    {
-        var kept = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var kind in new[] { DuplicateKind.Similar, DuplicateKind.Burst })
+    /// <summary>
+    /// The photos the sets of similar photos and the bursts keep, leaving out sets marked not duplicates; none of them may be removed as an exact copy.
+    /// A burst with a shot not scored yet, and no keeper chosen by the user, keeps every shot: scoring them here would decode each one.
+    /// </summary>
+    /// <returns>The kept photos' absolute paths; or why the photo index could not be read.</returns>
+    public Task<Result<IReadOnlySet<string>, string>> KeptPathsAsync(CancellationToken cancellationToken)
+        => database.ReadAsync<IReadOnlySet<string>>(async (context, token) =>
         {
-            var read = await PageAsync(kind, new ReviewFilter(), null, int.MaxValue, cancellationToken);
-            if (read is Fail<IReadOnlyList<ReviewSet>, string> failed) return failed.Error;
+            var decisions = await context.DuplicateDecisions.AsNoTracking().ToDictionaryAsync(decision => decision.SetKey, token);
+            var kept = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var kind in new[] { DuplicateKind.Similar, DuplicateKind.Burst })
+            {
+                foreach (var (_, _, photos) in await BatchAsync(kind, null, int.MaxValue, token))
+                {
+                    var decision = decisions.GetValueOrDefault(DecisionKey(kind, photos));
+                    if (decision?.NotDuplicates == true) continue;
 
-            kept.UnionWith(((Ok<IReadOnlyList<ReviewSet>, string>)read).Value.Select(set => set.Keeper.LocalPath).OfType<string>());
-        }
+                    var chosen = photos.FirstOrDefault(photo => photo.LocalPath is not null && photo.LocalPath == decision?.KeeperPath);
+                    IEnumerable<Photo> keepers = chosen is not null ? [chosen]
+                        : kind == DuplicateKind.Similar ? [KeeperRules.Suggest(photos).Keeper]
+                        : photos.Any(photo => photo.LocalPath is not null && photo.Sharpness is null) ? photos
+                        : [KeeperRules.Suggest(photos, photos.Where(photo => photo.Sharpness is not null).ToDictionary(photo => photo.ItemId, photo => photo.Sharpness!.Value)).Keeper];
+                    kept.UnionWith(keepers.Select(photo => photo.LocalPath).OfType<string>());
+                }
+            }
 
-        return Result.Success<IReadOnlySet<string>, string>(kept);
-    }
+            return kept;
+        }, cancellationToken);
 
     /// <summary>Keeps <paramref name="keeper"/> in place of the suggested photo; choosing the suggested photo again forgets the choice.</summary>
     /// <param name="set">The set.</param>

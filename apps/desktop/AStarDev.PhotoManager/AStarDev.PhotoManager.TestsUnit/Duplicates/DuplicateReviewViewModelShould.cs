@@ -304,6 +304,28 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
     }
 
     [Fact]
+    public async Task ignore_changes_to_a_set_while_its_copies_are_being_moved()
+    {
+        var keeper = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
+        var copy = await SeedFileAsync("Downloads/waits.pdf", "same", FileKind.Other);
+        var review = await ReviewAsync();
+        var set = review.Sets[0];
+        var chosen = set.Photos.Single(photo => photo.CanChoose);
+        chosen.IsChosen = true;
+        review.RequestRemovalCommand.Execute(null);
+        var removal = review.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        await review.KeepCommand.ExecuteAsync(chosen);
+        await review.ToggleNotDuplicatesCommand.ExecuteAsync(set);
+        var during = (review.IsRemoving, set.NotDuplicates, set.Photos.Single(photo => photo.IsKeeper).Path, review.RequestRemovalCommand.CanExecute(null));
+        files.OpenGate();
+        await removal;
+
+        during.ShouldBe((true, false, keeper, false));
+        (File.Exists(keeper), File.Exists(copy)).ShouldBe((true, false));
+    }
+
+    [Fact]
     public async Task not_offer_copies_that_are_not_on_this_machine_nor_any_when_the_keeper_is_not()
     {
         _ = await SeedFileAsync("Pictures/a.pdf", "same", FileKind.Other);
@@ -320,7 +342,7 @@ public sealed class DuplicateReviewViewModelShould : IDisposable
 
         var missing = review.Sets.ShouldHaveSingleItem().Photos.Single(photo => !photo.IsKeeper);
         (missing.Path, missing.CanChoose, missing.BlockedText).ShouldBe((gone, false, "Not on this machine, so it cannot be removed"));
-        review.OnlineOnlyText.ShouldBe("1 files are stored only online, so are in no set and cannot be removed here");
+        review.OnlineOnlyText.ShouldBe("Files stored only online, so in no set and not removable here: 1");
         await review.KeepCommand.ExecuteAsync(missing);
         var other = review.Sets[0].Photos.Single(photo => !photo.IsKeeper);
         (other.CanChoose, other.BlockedText).ShouldBe((false, "Cannot be removed: the copy to keep is not on this machine"));

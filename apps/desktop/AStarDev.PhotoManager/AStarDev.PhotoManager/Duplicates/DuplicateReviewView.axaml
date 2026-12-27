@@ -36,7 +36,7 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8" IsEnabled="{Binding !IsRemoving}">
             <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" MinWidth="180"
                       PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.DuplicateKindExact}}"
                       AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.DuplicatesKind}}">

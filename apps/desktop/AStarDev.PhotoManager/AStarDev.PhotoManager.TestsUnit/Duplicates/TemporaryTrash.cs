@@ -15,7 +15,8 @@ internal sealed class TemporaryTrash : IDisposable
     {
         _ = Directory.CreateDirectory(Trash);
         // Refuses a file named "stuck" and, for one named "ignored", claims success but does nothing.
-        Script($"case \"$3\" in *stuck*) echo 'No trash on this drive' >&2; exit 1;; *ignored*) exit 0;; esac\n[ \"$1 $2\" = 'trash --' ] && mv -- \"$3\" '{Trash}/'");
+        // Changes keep.pdf when it moves a file named "edits", and holds one named "waits" until OpenGate.
+        Script($"case \"$3\" in *stuck*) echo 'No trash on this drive' >&2; exit 1;; *ignored*) exit 0;; *edits*) printf edited > '{PathOf("keep.pdf")}';; *waits*) while [ ! -e '{Gate}' ]; do sleep 0.02; done;; esac\n[ \"$1 $2\" = 'trash --' ] && mv -- \"$3\" '{Trash}/'");
         Remover = new DuplicateRemover(new ProcessRunner(), NullLogger<DuplicateRemover>.Instance, Tool);
     }
 
@@ -23,6 +24,8 @@ internal sealed class TemporaryTrash : IDisposable
 
     /// <summary>The names of the files in the trash.</summary>
     public IEnumerable<string> Trashed => Directory.GetFiles(Trash).Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal);
+
+    private string Gate => Path.Combine(root, "gate");
 
     private string Trash => Path.Combine(root, "trash");
 
@@ -39,6 +42,9 @@ internal sealed class TemporaryTrash : IDisposable
 
         return PathOf(name);
     }
+
+    /// <summary>Lets the move of a file named "waits" go on.</summary>
+    public void OpenGate() => File.WriteAllText(Gate, string.Empty);
 
     public void Dispose() => Directory.Delete(root, recursive: true);
 

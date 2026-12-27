@@ -460,7 +460,7 @@ internal sealed partial class DuplicateReviewViewModel(
     private async Task PrepareExportAsync(CancellationToken cancellationToken)
     {
         CancelExport();
-        _ = (await RemovalList.ReadAsync(review, cancellationToken)).Tap(
+        _ = (await Task.Run(() => RemovalList.ReadAsync(review, cancellationToken), cancellationToken)).Tap(
             list =>
             {
                 (removals, ExportReady) = (list, true);
@@ -542,6 +542,7 @@ internal sealed partial class DuplicateReviewViewModel(
         }
     }
 
+    // shortcut: a refresh counts trashed copies again until CloudSync reports them gone; leave out files missing from disk if that takes long enough to confuse.
     // Marks the set's removed copies and leaves them out of its figures and, unless a refresh read the totals again meanwhile, out of the totals.
     private void TakeOut(ReviewSetViewModel set, HashSet<string> removed, bool countTotals)
     {

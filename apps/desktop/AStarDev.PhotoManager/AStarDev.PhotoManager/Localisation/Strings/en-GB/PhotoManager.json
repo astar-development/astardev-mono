@@ -129,7 +129,7 @@
   "PhotoManager.DuplicatesExportSaved": "Removal list saved to {path}",
   "PhotoManager.DuplicatesExportFailed": "The removal list could not be read: {reason}",
   "PhotoManager.DuplicatesExportSaveFailed": "The removal list could not be saved: {reason}",
-  "PhotoManager.DuplicatesOnlineOnly": "{count} files are stored only online, so are in no set and cannot be removed here",
+  "PhotoManager.DuplicatesOnlineOnly": "Files stored only online, so in no set and not removable here: {count}",
   "PhotoManager.DuplicatesChoose": "Remove this copy",
   "PhotoManager.DuplicatesBlockedTrashed": "Moved to the trash",
   "PhotoManager.DuplicatesBlockedNotHere": "Not on this machine, so it cannot be removed",
