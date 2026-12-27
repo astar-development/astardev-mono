@@ -171,7 +171,7 @@ public sealed class MemoriesNotifierShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = $"/home/ada/OneDrive/{name}.jpg", Size = 1_000,
-            LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = 1600, Height = 1200, Categories = ["Photo"], MetadataState = ProcessingState.Done
+            LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = 1600, Height = 1200, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);

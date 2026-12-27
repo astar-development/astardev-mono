@@ -35,9 +35,11 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
             foreach (var album in albums)
             {
                 var members = Members(context, album);
-                if (album.CountStamp != stamp) (album.CachedCount, album.CountStamp) = (await members.CountAsync(token), stamp);
+                var rules = Rules(album);
+                var current = $"{stamp}:{await rules.TagCountAsync(context, token)}";
+                if (album.CountStamp != current) (album.CachedCount, album.CountStamp) = (await members.CountAsync(token), current);
                 var cover = await members.AsNoTracking().OrderByDescending(photo => photo.TimelineDate).ThenBy(photo => photo.ItemId).FirstOrDefaultAsync(token);
-                summaries.Add(new AlbumSummary(album.Id, album.Name, Rules(album), album.CachedCount, cover));
+                summaries.Add(new AlbumSummary(album.Id, album.Name, rules, album.CachedCount, cover));
             }
 
             _ = await context.SaveChangesAsync(token);
@@ -138,7 +140,7 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
 
     private static AlbumRules Rules(Album album) => JsonSerializer.Deserialize<AlbumRules>(album.Rules, Json) ?? new AlbumRules();
 
-    // Changes when photos are listed, read, tagged or marked, so cached counts are counted again; a new day changes "on this day" albums.
+    // Changes when photos are listed, read or marked, so cached counts are counted again, as they are when the number of tags a rule looks at changes; a new day changes "on this day" albums.
     private async Task<string> StampAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
     {
         var photos = await context.Photos.CountAsync(cancellationToken);

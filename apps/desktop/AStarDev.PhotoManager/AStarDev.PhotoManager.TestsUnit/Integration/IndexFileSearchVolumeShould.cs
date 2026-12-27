@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
@@ -126,6 +127,14 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         TestContext.Current.TestOutputHelper?.WriteLine($"tag request for 1,000 files: {fastestRequest.TotalMilliseconds:F0} ms");
         if (fastestRequest >= Limit) slow.Add($"tag request: {fastestRequest.TotalMilliseconds:F0} ms");
 
+        // An album's rules run on every photo; looking up each photo's tags took three minutes here, listing the tagged files takes a few seconds.
+        var albums = new AlbumStore(database, TimeProvider.System);
+        foreach (var rules in new[] { new AlbumRules(Category: "Category 1"), new AlbumRules(TermId: common.Id) }) _ = (await albums.CreateAsync("Album", rules, [], Token)).ShouldBeOfType<Ok<long, string>>();
+        watch.Restart();
+        (await albums.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<AlbumSummary>, string>>().Value.ShouldAllBe(album => album.Count > 0);
+        Report("albums by category and by term", watch);
+        if (watch.Elapsed > TimeSpan.FromSeconds(30)) slow.Add($"albums: {watch.ElapsedMilliseconds} ms");
+
         watch.Restart();
         var figures = (await new IndexFileStatistics(database, english, TimeProvider.System).ReadAsync(null, false, 20, Token)).ShouldBeOfType<Ok<DashboardFigures, string>>().Value;
         Report("statistics", watch);
@@ -166,7 +175,7 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
         var required = await context.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Photos') WHERE \"notnull\" = 1 AND dflt_value IS NULL").ToListAsync(Token);
         // Added in id order, as CloudSync lists files and classification tags them; the names are in another order.
-        var values = required.ToDictionary(name => name, name => name.EndsWith("State", StringComparison.Ordinal) ? "'Pending'" : name is "TermIds" ? "'[]'" : "0");
+        var values = required.ToDictionary(name => name, name => name.EndsWith("State", StringComparison.Ordinal) ? "'Pending'" : "0");
         values["ItemId"] = string.Format(CultureInfo.InvariantCulture, Hex, "n");
         values["AccountId"] = "CASE n % 2 WHEN 0 THEN 'A0000000-0000-4000-8000-000000000000' ELSE 'B0000000-0000-4000-8000-000000000000' END";
         values["AccountName"] = "CASE n % 2 WHEN 0 THEN 'ada@example.com' ELSE 'bob@example.com' END";

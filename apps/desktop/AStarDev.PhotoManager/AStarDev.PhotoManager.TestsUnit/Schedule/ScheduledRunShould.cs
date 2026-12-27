@@ -161,7 +161,7 @@ public sealed class ScheduledRunShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = SyntheticPhotos.Save(Path.Combine(folder, $"{name}.jpg"), SyntheticPhotos.Jpeg(scene, 85)),
-            Size = 1_000, LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = width, Height = height, Categories = ["Photo"], MetadataState = ProcessingState.Done
+            Size = 1_000, LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = width, Height = height, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);

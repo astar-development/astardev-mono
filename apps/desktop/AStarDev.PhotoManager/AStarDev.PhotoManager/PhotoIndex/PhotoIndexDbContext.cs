@@ -37,7 +37,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>The people the faces are grouped into.</summary>
     public DbSet<Person> People => Set<Person>();
 
-    /// <summary>The people's names CloudSync has on each photo.</summary>
+    /// <summary>The people's names each photo is tagged with.</summary>
     public DbSet<PersonTag> PersonTags => Set<PersonTag>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();

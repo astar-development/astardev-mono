@@ -1,4 +1,5 @@
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
@@ -177,7 +178,9 @@ public sealed class MemoryPickerShould : IDisposable
         var photo = await SeedAsync("photo", taken: Today.AddYears(-1), categories: ["Photo", "Place"]);
         _ = await SeedAsync("document", taken: Today.AddYears(-1), categories: ["Photo", "Document"]);
         _ = await SeedAsync("screenshot", taken: Today.AddYears(-1), categories: ["Screenshot"]);
-        await SaveAsync(MemorySettings.Default with { ExcludedCategories = ["Document", "Screenshot"] });
+        await SaveAsync(MemorySettings.Default with { ExcludedCategories = ["Document", "Screenshot", "Receipt"] });
+        await temporary.TagAsync(photo.ItemId, ("Receipt", "till"));
+        await temporary.SetStatusAsync("till", TermStatus.Ignored);
 
         (await PickedIdsAsync(10)).ShouldBe([photo.ItemId]);
     }
@@ -399,12 +402,13 @@ public sealed class MemoryPickerShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = onDisk ? $"/home/ada/OneDrive/{name}.jpg" : null, Size = 1_000,
-            LocalHash = hash ?? name, DateTaken = taken, DateTakenEstimated = false, Width = width, Height = height, Orientation = orientation, Categories = [.. categories ?? ["Photo"]],
+            LocalHash = hash ?? name, DateTaken = taken, DateTakenEstimated = false, Width = width, Height = height, Orientation = orientation,
             LastShownUtc = lastShown, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);
         _ = await context.SaveChangesAsync(Token);
+        await temporary.TagAsync(photo.ItemId, [.. (categories ?? []).Select(category => (category, "term"))]);
 
         return photo;
     }

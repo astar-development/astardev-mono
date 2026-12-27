@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.Memories;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -29,11 +30,13 @@ public sealed class MemoriesViewModelShould : IDisposable
     [Fact]
     public async Task group_on_this_day_by_year_newest_first_headed_by_how_long_ago_and_the_most_common_place()
     {
-        _ = await SeedAsync("spain-1", Today.AddYears(-8), places: ["spain"]);
+        _ = await SeedAsync("spain-1", Today.AddYears(-8), places: ["spain", "zaragoza"]);
         _ = await SeedAsync("spain-2", Today.AddYears(-8), places: ["spain"]);
         _ = await SeedAsync("france", Today.AddYears(-8), places: ["france"]);
         _ = await SeedAsync("paris", Today.AddYears(-1), latitude: 48.8584, longitude: 2.2945);
-        _ = await SeedAsync("nowhere", Today.AddYears(-2));
+        var nowhere = await SeedAsync("nowhere", Today.AddYears(-2));
+        await temporary.TagAsync(nowhere.ItemId, ("Scene", "beach"), ("Place", "bath"));
+        await temporary.SetStatusAsync("bath", TermStatus.Ignored);
         await SaveAsync(MemorySettings.Default with { FavouriteWeight = 0, ForgottenWeight = 0, ThinBelow = 1 });
 
         var memories = await LoadedAsync();
@@ -131,12 +134,13 @@ public sealed class MemoriesViewModelShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = $"/home/ada/OneDrive/{name}.jpg", Size = 1_000,
-            LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = 1600, Height = 1200, Categories = ["Photo"], Places = [.. places ?? []],
+            LocalHash = name, DateTaken = taken, DateTakenEstimated = false, Width = 1600, Height = 1200,
             Latitude = latitude, Longitude = longitude, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);
         _ = await context.SaveChangesAsync(Token);
+        await temporary.TagAsync(photo.ItemId, [.. (places ?? []).Select(place => ("Place", place))]);
 
         return photo;
     }

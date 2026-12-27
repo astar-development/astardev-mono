@@ -130,7 +130,7 @@ public sealed class MemoriesNotificationViewModelShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = "last-year.jpg", LocalPath = "/home/ada/OneDrive/last-year.jpg", Size = 1_000,
-            LocalHash = "last-year", DateTaken = EightAm.Date.AddYears(-1), DateTakenEstimated = false, Width = 1600, Height = 1200, Categories = ["Photo"], MetadataState = ProcessingState.Done
+            LocalHash = "last-year", DateTaken = EightAm.Date.AddYears(-1), DateTakenEstimated = false, Width = 1600, Height = 1200, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);

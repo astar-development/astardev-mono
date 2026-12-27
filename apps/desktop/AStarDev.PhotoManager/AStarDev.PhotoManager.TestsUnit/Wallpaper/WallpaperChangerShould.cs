@@ -306,7 +306,7 @@ public sealed class WallpaperChangerShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = localPath, Size = 1_000,
-            LocalHash = name, DateTaken = new DateTime(2015, 3, 1), DateTakenEstimated = false, Width = width, Height = height, Orientation = orientation, Categories = ["Photo"],
+            LocalHash = name, DateTaken = new DateTime(2015, 3, 1), DateTakenEstimated = false, Width = width, Height = height, Orientation = orientation,
             MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();

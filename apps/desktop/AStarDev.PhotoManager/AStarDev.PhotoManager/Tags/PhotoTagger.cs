@@ -1,7 +1,6 @@
-using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
-using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -10,18 +9,19 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.PhotoManager.Tags;
 
 /// <summary>
-/// Tags photos by what they show and keeps CloudSync in step, every interval:
+/// Tags photos by what they show and keeps their stored tags in step, every interval:
 /// <list type="number">
-/// <item>reads the <see cref="TagVocabulary"/> from CloudSync and embeds each label with CLIP's text encoder;</item>
+/// <item>reads the <see cref="TagVocabulary"/> and embeds each label with CLIP's text encoder;</item>
 /// <item>scores every photo with a CLIP embedding not yet scored against this vocabulary, keeping its best <see cref="PerCategory"/> labels per category from <see cref="Floor"/> up as <see cref="PhotoTag"/> rows;
 /// a label's score is its confidence against the other labels of its category, counted only when its similarity reaches <see cref="MinimumSimilarity"/>;</item>
-/// <item>sends the changes only: an accepted tag CloudSync does not have yet goes with <see cref="TagFilesByPath"/>, and one no longer accepted, because the threshold rose,
-/// the user rejected it or ignored its term, is removed with <see cref="UntagFilesByPath"/>.</item>
+/// <item>stores the changes only: an accepted tag not stored yet is put on the photo, and one no longer accepted, because the threshold rose,
+/// the user rejected it or ignored its term, is removed.</item>
 /// </list>
-/// A photo whose file CloudSync does not know yet stays pending; when CloudSync refuses or is down, the run stops and the next interval tries again.
+/// When the tags cannot be stored, the run stops and the next interval tries again.
 /// </summary>
 /// <param name="database">The photo index.</param>
-/// <param name="create">Creates a new, unconnected IPC client.</param>
+/// <param name="store">Holds the terms and stores the tags.</param>
+/// <param name="ready">Holds the first run back until CloudSync's terms and tags are copied.</param>
 /// <param name="loadText">Loads CLIP's text encoder, downloading it on first use.</param>
 /// <param name="settings">The acceptance threshold.</param>
 /// <param name="interval">How long between runs.</param>
@@ -29,7 +29,8 @@ namespace AStarDev.PhotoManager.Tags;
 /// <param name="logger">Receives counts and failures, never paths or tags.</param>
 internal sealed class PhotoTagger(
     PhotoDatabase database,
-    Func<IIpcClient> create,
+    ClassificationStore store,
+    ClassificationReady ready,
     Func<CancellationToken, Task<Result<Func<string, float[]>, string>>> loadText,
     TagSettings settings,
     TimeSpan interval,
@@ -51,14 +52,14 @@ internal sealed class PhotoTagger(
     /// <summary>The most labels kept per category for one photo, so near-synonyms, such as many shades of blue, do not crowd out the rest.</summary>
     public const int PerCategory = 3;
 
-    /// <summary>How many photos are scored, or sent, together.</summary>
+    /// <summary>How many photos are scored, or tagged, together.</summary>
     public const int BatchSize = 200;
 
     private readonly SemaphoreSlim running = new(1, 1);
     private readonly Dictionary<TagLabel, float[]> labelVectors = [];
     private Func<string, float[]>? text;
 
-    /// <summary>Scores and sends once; a run already under way is waited for rather than doubled.</summary>
+    /// <summary>Scores and tags once; a run already under way is waited for rather than doubled.</summary>
     /// <returns>A task that completes when the run is done or stopped by a failure. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -79,6 +80,7 @@ internal sealed class PhotoTagger(
         using var timer = new PeriodicTimer(interval, time);
         try
         {
+            await ready.WaitAsync(stoppingToken);
             do
             {
                 await RunAsync(stoppingToken);
@@ -96,28 +98,18 @@ internal sealed class PhotoTagger(
     private async Task<Result<Unit, string>> RunOnceAsync(CancellationToken cancellationToken)
     {
         if (await database.MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated) return notMigrated.Error;
-        if (await DaemonConnection.OpenAsync(create, cancellationToken) is not Ok<IIpcClient, IpcError> { Value: var client })
-        {
-            TagLog.DaemonUnavailable(logger);
-            return Unit.Instance;
-        }
+        var vocabulary = await TagVocabulary.ReadAsync(store, cancellationToken);
+        if (vocabulary is Fail<IReadOnlyList<TagLabel>, ClassificationError> unread) return unread.Error.Reason.ToString();
 
-        await using (client)
-        {
-            var vocabulary = await TagVocabulary.ReadAsync(client, cancellationToken);
-            if (vocabulary is Fail<IReadOnlyList<TagLabel>, string> unread) return unread.Error;
+        var scored = await ScoreAsync(((Ok<IReadOnlyList<TagLabel>, ClassificationError>)vocabulary).Value, cancellationToken);
+        if (scored is Fail<int, string> notScored) return notScored.Error;
 
-            var scored = await ScoreAsync(((Ok<IReadOnlyList<TagLabel>, string>)vocabulary).Value, cancellationToken);
-            if (scored is Fail<int, string> notScored) return notScored.Error;
+        var stored = await StoreAsync(await settings.ThresholdAsync(cancellationToken), cancellationToken);
+        if (stored is Fail<int, ClassificationError> notStored) return notStored.Error.Reason.ToString();
 
-            var sent = await SendAsync(client, await settings.ThresholdAsync(cancellationToken), cancellationToken);
-            if (sent is Fail<(int, int), string> notSent) return notSent.Error;
+        TagLog.Done(logger, ((Ok<int, string>)scored).Value, ((Ok<int, ClassificationError>)stored).Value);
 
-            var ((tagged, notYetKnown), photos) = (((Ok<(int, int), string>)sent).Value, ((Ok<int, string>)scored).Value);
-            TagLog.Done(logger, photos, tagged, notYetKnown);
-
-            return Unit.Instance;
-        }
+        return Unit.Instance;
     }
 
     private async Task<Result<int, string>> ScoreAsync(IReadOnlyList<TagLabel> labels, CancellationToken cancellationToken)
@@ -180,7 +172,7 @@ internal sealed class PhotoTagger(
             .OrderByDescending(scored => scored.Confidence).Take(PerCategory);
     }
 
-    // Keeps the user's reviews and what CloudSync has: a tag no longer scored drops to 0, so it is removed from CloudSync before its row goes.
+    // Keeps the user's reviews and what is stored: a tag no longer scored drops to 0, so it is taken off the photo before its row goes.
     private static void Merge(PhotoIndexDbContext context, Guid itemId, Dictionary<TagLabel, float> best, IEnumerable<PhotoTag> existing)
     {
         foreach (var tag in existing)
@@ -194,9 +186,9 @@ internal sealed class PhotoTagger(
         context.PhotoTags.AddRange(best.Select(pair => new PhotoTag { ItemId = itemId, Category = pair.Key.Category, Term = pair.Key.Term, Score = pair.Value }));
     }
 
-    private async Task<Result<(int Tagged, int NotYetKnown), string>> SendAsync(IIpcClient client, float threshold, CancellationToken cancellationToken)
+    private async Task<Result<int, ClassificationError>> StoreAsync(float threshold, CancellationToken cancellationToken)
     {
-        var (tagged, notYetKnown) = (0, 0);
+        var tagged = 0;
         var after = Guid.Empty;
         while (true)
         {
@@ -205,29 +197,20 @@ internal sealed class PhotoTagger(
                 .Where(tag => tag.ItemId.CompareTo(after) > 0)
                 .Where(tag => tag.Score > 0 && (tag.Review == TagReview.Accepted || (tag.Review == null && tag.Score >= threshold)) ? !tag.Sent : tag.Sent)
                 .Select(tag => tag.ItemId).Distinct().OrderBy(itemId => itemId).Take(BatchSize).ToListAsync(cancellationToken);
-            if (photos.Count == 0) return (tagged, notYetKnown);
+            if (photos.Count == 0) return tagged;
 
             after = photos[^1];
-            var paths = await context.Photos.Where(photo => photos.Contains(photo.ItemId) && photo.LocalPath != null).ToDictionaryAsync(photo => photo.ItemId, photo => photo.LocalPath!, cancellationToken);
-            var tags = (await context.PhotoTags.Where(tag => photos.Contains(tag.ItemId)).ToListAsync(cancellationToken)).Where(tag => paths.ContainsKey(tag.ItemId)).ToList();
+            var tags = await context.PhotoTags.Where(tag => photos.Contains(tag.ItemId)).ToListAsync(cancellationToken);
             var (adding, removing) = (tags.Where(tag => Accepted(tag, threshold) && !tag.Sent).ToList(), tags.Where(tag => !Accepted(tag, threshold) && tag.Sent).ToList());
+            if (await store.ChangeTagsAsync(Items(removing), Items(adding), cancellationToken) is Fail<Unit, ClassificationError> failed) return failed.Error;
 
-            // Untags first, then tags, as the place tags do.
-            var untagged = await FileTagging.SendAsync(client, Files(removing, paths), untag: true, cancellationToken);
-            if (untagged is Fail<HashSet<string>, string> notUntagged) return notUntagged.Error;
-
-            var added = await FileTagging.SendAsync(client, Files(adding, paths), untag: false, cancellationToken);
-            if (added is Fail<HashSet<string>, string> notAdded) return notAdded.Error;
-
-            var unknown = ((Ok<HashSet<string>, string>)untagged).Value.Union(((Ok<HashSet<string>, string>)added).Value).ToHashSet();
-            foreach (var tag in removing.Concat(adding).Where(tag => !unknown.Contains(paths[tag.ItemId]))) tag.Sent = !tag.Sent;
+            foreach (var tag in removing.Concat(adding)) tag.Sent = !tag.Sent;
 
             context.PhotoTags.RemoveRange(tags.Where(tag => !tag.Sent && tag.Review is null && tag.Score < Floor));
             _ = await context.SaveChangesAsync(cancellationToken);
-            (tagged, notYetKnown) = (tagged + photos.Count(photo => paths.TryGetValue(photo, out var path) && !unknown.Contains(path)), notYetKnown + unknown.Count);
+            tagged += photos.Count;
         }
     }
 
-    private static IEnumerable<PathTags> Files(IEnumerable<PhotoTag> tags, IReadOnlyDictionary<Guid, string> paths)
-        => tags.GroupBy(tag => tag.ItemId).Select(photo => new PathTags(paths[photo.Key], [.. photo.Select(tag => new PathTag(tag.Term, tag.Category))]));
+    private static List<ItemTerms> Items(IEnumerable<PhotoTag> tags) => [.. tags.GroupBy(tag => tag.ItemId).Select(photo => new ItemTerms(photo.Key, [.. photo.Select(tag => (tag.Category, tag.Term))]))];
 }

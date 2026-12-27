@@ -1,3 +1,4 @@
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,8 +12,8 @@ namespace AStarDev.PhotoManager.Albums;
 /// <param name="OnThisDay">Taken on today's day and month, in any year.</param>
 /// <param name="Place">A town, region or country from the offline place names, whole and ignoring case.</param>
 /// <param name="PersonId">A named person's face is in the photo.</param>
-/// <param name="TermId">Tagged with this CloudSync term.</param>
-/// <param name="Category">Tagged in this CloudSync category.</param>
+/// <param name="TermId">Tagged with this term, while it is active.</param>
+/// <param name="Category">Tagged with an active term of this category, ignoring case.</param>
 /// <param name="FavouritesOnly">Only starred photos.</param>
 /// <param name="Camera">The camera make or model contains this text.</param>
 /// <param name="AccountId">Held in this account.</param>
@@ -42,7 +43,7 @@ internal sealed record AlbumRules(
     public bool Any => this != new AlbumRules();
 
     /// <summary>Narrows <paramref name="photos"/> to those every rule matches.</summary>
-    /// <param name="context">The photo index, for rules that look at faces, marks and events.</param>
+    /// <param name="context">The photo index, for rules that look at faces, tags, marks and events.</param>
     /// <param name="photos">The photos to narrow.</param>
     /// <param name="today">Today, for <see cref="OnThisDay"/>.</param>
     /// <returns>The query, still to run.</returns>
@@ -69,8 +70,19 @@ internal sealed record AlbumRules(
         }
 
         if (PersonId is { } person) photos = photos.Where(photo => context.Faces.Any(face => face.ItemId == photo.ItemId && face.PersonId == person));
-        if (TermId is { } term) photos = photos.Where(photo => photo.TermIds.Contains(term));
-        if (Category is { Length: > 0 } category) photos = photos.Where(photo => photo.Categories.Contains(category));
+        // Lists the tagged files once; looking up every photo's tags instead took minutes for a category in half a million files.
+        if (TermId is { } term)
+        {
+            var tagged = WithTerm(context, term);
+            photos = photos.Where(photo => tagged.Contains(photo.ItemId));
+        }
+
+        if (Category is { Length: > 0 } category)
+        {
+            var tagged = InCategory(context, category);
+            photos = photos.Where(photo => tagged.Contains(photo.ItemId));
+        }
+
         if (FavouritesOnly) photos = photos.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite));
         if (Camera is { Length: > 0 } camera)
         {
@@ -100,4 +112,21 @@ internal sealed record AlbumRules(
 
         return photos;
     }
+
+    /// <summary>How many tags the term and category rules look at, which tells cheaply whether they may match other photos than before.</summary>
+    /// <param name="context">The photo index.</param>
+    /// <returns>The number of tags; 0 without such a rule.</returns>
+    public async Task<int> TagCountAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+        => (TermId is { } term ? await WithTerm(context, term).CountAsync(cancellationToken) : 0)
+            + (Category is { Length: > 0 } category ? await InCategory(context, category).CountAsync(cancellationToken) : 0);
+
+    private static IQueryable<Guid> WithTerm(PhotoIndexDbContext context, Guid termId)
+        => context.FileTags.Where(tag => tag.TermId == termId && context.Terms.Any(term => term.Id == termId && term.Status == TermStatus.Active)).Select(tag => tag.ItemId);
+
+    private static IQueryable<Guid> InCategory(PhotoIndexDbContext context, string name)
+        => from category in context.Categories
+           join term in context.Terms on category.Id equals term.CategoryId
+           join tag in context.FileTags on term.Id equals tag.TermId
+           where category.Name == name && term.Status == TermStatus.Active
+           select tag.ItemId;
 }

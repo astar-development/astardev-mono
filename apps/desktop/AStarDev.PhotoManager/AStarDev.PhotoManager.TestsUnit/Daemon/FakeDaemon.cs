@@ -33,49 +33,18 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>When set, <see cref="GetSyncScopes"/> fails with this message.</summary>
     public string? ScopesFailure { get; set; }
 
-    /// <summary>The terms and user tags to copy, when the daemon is asked for them.</summary>
+    /// <summary>The terms and user tags the photo manager copies.</summary>
     public FakeClassifications? Classifications { get; init; }
-
-    /// <summary>The classification terms <see cref="GetClassificationTerms"/> pages through: category name, text and whether the user ignored it.</summary>
-    public List<(string Category, string Text, bool Ignored)> Terms { get; } = [];
-
-    /// <summary>Every classification terms page asked, oldest first.</summary>
-    public List<GetClassificationTerms> TermsAsked { get; } = [];
 
     /// <summary>The image files <see cref="ListImageFiles"/> pages through.</summary>
     public FakeImageLibrary Images { get; } = new();
-
-    /// <summary>Every tagging and untagging command sent, oldest first.</summary>
-    public List<ICommand> Sent { get; } = [];
-
-    /// <summary>The paths a tagging or untagging reports as not yet known; every other path is tagged or untagged.</summary>
-    public HashSet<string> NotYetKnown { get; } = [];
-
-    /// <summary>When set, tagging and untagging commands are answered with this outcome instead of being accepted.</summary>
-    public CommandOutcome? CommandOutcome { get; set; }
-
-    private readonly Dictionary<Guid, FileTaggingView> taggings = [];
 
     public Task Disconnected => Task.CompletedTask;
 
     public Task<Result<Unit, IpcError>> ConnectAsync(CancellationToken cancellationToken)
         => Task.FromResult<Result<Unit, IpcError>>(Reachable ? new Ok<Unit, IpcError>(Unit.Instance) : new Fail<Unit, IpcError>(new ConnectionFailed("No socket.")));
 
-    public Task<Result<CommandResult, IpcError>> SendAsync(ICommand command, CancellationToken cancellationToken)
-    {
-        var (id, files, done) = command switch
-        {
-            TagFilesByPath tag => (tag.TaggingId, tag.Files, PathTaggingOutcome.Tagged),
-            UntagFilesByPath untag => (untag.TaggingId, untag.Files, PathTaggingOutcome.Untagged),
-            _ => throw new NotSupportedException(command.GetType().Name)
-        };
-        Sent.Add(command);
-        if (CommandOutcome is { } refused) return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult, IpcError>(new CommandResult(refused, "Refused.")));
-
-        taggings[id] = new FileTaggingView([.. files.Select(file => new PathTaggingView(file.Path, NotYetKnown.Contains(file.Path) ? PathTaggingOutcome.NotYetKnown : done))]);
-
-        return Task.FromResult<Result<CommandResult, IpcError>>(new Ok<CommandResult, IpcError>(new CommandResult(AStarDev.CloudSync.IPC.CommandOutcome.Accepted)));
-    }
+    public Task<Result<CommandResult, IpcError>> SendAsync(ICommand command, CancellationToken cancellationToken) => throw new NotSupportedException(command.GetType().Name);
 
     public Task<Result<TResult, IpcError>> QueryAsync<TResult>(IQuery<TResult> query, CancellationToken cancellationToken)
     {
@@ -84,17 +53,6 @@ internal sealed class FakeDaemon : IIpcClient
         if (query is GetSyncScopes && ScopesFailure is { } unscoped) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(unscoped)));
 
         if (query is GetClassificationTerms or ListUserFileTags && Classifications is { } held) return Task.FromResult(held.Answer(query));
-
-        if (query is GetClassificationTerms terms)
-        {
-            TermsAsked.Add(terms);
-            var categories = Terms.Select(term => term.Category).Distinct().Select(name => new ClassificationCategoryView(NameId(name), name)).ToList();
-            var page = Terms.Skip(terms.Skip).Take(terms.Take).Select(term => new ClassificationTermView(NameId(term.Category + "/" + term.Text), term.Text, NameId(term.Category), "seed", term.Ignored, 0)).ToList();
-
-            return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)new ClassificationTermsView(categories, page, Terms.Count)));
-        }
-
-        if (query is GetFileTagging tagging) return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)taggings[tagging.TaggingId]));
 
         if (query is ListImageFiles listing) return Task.FromResult((Result<TResult, IpcError>)(object)Images.List(listing));
 
@@ -124,5 +82,4 @@ internal sealed class FakeDaemon : IIpcClient
         return ValueTask.CompletedTask;
     }
 
-    private static Guid NameId(string name) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(name)));
 }

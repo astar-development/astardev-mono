@@ -56,15 +56,6 @@ internal sealed class Photo
     /// <summary>When CloudSync first saw the file.</summary>
     public DateTimeOffset FirstSeenUtc { get; set; }
 
-    /// <summary>The file's active CloudSync classification terms.</summary>
-    public List<Guid> TermIds { get; set; } = [];
-
-    /// <summary>The names of the CloudSync categories of the file's active terms, such as <c>Photo</c> or <c>Document</c>.</summary>
-    public List<string> Categories { get; set; } = [];
-
-    /// <summary>The CloudSync place names matched from the file's path, such as <c>paris</c>.</summary>
-    public List<string> Places { get; set; } = [];
-
     /// <summary>The full listing that last saw the file; a full listing drops every row it did not see.</summary>
     public long ListedInRun { get; set; }
 
@@ -122,10 +113,10 @@ internal sealed class Photo
     /// <summary>The country <see cref="Town"/> is in, in English.</summary>
     public string? Country { get; set; }
 
-    /// <summary>The town last sent to CloudSync as a place tag; differs from <see cref="Town"/> until the change is sent.</summary>
+    /// <summary>The town last stored as a place tag; differs from <see cref="Town"/> until the change is stored.</summary>
     public string? TaggedTown { get; set; }
 
-    /// <summary>The country last sent to CloudSync as a place tag; differs from <see cref="Country"/> until the change is sent.</summary>
+    /// <summary>The country last stored as a place tag; differs from <see cref="Country"/> until the change is stored.</summary>
     public string? TaggedCountry { get; set; }
 
     /// <summary>The sub-second part of the time taken, as recorded, used to order shots of a burst.</summary>
@@ -248,7 +239,7 @@ internal enum TagReview
 }
 
 /// <summary>
-/// A CloudSync term the photo's CLIP embedding scored well against, such as <c>beach</c> in <c>Scene</c>. Kept in the photo index; only accepted tags go to CloudSync.
+/// A term the photo's CLIP embedding scored well against, such as <c>beach</c> in <c>Scene</c>. Only accepted tags are put on the photo as a <see cref="Classification.FileTag"/>.
 /// A tag is accepted while its <see cref="Score"/> is above zero and either the user accepted it or, unreviewed, it reaches the threshold in settings.
 /// </summary>
 internal sealed class PhotoTag
@@ -268,7 +259,7 @@ internal sealed class PhotoTag
     /// <summary>What the user said about the tag; <see langword="null"/> until reviewed.</summary>
     public TagReview? Review { get; set; }
 
-    /// <summary>Whether CloudSync has the tag: set once it is sent, cleared once it is removed.</summary>
+    /// <summary>Whether the photo has the tag as a <see cref="Classification.FileTag"/>: set once it is stored, cleared once it is removed.</summary>
     public bool Sent { get; set; }
 }
 
@@ -321,7 +312,7 @@ internal sealed class PhotoFace
     public bool Grouped { get; set; }
 }
 
-/// <summary>A person's name CloudSync has as a <c>People</c> tag on a photo, so only changes are sent. Deleted with its photo.</summary>
+/// <summary>A person's name stored as a <c>People</c> tag on a photo, so only changes are stored. Deleted with its photo.</summary>
 internal sealed class PersonTag
 {
     /// <summary>CloudSync's item id of the photo.</summary>

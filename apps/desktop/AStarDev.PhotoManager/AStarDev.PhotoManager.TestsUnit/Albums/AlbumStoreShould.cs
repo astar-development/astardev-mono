@@ -1,5 +1,6 @@
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Albums;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
@@ -28,7 +29,7 @@ public sealed class AlbumStoreShould : IDisposable
         ("malaga", new AlbumRules(Place: "SPAIN")),
         ("ada", new AlbumRules(PersonId: Ada)),
         ("beach", new AlbumRules(TermId: Beach)),
-        ("beach", new AlbumRules(Category: "Places")),
+        ("beach", new AlbumRules(Category: "Place")),
         ("favourite", new AlbumRules(FavouritesOnly: true)),
         ("pixel", new AlbumRules(Camera: "pixel")),
         ("bob", new AlbumRules(AccountId: Bob)),
@@ -113,6 +114,30 @@ public sealed class AlbumStoreShould : IDisposable
     }
 
     [Fact]
+    public async Task follow_the_tags_and_leave_out_a_term_the_user_ignored()
+    {
+        _ = await temporary.MigratedAsync();
+        await temporary.TagAsync((await SeedAsync("a", _ => { })).ItemId, ("Place", "paris"));
+        var term = (await temporary.Classification.TermsAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value.Single();
+        var store = Store();
+        _ = Ok(await store.CreateAsync("By category", new AlbumRules(Category: "place"), [], Token));
+        _ = Ok(await store.CreateAsync("By term", new AlbumRules(TermId: term.Id), [], Token));
+        async Task<List<int>> CountsAsync() => [.. Ok(await store.ListAsync(Token)).Select(album => album.Count)];
+
+        var first = await CountsAsync();
+        await temporary.TagAsync((await SeedAsync("b", _ => { })).ItemId, ("Scene", "snow"));
+        await temporary.TagAsync((await temporary.PhotosAsync())[1].ItemId, ("Place", "paris"));
+        var tagged = await CountsAsync();
+        await temporary.RemoveTagsAsync();
+        var untagged = await CountsAsync();
+        await temporary.TagAsync((await temporary.PhotosAsync())[0].ItemId, ("Place", "paris"));
+        await temporary.SetStatusAsync("paris", TermStatus.Ignored);
+
+        (first, tagged, untagged).ShouldSatisfyAllConditions(counts => counts.first.ShouldBe([1, 1]), counts => counts.tagged.ShouldBe([2, 2]), counts => counts.untagged.ShouldBe([0, 0]));
+        (await CountsAsync()).ShouldBe([0, 0]);
+    }
+
+    [Fact]
     public async Task cache_each_count_and_count_again_when_the_index_changes()
     {
         _ = await SeedLibraryAsync();
@@ -158,7 +183,7 @@ public sealed class AlbumStoreShould : IDisposable
             ["dated"] = await SeedAsync("dated", photo => photo.DateTaken = new DateTime(2024, 7, 14, 10, 0, 0)),
             ["malaga"] = await SeedAsync("malaga", photo => (photo.Town, photo.Country) = ("Málaga", "Spain")),
             ["ada"] = await SeedAsync("party/ada", _ => { }),
-            ["beach"] = await SeedAsync("beach", photo => (photo.TermIds, photo.Categories) = ([Beach], ["Places"])),
+            ["beach"] = await SeedAsync("beach", _ => { }),
             ["favourite"] = await SeedAsync("favourite", _ => { }),
             ["pixel"] = await SeedAsync("pixel", photo => (photo.CameraModel, photo.Width, photo.Height) = ("Pixel 8", 4000, 3000)),
             ["bob"] = await SeedAsync("bob", photo => photo.AccountId = Bob)
@@ -167,6 +192,11 @@ public sealed class AlbumStoreShould : IDisposable
         _ = context.People.Add(new Person { Id = Ada, Name = "Ada" });
         _ = context.Faces.Add(new PhotoFace { Id = Guid.NewGuid(), ItemId = photos["ada"].ItemId, PersonId = Ada });
         _ = context.PhotoMarks.Add(new PhotoMark { ItemId = photos["favourite"].ItemId, Favourite = true });
+        var (place, scene) = (new Category(Guid.NewGuid(), "Place"), new Category(Guid.NewGuid(), "Scene"));
+        context.Categories.AddRange(place, scene);
+        var (ignored, other) = (new Term(Guid.NewGuid(), "ignored", place.Id, TermSource.User, TermStatus.Ignored), new Term(Guid.NewGuid(), "snow", scene.Id, TermSource.User, TermStatus.Active));
+        context.Terms.AddRange(new Term(Beach, "beach", place.Id, TermSource.User, TermStatus.Active), ignored, other);
+        context.FileTags.AddRange(new FileTag { ItemId = photos["beach"].ItemId, TermId = Beach }, new FileTag { ItemId = photos["ada"].ItemId, TermId = ignored.Id }, new FileTag { ItemId = photos["ada"].ItemId, TermId = other.Id });
         _ = await context.SaveChangesAsync(Token);
 
         return photos;

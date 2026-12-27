@@ -1,6 +1,5 @@
-using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.PhotoManager.Daemon;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -9,26 +8,27 @@ using Microsoft.Extensions.Logging;
 namespace AStarDev.PhotoManager.Places;
 
 /// <summary>
-/// Sends each photo's country and town to CloudSync as terms of its <see cref="Category"/> category, so CloudSync's search and the photo search find, say, "Spain" photos.
-/// Only changes are sent: a photo is pending while its <see cref="Photo.Country"/> or <see cref="Photo.Town"/> differs from what was last sent.
-/// A place no longer true is removed with <see cref="UntagFilesByPath"/> first, then a new one is added with <see cref="TagFilesByPath"/>.
-/// A photo whose file CloudSync does not know yet stays pending; when CloudSync refuses or is down, the run stops and the next interval tries again.
+/// Tags each photo with its country and town as terms of the <see cref="Category"/> category, so the search finds, say, "Spain" photos.
+/// Only changes are stored: a photo is pending while its <see cref="Photo.Country"/> or <see cref="Photo.Town"/> differs from what it was last tagged with.
+/// A place no longer true is removed when the new one is added; when the tags cannot be stored, the run stops and the next interval tries again.
 /// </summary>
 /// <param name="database">The photo index.</param>
-/// <param name="create">Creates a new, unconnected IPC client.</param>
+/// <param name="store">Stores the tags.</param>
+/// <param name="ready">Holds the first run back until CloudSync's terms and tags are copied.</param>
 /// <param name="interval">How long between runs.</param>
 /// <param name="time">Drives the interval.</param>
 /// <param name="logger">Receives counts and failures, never paths or places.</param>
-internal sealed class PlaceTagSender(PhotoDatabase database, Func<IIpcClient> create, TimeSpan interval, TimeProvider time, ILogger<PlaceTagSender> logger) : BackgroundService
+internal sealed class PlaceTagSender(
+    PhotoDatabase database, ClassificationStore store, ClassificationReady ready, TimeSpan interval, TimeProvider time, ILogger<PlaceTagSender> logger) : BackgroundService
 {
-    /// <summary>CloudSync's category for places; CloudSync matches it ignoring case.</summary>
+    /// <summary>The category for places.</summary>
     public const string Category = "Place";
 
-    /// <summary>How many photos one command carries; well within the 1 MiB IPC frame.</summary>
+    /// <summary>How many photos are tagged together.</summary>
     public const int BatchSize = 200;
 
-    /// <summary>Sends every pending photo's place changes once.</summary>
-    /// <returns>A task that completes when nothing is left to send or a send failed. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    /// <summary>Stores every pending photo's place changes once.</summary>
+    /// <returns>A task that completes when nothing is left to store or storing failed. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         if (await database.MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated)
@@ -37,36 +37,22 @@ internal sealed class PlaceTagSender(PhotoDatabase database, Func<IIpcClient> cr
             return;
         }
 
+        var done = 0;
         var batch = await PendingAsync(null, cancellationToken);
-        if (batch.Count == 0) return;
-
-        if (await DaemonConnection.OpenAsync(create, cancellationToken) is not Ok<IIpcClient, IpcError> { Value: var client })
+        while (batch.Count > 0)
         {
-            PlaceTagLog.DaemonUnavailable(logger);
-            return;
-        }
-
-        await using (client)
-        {
-            var (done, notYetKnown) = (0, 0);
-            while (batch.Count > 0)
+            if (await StoreAsync(batch, cancellationToken) is Fail<Unit, ClassificationError> failed)
             {
-                var outcome = await SendAsync(client, batch, cancellationToken);
-                if (outcome is Fail<IReadOnlyList<Pending>, string> failed)
-                {
-                    PlaceTagLog.Failed(logger, failed.Error);
-                    return;
-                }
-
-                var sent = ((Ok<IReadOnlyList<Pending>, string>)outcome).Value;
-
-                await MarkSentAsync(sent, cancellationToken);
-                (done, notYetKnown) = (done + sent.Count, notYetKnown + batch.Count - sent.Count);
-                batch = await PendingAsync(batch[^1].ItemId, cancellationToken);
+                PlaceTagLog.Failed(logger, failed.Error.Reason.ToString());
+                return;
             }
 
-            PlaceTagLog.Sent(logger, done, notYetKnown);
+            await MarkStoredAsync(batch, cancellationToken);
+            done += batch.Count;
+            batch = await PendingAsync(batch[^1].ItemId, cancellationToken);
         }
+
+        if (done > 0) PlaceTagLog.Stored(logger, done);
     }
 
     /// <inheritdoc/>
@@ -75,6 +61,7 @@ internal sealed class PlaceTagSender(PhotoDatabase database, Func<IIpcClient> cr
         using var timer = new PeriodicTimer(interval, time);
         try
         {
+            await ready.WaitAsync(stoppingToken);
             do
             {
                 await RunAsync(stoppingToken);
@@ -90,45 +77,35 @@ internal sealed class PlaceTagSender(PhotoDatabase database, Func<IIpcClient> cr
     private async Task<List<Pending>> PendingAsync(Guid? after, CancellationToken cancellationToken)
     {
         await using var context = database.CreateContext();
-        var photos = context.Photos.AsNoTracking().Where(photo => photo.LocalPath != null && (photo.Country != photo.TaggedCountry || photo.Town != photo.TaggedTown));
+        var photos = context.Photos.AsNoTracking().Where(photo => photo.Country != photo.TaggedCountry || photo.Town != photo.TaggedTown);
         if (after is { } itemId) photos = photos.Where(photo => photo.ItemId.CompareTo(itemId) > 0);
 
         return await photos.OrderBy(photo => photo.ItemId).Take(BatchSize)
-            .Select(photo => new Pending(photo.ItemId, photo.LocalPath!, photo.Town, photo.Country, photo.TaggedTown, photo.TaggedCountry)).ToListAsync(cancellationToken);
+            .Select(photo => new Pending(photo.ItemId, photo.Town, photo.Country, photo.TaggedTown, photo.TaggedCountry)).ToListAsync(cancellationToken);
     }
 
-    // Untags first, then tags, so a name that is both removed and added in one change ends up tagged.
-    private static async Task<Result<IReadOnlyList<Pending>, string>> SendAsync(IIpcClient client, IReadOnlyList<Pending> batch, CancellationToken cancellationToken)
+    private Task<Result<Unit, ClassificationError>> StoreAsync(IReadOnlyList<Pending> batch, CancellationToken cancellationToken)
+        => store.ChangeTagsAsync(
+            [.. batch.Select(pending => new ItemTerms(pending.ItemId, [.. Tags(pending.TaggedCountry, pending.TaggedTown).Except(Tags(pending.Country, pending.Town))]))],
+            [.. batch.Select(pending => new ItemTerms(pending.ItemId, [.. Tags(pending.Country, pending.Town).Except(Tags(pending.TaggedCountry, pending.TaggedTown))]))],
+            cancellationToken);
+
+    private static IEnumerable<(string Category, string Text)> Tags(string? country, string? town)
+        => new[] { country, town }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => (Category, name!));
+
+    // Records what was stored, not the photo's current place: a change made meanwhile stays pending.
+    private async Task MarkStoredAsync(IReadOnlyList<Pending> stored, CancellationToken cancellationToken)
     {
-        var untagged = await SendAsync(client, batch, pending => Tags(pending.TaggedCountry, pending.TaggedTown).Except(Tags(pending.Country, pending.Town)), untag: true, cancellationToken);
-        if (untagged is not Ok<HashSet<string>, string> { Value: var notUntagged }) return new Fail<IReadOnlyList<Pending>, string>(((Fail<HashSet<string>, string>)untagged).Error);
-
-        var tagged = await SendAsync(client, batch, pending => Tags(pending.Country, pending.Town).Except(Tags(pending.TaggedCountry, pending.TaggedTown)), untag: false, cancellationToken);
-        if (tagged is not Ok<HashSet<string>, string> { Value: var notTagged }) return new Fail<IReadOnlyList<Pending>, string>(((Fail<HashSet<string>, string>)tagged).Error);
-
-        return new Ok<IReadOnlyList<Pending>, string>([.. batch.Where(pending => !notUntagged.Contains(pending.LocalPath) && !notTagged.Contains(pending.LocalPath))]);
-    }
-
-    private static Task<Result<HashSet<string>, string>> SendAsync(
-        IIpcClient client, IReadOnlyList<Pending> batch, Func<Pending, IEnumerable<PathTag>> tags, bool untag, CancellationToken cancellationToken)
-        => FileTagging.SendAsync(client, batch.Select(pending => new PathTags(pending.LocalPath, [.. tags(pending)])), untag, cancellationToken);
-
-    private static IEnumerable<PathTag> Tags(string? country, string? town)
-        => new[] { country, town }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => new PathTag(name!, Category));
-
-    // Records what was sent, not the photo's current place: a change made meanwhile stays pending.
-    private async Task MarkSentAsync(IReadOnlyList<Pending> sent, CancellationToken cancellationToken)
-    {
-        var bySent = sent.ToDictionary(pending => pending.ItemId);
-        var ids = bySent.Keys.ToList();
+        var byItem = stored.ToDictionary(pending => pending.ItemId);
+        var ids = byItem.Keys.ToList();
         await using var context = database.CreateContext();
         foreach (var photo in await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToListAsync(cancellationToken))
         {
-            (photo.TaggedCountry, photo.TaggedTown) = (bySent[photo.ItemId].Country, bySent[photo.ItemId].Town);
+            (photo.TaggedCountry, photo.TaggedTown) = (byItem[photo.ItemId].Country, byItem[photo.ItemId].Town);
         }
 
         _ = await context.SaveChangesAsync(cancellationToken);
     }
 
-    private sealed record Pending(Guid ItemId, string LocalPath, string? Town, string? Country, string? TaggedTown, string? TaggedCountry);
+    private sealed record Pending(Guid ItemId, string? Town, string? Country, string? TaggedTown, string? TaggedCountry);
 }

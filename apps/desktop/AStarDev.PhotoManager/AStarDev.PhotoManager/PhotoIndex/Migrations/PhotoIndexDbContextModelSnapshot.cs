@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227122606_AddFileSearch";
+    public override string LastMigrationId => "20261227144516_DropClassificationColumns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -197,10 +197,6 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("CameraModel")
                     .HasColumnType("TEXT");
 
-                b.PrimitiveCollection<string>("Categories")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
                 b.Property<bool>("ClassificationPending")
                     .HasColumnType("INTEGER");
 
@@ -320,10 +316,6 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
-                b.PrimitiveCollection<string>("Places")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
                 b.Property<string>("QualityFailure")
                     .HasColumnType("TEXT");
 
@@ -363,10 +355,6 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("TaggedTown")
-                    .HasColumnType("TEXT");
-
-                b.PrimitiveCollection<string>("TermIds")
-                    .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("TimelineDate")
@@ -699,9 +687,9 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                     .UseCollation("NOCASE");
 
                 b.Property<DateTime?>("DateTaken")
-                        .HasColumnType("TEXT");
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Extension")
+                b.Property<string>("Extension")
                     .IsRequired()
                     .HasColumnType("TEXT");
 

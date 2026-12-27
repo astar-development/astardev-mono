@@ -227,7 +227,7 @@ public sealed class WallpaperViewModelShould : IDisposable
         var photo = new Photo
         {
             ItemId = Guid.NewGuid(), AccountId = Guid.NewGuid(), AccountName = "ada", RelativePath = $"{name}.jpg", LocalPath = SyntheticPhotos.Save(Path.Combine(folder, $"{name}.jpg"), SyntheticPhotos.Jpeg(scene, 85)),
-            Size = 1_000, LocalHash = name, DateTaken = new DateTime(2015, 3, 1), DateTakenEstimated = false, Width = 2000, Height = 1200, Categories = ["Photo"], MetadataState = ProcessingState.Done
+            Size = 1_000, LocalHash = name, DateTaken = new DateTime(2015, 3, 1), DateTakenEstimated = false, Width = 2000, Height = 1200, MetadataState = ProcessingState.Done
         };
         await using var context = temporary.Database.CreateContext();
         _ = context.Photos.Add(photo);
