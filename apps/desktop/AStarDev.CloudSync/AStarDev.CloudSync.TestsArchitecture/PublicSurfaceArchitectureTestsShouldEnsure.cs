@@ -95,6 +95,10 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
             "ThemeCatalogue", "ThemeChoice", "ThemeSwitchError", "ThemeSwitchNoApplication", "ThemeSwitchUnknownTheme", "ThemeSwitcher");
 
     [Fact]
+    public void desktop_window_placement_exposes_only_its_approved_public_types()
+        => ShouldExposeExactly(typeof(Desktop.WindowPlacement.WindowPlacementMemory).Assembly, "WindowPlacementMemory");
+
+    [Fact]
     public void the_functional_paradigm_library_exposes_only_its_approved_public_types()
         => ShouldExposeExactly(typeof(Try).Assembly,
             "ErrorResponse", "Exceptional", "Exceptional`1", "ExceptionalExtensions", "Fail`2", "Failure`1", "FoldExtensions", "Invalid`1",

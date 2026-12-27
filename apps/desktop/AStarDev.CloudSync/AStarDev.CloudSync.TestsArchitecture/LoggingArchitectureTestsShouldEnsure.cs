@@ -22,6 +22,7 @@ public sealed class LoggingArchitectureTestsShouldEnsure
         "AStarDev.CloudSync.UI",
         "AStarDev.CloudSync.Web",
         "AStarDev.Desktop.Notifications",
+        "AStarDev.Desktop.WindowPlacement",
         "AStarDev.SingleInstance"
     ];
 

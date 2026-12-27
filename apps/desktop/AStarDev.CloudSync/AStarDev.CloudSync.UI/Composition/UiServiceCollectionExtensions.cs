@@ -23,6 +23,7 @@ using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.UI.Startup;
 using AStarDev.CloudSync.UI.Theming;
 using AStarDev.CloudSync.UI.Tray;
+using AStarDev.Desktop.WindowPlacement;
 using AStarDev.FunctionalParadigm;
 using AStarDev.SingleInstance;
 using Avalonia.Threading;
@@ -68,7 +69,9 @@ internal static class UiServiceCollectionExtensions
             .AddSingleton<IThemeService, ThemeService>();
 
     private static IServiceCollection RegisterFeatureServices(this IServiceCollection services) =>
-        services.AddSingleton<AvaloniaShell>()
+        services.AddSingleton(provider => new AvaloniaShell(
+                WindowPlacementMemory.DefaultPath(ApplicationConstants.StateFolderName, Environment.GetEnvironmentVariable("XDG_STATE_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                provider.GetRequiredService<ILogger<AvaloniaShell>>()))
             .AddSingleton<IMainWindowHost>(provider => provider.GetRequiredService<AvaloniaShell>())
             .AddSingleton<IApplicationExit>(provider => provider.GetRequiredService<AvaloniaShell>())
             .AddSingleton<IFolderPicker, AvaloniaFolderPicker>()
