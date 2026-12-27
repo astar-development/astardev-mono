@@ -86,17 +86,17 @@ internal sealed class SimilarPhotos(PhotoDatabase database, ILogger<SimilarPhoto
 
     private const string DeleteStalePairsSql = """
         DELETE FROM SimilarPairs
-        WHERE FirstItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0) OR SecondItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0)
-           OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = FirstItemId) OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = SecondItemId)
+        WHERE FirstItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0 AND Kind <> 'Other') OR SecondItemId IN (SELECT ItemId FROM Photos WHERE PairsFound = 0 AND Kind <> 'Other')
+           OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = FirstItemId AND Kind <> 'Other') OR NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = SecondItemId AND Kind <> 'Other')
         """;
 
     private const string AffectedPairItemsCteSql = """
         WITH RECURSIVE Affected(ItemId) AS (
-            SELECT ItemId FROM Photos WHERE PairsFound = 0
+            SELECT ItemId FROM Photos WHERE PairsFound = 0 AND Kind <> 'Other'
             UNION
-            SELECT pair.FirstItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.FirstItemId)
+            SELECT pair.FirstItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.FirstItemId AND Kind <> 'Other')
             UNION
-            SELECT pair.SecondItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.SecondItemId)
+            SELECT pair.SecondItemId FROM SimilarPairs AS pair WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE ItemId = pair.SecondItemId AND Kind <> 'Other')
             UNION
             SELECT CASE WHEN pair.FirstItemId = affected.ItemId THEN pair.SecondItemId ELSE pair.FirstItemId END
             FROM Affected AS affected

@@ -43,13 +43,13 @@ internal sealed class ExactDuplicates(PhotoDatabase database)
         FROM (SELECT p.Size, p.LocalHash, COUNT(DISTINCT p.LocalPath) AS Copies, (COUNT(DISTINCT p.LocalPath) - 1) * p.Size AS WastedBytes
               FROM (SELECT Size, LocalHash FROM Photos WHERE LocalHash IS NOT NULL AND Size > 0 GROUP BY Size, LocalHash HAVING COUNT(*) > 1) AS c
               JOIN Photos AS p ON p.Size = c.Size AND p.LocalHash = c.LocalHash
-              WHERE p.LocalPath IS NOT NULL
+              WHERE p.LocalPath IS NOT NULL AND p.Kind <> 'Other'
               GROUP BY p.Size, p.LocalHash
               HAVING COUNT(DISTINCT p.LocalPath) > 1) AS s
         WHERE s.WastedBytes < {0} OR (s.WastedBytes = {0} AND (s.Size < {1} OR (s.Size = {1} AND s.LocalHash > {2})))
         """;
 
-    private const string NotHashedSql = "SELECT COUNT(DISTINCT LocalPath) AS Value FROM Photos WHERE LocalPath IS NOT NULL AND LocalHash IS NULL AND Size > 0";
+    private const string NotHashedSql = "SELECT COUNT(DISTINCT LocalPath) AS Value FROM Photos WHERE LocalPath IS NOT NULL AND LocalHash IS NULL AND Size > 0 AND Kind <> 'Other'";
 
     // The set keys travel as one JSON array of [size, hash] pairs, so a page of any size fits one parameter. MIN keeps one photo per absolute path.
     private const string PhotosSql = """
@@ -57,7 +57,7 @@ internal sealed class ExactDuplicates(PhotoDatabase database)
             SELECT MIN(p.ItemId)
             FROM json_each({0}) AS k
             JOIN Photos AS p ON p.Size = json_extract(k.value, '$[0]') AND p.LocalHash = json_extract(k.value, '$[1]')
-            WHERE p.LocalPath IS NOT NULL
+            WHERE p.LocalPath IS NOT NULL AND p.Kind <> 'Other'
             GROUP BY p.Size, p.LocalHash, p.LocalPath)
         """;
 

@@ -4,6 +4,8 @@ using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.TestsUnit.Daemon;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
@@ -66,6 +68,100 @@ public sealed class PhotoIndexSyncShould : IDisposable
 
         Images.Asked.ShouldAllBe(query => query.IncludeVideos);
         (await temporary.PhotosAsync()).Select(photo => (photo.RelativePath, photo.IsVideo)).ShouldBe([("Pictures/beach.jpg", false), ("Videos/surf.MOV", true)], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task index_other_files_without_showing_or_counting_them_as_photos()
+    {
+        _ = Images.Add("Pictures/beach.jpg");
+        _ = Images.Add("Videos/surf.mp4", kind: FileKind.Video);
+        _ = Images.Add("Documents/tax.pdf", kind: FileKind.Other);
+
+        var status = await (await SyncAsync()).RunAsync(Token);
+
+        Images.Asked.ShouldAllBe(query => query.IncludeOtherFiles);
+        status.Indexed.ShouldBe(2);
+        (await temporary.PhotosAsync()).Select(photo => photo.RelativePath).ShouldBe(["Pictures/beach.jpg", "Videos/surf.mp4"]);
+        (await EveryFileAsync()).ShouldBe([("Documents/tax.pdf", FileKind.Other), ("Pictures/beach.jpg", FileKind.Image), ("Videos/surf.mp4", FileKind.Video)]);
+    }
+
+    [Fact]
+    public async Task change_and_drop_other_files_like_photos()
+    {
+        var moved = Images.Add("Documents/moved.pdf", kind: FileKind.Other);
+        var removed = Images.Add("Documents/removed.pdf", kind: FileKind.Other);
+        var forgotten = Images.Add("Documents/forgotten.pdf", kind: FileKind.Other);
+        var sync = await SyncAsync();
+        _ = await sync.RunAsync(Token);
+        Images.Put(moved with { RelativePath = "Archive/moved.pdf" });
+        Images.Remove(removed.ItemId);
+
+        _ = await sync.RunAsync(Token);
+        var afterChanges = await EveryFileAsync();
+        Images.RemoveAndForget(forgotten.ItemId);
+        _ = await sync.RunAsync(Token);
+
+        afterChanges.ShouldBe([("Archive/moved.pdf", FileKind.Other), ("Documents/forgotten.pdf", FileKind.Other)]);
+        (await EveryFileAsync()).ShouldBe([("Archive/moved.pdf", FileKind.Other)]);
+    }
+
+    [Fact]
+    public async Task forget_what_it_learned_about_a_photo_renamed_to_another_kind_of_file_and_start_afresh_when_it_is_renamed_back()
+    {
+        var file = Images.Add("Pictures/beach.jpg");
+        var sync = await SyncAsync();
+        _ = await sync.RunAsync(Token);
+        await MarkEveryPhotoProcessedAsync();
+        await using (var context = temporary.Database.CreateContext())
+        {
+            _ = context.PhotoTags.Add(new PhotoTag { ItemId = file.ItemId, Category = "Scene", Term = "beach" });
+            _ = await context.SaveChangesAsync(Token);
+        }
+
+        Images.Put(file with { RelativePath = "Pictures/beach.bak", Kind = FileKind.Other });
+        var hidden = await sync.RunAsync(Token);
+        await using (var context = temporary.Database.CreateContext()) (await context.PhotoTags.CountAsync(Token)).ShouldBe(0);
+        Images.Put(file);
+        _ = await sync.RunAsync(Token);
+
+        hidden.Indexed.ShouldBe(0);
+        (await temporary.PhotosAsync()).ShouldHaveSingleItem().MetadataState.ShouldBe(ProcessingState.Pending);
+    }
+
+    [Fact]
+    public async Task list_every_file_once_after_the_upgrade_and_keep_what_it_knew_about_each_photo()
+    {
+        var photo = Images.Add("Pictures/beach.jpg");
+        var video = Images.Add("Videos/surf.mp4", kind: FileKind.Video);
+        _ = Images.Add("Documents/tax.pdf", kind: FileKind.Other);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(temporary.Database.Path)!);
+        await using (var old = temporary.Database.CreateContext())
+        {
+            await old.GetService<IMigrator>().MigrateAsync("20261218201651_RegroupUnnamedPeople", cancellationToken: Token);
+            foreach (var (file, isVideo) in new[] { (photo, 0), (video, 1) })
+            {
+                await TemporaryPhotoDatabase.InsertBeforeUpgradeAsync(old, file.ItemId, file.RelativePath, new()
+                {
+                    ["AccountId"] = file.AccountId.ToString().ToUpperInvariant(), ["LocalHash"] = file.LocalHash!, ["IsVideo"] = isVideo, ["MetadataState"] = "Done", ["CameraModel"] = "X100"
+                });
+            }
+
+            _ = old.PhotoMarks.Add(new PhotoMark { ItemId = photo.ItemId, Favourite = true });
+            _ = await old.SaveChangesAsync(Token);
+            _ = await old.Database.ExecuteSqlAsync($"INSERT INTO SyncState (Id, ChangeCursor, RunNumber) VALUES (1, {Images.Counter}, 3)", Token);
+        }
+
+        var sync = await SyncAsync();
+        var upgraded = await EveryFileAsync();
+        _ = await sync.RunAsync(Token);
+        _ = await sync.RunAsync(Token);
+
+        upgraded.ShouldBe([("Pictures/beach.jpg", FileKind.Image), ("Videos/surf.mp4", FileKind.Video)]);
+        Images.Asked.Select(query => query.SinceChange).ShouldBe([null, Images.Counter]);
+        (await EveryFileAsync()).Count.ShouldBe(3);
+        (await temporary.PhotosAsync()).ShouldAllBe(kept => kept.MetadataState == ProcessingState.Done && kept.CameraModel == "X100");
+        await using var context = temporary.Database.CreateContext();
+        (await context.PhotoMarks.SingleAsync(Token)).Favourite.ShouldBeTrue();
     }
 
     [Fact]
@@ -181,7 +277,7 @@ public sealed class PhotoIndexSyncShould : IDisposable
         var status = await restarted.RunAsync(Token);
 
         interrupted.ShouldBe(new PhotoIndexStatus(PhotoIndexState.Failed, 2, null, "The listing failed."));
-        Images.Asked[0].ShouldBe(new ListImageFiles(Images.Files[1].ItemId, null, IncludeVideos: true));
+        Images.Asked[0].ShouldBe(new ListImageFiles(Images.Files[1].ItemId, null, IncludeVideos: true, IncludeOtherFiles: true));
         status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 4, null));
         (await temporary.PhotosAsync()).Count.ShouldBe(4);
         Images.Asked.Clear();
@@ -302,6 +398,13 @@ public sealed class PhotoIndexSyncShould : IDisposable
 
     private async Task<PhotoIndexSync> SyncAsync()
         => new(await temporary.MigratedAsync(), () => daemon, PhotoIndexSync.DefaultInterval, TimeProvider.System, NullLogger<PhotoIndexSync>.Instance);
+
+    private async Task<List<(string Path, FileKind Kind)>> EveryFileAsync()
+    {
+        await using var context = temporary.Database.CreateContext();
+
+        return (await context.Photos.IgnoreQueryFilters().OrderBy(file => file.RelativePath).ToListAsync(Token)).ConvertAll(file => (file.RelativePath, file.Kind));
+    }
 
     private async Task MarkEveryPhotoProcessedAsync()
     {

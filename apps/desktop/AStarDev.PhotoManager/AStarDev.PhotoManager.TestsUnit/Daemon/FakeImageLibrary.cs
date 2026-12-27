@@ -33,9 +33,9 @@ internal sealed class FakeImageLibrary
     public IReadOnlyList<ImageFileView> Files => [.. files.Values.Select(entry => entry.File).OrderBy(file => file.ItemId)];
 
     /// <summary>Adds a new image file.</summary>
-    public ImageFileView Add(string relativePath, string? hash = "hash-1")
+    public ImageFileView Add(string relativePath, string? hash = "hash-1", FileKind kind = FileKind.Image)
     {
-        var file = new ImageFileView(Guid.NewGuid(), Account, "ada@example.com", relativePath, $"/home/ada/OneDrive/{relativePath}", 1_000, hash, Modified, Modified, [Guid.NewGuid()]);
+        var file = new ImageFileView(Guid.NewGuid(), Account, "ada@example.com", relativePath, $"/home/ada/OneDrive/{relativePath}", 1_000, hash, Modified, Modified, [Guid.NewGuid()]) { Kind = kind };
         Put(file);
 
         return file;
