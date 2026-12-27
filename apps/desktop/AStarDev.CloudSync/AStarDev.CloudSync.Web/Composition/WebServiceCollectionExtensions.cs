@@ -40,8 +40,6 @@ internal static class WebServiceCollectionExtensions
             .AddScoped<INavigationService, WebNavigationService>()
             .AddScoped<Func<INavigationService>>(provider => provider.GetRequiredService<INavigationService>)
             .AddScoped<IUriLauncher, BrowserUriLauncher>()
-            .AddScoped<BrowserFilePicker>()
-            .AddScoped<IFilePicker>(provider => provider.GetRequiredService<BrowserFilePicker>())
             .AddScoped<IExportSink, BrowserDownloadExportSink>()
             .AddScoped(_ => new ServerFolderPicker(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
             .AddScoped<IFolderPicker>(provider => provider.GetRequiredService<ServerFolderPicker>())

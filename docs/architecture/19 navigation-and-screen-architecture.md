@@ -22,15 +22,13 @@ A slim rail of destinations with the dashboard as the landing screen keeps the a
 | History | Completed activity |
 | Audit | Proof that significant actions happened |
 | Providers | Provider management |
-| Classifications | The categories and terms files are grouped by, and the files behind each term |
-| Search | Finding files of every account by category, term, name or size, and groups of byte-identical copies |
 | Settings | Configuration |
 
 ## Why Screens Keep to Their Job
 
-The Dashboard is not a file browser, the Queue does not resolve conflicts, Providers do not expose reconciliation, Classifications and Search do not change sync state, and Settings never changes sync state directly.
+The Dashboard is not a file browser, the Queue does not resolve conflicts, Providers do not expose reconciliation, and Settings never changes sync state directly.
 Keeping each screen to one job makes it obvious where to look and what an action there can affect.
-What Classifications and Search do in detail is specified with classification.
+CloudSync only syncs accounts: classifying, tagging and finding files is the photo manager's job, so no screen here does it.
 
 ## Why Advanced Screens Sit Under Settings
 

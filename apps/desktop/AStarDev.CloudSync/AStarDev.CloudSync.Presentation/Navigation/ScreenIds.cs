@@ -13,8 +13,6 @@ public static class ScreenIds
         ScreenId.History,
         ScreenId.Audit,
         ScreenId.Providers,
-        ScreenId.Classifications,
-        ScreenId.Search,
         ScreenId.Settings
     ];
 

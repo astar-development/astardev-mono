@@ -1,7 +1,6 @@
 using System.Net;
 using AStarDev.CloudSync.Web.Components;
 using AStarDev.CloudSync.Web.Composition;
-using AStarDev.CloudSync.Web.Thumbnails;
 using Microsoft.AspNetCore.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,7 +29,6 @@ app.UseWhen(
 app.UseRouting();
 app.UseAntiforgery();
 app.MapStaticAssets();
-app.MapGet("/api/search/thumbnail", SearchThumbnailEndpoint.GetAsync);
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();

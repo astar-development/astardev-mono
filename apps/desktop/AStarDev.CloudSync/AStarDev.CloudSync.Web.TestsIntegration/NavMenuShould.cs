@@ -5,7 +5,7 @@ namespace AStarDev.CloudSync.Web.TestsIntegration;
 [Collection("Website collection")]
 public class NavMenuShould(WebsiteFixture websiteFixture)
 {
-    private static readonly string[] Links = ["Dashboard", "Queue", "Conflicts", "Activity", "History", "Audit", "Providers", "Classifications", "Search", "Settings"];
+    private static readonly string[] Links = ["Dashboard", "Queue", "Conflicts", "Activity", "History", "Audit", "Providers", "Settings"];
 
     [Fact]
     public async Task list_every_rail_screen()

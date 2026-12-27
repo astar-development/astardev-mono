@@ -3,7 +3,6 @@ using AStarDev.CloudSync.IPC;
 using AStarDev.CloudSync.Presentation.Activity;
 using AStarDev.CloudSync.Presentation.Application;
 using AStarDev.CloudSync.Presentation.Audit;
-using AStarDev.CloudSync.Presentation.Classifications;
 using AStarDev.CloudSync.Presentation.Connection;
 using AStarDev.CloudSync.Presentation.Conflicts;
 using AStarDev.CloudSync.Presentation.Dashboard;
@@ -15,7 +14,6 @@ using AStarDev.CloudSync.Presentation.History;
 using AStarDev.CloudSync.Presentation.Localisation;
 using AStarDev.CloudSync.Presentation.Navigation;
 using AStarDev.CloudSync.Presentation.Queue;
-using AStarDev.CloudSync.Presentation.Search;
 using AStarDev.CloudSync.Presentation.Platform;
 using AStarDev.CloudSync.Presentation.Providers;
 using AStarDev.CloudSync.Presentation.Settings;
@@ -40,7 +38,7 @@ internal static class PresentationServiceCollectionExtensions
     /// <remarks>
     /// The Avalonia UI passes <see cref="ServiceLifetime.Singleton"/>: one process is one window.
     /// The web UI passes <see cref="ServiceLifetime.Scoped"/>: one scope is one browser tab, which then owns its own daemon connection.
-    /// The caller registers an <see cref="IExportSink"/> and an <see cref="IFilePicker"/>, because only it knows how to hand a file to the user or take one from them, and a <c>Func&lt;INavigationService&gt;</c>, because only it knows how to move between screens.
+    /// The caller registers an <see cref="IExportSink"/>, because only it knows how to hand a file to the user, and a <c>Func&lt;INavigationService&gt;</c>, because only it knows how to move between screens.
     /// It also registers an <see cref="IFolderPicker"/>, an <c>IThemeService</c> and a <c>Func&lt;INotificationService&gt;</c> for the Settings and Providers screens.
     /// <c>RefreshCoordinator</c> and <c>SettingsStartup</c> start listening when first resolved, so the caller resolves each once per lifetime.
     /// Each shared screen is registered as itself and as an <see cref="IScreen"/>, the same instance within one lifetime.
@@ -73,10 +71,8 @@ internal static class PresentationServiceCollectionExtensions
         services.Add(new ServiceDescriptor(typeof(IScreen), provider => provider.GetRequiredService<DashboardViewModel>(), lifetime));
         AddScreen<ActivityViewModel>(services, lifetime);
         AddScreen<ConflictsViewModel>(services, lifetime);
-        AddScreen<SearchViewModel>(services, lifetime);
         AddScreen<QueueViewModel>(services, lifetime);
         AddScreen<HistoryViewModel>(services, lifetime);
-        AddScreen<ClassificationsViewModel>(services, lifetime);
         AddScreen<AuditViewModel>(services, lifetime);
         AddScreen<DiagnosticsViewModel>(services, lifetime);
         AddScreen<MetricsViewModel>(services, lifetime);
