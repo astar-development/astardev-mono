@@ -3,7 +3,6 @@ using System.Globalization;
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Albums;
-using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -11,7 +10,6 @@ using AStarDev.PhotoManager.Photos;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.EntityFrameworkCore;
 
 namespace AStarDev.PhotoManager.Search;
 
@@ -40,13 +38,33 @@ internal sealed partial class SearchCategoryOption(string name, IReadOnlyList<Se
     public partial SearchTermOption SelectedTerm { get; set; } = terms[0];
 }
 
+/// <summary>One choice of the order dropdown.</summary>
+/// <param name="Sort">What the files are ordered by.</param>
+/// <param name="Text">The text shown.</param>
+internal sealed record SearchOrderOption(FileSearchSort Sort, string Text)
+{
+    /// <summary>Returns <see cref="Text"/>, which the dropdown shows.</summary>
+    public override string ToString() => Text;
+}
+
+/// <summary>The unit a size is typed in, in steps of 1,000 as sizes are shown.</summary>
+internal enum SearchSizeUnit
+{
+    /// <summary>1,000 bytes.</summary>
+    KB = 1_000,
+
+    /// <summary>1,000 KB.</summary>
+    MB = 1_000_000,
+
+    /// <summary>1,000 MB.</summary>
+    GB = 1_000_000_000
+}
+
 /// <summary>
-/// Finds photos through CloudSync's file search, with the same filters and matching as CloudSync's Search screen: name words, term text, one term per category, account and images only (on by default).
-/// The date taken is known only to the photo index, so a date range keeps the results whose indexed photo was taken in it, reading on through CloudSync's pages until a page is filled.
-/// Results show in the photo grid, open in the shared viewer and can be starred from either.
+/// Finds files by name words, term text, one term per category, account, size, modified date and date taken, for photos only unless told otherwise.
+/// Photos and videos show in the photo grid, open in the shared viewer and can be starred from either; any other file shows its type and opens its folder.
 /// </summary>
-/// <param name="create">Creates a client for the CloudSync Daemon; one per search.</param>
-/// <param name="database">The photo index, for the date taken and details of each result.</param>
+/// <param name="source">Finds the files.</param>
 /// <param name="marks">Stores the favourites and the photos never to be shown.</param>
 /// <param name="thumbnails">Makes and keeps the thumbnails.</param>
 /// <param name="folders">Opens the folder that holds a photo.</param>
@@ -54,10 +72,9 @@ internal sealed partial class SearchCategoryOption(string name, IReadOnlyList<Se
 /// <param name="culture">Formats counts and dates.</param>
 /// <param name="images">Turns encoded image bytes into an image the view can draw.</param>
 /// <param name="post">Runs an action on the UI thread.</param>
-/// <param name="pageSize">How many results one CloudSync page holds; CloudSync returns at most 100.</param>
+/// <param name="pageSize">How many results one page holds; CloudSync returns at most 100.</param>
 internal sealed partial class PhotoSearchViewModel(
-    Func<IIpcClient> create,
-    PhotoDatabase database,
+    IFileSearch source,
     PhotoMarkStore marks,
     ThumbnailCache thumbnails,
     IFolderOpener folders,
@@ -70,16 +87,12 @@ internal sealed partial class PhotoSearchViewModel(
     /// <summary>How many results one page holds unless told otherwise.</summary>
     public const int DefaultPageSize = 100;
 
-    // With a date range most results may be dropped; this bounds the pages read for one load, so a scroll asks for more.
-    private const int MaxPagesPerLoad = 10;
-
-    private SearchFiles applied = new(string.Empty, null, null, []);
-    private (DateTime From, DateTime Before)? appliedTaken;
-    private int total;
+    private FileSearchCriteria? applied;
+    private int nextSkip;
     private bool loading;
     private int generation;
 
-    /// <summary>The photos found so far, in CloudSync's order.</summary>
+    /// <summary>The files found so far, in the chosen order.</summary>
     public ObservableCollection<PhotoTile> Photos { get; } = [];
 
     /// <summary>Every word must appear in the file name, or its path with <see cref="IncludeFolders"/>.</summary>
@@ -110,6 +123,57 @@ internal sealed partial class PhotoSearchViewModel(
     [ObservableProperty]
     public partial DateTime? TakenTo { get; set; }
 
+    /// <summary>The smallest size, as typed; empty for no lower bound.</summary>
+    [ObservableProperty]
+    public partial string SmallestSize { get; set; } = string.Empty;
+
+    /// <summary>The unit of <see cref="SmallestSize"/>.</summary>
+    [ObservableProperty]
+    public partial SearchSizeUnit SmallestUnit { get; set; } = SearchSizeUnit.MB;
+
+    /// <summary>The largest size, as typed; empty for no upper bound.</summary>
+    [ObservableProperty]
+    public partial string LargestSize { get; set; } = string.Empty;
+
+    /// <summary>The unit of <see cref="LargestSize"/>.</summary>
+    [ObservableProperty]
+    public partial SearchSizeUnit LargestUnit { get; set; } = SearchSizeUnit.MB;
+
+    /// <summary>The units a size can be typed in.</summary>
+    public IReadOnlyList<SearchSizeUnit> Units { get; } = Enum.GetValues<SearchSizeUnit>();
+
+    /// <summary>The first day the file was modified on; <see langword="null"/> for no lower bound.</summary>
+    [ObservableProperty]
+    public partial DateTime? ModifiedFrom { get; set; }
+
+    /// <summary>The last day the file was modified on; <see langword="null"/> for no upper bound.</summary>
+    [ObservableProperty]
+    public partial DateTime? ModifiedTo { get; set; }
+
+    /// <summary>The orders to choose from.</summary>
+    public IReadOnlyList<SearchOrderOption> Orders { get; } = [.. source.Sorts.Select(sort => new SearchOrderOption(sort, localisation.Get(sort switch
+    {
+        FileSearchSort.Size => PhotoManagerText.SearchOrderSize,
+        FileSearchSort.Modified => PhotoManagerText.SearchOrderModified,
+        FileSearchSort.Category => PhotoManagerText.SearchOrderCategory,
+        _ => PhotoManagerText.SearchOrderName
+    })))];
+
+    /// <summary>What the files are ordered by; a change orders the files already found again.</summary>
+    public SearchOrderOption SelectedOrder
+    {
+        get => field ??= Orders[0];
+        // The dropdown sets null while it is being torn down.
+        set
+        {
+            if (value is not null && SetProperty(ref field, value)) ReorderCommand.Execute(null);
+        }
+    }
+
+    /// <summary>Whether the order is reversed; a change orders the files already found again.</summary>
+    [ObservableProperty]
+    public partial bool Descending { get; set; }
+
     /// <summary>Every account, after one entry for all of them.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<AccountOption> Accounts { get; private set; } = [];
@@ -122,7 +186,7 @@ internal sealed partial class PhotoSearchViewModel(
     [ObservableProperty]
     public partial IReadOnlyList<SearchCategoryOption> Categories { get; private set; } = [];
 
-    /// <summary>Whether CloudSync has more results than those read.</summary>
+    /// <summary>Whether there may be more results than those read.</summary>
     [ObservableProperty]
     public partial bool HasMore { get; private set; }
 
@@ -130,7 +194,6 @@ internal sealed partial class PhotoSearchViewModel(
     [ObservableProperty]
     public partial string SummaryText { get; private set; } = string.Empty;
 
-    /// <inheritdoc/>
     /// <inheritdoc/>
     public string AlbumName => string.IsNullOrWhiteSpace(NameFilter) ? Localisation.Get(PhotoManagerText.AlbumsSavedSearch) : NameFilter.Trim();
 
@@ -146,7 +209,8 @@ internal sealed partial class PhotoSearchViewModel(
     /// <inheritdoc/>
     public IReadOnlyList<Guid> AlbumItems => [];
 
-    protected override IList<PhotoTile> ViewerPhotos => Photos;
+    /// <inheritdoc/>
+    protected override IList<PhotoTile> ViewerPhotos => [.. Photos.Where(tile => tile.IsPhoto)];
 
     /// <inheritdoc/>
     protected override bool HasMorePhotos => HasMore;
@@ -154,40 +218,69 @@ internal sealed partial class PhotoSearchViewModel(
     /// <inheritdoc/>
     protected override Task LoadMorePhotosAsync(CancellationToken cancellationToken) => LoadMoreAsync(cancellationToken);
 
+    partial void OnDescendingChanged(bool value) => ReorderCommand.Execute(null);
+
+    /// <summary>Opens the folder of a file the viewer cannot show.</summary>
+    protected override bool Pick(PhotoTile tile)
+    {
+        if (tile.IsPhoto) return false;
+
+        SelectedPhoto = tile;
+        if (tile.Photo.LocalPath is { } localPath) OpenFolderOf(localPath);
+        else MessageText = Localisation.Get(PhotoManagerText.SearchNotOnDisk);
+
+        return true;
+    }
+
     /// <summary>Reads the accounts and the categories, keeping the choices still listed.</summary>
     [RelayCommand]
     private async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (await DaemonConnection.OpenAsync(create, cancellationToken) is not Ok<IIpcClient, IpcError> connected)
+        => _ = (await source.OptionsAsync(cancellationToken)).Tap(options =>
         {
-            MessageText = Localisation.Get(PhotoManagerText.Unavailable);
-            return;
-        }
+            ShowAccounts(options.Accounts);
+            ShowCategories(options.Categories);
+        }, message => MessageText = message);
 
-        await using var client = connected.Value;
-        if (await client.QueryAsync(new GetAccounts(), cancellationToken) is Ok<AccountsView, IpcError> accounts) ShowAccounts(accounts.Value);
-        if (await client.QueryAsync(new GetSearchCategories(), cancellationToken) is Ok<SearchCategoriesView, IpcError> categories) ShowCategories(categories.Value);
-    }
-
-    /// <summary>Searches with the filters as set, from the first result.</summary>
+    /// <summary>Searches with the filters as set, from the first result; a size that is not a number is refused.</summary>
     [RelayCommand]
     private async Task SearchAsync(CancellationToken cancellationToken)
     {
-        var query = new SearchFiles(NameFilter.Trim(), null, null, [.. Categories.Select(category => category.SelectedTerm.Id).OfType<Guid>()], Term: TermFilter.Trim(), Take: pageSize,
-            AccountId: SelectedAccount?.Id, ImagesOnly: ImagesOnly, IncludeFolders: IncludeFolders, TermInsideWords: TermInsideWords);
-        var taken = TakenFrom is null && TakenTo is null ? ((DateTime, DateTime)?)null : ((TakenFrom ?? DateTime.MinValue).Date, TakenTo?.Date.AddDays(1) ?? DateTime.MaxValue);
+        if (!TryReadSize(SmallestSize, SmallestUnit, decimal.Ceiling, out var smallest) || !TryReadSize(LargestSize, LargestUnit, decimal.Floor, out var largest))
+        {
+            MessageText = Localisation.Get(PhotoManagerText.SearchSizeInvalid);
+            return;
+        }
+
+        await RunAsync(new FileSearchCriteria(NameFilter.Trim(), TermFilter.Trim(), IncludeFolders, TermInsideWords, ImagesOnly, SelectedAccount?.Id, smallest, largest,
+            Midnight(ModifiedFrom), Midnight(ModifiedTo?.AddDays(1)), TakenFrom?.Date, TakenTo?.Date.AddDays(1), SelectedOrder.Sort, Descending)
+        {
+            TermIds = [.. Categories.Select(category => category.SelectedTerm.Id).OfType<Guid>()]
+        }, cancellationToken);
+    }
+
+    // Keeps the filters of the search that was run, not those changed since.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ReorderAsync(CancellationToken cancellationToken)
+        => applied is { } last ? RunAsync(last with { Sort = SelectedOrder.Sort, Descending = Descending }, cancellationToken) : Task.CompletedTask;
+
+    private async Task RunAsync(FileSearchCriteria criteria, CancellationToken cancellationToken)
+    {
         var started = ++generation;
         loading = true;
         try
         {
-            if (await ReadAsync(query, taken, cancellationToken) is not { } found || started != generation) return;
+            var read = await source.SearchAsync(criteria, 0, pageSize, cancellationToken);
+            if (started != generation) return;
 
-            (applied, appliedTaken) = (query, taken);
-            Close();
-            SelectedPhoto = null;
-            foreach (var tile in Photos) tile.Release();
-            Photos.Clear();
-            Show(found);
+            _ = read.Tap(page =>
+            {
+                applied = criteria;
+                Close();
+                SelectedPhoto = null;
+                foreach (var tile in Photos) tile.Release();
+                Photos.Clear();
+                Show(page);
+            }, message => MessageText = message);
         }
         finally
         {
@@ -198,13 +291,14 @@ internal sealed partial class PhotoSearchViewModel(
     [RelayCommand]
     private async Task LoadMoreAsync(CancellationToken cancellationToken)
     {
-        if (loading || !HasMore) return;
+        if (loading || !HasMore || applied is null) return;
 
         loading = true;
         var started = generation;
         try
         {
-            if (await ReadAsync(applied, appliedTaken, cancellationToken) is { } found && started == generation) Show(found);
+            var read = await source.SearchAsync(applied, nextSkip, pageSize, cancellationToken);
+            if (started == generation) _ = read.Tap(Show, message => MessageText = message);
         }
         finally
         {
@@ -212,95 +306,56 @@ internal sealed partial class PhotoSearchViewModel(
         }
     }
 
-    // Reads CloudSync's pages from the applied skip until a page of photos is found, the results run out or the page limit is reached; null after a failure, which is shown.
-    private async Task<(SearchFiles Next, int Total, List<PhotoTile> Tiles)?> ReadAsync(SearchFiles query, (DateTime From, DateTime Before)? taken, CancellationToken cancellationToken)
+    private void Show(FileSearchPage page)
     {
-        if (await DaemonConnection.OpenAsync(create, cancellationToken) is not Ok<IIpcClient, IpcError> connected)
-        {
-            MessageText = Localisation.Get(PhotoManagerText.Unavailable);
-            return null;
-        }
-
-        await using var client = connected.Value;
-        List<PhotoTile> tiles = [];
-        var count = 0;
-        for (var pages = 0; pages < MaxPagesPerLoad && tiles.Count < pageSize; pages++)
-        {
-            switch (await client.QueryAsync(query, cancellationToken))
-            {
-                case Ok<FileSearchView, IpcError> page:
-                    count = page.Value.Total;
-                    query = query with { Skip = query.Skip + page.Value.Files.Count };
-                    if (await TilesAsync(page.Value.Files, taken, cancellationToken) is not { } read) return null;
-
-                    tiles.AddRange(read);
-                    if (page.Value.Files.Count == 0 || query.Skip >= count) return (query, count, tiles);
-
-                    break;
-                case Fail<FileSearchView, IpcError> failed:
-                    MessageText = Localisation.Format(PhotoManagerText.SearchFailed, ("reason", Reason(failed.Error)));
-                    return null;
-            }
-        }
-
-        return (query, count, tiles);
-    }
-
-    private void Show((SearchFiles Next, int Total, List<PhotoTile> Tiles) found)
-    {
-        (applied, total) = (found.Next, found.Total);
-        foreach (var tile in found.Tiles) Photos.Add(tile);
-        HasMore = applied.Skip < total;
-        SummaryText = appliedTaken is null ? Localisation.Format(PhotoManagerText.SearchSummary, ("count", total.ToString("N0", Culture))) : Localisation.Get(PhotoManagerText.SearchSummaryTaken);
+        nextSkip = page.NextSkip;
+        foreach (var file in page.Files) Photos.Add(Tile(file));
+        HasMore = page.HasMore;
+        SummaryText = page.Total is { } total ? Localisation.Format(PhotoManagerText.SearchSummary, ("count", total.ToString("N0", Culture))) : Localisation.Get(PhotoManagerText.SearchSummaryTaken);
         MessageText = Photos.Count == 0 && !HasMore ? Localisation.Get(PhotoManagerText.SearchEmpty) : string.Empty;
         NextCommand.NotifyCanExecuteChanged();
     }
 
-    // A result the photo index holds shows its indexed row, with the date taken; one it does not yet hold shows what CloudSync said, and is left out by a date range.
-    private async Task<List<PhotoTile>?> TilesAsync(IReadOnlyList<FileSearchResultView> files, (DateTime From, DateTime Before)? taken, CancellationToken cancellationToken)
+    private PhotoTile Tile(FoundFile file)
     {
-        if (await database.MigrateAsync(cancellationToken) is Fail<Unit, string> notMigrated)
+        var photo = file.Photo;
+        var extension = Path.GetExtension(photo.RelativePath).TrimStart('.');
+        string[] lines = [Path.GetFileName(photo.RelativePath), photo.RelativePath, $"{ByteSize.Format(photo.Size, Culture)} · {photo.AccountName}", string.Join(", ", file.Categories)];
+
+        return new PhotoTile(photo, file.Mark)
         {
-            MessageText = Localisation.Format(PhotoManagerText.SearchFailed, ("reason", notMigrated.Error));
-            return null;
-        }
-
-        var read = await Try.RunAsync<List<PhotoTile>>(async token =>
-        {
-            var ids = files.Select(file => file.ItemId).ToList();
-            await using var context = database.CreateContext();
-            var indexed = await context.Photos.AsNoTracking().Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, token);
-            var found = await context.PhotoMarks.AsNoTracking().Where(mark => ids.Contains(mark.ItemId)).ToDictionaryAsync(mark => mark.ItemId, token);
-
-            return files.Select(file => indexed.GetValueOrDefault(file.ItemId) ?? FromResult(file))
-                .Where(photo => taken is not { } range || (photo.DateTaken is { } when && when >= range.From && when < range.Before))
-                .Select(photo => new PhotoTile(photo, found.GetValueOrDefault(photo.ItemId)))
-                .ToList();
-        }, cancellationToken).ToResultAsync(exception => exception.Message);
-
-        if (read is Ok<List<PhotoTile>, string> tiles) return tiles.Value;
-
-        MessageText = Localisation.Format(PhotoManagerText.SearchFailed, ("reason", ((Fail<List<PhotoTile>, string>)read).Error));
-
-        return null;
+            OtherType = photo.Kind != FileKind.Other ? null : extension.Length == 0 ? Localisation.Get(PhotoManagerText.NoExtension) : extension.ToUpper(Culture),
+            Caption = string.Join('\n', lines.Where(line => line.Length > 0))
+        };
     }
 
-    private static Photo FromResult(FileSearchResultView file)
-        => new() { ItemId = file.ItemId, AccountName = file.AccountName, RelativePath = file.Path, LocalPath = file.LocalPath, Size = file.Size, Categories = [.. file.Categories] };
+    private bool TryReadSize(string text, SearchSizeUnit unit, Func<decimal, decimal> round, out long? bytes)
+    {
+        bytes = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        // No sign and no thousands separator, so "1.5" typed where the comma is the decimal separator is refused, not read as 15.
+        if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, Culture, out var value) || value > long.MaxValue / (long)unit) return false;
 
-    private void ShowAccounts(AccountsView view)
+        bytes = (long)round(value * (long)unit);
+
+        return true;
+    }
+
+    private static DateTimeOffset? Midnight(DateTime? day) => day is { } local ? new DateTimeOffset(DateTime.SpecifyKind(local.Date, DateTimeKind.Local)) : null;
+
+    private void ShowAccounts(IReadOnlyList<AccountOption> accounts)
     {
         var chosen = SelectedAccount?.Id;
-        List<AccountOption> options = [new(null, Localisation.Get(PhotoManagerText.AllAccounts)), .. view.Accounts.OrderBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase).Select(account => new AccountOption(account.Id, account.DisplayName))];
+        List<AccountOption> options = [new(null, Localisation.Get(PhotoManagerText.AllAccounts)), .. accounts];
         Accounts = options;
         SelectedAccount = options.FirstOrDefault(option => option.Id == chosen) ?? options[0];
     }
 
-    private void ShowCategories(SearchCategoriesView view)
+    private void ShowCategories(IReadOnlyList<SearchCategoryView> categories)
     {
         var chosen = Categories.Select(category => category.SelectedTerm.Id).OfType<Guid>().ToHashSet();
         var any = new SearchTermOption(null, Localisation.Get(PhotoManagerText.SearchAnyTerm));
-        Categories = [.. view.Categories.Select(category =>
+        Categories = [.. categories.Select(category =>
         {
             var option = new SearchCategoryOption(category.Name, [any, .. category.Terms.Select(term => new SearchTermOption(term.Id, $"{term.Text} ({term.FileCount.ToString("N0", Culture)})"))]);
             option.SelectedTerm = option.Terms.FirstOrDefault(term => term.Id is { } id && chosen.Contains(id)) ?? any;
@@ -308,12 +363,4 @@ internal sealed partial class PhotoSearchViewModel(
             return option;
         })];
     }
-
-    private string Reason(IpcError error) => error switch
-    {
-        HandlerFailed failed => failed.Message,
-        ConnectionFailed failed => failed.Reason,
-        ConnectionLost lost => lost.Reason,
-        _ => Localisation.Get(PhotoManagerText.Unavailable)
-    };
 }

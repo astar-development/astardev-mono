@@ -21,6 +21,7 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
     private readonly TemporaryPhotoDatabase temporary = new();
     private readonly FakeDaemon daemon = new();
+    private readonly OpenedFolders folders = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -109,7 +110,7 @@ public sealed class PhotoSearchViewModelShould : IDisposable
 
         await search.SearchCommand.ExecuteAsync(null);
 
-        (search.Photos.Count, search.MessageText).ShouldBe((0, "No photos match."));
+        (search.Photos.Count, search.MessageText).ShouldBe((0, "No files match."));
     }
 
     [Fact]
@@ -150,6 +151,104 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         (await new PhotoMarkStore(temporary.Database).FavouritesAsync(Token)).ShouldBeOfType<AStarDev.FunctionalParadigm.Ok<IReadOnlySet<Guid>, string>>().Value.ShouldContain(Id(1));
     }
 
+    [Fact]
+    public async Task send_the_sizes_in_bytes_and_whole_modified_days_with_both_ends_included()
+    {
+        var search = await OpenedAsync();
+        (search.SmallestSize, search.SmallestUnit, search.LargestSize, search.LargestUnit) = ("1.5", SearchSizeUnit.KB, " 2 ", SearchSizeUnit.MB);
+        (search.ModifiedFrom, search.ModifiedTo) = (new DateTime(2024, 6, 1), new DateTime(2024, 6, 2));
+
+        await search.SearchCommand.ExecuteAsync(null);
+
+        var asked = daemon.SearchAsked.ShouldHaveSingleItem();
+        // CloudSync leaves its bounds out.
+        (asked.LargerThan, asked.SmallerThan).ShouldBe((1_499, 2_000_001));
+        (asked.ModifiedFrom, asked.ModifiedBefore).ShouldBe((new DateTimeOffset(new DateTime(2024, 6, 1)), new DateTimeOffset(new DateTime(2024, 6, 3))));
+    }
+
+    [Theory]
+    [InlineData("big", "")]
+    [InlineData("", "-1")]
+    [InlineData("1,5", "")]
+    [InlineData("99999999999999999999", "")]
+    public async Task refuse_a_size_that_is_not_a_usable_number(string smallest, string largest)
+    {
+        var search = await OpenedAsync();
+        (search.SmallestSize, search.LargestSize) = (smallest, largest);
+
+        await search.SearchCommand.ExecuteAsync(null);
+
+        daemon.SearchAsked.ShouldBeEmpty();
+        search.MessageText.ShouldBe("Enter each size as a number of zero or more.");
+    }
+
+    [Fact]
+    public async Task order_the_files_already_found_again_when_the_order_changes()
+    {
+        daemon.SearchResults.Add(Result(1));
+        var search = await OpenedAsync();
+        search.Orders.Select(order => order.Text).ShouldBe(["Name", "Size", "Category"]);
+
+        search.SelectedOrder = search.Orders[1];
+        daemon.SearchAsked.ShouldBeEmpty();
+
+        search.NameFilter = "lake";
+        await search.SearchCommand.ExecuteAsync(null);
+        search.NameFilter = "typed but not searched";
+        search.Descending = true;
+        await search.ReorderCommand.ExecutionTask!;
+
+        daemon.SearchAsked.Select(asked => (asked.Name, asked.Sort, asked.Descending)).ShouldBe([("lake", FileSearchOrder.Size, false), ("lake", FileSearchOrder.Size, true)]);
+        search.Photos.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task describe_each_file_and_show_another_file_by_its_type()
+    {
+        await SeedAsync(
+            new Photo { ItemId = Id(1), AccountName = "ada", RelativePath = "docs/plan.pdf", LocalPath = "/p/docs/plan.pdf", Size = 1_500, Kind = FileKind.Other },
+            new Photo { ItemId = Id(2), AccountName = "ada", RelativePath = "docs/README", Size = 1, Kind = FileKind.Other },
+            new Photo { ItemId = Id(3), AccountName = "ada", RelativePath = "docs/scan.jpg", LocalPath = "/p/docs/scan.jpg", Size = 1 });
+        var search = await OpenedAsync(source: new IndexFileSearch(temporary.Database, English));
+        search.ImagesOnly = false;
+
+        await search.SearchCommand.ExecuteAsync(null);
+
+        search.Photos.Select(tile => (tile.Name, tile.OtherType)).ShouldBe([("plan.pdf", "PDF"), ("README", "(no extension)"), ("scan.jpg", null)]);
+        search.Photos[0].Caption.ShouldBe("plan.pdf\ndocs/plan.pdf\n1.5 KB · ada");
+        search.SummaryText.ShouldBe("Matches: 3");
+        search.Orders.Select(order => order.Text).ShouldBe(["Name", "Size", "Modified date", "Category"]);
+    }
+
+    [Fact]
+    public async Task open_the_folder_of_another_file_and_keep_it_out_of_the_viewer()
+    {
+        await SeedAsync(
+            new Photo { ItemId = Id(1), RelativePath = "a.jpg", LocalPath = "/p/a.jpg" },
+            new Photo { ItemId = Id(2), RelativePath = "docs/b.pdf", LocalPath = "/p/docs/b.pdf", Kind = FileKind.Other },
+            new Photo { ItemId = Id(3), RelativePath = "c.jpg", LocalPath = "/p/c.jpg" },
+            new Photo { ItemId = Id(4), RelativePath = "d.pdf", Kind = FileKind.Other });
+        var search = await OpenedAsync(source: new IndexFileSearch(temporary.Database, English));
+        search.ImagesOnly = false;
+        await search.SearchCommand.ExecuteAsync(null);
+
+        search.OpenCommand.Execute(search.Photos[1]);
+
+        (search.IsViewerOpen, search.MessageText).ShouldBe((false, string.Empty));
+        folders.Opened.ShouldBe(["/p/docs"]);
+
+        search.OpenCommand.Execute(search.Photos[3]);
+
+        search.MessageText.ShouldBe("This file is not on this computer, so its folder cannot be opened.");
+
+        search.OpenCommand.Execute(search.Photos[0]);
+        await search.NextCommand.ExecuteAsync(null);
+
+        search.ViewedPhoto.ShouldBe(search.Photos[2]);
+        search.NextCommand.CanExecute(null).ShouldBeFalse();
+        folders.Opened.Count.ShouldBe(1);
+    }
+
     public void Dispose() => temporary.Dispose();
 
     private static Guid Id(int number) => Guid.Parse($"00000000-0000-0000-0000-{number:D12}");
@@ -164,21 +263,28 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
     }
 
-    private async Task<PhotoSearchViewModel> OpenedAsync(int pageSize = PhotoSearchViewModel.DefaultPageSize)
+    private async Task<PhotoSearchViewModel> OpenedAsync(int pageSize = PhotoSearchViewModel.DefaultPageSize, IFileSearch? source = null)
     {
         daemon.Accounts.Add(new AccountView(Work, "work@example.com", "OneDrive", AccountState.Connected));
         daemon.SearchCategories = new SearchCategoriesView([new SearchCategoryView(Holiday, "Place", [new SearchTermView(Beach, "beach", 3), new SearchTermView(Lake, "lake", 1)])]);
         var thumbnails = new ThumbnailCache(Path.Combine(Path.GetTempPath(), $"thumbs-{Guid.NewGuid():N}"), long.MaxValue, TimeProvider.System);
-        var search = new PhotoSearchViewModel(() => daemon, temporary.Database, new PhotoMarkStore(temporary.Database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
+        var search = new PhotoSearchViewModel(source ?? new CloudSyncFileSearch(() => daemon, temporary.Database, English), new PhotoMarkStore(temporary.Database), thumbnails, folders, English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action(), pageSize);
         await search.StartCommand.ExecuteAsync(null);
 
         return search;
     }
 
-    private sealed class NoFolders : IFolderOpener
+    private sealed class OpenedFolders : IFolderOpener
     {
-        public AStarDev.FunctionalParadigm.Result<AStarDev.FunctionalParadigm.Unit, string> Open(string folder) => AStarDev.FunctionalParadigm.Unit.Instance;
+        public List<string> Opened { get; } = [];
+
+        public AStarDev.FunctionalParadigm.Result<AStarDev.FunctionalParadigm.Unit, string> Open(string folder)
+        {
+            Opened.Add(folder);
+
+            return AStarDev.FunctionalParadigm.Unit.Instance;
+        }
     }
 
     private sealed class FakeImage : IImage

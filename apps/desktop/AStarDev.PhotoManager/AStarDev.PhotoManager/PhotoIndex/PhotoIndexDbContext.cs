@@ -1,5 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Classification;
+using AStarDev.PhotoManager.Search;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -61,6 +62,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
 
     /// <summary>The terms on each file, of every kind.</summary>
     public DbSet<FileTag> FileTags => Set<FileTag>();
+
+    /// <summary>What search and the statistics read of each file, of every kind. Database triggers write it.</summary>
+    public DbSet<SearchableFile> SearchableFiles => Set<SearchableFile>();
 
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -131,6 +135,21 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = tag.HasIndex(row => new { row.TermId, row.ItemId });
             _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
             _ = tag.HasOne<Term>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Cascade);
+        });
+        _ = modelBuilder.Entity<SearchableFile>(file =>
+        {
+            _ = file.ToTable("FileSearch").HasKey(row => row.ItemId);
+            _ = file.Property(row => row.ItemId).ValueGeneratedNever();
+            _ = file.Property(row => row.Name).UseCollation("NOCASE");
+            _ = file.Property(row => row.Category).UseCollation("NOCASE");
+            _ = file.HasOne<Photo>().WithOne().HasForeignKey<SearchableFile>(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
+            // One index per order, each holding the kind because a search is for photos only unless told otherwise.
+            _ = file.HasIndex(row => new { row.Name, row.ItemId, row.Kind });
+            _ = file.HasIndex(row => new { row.Size, row.ItemId, row.Kind });
+            _ = file.HasIndex(row => new { row.ModifiedUtc, row.ItemId, row.Kind });
+            _ = file.HasIndex(row => new { row.Uncategorised, row.Category, row.Name, row.ItemId, row.Kind }, "IX_FileSearch_Category");
+            _ = file.HasIndex(row => new { row.Uncategorised, row.Category, row.Name, row.ItemId, row.Kind }, "IX_FileSearch_CategoryDescending").IsDescending(false, true, true, true, false);
+            _ = file.HasIndex(row => new { row.AccountId, row.Kind });
         });
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.Start);
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.TripId);

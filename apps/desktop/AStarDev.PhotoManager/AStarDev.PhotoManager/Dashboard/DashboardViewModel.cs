@@ -10,15 +10,15 @@ namespace AStarDev.PhotoManager.Dashboard;
 
 /// <summary>
 /// The statistics dashboard: new files today, this week and this month, totals, tables by size, largest file, type and category, and charts of new files per day, size, type and category.
-/// It refreshes on start, every <see cref="Interval"/>, on demand and whenever a filter changes, each time over a connection of its own that it closes again.
+/// It refreshes on start, every <see cref="Interval"/>, on demand and whenever a filter changes.
 /// When a refresh fails the last figures stay on screen with the reason above them.
 /// </summary>
-/// <param name="create">Creates a new, unconnected IPC client.</param>
+/// <param name="source">Works out the figures.</param>
 /// <param name="localisation">The texts.</param>
 /// <param name="culture">Formats the numbers and sizes.</param>
 /// <param name="time">Drives the interval.</param>
 /// <param name="post">Runs an action on the UI thread.</param>
-internal sealed partial class DashboardViewModel(Func<IIpcClient> create, LocalisationService localisation, CultureInfo culture, TimeProvider time, Action<Action> post) : ObservableObject
+internal sealed partial class DashboardViewModel(IFileStatistics source, LocalisationService localisation, CultureInfo culture, TimeProvider time, Action<Action> post) : ObservableObject
 {
     /// <summary>How long between automatic refreshes.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
@@ -90,7 +90,7 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
     [ObservableProperty]
     public partial IReadOnlyList<CountRow> Categories { get; private set; } = [];
 
-    /// <summary>The figures as the daemon last sent them.</summary>
+    /// <summary>The figures as last read.</summary>
     [ObservableProperty]
     public partial FileStatisticsView? Statistics { get; private set; }
 
@@ -136,39 +136,23 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
     [RelayCommand(AllowConcurrentExecutions = true)]
     public Task RefreshAsync(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
 
-    // True when the Daemon answered, so the caller knows whether to try again soon.
+    // False when it is worth trying again soon, because CloudSync is not running.
     private async Task<bool> ReadAsync(CancellationToken cancellationToken)
     {
         var request = Interlocked.Increment(ref latestRequest);
-        var query = new GetFileStatistics(SelectedAccount?.Id, ImagesOnly, LargestCount);
-        var opened = await DaemonConnection.OpenAsync(create, cancellationToken);
-        if (opened is not Ok<IIpcClient, IpcError> connected)
-        {
-            post(() => Fail(localisation.Get(PhotoManagerText.Unavailable)));
-            return false;
-        }
-
-        await using var client = connected.Value;
-        var accounts = await client.QueryAsync(new GetAccounts(), cancellationToken);
-        var statistics = await client.QueryAsync(query, cancellationToken);
+        var read = await source.ReadAsync(SelectedAccount?.Id, ImagesOnly, LargestCount, cancellationToken);
         post(() =>
         {
             if (request != Volatile.Read(ref latestRequest)) return;
 
-            if (accounts is Ok<AccountsView, IpcError> listed) ShowAccounts(listed.Value);
-
-            switch (statistics)
+            _ = read.Tap(figures =>
             {
-                case Ok<FileStatisticsView, IpcError> read:
-                    Show(read.Value);
-                    break;
-                case Fail<FileStatisticsView, IpcError> failed:
-                    Fail(Reason(failed.Error));
-                    break;
-            }
+                ShowAccounts(figures.Accounts);
+                Show(figures.Statistics);
+            }, failure => Fail(failure.Message));
         });
 
-        return true;
+        return read is not Fail<DashboardFigures, StatisticsFailure> { Error.RetrySoon: true };
     }
 
     partial void OnSelectedAccountChanged(AccountOption? oldValue, AccountOption? newValue)
@@ -180,11 +164,10 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
 
     partial void OnPaletteChanged(ChartPalette value) => DrawCharts();
 
-    private void ShowAccounts(AccountsView view)
+    private void ShowAccounts(IReadOnlyList<AccountOption> accounts)
     {
         var chosen = SelectedAccount?.Id;
-        var options = new List<AccountOption> { allAccounts };
-        options.AddRange(view.Accounts.OrderBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase).Select(account => new AccountOption(account.Id, account.DisplayName)));
+        List<AccountOption> options = [allAccounts, .. accounts];
         Accounts = options;
         var keep = options.FirstOrDefault(option => option.Id == chosen) ?? allAccounts;
         if (ReferenceEquals(SelectedAccount, keep)) return;
@@ -252,14 +235,6 @@ internal sealed partial class DashboardViewModel(Func<IIpcClient> create, Locali
         (0, { } maximum) => localisation.Format(PhotoManagerText.SizeUnder, ("size", Size(maximum))),
         (var minimum, { } maximum) => localisation.Format(PhotoManagerText.SizeRange, ("from", Size(minimum)), ("to", Size(maximum)))
     };
-
-    private string Reason(IpcError error) => localisation.Format(PhotoManagerText.StatisticsFailed, ("reason", error switch
-    {
-        HandlerFailed failed => failed.Message,
-        ConnectionFailed failed => failed.Reason,
-        ConnectionLost lost => lost.Reason,
-        _ => localisation.Get(PhotoManagerText.Unavailable)
-    }));
 
     private string Count(long value) => value.ToString("N0", culture);
 

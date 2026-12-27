@@ -35,6 +35,28 @@
                                     AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenFrom}}" />
                 <CalendarDatePicker SelectedDate="{Binding TakenTo}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}"
                                     AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchTakenTo}}" />
+                <CalendarDatePicker SelectedDate="{Binding ModifiedFrom}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchModifiedFrom}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchModifiedFrom}}" />
+                <CalendarDatePicker SelectedDate="{Binding ModifiedTo}" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchModifiedTo}}"
+                                    AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchModifiedTo}}" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBox Text="{Binding SmallestSize}" MinWidth="120" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchSmallestSize}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchSmallestSize}}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding SmallestUnit}" AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchSizeUnit}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBox Text="{Binding LargestSize}" MinWidth="120" PlaceholderText="{loc:Loc {x:Static loc:PhotoManagerText.SearchLargestSize}}"
+                             AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchLargestSize}}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding LargestUnit}" AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchSizeUnit}}" />
+                </StackPanel>
                 <CheckBox IsChecked="{Binding ImagesOnly}" Content="{loc:Loc {x:Static loc:PhotoManagerText.ImagesOnly}}" />
                 <ItemsControl ItemsSource="{Binding Categories}">
                     <ItemsControl.ItemsPanel>
@@ -51,6 +73,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{loc:Loc {x:Static loc:PhotoManagerText.SearchOrderBy}}" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}" MinWidth="140" AutomationProperties.Name="{loc:Loc {x:Static loc:PhotoManagerText.SearchOrderBy}}" />
+                    <CheckBox IsChecked="{Binding Descending}" Content="{loc:Loc {x:Static loc:PhotoManagerText.SearchDescending}}" />
+                </StackPanel>
                 <Button Command="{Binding SearchCommand}" Content="{loc:Loc {x:Static loc:PhotoManagerText.SearchRun}}" />
                 <Button Command="{Binding $parent[Window].((app:MainWindowViewModel)DataContext).SaveAsAlbumCommand}" CommandParameter="{Binding}"
                         Content="{loc:Loc {x:Static loc:PhotoManagerText.AlbumsSaveAsAlbum}}" />
@@ -59,9 +86,17 @@
                            IsVisible="{Binding MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </WrapPanel>
             <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}" ItemTemplate="{StaticResource PhotoTileTemplate}">
+                <ItemsRepeater x:Name="Grid" ItemsSource="{Binding Photos}">
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="photos:PhotoTile">
+                            <StackPanel Width="160" Spacing="4">
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PhotoTileTemplate}" />
+                                <TextBlock Text="{Binding Caption}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Caption}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
                     <ItemsRepeater.Layout>
-                        <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="8" MinColumnSpacing="8" />
+                        <UniformGridLayout MinItemWidth="160" MinItemHeight="232" MinRowSpacing="8" MinColumnSpacing="8" />
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
             </ScrollViewer>

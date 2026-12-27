@@ -376,6 +376,32 @@ public static class PhotoManagerText
     public static readonly LocalisationKey SearchEmpty = LocalisationKey.From("PhotoManager.SearchEmpty");
     /// <summary>Localisation key for <c>PhotoManager.SearchFailed</c>.</summary>
     public static readonly LocalisationKey SearchFailed = LocalisationKey.From("PhotoManager.SearchFailed");
+    /// <summary>Localisation key for <c>PhotoManager.SearchSmallestSize</c>.</summary>
+    public static readonly LocalisationKey SearchSmallestSize = LocalisationKey.From("PhotoManager.SearchSmallestSize");
+    /// <summary>Localisation key for <c>PhotoManager.SearchLargestSize</c>.</summary>
+    public static readonly LocalisationKey SearchLargestSize = LocalisationKey.From("PhotoManager.SearchLargestSize");
+    /// <summary>Localisation key for <c>PhotoManager.SearchSizeUnit</c>.</summary>
+    public static readonly LocalisationKey SearchSizeUnit = LocalisationKey.From("PhotoManager.SearchSizeUnit");
+    /// <summary>Localisation key for <c>PhotoManager.SearchSizeInvalid</c>.</summary>
+    public static readonly LocalisationKey SearchSizeInvalid = LocalisationKey.From("PhotoManager.SearchSizeInvalid");
+    /// <summary>Localisation key for <c>PhotoManager.SearchModifiedFrom</c>.</summary>
+    public static readonly LocalisationKey SearchModifiedFrom = LocalisationKey.From("PhotoManager.SearchModifiedFrom");
+    /// <summary>Localisation key for <c>PhotoManager.SearchModifiedTo</c>.</summary>
+    public static readonly LocalisationKey SearchModifiedTo = LocalisationKey.From("PhotoManager.SearchModifiedTo");
+    /// <summary>Localisation key for <c>PhotoManager.SearchOrderBy</c>.</summary>
+    public static readonly LocalisationKey SearchOrderBy = LocalisationKey.From("PhotoManager.SearchOrderBy");
+    /// <summary>Localisation key for <c>PhotoManager.SearchOrderName</c>.</summary>
+    public static readonly LocalisationKey SearchOrderName = LocalisationKey.From("PhotoManager.SearchOrderName");
+    /// <summary>Localisation key for <c>PhotoManager.SearchOrderSize</c>.</summary>
+    public static readonly LocalisationKey SearchOrderSize = LocalisationKey.From("PhotoManager.SearchOrderSize");
+    /// <summary>Localisation key for <c>PhotoManager.SearchOrderModified</c>.</summary>
+    public static readonly LocalisationKey SearchOrderModified = LocalisationKey.From("PhotoManager.SearchOrderModified");
+    /// <summary>Localisation key for <c>PhotoManager.SearchOrderCategory</c>.</summary>
+    public static readonly LocalisationKey SearchOrderCategory = LocalisationKey.From("PhotoManager.SearchOrderCategory");
+    /// <summary>Localisation key for <c>PhotoManager.SearchDescending</c>.</summary>
+    public static readonly LocalisationKey SearchDescending = LocalisationKey.From("PhotoManager.SearchDescending");
+    /// <summary>Localisation key for <c>PhotoManager.SearchNotOnDisk</c>.</summary>
+    public static readonly LocalisationKey SearchNotOnDisk = LocalisationKey.From("PhotoManager.SearchNotOnDisk");
     /// <summary>Localisation key for <c>PhotoManager.TimelineTitle</c>.</summary>
     public static readonly LocalisationKey TimelineTitle = LocalisationKey.From("PhotoManager.TimelineTitle");
     /// <summary>Localisation key for <c>PhotoManager.TimelineYears</c>.</summary>

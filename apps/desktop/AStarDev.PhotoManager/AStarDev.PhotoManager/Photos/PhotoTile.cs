@@ -22,6 +22,15 @@ internal sealed partial class PhotoTile(Photo photo, PhotoMark? mark = null) : O
     /// <summary>The file name, for tooltips and screen readers.</summary>
     public string Name => Path.GetFileName(Photo.RelativePath);
 
+    /// <summary>What to show in place of a thumbnail for a file that is neither a photo nor a video, such as <c>PDF</c>; <see langword="null"/> for photos and videos.</summary>
+    public string? OtherType { get; init; }
+
+    /// <summary>Whether this is a photo or a video.</summary>
+    public bool IsPhoto => OtherType is null;
+
+    /// <summary>The lines shown under the tile by a screen that describes its files; empty otherwise.</summary>
+    public string Caption { get; init; } = string.Empty;
+
     /// <summary>The thumbnail; <see langword="null"/> while it loads, out of view or when there is none.</summary>
     [ObservableProperty]
     public partial IImage? Thumbnail { get; private set; }
@@ -62,6 +71,8 @@ internal sealed partial class PhotoTile(Photo photo, PhotoMark? mark = null) : O
     /// <param name="post">Runs an action on the UI thread.</param>
     public async Task ShowThumbnailAsync(ThumbnailCache thumbnails, Func<Stream, IImage> images, Action<Action> post)
     {
+        if (!IsPhoto) return;
+
         var token = BeginLoad();
         try
         {
