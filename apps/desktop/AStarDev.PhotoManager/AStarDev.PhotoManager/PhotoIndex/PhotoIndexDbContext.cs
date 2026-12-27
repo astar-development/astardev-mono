@@ -1,3 +1,4 @@
+using AStarDev.CloudSync.IPC;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -14,6 +15,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>How the database works out <see cref="Photo.TimelineDate"/>; dates are stored as <c>yyyy-MM-dd HH:mm:ss</c> text, so they compare as text.</summary>
     internal const string TimelineDateSql = "COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)";
 
+    /// <summary>The photos and videos. Other files are in the table too: <c>IgnoreQueryFilters</c> shows them, and raw SQL always sees them.</summary>
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoIndexSetting> Settings => Set<PhotoIndexSetting>();
@@ -57,6 +59,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
         _ = configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
         _ = configurationBuilder.Properties<ProcessingState>().HaveConversion<string>();
         _ = configurationBuilder.Properties<TagReview>().HaveConversion<string>();
+        _ = configurationBuilder.Properties<FileKind>().HaveConversion<string>();
     }
 
     /// <inheritdoc/>
@@ -66,6 +69,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
         {
             _ = photo.ToTable("Photos").HasKey(row => row.ItemId);
             _ = photo.Property(row => row.ItemId).ValueGeneratedNever();
+            _ = photo.HasQueryFilter(row => row.Kind != FileKind.Other);
+            // The filter is part of every count, so the indexes that answer counts hold the kind; without it each count reads every row.
+            _ = photo.HasIndex(row => row.Kind);
             _ = photo.HasIndex(row => row.ListedInRun);
             _ = photo.HasIndex(row => row.MetadataState);
             _ = photo.HasIndex(row => new { row.PerceptualHashState, row.HashVersion });
@@ -75,7 +81,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => new { row.DateTaken, row.ItemId }).IsDescending(true, false);
             // A virtual generated column, so every writer of DateTaken keeps it right; its index serves the timeline's buckets and pages.
             _ = photo.Property(row => row.TimelineDate).HasComputedColumnSql(PhotoIndexDbContext.TimelineDateSql, stored: false);
-            _ = photo.HasIndex(row => new { row.TimelineDate, row.ItemId }).IsDescending(true, false);
+            _ = photo.HasIndex(row => new { row.TimelineDate, row.ItemId, row.Kind }).IsDescending(true, false, false);
             // Lets the similar photos refresh find the few photos to pair again without reading every row.
             _ = photo.HasIndex(row => row.PairsFound);
             _ = photo.HasIndex(row => new { row.ClipState, row.ClipVersion });
@@ -85,7 +91,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = photo.HasIndex(row => row.ScreenshotChecked);
             _ = photo.HasIndex(row => row.ScreenshotRule);
             _ = photo.HasIndex(row => new { row.IsVideo, row.MetadataState });
-            _ = photo.HasIndex(row => row.EventId);
+            _ = photo.HasIndex(row => new { row.EventId, row.Kind });
             _ = photo.HasIndex(row => row.EventChecked);
             _ = photo.HasIndex(row => new { row.ClipState, row.TagVocabulary });
         });

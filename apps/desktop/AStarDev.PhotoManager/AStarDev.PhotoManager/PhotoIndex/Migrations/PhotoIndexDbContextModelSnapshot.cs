@@ -15,7 +15,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218201651_RegroupUnnamedPeople";
+    public override string LastMigrationId => "20261227113110_IndexEveryFile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -201,6 +201,10 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsVideo")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<long?>("LastShownUtc")
                     .HasColumnType("INTEGER");
 
@@ -315,7 +319,7 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("EventChecked");
 
-                b.HasIndex("EventId");
+                b.HasIndex("Kind");
 
                 b.HasIndex("ListedInRun");
 
@@ -334,6 +338,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DateTaken", "ItemId")
                     .IsDescending(true, false);
 
+                b.HasIndex("EventId", "Kind");
+
                 b.HasIndex("FaceState", "FaceVersion");
 
                 b.HasIndex("IsVideo", "MetadataState");
@@ -344,8 +350,8 @@ partial class PhotoIndexDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Size", "LocalHash");
 
-                b.HasIndex("TimelineDate", "ItemId")
-                    .IsDescending(true, false);
+                b.HasIndex("TimelineDate", "ItemId", "Kind")
+                    .IsDescending(true, false, false);
 
                 b.ToTable("Photos");
             });

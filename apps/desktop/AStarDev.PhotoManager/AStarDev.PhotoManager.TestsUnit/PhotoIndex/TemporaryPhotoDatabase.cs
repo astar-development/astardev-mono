@@ -28,6 +28,24 @@ internal sealed class TemporaryPhotoDatabase : IDisposable
         return await context.Photos.OrderBy(photo => photo.RelativePath).ToListAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Writes a photo into a database migrated only part of the way, whose table lacks the newer columns the model has.</summary>
+    /// <param name="context">A context on that database.</param>
+    /// <param name="itemId">The photo's item id.</param>
+    /// <param name="relativePath">The photo's path.</param>
+    /// <param name="columns">Values for other columns, as SQLite stores them; required ones left out get an empty or zero value.</param>
+    public static async Task InsertBeforeUpgradeAsync(PhotoIndexDbContext context, Guid itemId, string relativePath, Dictionary<string, object> columns)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var required = await context.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Photos') WHERE \"notnull\" = 1 AND dflt_value IS NULL").ToListAsync(token);
+        var values = required.ToDictionary(name => name, name => (object)(name.EndsWith("State", StringComparison.Ordinal) ? "Pending" : name == "TermIds" ? "[]" : "0"));
+        foreach (var (name, value) in columns) values[name] = value;
+        (values["ItemId"], values["RelativePath"], values["LocalPath"]) = (itemId.ToString().ToUpperInvariant(), relativePath, "/photos/" + relativePath);
+        if (!columns.ContainsKey("AccountId")) values["AccountId"] = Guid.Empty.ToString();
+
+        var sql = $"INSERT INTO Photos ({string.Join(", ", values.Keys)}) VALUES ({string.Join(", ", Enumerable.Range(0, values.Count).Select(index => $"{{{index}}}"))})";
+        _ = await context.Database.ExecuteSqlRawAsync(sql, values.Values, token);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

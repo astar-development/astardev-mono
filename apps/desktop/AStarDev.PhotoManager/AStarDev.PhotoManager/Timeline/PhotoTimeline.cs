@@ -196,7 +196,7 @@ internal sealed class PhotoTimeline(PhotoDatabase database, TimeProvider clock)
 
     private static (string Where, object[] Parameters) Where(TimelineFilter filter, DateTime tomorrow)
     {
-        List<string> conditions = ["p.TimelineDate IS NOT NULL", "p.TimelineDate < {0}"];
+        List<string> conditions = ["p.TimelineDate IS NOT NULL", "p.TimelineDate < {0}", "p.Kind <> 'Other'"];
         List<object> parameters = [tomorrow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)];
         if (filter.AccountId is { } account)
         {

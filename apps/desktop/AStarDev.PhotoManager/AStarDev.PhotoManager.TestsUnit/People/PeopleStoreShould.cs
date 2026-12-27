@@ -224,7 +224,7 @@ public sealed class PeopleStoreShould : IDisposable
         context.People.AddRange(people);
         foreach (var face in faces)
         {
-            _ = context.Photos.Add(new Photo { ItemId = face.ItemId, RelativePath = $"Pictures/{face.Id}.jpg", LocalPath = $"/photos/{face.Id}.jpg", ModifiedUtc = Modified, FirstSeenUtc = Modified });
+            await TemporaryPhotoDatabase.InsertBeforeUpgradeAsync(context, face.ItemId, $"Pictures/{face.Id}.jpg", []);
             _ = context.Faces.Add(face);
         }
 

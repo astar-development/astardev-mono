@@ -1,3 +1,5 @@
+using AStarDev.CloudSync.IPC;
+
 namespace AStarDev.PhotoManager.PhotoIndex;
 
 /// <summary>How far one processing stage, such as reading metadata or hashing, has got with a photo.</summary>
@@ -22,7 +24,7 @@ internal enum ProcessingState
 internal sealed record PhotoNotProcessed(ProcessingState State, string Reason);
 
 /// <summary>
-/// One image file CloudSync knows about, keyed by CloudSync's item id, with what the photo manager learns about it.
+/// One file CloudSync knows about, keyed by CloudSync's item id, with what the photo manager learns about it. Queries see photos and videos only, unless they ignore the query filter.
 /// The file columns come from the daemon's <c>ListImageFiles</c>; the nullable ones are filled by later processing stages.
 /// </summary>
 internal sealed class Photo
@@ -209,6 +211,9 @@ internal sealed class Photo
 
     /// <summary>Whether the photo was checked for a screenshot since it, or its AI tags, last changed.</summary>
     public bool ScreenshotChecked { get; set; }
+
+    /// <summary>Whether the file is a photo, a video or another file, such as a document. Other files are hidden from every query that does not ignore the query filter; raw SQL must leave them out itself.</summary>
+    public FileKind Kind { get; set; }
 
     /// <summary>Whether the file is a video rather than a photo, by its extension; videos are read by the video worker and skip every photo stage.</summary>
     public bool IsVideo { get; set; }

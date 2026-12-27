@@ -83,7 +83,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         _ = Report(new PhotoIndexStatus(PhotoIndexState.Syncing, indexed, null));
         while (true)
         {
-            var answer = await client.QueryAsync(new ListImageFiles(run.AfterItemId, run.SinceChange, PageSize, IncludeVideos: true), cancellationToken);
+            var answer = await client.QueryAsync(new ListImageFiles(run.AfterItemId, run.SinceChange, PageSize, IncludeVideos: true, IncludeOtherFiles: true), cancellationToken);
             if (answer is Fail<ImageFilePage, IpcError> failed) return Unreachable(failed.Error, indexed, null);
 
             var page = ((Ok<ImageFilePage, IpcError>)answer).Value;
@@ -130,7 +130,11 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         await using var context = database.CreateContext();
         // Immediate, not deferred: a deferred read-then-write fails at once (SQLITE_BUSY_SNAPSHOT) whenever a worker commits in between; immediate waits for the lock.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var existing = await context.Photos.Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
+        // A photo renamed to another kind of file starts afresh, so its faces, tags and dates go with it.
+        var others = page.Files.Where(file => file.Kind == FileKind.Other).Select(file => file.ItemId).ToList();
+        if (others.Count > 0) _ = await context.Photos.Where(photo => others.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
+
+        var existing = await context.Photos.IgnoreQueryFilters().Where(photo => ids.Contains(photo.ItemId)).ToDictionaryAsync(photo => photo.ItemId, cancellationToken);
         foreach (var file in page.Files)
         {
             if (!existing.TryGetValue(file.ItemId, out var photo)) photo = context.Photos.Add(new Photo { ItemId = file.ItemId }).Entity;
@@ -144,8 +148,8 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
             : (nextRun.Cursor, nextRun.SinceChange, nextRun.AfterItemId);
         _ = await context.SaveChangesAsync(cancellationToken);
 
-        if (removed.Count > 0) _ = await context.Photos.Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
-        if (complete && run.SinceChange is null) _ = await context.Photos.Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);
+        if (removed.Count > 0) _ = await context.Photos.IgnoreQueryFilters().Where(photo => removed.Contains(photo.ItemId)).ExecuteDeleteAsync(cancellationToken);
+        if (complete && run.SinceChange is null) _ = await context.Photos.IgnoreQueryFilters().Where(photo => photo.ListedInRun != nextRun.Number).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return (nextRun, await context.Photos.LongCountAsync(cancellationToken));
@@ -169,6 +173,7 @@ internal sealed class PhotoIndexSync(PhotoDatabase database, Func<IIpcClient> cr
         (photo.LocalHash, photo.ModifiedUtc, photo.FirstSeenUtc, photo.TermIds, photo.ListedInRun) = (file.LocalHash, file.ModifiedUtc, file.FirstSeenUtc, [.. file.TermIds], run);
         (photo.Categories, photo.Places) = ([.. file.Categories], [.. file.Places]);
         photo.IsVideo = VideoExtensions.IsVideo(file.RelativePath);
+        photo.Kind = photo.IsVideo ? FileKind.Video : file.Kind;
     }
 
     private PhotoIndexStatus Unreachable(IpcError error, long indexed, long? total)

@@ -9,8 +9,8 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 2. Photo manager: index every file
 
-- [ ] 2.1 Add `Kind` to `Photos` with the query filter that hides other files, and list every file once after the upgrade; verify with `PhotoIndexSyncShould`, including that a photo's metadata and marks survive
-- [ ] 2.2 Check every raw SQL query and background worker against the filter; verify with a test that indexes one document and runs every screen's query and every worker
+- [x] 2.1 Add `Kind` to `Photos` with the query filter that hides other files, and list every file once after the upgrade; verify with `PhotoIndexSyncShould`, including that a photo's metadata and marks survive
+- [x] 2.2 Check every raw SQL query and background worker against the filter; verify with a test that indexes one document and runs every screen's stored queries and the queue every photo worker shares
 
 ## 3. Photo manager: classification storage and engine
 
@@ -44,7 +44,7 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 8. Photo manager: remove duplicates
 
-- [ ] 8.1 Choose copies in exact sets, with the rules in `photo-manager/duplicate-removal`; verify with view model tests for the last copy, a copy another set keeps and an online-only copy
+- [ ] 8.1 Let exact duplicates cover every file, and choose copies in exact sets, with the rules in `photo-manager/duplicate-removal`; verify with view model tests for the last copy, a copy another set keeps and an online-only copy
 - [ ] 8.2 Compare bytes, move to the trash with `gio trash` and show each result; verify with tests for a changed copy, a link, one failure of three and no trash support, using temporary files only
 
 ## 9. Owner check before anything is dropped
