@@ -54,6 +54,8 @@
   "Classifications.ReclassifyAlreadyRunning": "Los archivos ya se están clasificando.",
   "Classifications.Export": "Exportar",
   "Classifications.ExportTitle": "Guardar las categorías y los términos",
+  "Classifications.ExportWorking": "Guardando…",
+  "Classifications.ImportWorking": "Importando…",
   "Classifications.ExportDone": "Guardado en {path}",
   "Classifications.ExportFailed": "No se pudo guardar el archivo {path}: {reason}",
   "Classifications.Import": "Importar",

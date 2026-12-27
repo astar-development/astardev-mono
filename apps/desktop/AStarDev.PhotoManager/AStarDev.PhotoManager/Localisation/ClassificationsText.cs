@@ -113,6 +113,10 @@ public static class ClassificationsText
     public static readonly LocalisationKey Export = LocalisationKey.From("Classifications.Export");
     /// <summary>Localisation key for <c>Classifications.ExportTitle</c>.</summary>
     public static readonly LocalisationKey ExportTitle = LocalisationKey.From("Classifications.ExportTitle");
+    /// <summary>Localisation key for <c>Classifications.ExportWorking</c>.</summary>
+    public static readonly LocalisationKey ExportWorking = LocalisationKey.From("Classifications.ExportWorking");
+    /// <summary>Localisation key for <c>Classifications.ImportWorking</c>.</summary>
+    public static readonly LocalisationKey ImportWorking = LocalisationKey.From("Classifications.ImportWorking");
     /// <summary>Localisation key for <c>Classifications.ExportDone</c>.</summary>
     public static readonly LocalisationKey ExportDone = LocalisationKey.From("Classifications.ExportDone");
     /// <summary>Localisation key for <c>Classifications.ExportFailed</c>.</summary>

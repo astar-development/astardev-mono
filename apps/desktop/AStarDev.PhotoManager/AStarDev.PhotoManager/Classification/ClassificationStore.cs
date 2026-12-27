@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification.Engine;
 using AStarDev.PhotoManager.PhotoIndex;
 using Microsoft.EntityFrameworkCore;
 
@@ -113,10 +114,48 @@ internal sealed class ClassificationStore(PhotoDatabase database)
                 : Unit.Instance;
         }, cancellationToken);
 
+    /// <summary>Changes a term as the user asks, or says why not. Its tags stay; new text or another category makes it the user's term, anything else keeps its source.</summary>
+    /// <param name="id">The term.</param>
+    /// <param name="text">Its new text, as typed.</param>
+    /// <param name="categoryId">The category it now belongs to.</param>
+    /// <param name="ignored">Whether it is kept but never matched.</param>
+    public async Task<Result<Unit, ClassificationError>> EditTermAsync(Guid id, string text, Guid categoryId, bool ignored, CancellationToken cancellationToken)
+    {
+        if (ClassificationText.NormaliseTerm(text) is not Option<string>.Some normalised) return new ClassificationError(ClassificationFailure.TermTextEmpty);
+
+        return await RunAsync<Term>(async (context, token) => await context.Terms.AsNoTracking().SingleOrDefaultAsync(term => term.Id == id, token) is { } stored
+                ? stored
+                : new ClassificationError(ClassificationFailure.TermNotFound), cancellationToken)
+            .BindAsync(stored => UpdateTermAsync(stored with
+            {
+                Text = normalised.Value,
+                CategoryId = categoryId,
+                Status = ignored ? TermStatus.Ignored : TermStatus.Active,
+                Source = stored.Text == normalised.Value && stored.CategoryId == categoryId ? stored.Source : TermSource.User
+            }, cancellationToken));
+    }
+
     /// <summary>Removes a term and every tag with it, or says it is gone.</summary>
     public Task<Result<Unit, ClassificationError>> RemoveTermAsync(Guid id, CancellationToken cancellationToken)
         => ChangeAsync<Unit>(async (context, token) =>
             await context.Terms.Where(row => row.Id == id).ExecuteDeleteAsync(token) == 0 ? new ClassificationError(ClassificationFailure.TermNotFound) : Unit.Instance, cancellationToken);
+
+    /// <summary>One page of the files of any kind that have a term, whoever tagged them and also when the term is ignored, by file name.</summary>
+    /// <param name="termId">The term.</param>
+    /// <param name="skip">How many files the pages before held.</param>
+    /// <param name="take">The most files to return.</param>
+    public Task<Result<TermFilesPage, ClassificationError>> FilesOfTermAsync(Guid termId, int skip, int take, CancellationToken cancellationToken)
+        => RunAsync<TermFilesPage>(async (context, token) =>
+        {
+            var total = await context.FileTags.CountAsync(tag => tag.TermId == termId, token);
+            // Ordered in the narrow search table, whose index holds the names; the wide rows are read for this page only.
+            var ids = await context.SearchableFiles.Where(file => context.FileTags.Where(tag => tag.TermId == termId).Select(tag => tag.ItemId).Contains(file.ItemId))
+                .OrderBy(file => file.Name).ThenBy(file => file.ItemId).Skip(skip).Take(take).Select(file => file.ItemId).ToListAsync(token);
+            var files = await context.Photos.IgnoreQueryFilters().Where(file => ids.Contains(file.ItemId)).Select(file => new { file.ItemId, file.RelativePath, file.AccountName })
+                .ToDictionaryAsync(file => file.ItemId, file => new TermFile(file.RelativePath, file.AccountName), token);
+
+            return new TermFilesPage(total, [.. ids.Where(files.ContainsKey).Select(id => files[id])]);
+        }, cancellationToken);
 
     /// <summary>One page of every file in the index, in item id order.</summary>
     /// <param name="after">The last item of the previous page; <see langword="null"/> for the first.</param>

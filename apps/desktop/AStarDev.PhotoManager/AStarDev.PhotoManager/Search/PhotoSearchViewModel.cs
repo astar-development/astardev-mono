@@ -258,10 +258,10 @@ internal sealed partial class PhotoSearchViewModel(
         }, cancellationToken);
     }
 
-    // Keeps the filters of the search that was run, not those changed since.
+    // Keeps the filters of the search that was run, not those changed since. Takes no token: a second change would cancel the first, which then throws on the UI thread.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task ReorderAsync(CancellationToken cancellationToken)
-        => applied is { } last ? RunAsync(last with { Sort = SelectedOrder.Sort, Descending = Descending }, cancellationToken) : Task.CompletedTask;
+    private Task ReorderAsync()
+        => applied is { } last ? RunAsync(last with { Sort = SelectedOrder.Sort, Descending = Descending }, CancellationToken.None) : Task.CompletedTask;
 
     private async Task RunAsync(FileSearchCriteria criteria, CancellationToken cancellationToken)
     {

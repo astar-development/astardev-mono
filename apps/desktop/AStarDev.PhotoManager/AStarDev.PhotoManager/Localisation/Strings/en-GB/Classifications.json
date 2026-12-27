@@ -54,6 +54,8 @@
   "Classifications.ReclassifyAlreadyRunning": "Files are already being classified.",
   "Classifications.Export": "Export",
   "Classifications.ExportTitle": "Save the categories and terms",
+  "Classifications.ExportWorking": "Saving…",
+  "Classifications.ImportWorking": "Importing…",
   "Classifications.ExportDone": "Saved to {path}",
   "Classifications.ExportFailed": "The file {path} could not be saved: {reason}",
   "Classifications.Import": "Import",

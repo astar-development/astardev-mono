@@ -14,7 +14,7 @@ internal sealed class ClassificationStartup(ClassificationSeeder seeder, Reclass
     {
         try
         {
-            if (enabled && await seeder.SeedAsync(stoppingToken)) _ = await reclassifier.RunIfNeededAsync(null, stoppingToken);
+            if (enabled && await seeder.SeedAsync(stoppingToken)) _ = await reclassifier.RunIfNeededAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

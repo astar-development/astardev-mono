@@ -26,8 +26,8 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 5. Photo manager: Classifications screen
 
-- [ ] 5.1 Add the terms list, term files, and category and term editing, in en-GB and es-ES; verify with view model tests for refused changes and reversed order
-- [ ] 5.2 Add suggestions, reclassify with progress, export and import; verify with view model tests
+- [x] 5.1 Add the terms list, term files, and category and term editing, in en-GB and es-ES; verify with view model tests for refused changes and reversed order
+- [x] 5.2 Add suggestions, reclassify with progress, export and import; verify with view model tests
 
 ## 6. Photo manager: tagging by path
 

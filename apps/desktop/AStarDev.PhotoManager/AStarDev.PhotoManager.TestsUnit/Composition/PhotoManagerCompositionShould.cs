@@ -83,6 +83,17 @@ public sealed class PhotoManagerCompositionShould
         _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Dashboard.IFileStatistics>().ShouldBeOfType<AStarDev.PhotoManager.Dashboard.IndexFileStatistics>();
     }
 
+    [Theory]
+    [InlineData("false", false)]
+    [InlineData("true", true)]
+    public void show_the_classifications_screen_only_once_classification_is_switched_on(string enabled, bool shown)
+    {
+        using var host = App.CreateHost();
+        host.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()[AStarDev.PhotoManager.Classification.PendingFileClassifier.EnabledKey] = enabled;
+
+        host.Services.GetRequiredService<MainWindowViewModel>().Classifications.IsAvailable.ShouldBe(shown);
+    }
+
     [Fact]
     public void claim_its_own_single_instance_lock_under_the_users_runtime_folder()
     {

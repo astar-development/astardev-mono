@@ -8,6 +8,7 @@ using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Classification.Engine;
+using AStarDev.PhotoManager.Classification.Screen;
 using AStarDev.PhotoManager.Classification.Seeding;
 using AStarDev.PhotoManager.Classification.Suggestions;
 using AStarDev.PhotoManager.Classification.Transfer;
@@ -106,6 +107,12 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<Reclassifier>(provider))
             .AddSingleton<ClassificationSuggestions>()
             .AddSingleton<ClassificationTransfer>()
+            .AddSingleton<ClassificationEditorViewModel>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationSuggestionsViewModel>(provider, CultureInfo.CurrentCulture))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationReclassifyViewModel>(provider, CultureInfo.CurrentCulture, (Action<Action>)(action => Dispatcher.UIThread.Post(action))))
+            .AddSingleton<IOpenFilePicker, AvaloniaOpenFilePicker>()
+            .AddSingleton<ClassificationTransferViewModel>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationsViewModel>(provider, CultureInfo.CurrentCulture, HoldsTerms(provider)))
             .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, HoldsTerms(provider)))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
@@ -266,6 +273,7 @@ internal static class PhotoManagerServiceCollectionExtensions
                 provider.GetRequiredService<MemoriesNotificationViewModel>(),
                 provider.GetRequiredService<PeopleViewModel>(),
                 provider.GetRequiredService<TagReviewViewModel>(),
+                provider.GetRequiredService<ClassificationsViewModel>(),
                 provider.GetRequiredService<SettingsViewModel>(),
                 provider.GetRequiredService<LocalisationService>())));
 

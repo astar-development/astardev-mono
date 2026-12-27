@@ -36,60 +36,78 @@ internal sealed class Reclassifier(
     private static readonly TimeSpan BatchDelay = TimeSpan.FromMilliseconds(25);
 
     private readonly SemaphoreSlim gate = new(1, 1);
+    private long filesDone;
+
+    /// <summary>Raised when a run starts, after each batch and when it ends, on the thread that does the work.</summary>
+    public event Action? Changed;
+
+    /// <summary>Whether a run is active, whoever started it.</summary>
+    public bool IsRunning => gate.CurrentCount == 0;
+
+    /// <summary>How many files the active run has gone through in its current pass; the last run's when none is active.</summary>
+    public long FilesDone => Interlocked.Read(ref filesDone);
+
+    /// <summary>How many runs have ended, so a run too short to be seen active is still noticed.</summary>
+    public int RunsEnded { get; private set; }
+
+    /// <summary>How the last run ended; <see langword="null"/> before the first one, while one is active and after a cancelled one.</summary>
+    public ReclassifyOutcome? LastOutcome { get; private set; }
 
     /// <summary>Reclassifies every file, starting over when a category or term changes meanwhile, up to three passes.</summary>
-    /// <param name="progress">Receives the number of files done after each batch.</param>
     /// <param name="cancellationToken">Stops after the batch under way; cancellation propagates, and the run does not count as finished.</param>
-    public async Task<ReclassifyOutcome> RunAsync(IProgress<long>? progress, CancellationToken cancellationToken)
+    public async Task<ReclassifyOutcome> RunAsync(CancellationToken cancellationToken)
     {
         if (!await gate.WaitAsync(0, cancellationToken)) return ReclassifyOutcome.AlreadyRunning;
 
         try
         {
-            var result = await RunPassesAsync(progress, cancellationToken).BindAsync(files => RecordAsync(files, cancellationToken));
+            LastOutcome = null;
+            Report(0);
+            var result = await RunPassesAsync(cancellationToken).BindAsync(files => RecordAsync(files, cancellationToken));
             if (result is Fail<long, ClassificationError> failed)
             {
                 ClassificationLog.ReclassifyFailed(logger, failed.Error.Reason);
 
-                return ReclassifyOutcome.Failed;
+                return (LastOutcome = ReclassifyOutcome.Failed).Value;
             }
 
             ClassificationLog.Reclassified(logger, ((Ok<long, ClassificationError>)result).Value);
 
-            return ReclassifyOutcome.Completed;
+            return (LastOutcome = ReclassifyOutcome.Completed).Value;
         }
         finally
         {
+            RunsEnded++;
             _ = gate.Release();
+            Changed?.Invoke();
         }
     }
 
     /// <summary>Reclassifies every file when no run ever finished, or a newer seed was applied since the last one that did.</summary>
-    /// <param name="progress">Receives the number of files done after each batch.</param>
     /// <param name="cancellationToken">Stops after the batch under way.</param>
-    public async Task<ReclassifyOutcome> RunIfNeededAsync(IProgress<long>? progress, CancellationToken cancellationToken)
+    public async Task<ReclassifyOutcome> RunIfNeededAsync(CancellationToken cancellationToken)
     {
         var seed = await store.SeedVersionAsync(cancellationToken);
         var last = await store.LastReclassifyAsync(cancellationToken);
         var current = seed.Bind(version => last.Map(run => run is Option<ReclassifyRun>.Some finished && finished.Value.SeedVersion == version.GetValueOrDefault(string.Empty)));
 
-        return current is Ok<bool, ClassificationError> { Value: true } ? ReclassifyOutcome.NotNeeded : await RunAsync(progress, cancellationToken);
+        return current is Ok<bool, ClassificationError> { Value: true } ? ReclassifyOutcome.NotNeeded : await RunAsync(cancellationToken);
     }
 
     /// <inheritdoc/>
     public void Dispose() => gate.Dispose();
 
-    private async Task<Result<long, ClassificationError>> RunPassesAsync(IProgress<long>? progress, CancellationToken cancellationToken)
+    private async Task<Result<long, ClassificationError>> RunPassesAsync(CancellationToken cancellationToken)
     {
         for (var pass = 1; ; pass++)
         {
             var generation = store.Generation;
-            var done = await vocabulary.GetAsync(cancellationToken).BindAsync(terms => ClassifyAllAsync(terms, progress, cancellationToken));
+            var done = await vocabulary.GetAsync(cancellationToken).BindAsync(terms => ClassifyAllAsync(terms, cancellationToken));
             if (done is Fail<long, ClassificationError> || store.Generation == generation || pass == MaxPasses) return done;
         }
     }
 
-    private async Task<Result<long, ClassificationError>> ClassifyAllAsync(ClassificationVocabulary terms, IProgress<long>? progress, CancellationToken cancellationToken)
+    private async Task<Result<long, ClassificationError>> ClassifyAllAsync(ClassificationVocabulary terms, CancellationToken cancellationToken)
     {
         var done = 0L;
         Guid? after = null;
@@ -100,12 +118,18 @@ internal sealed class Reclassifier(
             if (await store.ReplaceAutomaticTagsAsync(classifier.TermsOf(files, terms), cancellationToken) is Fail<Unit, ClassificationError> failed) return failed.Error;
 
             done += files.Count;
-            progress?.Report(done);
+            Report(done);
             if (files.Count < batchSize) return done;
 
             after = files[^1].ItemId;
             await Task.Delay(BatchDelay, time, cancellationToken);
         }
+    }
+
+    private void Report(long done)
+    {
+        _ = Interlocked.Exchange(ref filesDone, done);
+        Changed?.Invoke();
     }
 
     private async Task<Result<long, ClassificationError>> RecordAsync(long files, CancellationToken cancellationToken)
