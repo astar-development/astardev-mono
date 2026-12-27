@@ -36,11 +36,11 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 7. Cut-over
 
-- [ ] 7.1 Copy categories, terms and user tags from CloudSync once, resuming after an interruption and showing sent and stored counts; verify with tests for interruption, daemon stopped, counts that differ and CloudSync without classification
-- [ ] 7.2 Store place, people and AI tags directly, read the AI vocabulary locally, and use the tag tables for album rules and memories; verify with the existing sender, tagger, album and memory tests, changed to need no daemon
-- [ ] 7.3 Switch on classification, local search and local statistics, and drop the three JSON columns; verify with tests that both work with the daemon stopped
-- [ ] 7.4 Send the scraper's tags to the photo manager and set its socket in Aspire; verify with `PendingTagSender` tests and a scraper-to-photo-manager integration test
-- [ ] 7.5 Run the whole cut-over against a seeded database of 500,000 files and 1 million user tags; verify sent and stored counts match and record the time taken in the pull request
+- [x] 7.1 Copy categories, terms and user tags from CloudSync once, resuming after an interruption and showing sent and stored counts; verify with tests for interruption, daemon stopped, counts that differ and CloudSync without classification
+- [x] 7.2 Store place, people and AI tags directly, read the AI vocabulary locally, and use the tag tables for album rules and memories; verify with the existing sender, tagger, album and memory tests, changed to need no daemon
+- [x] 7.3 Switch on classification, local search and local statistics, and drop the three JSON columns; verify with tests that both work with the daemon stopped
+- [x] 7.4 Send the scraper's tags to the photo manager and set its socket in Aspire; verify with `PendingTagSender` tests and a scraper-to-photo-manager integration test
+- [x] 7.5 Run the whole cut-over against a seeded database of 500,000 files and 1 million user tags; verify sent and stored counts match and record the time taken in the pull request
 
 ## 8. Photo manager: remove duplicates
 

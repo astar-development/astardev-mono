@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using AStarDev.CloudSync.IPC;
 
 namespace AStarDev.PhotoManager.Classification.Copying;
 
-/// <summary>What the copy of CloudSync's terms and tags is doing. The names of the finished states are stored.</summary>
+/// <summary>What the copy of CloudSync's terms and tags is doing. Stored by name.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CopyState>))]
 internal enum CopyState
 {
     /// <summary>Not run since the app started.</summary>
@@ -26,7 +28,7 @@ internal enum CopyState
     /// <summary>Every term and tag is stored.</summary>
     Complete,
 
-    /// <summary>CloudSync no longer holds classifications.</summary>
+    /// <summary>CloudSync no longer holds classifications. What an interrupted copy had already stored is kept.</summary>
     NotNeeded
 }
 

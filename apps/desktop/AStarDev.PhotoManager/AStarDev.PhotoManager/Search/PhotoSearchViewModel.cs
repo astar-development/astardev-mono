@@ -233,9 +233,10 @@ internal sealed partial class PhotoSearchViewModel(
     }
 
     /// <summary>Reads the accounts and the categories, keeping the choices still listed.</summary>
-    [RelayCommand]
-    private async Task StartAsync(CancellationToken cancellationToken)
-        => _ = (await source.OptionsAsync(cancellationToken)).Tap(options =>
+    // Takes no token: a second opening would cancel the first, which then throws on the UI thread.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task StartAsync()
+        => _ = (await source.OptionsAsync(CancellationToken.None)).Tap(options =>
         {
             ShowAccounts(options.Accounts);
             ShowCategories(options.Categories);

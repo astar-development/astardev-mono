@@ -1,4 +1,5 @@
 using AStarDev.PhotoManager.Photos;
+using Avalonia;
 using Avalonia.Controls;
 
 namespace AStarDev.PhotoManager.Search;
@@ -30,6 +31,14 @@ public partial class PhotoSearchView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        ViewModel?.StartCommand.Execute(null);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // Each time the screen opens: the categories come with the copy from CloudSync and change with every classification.
         ViewModel?.StartCommand.Execute(null);
     }
 

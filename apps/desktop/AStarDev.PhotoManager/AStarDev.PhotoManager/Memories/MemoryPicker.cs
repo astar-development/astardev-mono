@@ -149,11 +149,12 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var midnight = new DateTimeOffset(today.Date, today.Offset);
         var seeded = new Random((DateOnly.FromDateTime(today.Date).DayNumber * 1_000) + refresh);
 
-        return database.ReadAsync<IReadOnlyList<MemoryGroup>>(async (context, token) =>
+        // SQLite blocks the thread it runs on, and the screen asks from the UI thread.
+        return Task.Run(() => database.ReadAsync<IReadOnlyList<MemoryGroup>>(async (context, token) =>
             [.. (await PickAsync(context, count, seeded, midnight, [], true, token))
                 .GroupBy(pick => (pick.Source, pick.Photo.DateTaken?.Year))
                 .OrderBy(group => group.Key.Source).ThenByDescending(group => group.Key.Year)
-                .Select(group => new MemoryGroup(group.Key.Source, group.Key.Year, [.. group.Select(pick => pick.Photo).OrderBy(photo => photo.DateTaken)]))], cancellationToken);
+                .Select(group => new MemoryGroup(group.Key.Source, group.Key.Year, [.. group.Select(pick => pick.Photo).OrderBy(photo => photo.DateTaken)]))], cancellationToken), cancellationToken);
     }
 
     /// <summary>One photo, such as for the wallpaper, that also passes every one of <paramref name="filters"/>, such as <see cref="MemoryFilters.Landscape"/>.</summary>
@@ -206,14 +207,16 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var eligible = Eligible(context, settings, avoidShown ? now.AddDays(-settings.RepeatAvoidDays) : null, countsBefore ?? DateTimeOffset.MaxValue);
         eligible = filters.Aggregate(eligible, (query, filter) => query.Where(filter));
 
+        var excluded = await ExcludedAsync(context, settings, cancellationToken);
+
         var pools = new List<(MemorySource Source, int Weight, List<Guid> Ids)>
         {
-            (MemorySource.OnThisDay, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await OnThisDayAsync(eligible, settings, today, cancellationToken)),
+            (MemorySource.OnThisDay, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await OnThisDayAsync(eligible, excluded, settings, today, cancellationToken)),
 
             // Trips ago share on this day's weight: both look back to this time of year.
-            (MemorySource.TripAgo, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await TripAgoAsync(context, eligible, settings, today, cancellationToken)),
-            (MemorySource.Favourite, settings.FavouriteWeight, settings.FavouriteWeight == 0 ? [] : await IdsAsync(eligible.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite)), cancellationToken)),
-            (MemorySource.Forgotten, settings.ForgottenWeight, settings.ForgottenWeight == 0 ? [] : await IdsAsync(Forgotten(eligible, settings, now, today, countsBefore ?? DateTimeOffset.MaxValue, avoidShown), cancellationToken))
+            (MemorySource.TripAgo, settings.OnThisDayWeight, settings.OnThisDayWeight == 0 ? [] : await TripAgoAsync(context, eligible, excluded, settings, today, cancellationToken)),
+            (MemorySource.Favourite, settings.FavouriteWeight, settings.FavouriteWeight == 0 ? [] : await IdsAsync(eligible.Where(photo => context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.Favourite)), excluded, cancellationToken)),
+            (MemorySource.Forgotten, settings.ForgottenWeight, settings.ForgottenWeight == 0 ? [] : await IdsAsync(Forgotten(eligible, settings, now, today, countsBefore ?? DateTimeOffset.MaxValue, avoidShown), excluded, cancellationToken))
         };
         var sets = await SimilarSetsAsync(context, cancellationToken);
         var picks = new List<MemoryPick>();
@@ -242,36 +245,41 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
     private static IQueryable<Photo> Eligible(PhotoIndexDbContext context, MemorySettings settings, DateTimeOffset? avoidFrom, DateTimeOffset countsBefore)
     {
         var minimumPixels = (long)Math.Ceiling(settings.MinimumMegapixels * 1_000_000);
-        var excluded = settings.ExcludedCategories.ToList();
-        var tagged = from category in context.Categories
-                     join term in context.Terms on category.Id equals term.CategoryId
-                     join tag in context.FileTags on term.Id equals tag.TermId
-                     where excluded.Contains(category.Name) && term.Status == TermStatus.Active
-                     select tag.ItemId;
 
         var eligible = context.Photos.AsNoTracking()
             .Where(photo => photo.LocalPath != null && !photo.IsVideo && photo.Width != null && photo.Height != null && (long)photo.Width.Value * photo.Height.Value >= minimumPixels)
             .Where(photo => !context.PhotoMarks.Any(mark => mark.ItemId == photo.ItemId && mark.NeverShow))
-            .Where(photo => !EF.Functions.Like(photo.LocalPath!, ScreenshotsFolder))
-            .Where(photo => !tagged.Contains(photo.ItemId));
+            .Where(photo => !EF.Functions.Like(photo.LocalPath!, ScreenshotsFolder));
 
         return avoidFrom is null ? eligible : eligible.Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < avoidFrom || photo.LastShownUtc >= countsBefore);
     }
 
-    private static async Task<List<Guid>> OnThisDayAsync(IQueryable<Photo> eligible, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
+    // Read once for every source: working it out inside each query takes seconds in a large library.
+    private static async Task<HashSet<Guid>> ExcludedAsync(PhotoIndexDbContext context, MemorySettings settings, CancellationToken cancellationToken)
     {
-        var onTheDay = await IdsAsync(OnDays(eligible, today, 0), cancellationToken);
+        var names = settings.ExcludedCategories.ToList();
 
-        return onTheDay.Count >= settings.ThinBelow ? onTheDay : await IdsAsync(OnDays(eligible, today, settings.WidenDays), cancellationToken);
+        return [.. await (from category in context.Categories
+                          join term in context.Terms on category.Id equals term.CategoryId
+                          join tag in context.FileTags on term.Id equals tag.TermId
+                          where names.Contains(category.Name) && term.Status == TermStatus.Active
+                          select tag.ItemId).ToListAsync(cancellationToken)];
     }
 
-    private static async Task<List<Guid>> TripAgoAsync(PhotoIndexDbContext context, IQueryable<Photo> eligible, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
+    private static async Task<List<Guid>> OnThisDayAsync(IQueryable<Photo> eligible, HashSet<Guid> excluded, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
+    {
+        var onTheDay = await IdsAsync(OnDays(eligible, today, 0), excluded, cancellationToken);
+
+        return onTheDay.Count >= settings.ThinBelow ? onTheDay : await IdsAsync(OnDays(eligible, today, settings.WidenDays), excluded, cancellationToken);
+    }
+
+    private static async Task<List<Guid>> TripAgoAsync(PhotoIndexDbContext context, IQueryable<Photo> eligible, HashSet<Guid> excluded, MemorySettings settings, DateTime today, CancellationToken cancellationToken)
     {
         var (from, to) = (today.Date.AddDays(-settings.WidenDays), today.Date.AddDays(settings.WidenDays + 1));
         var trips = await context.Trips.AsNoTracking().Where(trip => trip.Start.Year < today.Year).Select(trip => new { trip.Id, trip.Start, trip.End }).ToListAsync(cancellationToken);
         var under = trips.Where(trip => trip.Start.AddYears(today.Year - trip.Start.Year) < to && trip.End.AddYears(today.Year - trip.Start.Year) >= from).Select(trip => (long?)trip.Id).ToList();
 
-        return under.Count == 0 ? [] : await IdsAsync(eligible.Where(photo => context.Events.Any(photoEvent => photoEvent.Id == photo.EventId && !photoEvent.NotAnEvent && under.Contains(photoEvent.TripId))), cancellationToken);
+        return under.Count == 0 ? [] : await IdsAsync(eligible.Where(photo => context.Events.Any(photoEvent => photoEvent.Id == photo.EventId && !photoEvent.NotAnEvent && under.Contains(photoEvent.TripId))), excluded, cancellationToken);
     }
 
     // Days are matched as month * 100 + day, so a window across the end of a month or a year takes in the right days of every earlier year.
@@ -294,8 +302,13 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         return avoidShown ? taken.Where(photo => photo.LastShownUtc == null || photo.LastShownUtc < shownBefore || photo.LastShownUtc >= countsBefore) : taken;
     }
 
-    private static Task<List<Guid>> IdsAsync(IQueryable<Photo> photos, CancellationToken cancellationToken)
-        => photos.OrderBy(photo => photo.ItemId).Select(photo => photo.ItemId).ToListAsync(cancellationToken);
+    private static async Task<List<Guid>> IdsAsync(IQueryable<Photo> photos, HashSet<Guid> excluded, CancellationToken cancellationToken)
+    {
+        var ids = await photos.OrderBy(photo => photo.ItemId).Select(photo => photo.ItemId).ToListAsync(cancellationToken);
+        _ = ids.RemoveAll(excluded.Contains);
+
+        return ids;
+    }
 
     // shortcut: every stored pair is read and merged on each pick, which takes milliseconds for tens of thousands of pairs; cache the sets if picks get slow.
     private static async Task<SimilarSets> SimilarSetsAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)

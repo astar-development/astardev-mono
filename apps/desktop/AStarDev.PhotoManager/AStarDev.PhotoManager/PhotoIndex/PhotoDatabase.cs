@@ -70,9 +70,13 @@ internal sealed class PhotoDatabase(string path, ILoggerFactory? loggerFactory =
                 if (migrated) return Unit.Instance;
 
                 _ = Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-                await using var context = CreateContext();
-                await context.Database.MigrateAsync(token);
-                _ = await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", token);
+                // SQLite blocks the thread it runs on, a migration of a large index takes seconds, and the first to ask can be the UI thread.
+                await Task.Run(async () =>
+                {
+                    await using var context = CreateContext();
+                    await context.Database.MigrateAsync(token);
+                    _ = await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL", token);
+                }, token);
                 migrated = true;
 
                 return Unit.Instance;

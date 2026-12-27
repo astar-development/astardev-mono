@@ -50,6 +50,7 @@ internal sealed partial class ClassificationCopyViewModel : ObservableObject
                 ? localisation.Format(ClassificationsText.CopyReasonFiles, ("count", Number(status.TagsWithoutFile)))
                 : localisation.Get(ClassificationsText.CopyReasonChanged))),
             CopyState.Complete => localisation.Format(ClassificationsText.CopyComplete, ("counts", Counts(status))),
+            CopyState.NotNeeded when status.TermsStored > 0 => localisation.Format(ClassificationsText.CopyStopped, ("counts", Counts(status))),
             CopyState.NotNeeded => localisation.Get(ClassificationsText.CopyNotNeeded),
             _ => localisation.Get(ClassificationsText.Loading)
         };

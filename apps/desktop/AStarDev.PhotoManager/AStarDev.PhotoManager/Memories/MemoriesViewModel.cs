@@ -57,27 +57,32 @@ internal sealed partial class MemoriesViewModel(
     /// <inheritdoc/>
     protected override IList<PhotoTile> ViewerPhotos => tiles;
 
-    [RelayCommand]
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    // Takes no token: a second load would cancel the first, which then throws on the UI thread.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task LoadAsync()
     {
-        var picked = await picker.TodayAsync(count, refresh, cancellationToken);
-        var favourites = await Marks.FavouritesAsync(cancellationToken);
-        var places = await picker.PlacesAsync([.. picked.Match(groups => groups.SelectMany(group => group.Photos).Select(photo => photo.ItemId), _ => [])], cancellationToken);
+        var asked = refresh;
+        var picked = await picker.TodayAsync(count, refresh, CancellationToken.None);
+        var favourites = await Marks.FavouritesAsync(CancellationToken.None);
+        var places = await picker.PlacesAsync([.. picked.Match(groups => groups.SelectMany(group => group.Photos).Select(photo => photo.ItemId), _ => [])], CancellationToken.None);
         var loaded = await picked.Bind(groups => favourites.Bind(starred => places.Map(tags => (groups, starred, tags))))
-            .MapAsync(found => Task.Run(() => Build(found.groups, found.starred, found.tags), cancellationToken));
+            .MapAsync(found => Task.Run(() => Build(found.groups, found.starred, found.tags), CancellationToken.None));
+
+        // Another selection was asked for meanwhile; that one shows.
+        if (asked != refresh) return;
 
         _ = loaded.Tap(Show, reason => MessageText = Localisation.Format(PhotoManagerText.MemoriesFailed, ("reason", reason)));
 
         // A failure here only lets these photos be picked again sooner, so it is not worth a message.
-        if (tiles.Count > 0) _ = await picker.MarkShownAsync([.. tiles.Select(tile => tile.ItemId)], cancellationToken);
+        if (tiles.Count > 0) _ = await picker.MarkShownAsync([.. tiles.Select(tile => tile.ItemId)], CancellationToken.None);
     }
 
-    [RelayCommand]
-    private Task RefreshAsync(CancellationToken cancellationToken)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RefreshAsync()
     {
         refresh++;
 
-        return LoadAsync(cancellationToken);
+        return LoadAsync();
     }
 
     private void Show(IReadOnlyList<MemorySection> sections)

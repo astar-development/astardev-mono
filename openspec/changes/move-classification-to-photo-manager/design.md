@@ -51,6 +51,7 @@ See `proposal.md` for the reasons. What shapes the approach, measured on the own
 
 - [User tags lost when tables are dropped] → the drop is the last pull request, blocked on the owner comparing the counts the photo manager shows with CloudSync's and keeping a copy of `cloudsync.db`.
 - [CloudSync gives files new ids, for example after its database is rebuilt or an account is removed and added again] → the photo manager then drops the old files and their user tags. Today's CloudSync loses them the same way, so this is not worse, but it is now the only copy.
+- [A file is deleted and later created again at the same path] → the photo manager drops its user tags with the file, where CloudSync kept them for a file that was only local.
 - [The photo manager must run for tags to be stored and files classified] → it already lives in the tray, and the scraper's queue waits.
 - [First start is heavy: a full listing, about 1.07 million tags copied and about 3.3 million recomputed] → batches with short write transactions, progress shown, and a volume test on a seeded database.
 - [Photo screens show documents through a raw SQL query] → a test indexes one document and checks every screen's query.

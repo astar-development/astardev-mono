@@ -59,7 +59,14 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
     private Task<Result<CopyStatus, IpcError>> ConnectAndCopyAsync(CopyStatus progress, CancellationToken cancellationToken)
         => DaemonConnection.OpenAsync(create, cancellationToken).BindAsync(async Task<Result<CopyStatus, IpcError>> (client) =>
         {
-            await using (client) return await CopyAsync(client, progress, cancellationToken);
+            await using (client)
+            {
+                var copied = await CopyAsync(client, progress, cancellationToken);
+
+                return copied is Fail<CopyStatus, IpcError> { Error: HandlerFailed { Message: var message } } && message.StartsWith(NotHandled, StringComparison.Ordinal)
+                    ? await StoreAsync(StopAsync, cancellationToken)
+                    : copied;
+            }
         });
 
     private async Task<Result<CopyStatus, IpcError>> CopyAsync(IIpcClient client, CopyStatus progress, CancellationToken cancellationToken)
@@ -67,8 +74,7 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
         if (progress.After is null)
         {
             var read = await ReadTermsAsync(client, cancellationToken);
-            if (read is Fail<ClassificationTermsView, IpcError> { Error: var refused })
-                return refused is HandlerFailed { Message: var message } && message.StartsWith(NotHandled, StringComparison.Ordinal) ? await SaveAsync(new CopyStatus(CopyState.NotNeeded), cancellationToken) : refused;
+            if (read is Fail<ClassificationTermsView, IpcError> { Error: var refused }) return refused;
 
             var started = await StoreAsync((context, token) => StoreTermsAsync(context, ((Ok<ClassificationTermsView, IpcError>)read).Value, token), cancellationToken);
             if (started is not Ok<CopyStatus, IpcError> { Value: var fresh }) return started;
@@ -94,13 +100,32 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
         return await CheckAsync(client, progress, cancellationToken);
     }
 
-    // Asks for the totals again: a term or tag added behind the page being read was never sent.
+    // Asks for the totals again: a term or tag added behind the page being read was never sent. Counts the stored tags again too: a file that left the index meanwhile took its tags along.
     private async Task<Result<CopyStatus, IpcError>> CheckAsync(IIpcClient client, CopyStatus progress, CancellationToken cancellationToken)
         => await (await client.QueryAsync(new GetClassificationTerms(Take: 1), cancellationToken))
             .BindAsync(async Task<Result<(int Terms, long? Tags), IpcError>> (terms) => (await client.QueryAsync(new ListUserFileTags(Take: 1), cancellationToken)).Map(tags => (terms.Total, tags.Total)))
-            .BindAsync(held => SaveAsync(held.Terms == progress.TermsStored && held.Tags == progress.TagsSent && held.Tags == progress.TagsStored
-                ? progress with { State = CopyState.Complete, After = null }
-                : progress with { State = CopyState.Incomplete, After = null }, cancellationToken));
+            .BindAsync(held => StoreAsync(async (context, token) =>
+            {
+                var stored = await context.FileTags.LongCountAsync(tag => tag.Origin == TagOrigin.User, token);
+                var complete = held.Terms == progress.TermsStored && held.Tags == progress.TagsSent && held.Tags == stored;
+
+                return progress with { State = complete ? CopyState.Complete : CopyState.Incomplete, TagsStored = stored, After = null };
+            }, cancellationToken));
+
+    // CloudSync holds no classifications any more, so waiting for the rest would never end. What it had sent stays.
+    private static async Task<CopyStatus> StopAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+    {
+        var (progress, _) = await LoadAsync(context, cancellationToken);
+        if (progress.TagsStored == 0)
+        {
+            // The place, people and AI tags noted as sent went to CloudSync and did not come back, so they are stored again.
+            _ = await context.Database.ExecuteSqlAsync($"UPDATE Photos SET TaggedTown = NULL, TaggedCountry = NULL WHERE TaggedTown IS NOT NULL OR TaggedCountry IS NOT NULL", cancellationToken);
+            _ = await context.Database.ExecuteSqlAsync($"DELETE FROM PersonTags", cancellationToken);
+            _ = await context.Database.ExecuteSqlAsync($"UPDATE PhotoTags SET Sent = 0 WHERE Sent", cancellationToken);
+        }
+
+        return progress with { State = CopyState.NotNeeded, After = null };
+    }
 
     private static async Task<Result<ClassificationTermsView, IpcError>> ReadTermsAsync(IIpcClient client, CancellationToken cancellationToken)
     {
@@ -148,8 +173,6 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
             TagsWithoutFile = progress.TagsWithoutFile + withoutFile, After = page.Tags.Count == 0 ? progress.After : page.Tags[^1]
         };
     }
-
-    private Task<Result<CopyStatus, IpcError>> SaveAsync(CopyStatus progress, CancellationToken cancellationToken) => StoreAsync((_, _) => Task.FromResult(progress), cancellationToken);
 
     // Commits the change and the progress together, so each page counts once.
     private async Task<Result<CopyStatus, IpcError>> StoreAsync(Func<PhotoIndexDbContext, CancellationToken, Task<CopyStatus>> change, CancellationToken cancellationToken)

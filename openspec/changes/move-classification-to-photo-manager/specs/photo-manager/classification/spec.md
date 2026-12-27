@@ -150,6 +150,7 @@ When it finishes, the photo manager SHALL show how many terms and tags CloudSync
 
 ### Requirement: CloudSync without classification
 When CloudSync answers that it no longer holds classifications, the photo manager SHALL record the copy as not needed, say so, and start from the shipped seed.
+Terms and tags that an interrupted copy had already stored SHALL be kept, and the photo manager SHALL say that the copy was stopped, with its counts.
 
 #### Scenario: New machine
 - **WHEN** the photo manager first starts beside a CloudSync that only syncs

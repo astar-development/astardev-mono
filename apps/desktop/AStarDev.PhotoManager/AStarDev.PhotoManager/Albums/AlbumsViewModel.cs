@@ -71,7 +71,8 @@ internal sealed partial class AlbumsViewModel(
 
     private readonly PersonOption anyone = new(null, localisation.Get(PhotoManagerText.AlbumsAnyone));
     private readonly AccountOption allAccounts = new(null, localisation.Get(PhotoManagerText.AllAccounts));
-    private bool loading;
+    // The page being read; opening another album drops it, so its photos never land in that album.
+    private object? loading;
     private CancellationTokenSource? exporting;
     private EmailDraft? pendingEmail;
 
@@ -117,7 +118,7 @@ internal sealed partial class AlbumsViewModel(
     [ObservableProperty]
     public partial PersonOption? EditPerson { get; set; }
 
-    /// <summary>A CloudSync category the photo is tagged in.</summary>
+    /// <summary>A category the photo is tagged in.</summary>
     [ObservableProperty]
     public partial string EditCategory { get; set; } = string.Empty;
 
@@ -223,16 +224,17 @@ internal sealed partial class AlbumsViewModel(
         Text: Blank(EditText));
 
     /// <inheritdoc/>
-    protected override Task LoadMorePhotosAsync(CancellationToken cancellationToken) => LoadMoreAsync(cancellationToken);
+    protected override Task LoadMorePhotosAsync(CancellationToken cancellationToken) => LoadMoreAsync();
 
     /// <summary>Reads the albums, people and accounts again, keeping the open album open.</summary>
-    [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    // Takes no token: a second refresh would cancel the first, which then throws on the UI thread.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task RefreshAsync()
     {
         var open = SelectedAlbum?.Summary.Id;
-        _ = (await store.PeopleAsync(cancellationToken)).Tap(people => People = [anyone, .. people.Select(person => new PersonOption(person.Id, person.Name))]);
-        _ = (await store.AccountsAsync(cancellationToken)).Tap(accounts => Accounts = [allAccounts, .. accounts]);
-        var read = await store.ListAsync(cancellationToken);
+        _ = (await store.PeopleAsync(CancellationToken.None)).Tap(people => People = [anyone, .. people.Select(person => new PersonOption(person.Id, person.Name))]);
+        _ = (await store.AccountsAsync(CancellationToken.None)).Tap(accounts => Accounts = [allAccounts, .. accounts]);
+        var read = await store.ListAsync(CancellationToken.None);
         foreach (var album in Albums) album.Cover?.Release();
         Albums.Clear();
         _ = read.Tap(
@@ -250,18 +252,19 @@ internal sealed partial class AlbumsViewModel(
         if (SelectedAlbum is null) ShowRules(new AlbumRules(), string.Empty);
     }
 
-    [RelayCommand]
-    private async Task LoadMoreAsync(CancellationToken cancellationToken)
+    // Takes no token, for the same reason.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task LoadMoreAsync()
     {
-        if (loading || !HasMore || SelectedAlbum is not { } album) return;
+        if (loading is not null || !HasMore || SelectedAlbum is not { } album) return;
 
-        loading = true;
+        var page = loading = new object();
         try
         {
-            _ = (await store.PhotosAsync(album.Summary.Id, Photos.Count, pageSize, cancellationToken)).Tap(
+            _ = (await store.PhotosAsync(album.Summary.Id, Photos.Count, pageSize, CancellationToken.None)).Tap(
                 photos =>
                 {
-                    if (SelectedAlbum != album) return;
+                    if (loading != page) return;
 
                     foreach (var photo in photos) Photos.Add(new PhotoTile(photo));
                     HasMore = photos.Count == pageSize;
@@ -270,7 +273,7 @@ internal sealed partial class AlbumsViewModel(
         }
         finally
         {
-            loading = false;
+            if (loading == page) loading = null;
         }
     }
 
@@ -286,7 +289,7 @@ internal sealed partial class AlbumsViewModel(
         if (SelectedAlbum is { } album)
         {
             if (await store.UpdateAsync(album.Summary.Id, name, EditedRules, cancellationToken) is Fail<Unit, string> failed) Failed(failed.Error);
-            else await RefreshAsync(cancellationToken);
+            else await RefreshAsync();
 
             return;
         }
@@ -302,7 +305,7 @@ internal sealed partial class AlbumsViewModel(
 
         SelectedAlbum = null;
         if (await store.DeleteAsync(album.Summary.Id, cancellationToken) is Fail<Unit, string> failed) Failed(failed.Error);
-        else await RefreshAsync(cancellationToken);
+        else await RefreshAsync();
     }
 
     /// <summary>Leaves the selected photo out of the open album, whatever its rules say.</summary>
@@ -457,7 +460,7 @@ internal sealed partial class AlbumsViewModel(
         Close();
         foreach (var photo in Photos) photo.Release();
         Photos.Clear();
-        (HasMore, loading) = (value is not null, false);
+        (HasMore, loading) = (value is not null, null);
         ShowRules(value?.Summary.Rules ?? new AlbumRules(), value?.Name ?? string.Empty);
         if (value is not null) LoadMoreCommand.Execute(null);
     }
@@ -468,7 +471,7 @@ internal sealed partial class AlbumsViewModel(
         {
             case Ok<long, string> created:
                 SelectedAlbum = null;
-                await RefreshAsync(cancellationToken);
+                await RefreshAsync();
                 SelectedAlbum = Albums.FirstOrDefault(album => album.Summary.Id == created.Value);
                 break;
             case Fail<long, string> failed:

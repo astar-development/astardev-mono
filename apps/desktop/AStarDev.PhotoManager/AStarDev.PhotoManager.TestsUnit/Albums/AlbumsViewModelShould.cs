@@ -6,6 +6,7 @@ using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
 using AStarDev.PhotoManager.Photos;
 using AStarDev.PhotoManager.TestsUnit.PhotoIndex;
+using CommunityToolkit.Mvvm.Input;
 using Avalonia;
 using Avalonia.Media;
 using Microsoft.Extensions.Time.Testing;
@@ -34,7 +35,7 @@ public sealed class AlbumsViewModelShould : IDisposable
 
         albums.EditName = "Spain";
         albums.EditPlace = "spain";
-        await albums.SaveCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.SaveCommand, null);
 
         albums.Albums.Select(album => (album.Name, album.CountText)).ShouldBe([("Spain", "1 photos")]);
         albums.SelectedAlbum.ShouldNotBeNull().Name.ShouldBe("Spain");
@@ -50,12 +51,12 @@ public sealed class AlbumsViewModelShould : IDisposable
         var albums = await AlbumsAsync();
         albums.EditName = "Spain";
         albums.EditPlace = "Spain";
-        await albums.SaveCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.SaveCommand, null);
 
         albums.EditName = "Bob's";
         albums.EditPlace = string.Empty;
         albums.EditAccount = albums.Accounts.Single(account => account.Id == Bob);
-        await albums.SaveCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.SaveCommand, null);
 
         albums.Albums.Select(album => (album.Name, album.CountText)).ShouldBe([("Bob's", "1 photos")]);
         albums.Photos.Select(photo => photo.Photo.RelativePath).ShouldBe(["bob.jpg"]);
@@ -69,9 +70,9 @@ public sealed class AlbumsViewModelShould : IDisposable
         _ = await SeedAsync("home");
         var albums = await AlbumsAsync();
 
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Beach", new AlbumRules(Text: "beach"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Beach", new AlbumRules(Text: "beach"), []));
         var saved = (albums.SelectedAlbum?.Name, string.Join(",", albums.Photos.Select(photo => photo.Photo.RelativePath)));
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Nothing", new AlbumRules(), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Nothing", new AlbumRules(), []));
 
         saved.ShouldBe(("Beach", "beach/one.jpg"));
         albums.Albums.Count.ShouldBe(1);
@@ -84,14 +85,36 @@ public sealed class AlbumsViewModelShould : IDisposable
         var one = await SeedAsync("one");
         var two = await SeedAsync("two");
         var albums = await AlbumsAsync();
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Picks", new AlbumRules(), [one.ItemId, two.ItemId]));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Picks", new AlbumRules(), [one.ItemId, two.ItemId]));
 
         albums.SelectedPhoto = albums.Photos.Single(photo => photo.ItemId == one.ItemId);
         await albums.RemovePhotoCommand.ExecuteAsync(null);
-        await albums.RefreshCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.RefreshCommand, null);
 
         albums.Albums.Single().CountText.ShouldBe("1 photos");
         albums.Photos.Select(photo => photo.ItemId).ShouldBe([two.ItemId]);
+    }
+
+    [Fact]
+    public async Task show_only_the_photos_of_the_album_opened_last_and_each_once()
+    {
+        _ = await SeedAsync("one");
+        _ = await SeedAsync("two");
+        var albums = await AlbumsAsync();
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("One", new AlbumRules(Text: "one"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Two", new AlbumRules(Text: "two"), []));
+        var (one, two) = (albums.Albums.Single(album => album.Name == "One"), albums.Albums.Single(album => album.Name == "Two"));
+
+        var reads = new List<Task>();
+        foreach (var album in new[] { one, two, one })
+        {
+            albums.SelectedAlbum = album;
+            reads.Add(albums.LoadMoreCommand.ExecutionTask!);
+        }
+
+        await Task.WhenAll(reads);
+
+        albums.Photos.Select(photo => photo.Photo.RelativePath).ShouldBe(["one.jpg"]);
     }
 
     [Fact]
@@ -101,7 +124,7 @@ public sealed class AlbumsViewModelShould : IDisposable
         var albums = await AlbumsAsync();
         albums.EditName = "Spain";
         albums.EditPlace = "Spain";
-        await albums.SaveCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.SaveCommand, null);
 
         await albums.DeleteCommand.ExecuteAsync(null);
 
@@ -118,7 +141,7 @@ public sealed class AlbumsViewModelShould : IDisposable
         _ = await SeedAsync("one", taken: new DateTime(2024, 1, 2));
         _ = await SeedAsync("two", taken: new DateTime(2024, 1, 1));
         var albums = await AlbumsAsync();
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("All", new AlbumRules(Text: ".jpg"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("All", new AlbumRules(Text: ".jpg"), []));
         albums.SlideshowClock = time;
         albums.OpenCommand.Execute(albums.Photos[0]);
 
@@ -149,7 +172,7 @@ public sealed class AlbumsViewModelShould : IDisposable
 
         var albums = await AlbumsAsync();
         albums.ProgressFactory = report => new Reporter(report);
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Both", new AlbumRules(Text: ".jpg"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Both", new AlbumRules(Text: ".jpg"), []));
         albums.ExportZip = true;
         folders.Folder = Path.Combine(Path.GetDirectoryName(temporary.Database.Path)!, "exported");
 
@@ -170,7 +193,7 @@ public sealed class AlbumsViewModelShould : IDisposable
 
         await albums.ExportCommand.ExecuteAsync(null);
         var withoutAlbum = albums.ExportText;
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("One", new AlbumRules(Text: "one"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("One", new AlbumRules(Text: "one"), []));
         await albums.ExportCommand.ExecuteAsync(null);
 
         withoutAlbum.ShouldBe("Open an album with photos first.");
@@ -183,7 +206,7 @@ public sealed class AlbumsViewModelShould : IDisposable
         var photo = await SeedAsync("one");
         await LocalAsync(photo, 1000);
         var albums = await AlbumsAsync();
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("One", new AlbumRules(Text: "one"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("One", new AlbumRules(Text: "one"), []));
         (albums.ExportOriginals, albums.ExportStrip) = (true, false);
 
         await albums.EmailCommand.ExecuteAsync(null);
@@ -199,7 +222,7 @@ public sealed class AlbumsViewModelShould : IDisposable
         var photo = await SeedAsync("big");
         await LocalAsync(photo, (int)EmailShare.WarnBytes + 1);
         var albums = await AlbumsAsync();
-        await albums.SaveAsAlbumCommand.ExecuteAsync(new Source("Big", new AlbumRules(Text: "big"), []));
+        await RunAsync(albums, albums.SaveAsAlbumCommand, new Source("Big", new AlbumRules(Text: "big"), []));
         (albums.ExportOriginals, albums.ExportStrip) = (true, false);
 
         await albums.EmailCommand.ExecuteAsync(null);
@@ -222,6 +245,13 @@ public sealed class AlbumsViewModelShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
     }
 
+    // Opening an album reads its first photos after the command has finished.
+    private static async Task RunAsync(AlbumsViewModel albums, IAsyncRelayCommand command, object? parameter)
+    {
+        await command.ExecuteAsync(parameter);
+        await (albums.LoadMoreCommand.ExecutionTask ?? Task.CompletedTask);
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         for (var attempt = 0; attempt < 200 && !condition(); attempt++) await Task.Delay(10, Token);
@@ -238,7 +268,7 @@ public sealed class AlbumsViewModelShould : IDisposable
             new EmailShare(new PhotoExporter(English), runner, Path.Combine(Path.GetDirectoryName(database.Path)!, "email")),
             new PhotoMarkStore(database), thumbnails, new NoFolders(), English, CultureInfo.GetCultureInfo("en-GB"),
             _ => new FakeImage(), action => action());
-        await albums.RefreshCommand.ExecuteAsync(null);
+        await RunAsync(albums, albums.RefreshCommand, null);
 
         return albums;
     }

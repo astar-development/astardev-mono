@@ -92,7 +92,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The AI models, in the order of <see cref="AiModels.All"/>.</summary>
     public IReadOnlyList<ModelRowViewModel> Models { get; }
 
-    /// <summary>The similarity an AI tag must reach to be sent to CloudSync; saved as it changes. Decimal for the number box.</summary>
+    /// <summary>The similarity an AI tag must reach to be put on the photo; saved as it changes. Decimal for the number box.</summary>
     [ObservableProperty]
     public partial decimal? TagThreshold { get; set; } = Math.Round((decimal)TagSettings.DefaultThreshold, 2);
 

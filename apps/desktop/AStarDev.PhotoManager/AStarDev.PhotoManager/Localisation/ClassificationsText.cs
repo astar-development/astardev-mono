@@ -185,4 +185,6 @@ public static class ClassificationsText
     public static readonly LocalisationKey CopyCounts = LocalisationKey.From("Classifications.CopyCounts");
     /// <summary>Localisation key for <c>Classifications.CopyNotNeeded</c>.</summary>
     public static readonly LocalisationKey CopyNotNeeded = LocalisationKey.From("Classifications.CopyNotNeeded");
+    /// <summary>Localisation key for <c>Classifications.CopyStopped</c>.</summary>
+    public static readonly LocalisationKey CopyStopped = LocalisationKey.From("Classifications.CopyStopped");
 }

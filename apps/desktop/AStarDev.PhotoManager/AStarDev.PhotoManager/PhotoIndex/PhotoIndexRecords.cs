@@ -247,13 +247,13 @@ internal sealed class PhotoTag
     /// <summary>CloudSync's item id of the photo.</summary>
     public Guid ItemId { get; set; }
 
-    /// <summary>The CloudSync category, such as <c>Scene</c>.</summary>
+    /// <summary>The category, such as <c>Scene</c>.</summary>
     public string Category { get; set; } = string.Empty;
 
-    /// <summary>The CloudSync term, such as <c>beach</c>.</summary>
+    /// <summary>The term, such as <c>beach</c>.</summary>
     public string Term { get; set; } = string.Empty;
 
-    /// <summary>The cosine similarity of the photo and the term; 0 once the term no longer scores, such as when the user ignored it in CloudSync.</summary>
+    /// <summary>The cosine similarity of the photo and the term; 0 once the term no longer scores, such as when the user ignored it.</summary>
     public float Score { get; set; }
 
     /// <summary>What the user said about the tag; <see langword="null"/> until reviewed.</summary>

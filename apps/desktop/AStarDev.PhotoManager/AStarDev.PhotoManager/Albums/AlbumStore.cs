@@ -27,7 +27,8 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
     /// <summary>Every album, by name, with its count and cover.</summary>
     /// <returns>The albums; or why the photo index could not be read.</returns>
     public Task<Result<IReadOnlyList<AlbumSummary>, string>> ListAsync(CancellationToken cancellationToken)
-        => database.ReadAsync<IReadOnlyList<AlbumSummary>>(async (context, token) =>
+        // SQLite blocks the thread it runs on, and the screen asks from the UI thread.
+        => Task.Run(() => database.ReadAsync<IReadOnlyList<AlbumSummary>>(async (context, token) =>
         {
             var stamp = await StampAsync(context, token);
             var albums = await context.Albums.OrderBy(album => album.Name).ToListAsync(token);
@@ -36,6 +37,7 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
             {
                 var members = Members(context, album);
                 var rules = Rules(album);
+                // shortcut: a tag taken off one photo and put on another leaves the number as it was, so the count can lag until anything else changes; count each time if that shows.
                 var current = $"{stamp}:{await rules.TagCountAsync(context, token)}";
                 if (album.CountStamp != current) (album.CachedCount, album.CountStamp) = (await members.CountAsync(token), current);
                 var cover = await members.AsNoTracking().OrderByDescending(photo => photo.TimelineDate).ThenBy(photo => photo.ItemId).FirstOrDefaultAsync(token);
@@ -45,7 +47,7 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
             _ = await context.SaveChangesAsync(token);
 
             return summaries;
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
 
     /// <summary>The named people, by name, for person rules.</summary>
     /// <returns>Each person's id and name; or why the photo index could not be read.</returns>
@@ -64,12 +66,12 @@ internal sealed class AlbumStore(PhotoDatabase database, TimeProvider time)
     /// <summary>A page of an album's photos, newest first.</summary>
     /// <returns>The photos; or why the photo index could not be read.</returns>
     public Task<Result<IReadOnlyList<Photo>, string>> PhotosAsync(long albumId, int skip, int take, CancellationToken cancellationToken)
-        => database.ReadAsync<IReadOnlyList<Photo>>(async (context, token) =>
+        => Task.Run(() => database.ReadAsync<IReadOnlyList<Photo>>(async (context, token) =>
         {
             var album = await context.Albums.AsNoTracking().SingleAsync(row => row.Id == albumId, token);
 
             return await Members(context, album).AsNoTracking().OrderByDescending(photo => photo.TimelineDate).ThenBy(photo => photo.ItemId).Skip(skip).Take(take).ToListAsync(token);
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
 
     /// <summary>Creates an album.</summary>
     /// <returns>Its id; or why it could not be saved.</returns>

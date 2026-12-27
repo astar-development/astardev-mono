@@ -89,5 +89,6 @@
   "Classifications.CopyReasonChanged": "Terms or tags changed in CloudSync during the copy.",
   "Classifications.CopyComplete": "Copied from CloudSync. {counts}",
   "Classifications.CopyCounts": "Terms sent: {termsSent}, stored: {termsStored}. Tags sent: {tagsSent}, stored: {tagsStored}.",
-  "Classifications.CopyNotNeeded": "CloudSync no longer holds classifications, so nothing was copied and the shipped terms are used."
+  "Classifications.CopyNotNeeded": "CloudSync no longer holds classifications, so nothing was copied and the shipped terms are used.",
+  "Classifications.CopyStopped": "CloudSync stopped holding classifications before the copy finished. What it had sent is kept, and the rest was not copied. {counts}"
 }

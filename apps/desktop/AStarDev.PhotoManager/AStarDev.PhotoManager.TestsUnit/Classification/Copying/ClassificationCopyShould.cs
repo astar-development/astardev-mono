@@ -1,5 +1,6 @@
 using System.Globalization;
 using AStarDev.CloudSync.IPC;
+using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Classification.Copying;
 using AStarDev.PhotoManager.Classification.Screen;
@@ -181,6 +182,67 @@ public sealed class ClassificationCopyShould : IDisposable
         (await fixture.TagsAsync()).ShouldBe([("a.jpg", "jpg", TagOrigin.Automatic)]);
         (await Copy().RunAsync(Token)).ShouldBeTrue();
         Held.Asked.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task keep_what_was_stored_and_finish_when_cloudsync_stops_holding_classifications_halfway()
+    {
+        _ = await SeedAsync();
+        Held.TagsPerPage = 1;
+        Held.Refuse = query => query is ListUserFileTags { After: not null } ? FakeClassifications.NotHandled(query) : null;
+        var (copy, screen) = Shown();
+
+        (await copy.RunAsync(Token)).ShouldBeTrue();
+
+        (copy.Status.State, copy.Status.TagsStored, (await fixture.TagsAsync()).Count, Ok(await fixture.Store.TermsAsync(Token)).Count).ShouldBe((CopyState.NotNeeded, 1, 1, 3));
+        screen.StatusText.ShouldBe("CloudSync stopped holding classifications before the copy finished. What it had sent is kept, and the rest was not copied. Terms sent: 3, stored: 3. Tags sent: 1, stored: 1.");
+    }
+
+    [Fact]
+    public async Task recognise_a_real_cloudsync_without_classifications_and_store_its_own_tags_again()
+    {
+        var files = await SeedAsync();
+        await fixture.ExecuteAsync("UPDATE Photos SET TaggedTown = 'Leeds', TaggedCountry = 'United Kingdom'");
+        await using (var context = fixture.Database.CreateContext())
+        {
+            _ = context.PersonTags.Add(new() { ItemId = files[0].ItemId, Name = "Ada" });
+            _ = context.PhotoTags.Add(new() { ItemId = files[0].ItemId, Category = "Scene", Term = "beach", Sent = true });
+            _ = await context.SaveChangesAsync(Token);
+        }
+
+        var socket = Path.Combine(Path.GetTempPath(), $"copy-{Guid.NewGuid():N}.sock");
+        await using var server = UnixSocketIpc.CreateServer(socket, _ => { }, NullLogger.Instance);
+        server.MapQuery<GetDaemonStatus, DaemonStatusView>((_, _) => Task.FromResult<Result<DaemonStatusView, IpcError>>(new DaemonStatusView(DaemonState.Running, "test", DateTimeOffset.UnixEpoch)));
+        _ = (await server.StartAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+        var copy = new ClassificationCopy(() => UnixSocketIpc.CreateClient(socket), fixture.Database, NullLogger<ClassificationCopy>.Instance);
+
+        (await copy.RunAsync(Token)).ShouldBeTrue(copy.Status.ToString());
+
+        copy.Status.State.ShouldBe(CopyState.NotNeeded);
+        await using var after = fixture.Database.CreateContext();
+        (after.Photos.Count(photo => photo.TaggedTown != null || photo.TaggedCountry != null), after.PersonTags.Count(), after.PhotoTags.Count(tag => tag.Sent)).ShouldBe((0, 0, 0));
+        after.Settings.Single(setting => setting.Key == "Classification:Copy").Value.ShouldContain("\"NotNeeded\"");
+    }
+
+    [Fact]
+    public async Task start_over_when_a_file_left_the_index_with_its_tags_and_came_back_during_the_copy()
+    {
+        var files = await SeedAsync();
+        // The totals are asked for last, once every tag was stored.
+        Held.Refuse = query =>
+        {
+            if (query is GetClassificationTerms { Take: 1 }) fixture.ExecuteAsync("DELETE FROM FileTags WHERE ItemId = (SELECT ItemId FROM Photos WHERE RelativePath = 'b.pdf')").GetAwaiter().GetResult();
+
+            return null;
+        };
+        var copy = Copy();
+
+        (await copy.RunAsync(Token)).ShouldBeFalse();
+
+        (copy.Status.State, copy.Status.TagsSent, copy.Status.TagsStored).ShouldBe((CopyState.Incomplete, 3, 2));
+        Held.Refuse = _ => null;
+        (await copy.RunAsync(Token)).ShouldBeTrue();
+        ((await fixture.TagsAsync()).Count, files.Count).ShouldBe((3, 2));
     }
 
     [Fact]
