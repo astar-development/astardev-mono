@@ -6,6 +6,11 @@ using AStarDev.FunctionalParadigm;
 using AStarDev.PhotoManager.Ai;
 using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Application;
+using AStarDev.PhotoManager.Classification;
+using AStarDev.PhotoManager.Classification.Engine;
+using AStarDev.PhotoManager.Classification.Seeding;
+using AStarDev.PhotoManager.Classification.Suggestions;
+using AStarDev.PhotoManager.Classification.Transfer;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Events;
@@ -89,6 +94,16 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton(provider => new PhotoDatabase(
                 PhotoDatabase.DefaultPath(Environment.GetEnvironmentVariable("XDG_DATA_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
                 provider.GetRequiredService<ILoggerFactory>()))
+            .AddSingleton<ClassificationStore>()
+            .AddSingleton<ClassificationVocabularyProvider>()
+            .AddSingleton(new FileClassifier([new ExtensionSignal(), new FolderSegmentSignal(), new DictionaryTermSignal()]))
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<PendingFileClassifier>(provider, provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false)))
+            .AddSingleton<Func<Result<ClassificationSeed, string>>>(ClassificationSeed.Shipped)
+            .AddSingleton<ClassificationSeeder>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<Reclassifier>(provider))
+            .AddSingleton<ClassificationSuggestions>()
+            .AddSingleton<ClassificationTransfer>()
+            .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, provider.GetRequiredService<IConfiguration>().GetValue(PendingFileClassifier.EnabledKey, false)))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())

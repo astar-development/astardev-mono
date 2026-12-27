@@ -55,6 +55,16 @@ public sealed class PhotoManagerCompositionShould
     }
 
     [Fact]
+    public void resolve_classification()
+    {
+        using var host = App.CreateHost();
+
+        _ = host.Services.GetRequiredService<AStarDev.PhotoManager.Classification.Transfer.ClassificationTransfer>();
+        _ = host.Services.GetRequiredService<PhotoIndexSync>();
+        host.Services.GetServices<IHostedService>().OfType<AStarDev.PhotoManager.Classification.ClassificationStartup>().ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public void claim_its_own_single_instance_lock_under_the_users_runtime_folder()
     {
         using var host = App.CreateHost();

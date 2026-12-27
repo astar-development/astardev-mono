@@ -14,9 +14,9 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 3. Photo manager: classification storage and engine
 
-- [ ] 3.1 Add the `Categories`, `Terms` and `FileTags` tables and their store; verify with store tests for user tags surviving an automatic replace and for tags leaving with their file
-- [ ] 3.2 Move the engine, seed, word lists, suggestions, reclassify and vocabulary transfer with their unit tests, using the photo manager's types; verify the moved tests pass and a CloudSync export file imports
-- [ ] 3.3 Classify files after each index page, and reclassify at startup when needed, both switched off until group 7; verify with tests for failure, cancellation and a vocabulary change during a run
+- [x] 3.1 Add the `Categories`, `Terms` and `FileTags` tables and their store; verify with store tests for user tags surviving an automatic replace and for tags leaving with their file
+- [x] 3.2 Move the engine, seed, word lists, suggestions, reclassify and vocabulary transfer with their unit tests, using the photo manager's types; verify the moved tests pass and a CloudSync export file imports
+- [x] 3.3 Classify files after each index page, and reclassify at startup when needed, both switched off until group 7; verify with tests for failure, cancellation and a vocabulary change during a run
 
 ## 4. Photo manager: search and statistics
 
