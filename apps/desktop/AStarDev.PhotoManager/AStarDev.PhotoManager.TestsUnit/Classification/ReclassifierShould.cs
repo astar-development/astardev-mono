@@ -17,7 +17,7 @@ public sealed class ReclassifierShould : IDisposable
     {
         await FilesAsync("a/one.jpg", "a/two.jpg", "b/three.txt");
 
-        (await fixture.Reclassifier.RunAsync(null, Token)).ShouldBe(ReclassifyOutcome.Completed);
+        (await fixture.Reclassifier.RunAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
 
         (await fixture.TagsAsync()).ShouldBe([("a/one.jpg", "jpg", TagOrigin.Automatic), ("a/two.jpg", "jpg", TagOrigin.Automatic), ("b/three.txt", "txt", TagOrigin.Automatic)]);
         Ok(await fixture.Store.LastReclassifyAsync(Token)).ShouldBeOfType<Option<ReclassifyRun>.Some>().Value.SeedVersion.ShouldBe("1");
@@ -29,8 +29,9 @@ public sealed class ReclassifierShould : IDisposable
     {
         await FilesAsync("1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg");
         List<long> reports = [];
+        AfterEachBatch(reports.Add);
 
-        _ = await fixture.Reclassifier.RunAsync(new Reports(reports.Add), Token);
+        _ = await fixture.Reclassifier.RunAsync(Token);
 
         reports.ShouldBe([2, 4, 5]);
     }
@@ -40,11 +41,13 @@ public sealed class ReclassifierShould : IDisposable
     {
         await FilesAsync("1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg");
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        AfterEachBatch(_ => cancel.Cancel());
 
-        _ = await Should.ThrowAsync<OperationCanceledException>(() => fixture.Reclassifier.RunAsync(new Reports(_ => cancel.Cancel()), cancel.Token));
+        _ = await Should.ThrowAsync<OperationCanceledException>(() => fixture.Reclassifier.RunAsync(cancel.Token));
+        (fixture.Reclassifier.IsRunning, fixture.Reclassifier.LastOutcome).ShouldBe((false, null));
         Ok(await fixture.Store.LastReclassifyAsync(Token)).ShouldBeOfType<Option<ReclassifyRun>.None>();
         (await fixture.TagsAsync()).Count.ShouldBe(2);
-        (await fixture.Reclassifier.RunIfNeededAsync(null, Token)).ShouldBe(ReclassifyOutcome.Completed);
+        (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
 
         (await fixture.TagsAsync()).Count.ShouldBe(5);
     }
@@ -54,8 +57,9 @@ public sealed class ReclassifierShould : IDisposable
     {
         await FilesAsync("1.jpg");
         Task<ReclassifyOutcome>? second = null;
+        AfterEachBatch(_ => second = fixture.Reclassifier.RunAsync(Token));
 
-        _ = await fixture.Reclassifier.RunAsync(new Reports(_ => second = fixture.Reclassifier.RunAsync(null, Token)), Token);
+        _ = await fixture.Reclassifier.RunAsync(Token);
 
         (await second.ShouldNotBeNull()).ShouldBe(ReclassifyOutcome.AlreadyRunning);
     }
@@ -67,7 +71,7 @@ public sealed class ReclassifierShould : IDisposable
         var jpg = Ok(await fixture.Store.TermsAsync(Token)).Single(term => term.Text == "jpg");
         _ = Ok(await fixture.Store.AddUserTagAsync(files[0].ItemId, jpg.Id, Token));
 
-        _ = await fixture.Reclassifier.RunAsync(null, Token);
+        _ = await fixture.Reclassifier.RunAsync(Token);
 
         (await fixture.TagsAsync()).ShouldBe([("notes.txt", "jpg", TagOrigin.User), ("notes.txt", "txt", TagOrigin.Automatic)]);
     }
@@ -78,12 +82,13 @@ public sealed class ReclassifierShould : IDisposable
         await FilesAsync("beach/1.jpg", "beach/2.jpg", "beach/3.jpg");
         var place = Ok(await fixture.Store.CategoriesAsync(Token)).Single(category => category.Name == "Place");
         List<long> reports = [];
-
-        (await fixture.Reclassifier.RunAsync(new Reports(done =>
+        AfterEachBatch(done =>
         {
             reports.Add(done);
             if (reports.Count == 1) fixture.AddTermAsync("beach", place.Id).GetAwaiter().GetResult();
-        }), Token)).ShouldBe(ReclassifyOutcome.Completed);
+        });
+
+        (await fixture.Reclassifier.RunAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
 
         reports.ShouldBe([2, 3, 2, 3]);
         (await fixture.TagsAsync()).Count(tag => tag.Term == "beach").ShouldBe(3);
@@ -95,8 +100,9 @@ public sealed class ReclassifierShould : IDisposable
         await FilesAsync("1.jpg");
         var place = Ok(await fixture.Store.CategoriesAsync(Token))[0];
         var passes = 0;
+        AfterEachBatch(_ => fixture.AddTermAsync($"new{++passes}", place.Id).GetAwaiter().GetResult());
 
-        _ = await fixture.Reclassifier.RunAsync(new Reports(_ => fixture.AddTermAsync($"new{++passes}", place.Id).GetAwaiter().GetResult()), Token);
+        _ = await fixture.Reclassifier.RunAsync(Token);
 
         passes.ShouldBe(3);
     }
@@ -106,12 +112,12 @@ public sealed class ReclassifierShould : IDisposable
     {
         await FilesAsync("1.jpg");
 
-        (await fixture.Reclassifier.RunIfNeededAsync(null, Token)).ShouldBe(ReclassifyOutcome.Completed);
-        (await fixture.Reclassifier.RunIfNeededAsync(null, Token)).ShouldBe(ReclassifyOutcome.NotNeeded);
+        (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
+        (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.NotNeeded);
         fixture.Seed = SeedOf("2", ("png", "Colour"));
         _ = await fixture.Seeder.SeedAsync(Token);
 
-        (await fixture.Reclassifier.RunIfNeededAsync(null, Token)).ShouldBe(ReclassifyOutcome.Completed);
+        (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
     }
 
     [Fact]
@@ -120,11 +126,11 @@ public sealed class ReclassifierShould : IDisposable
         await FilesAsync("1.jpg");
         await fixture.RefuseTagsAsync();
 
-        (await fixture.Reclassifier.RunAsync(null, Token)).ShouldBe(ReclassifyOutcome.Failed);
+        (await fixture.Reclassifier.RunAsync(Token)).ShouldBe(ReclassifyOutcome.Failed);
         Ok(await fixture.Store.LastReclassifyAsync(Token)).ShouldBeOfType<Option<ReclassifyRun>.None>();
         await fixture.AllowTagsAsync();
 
-        (await fixture.Reclassifier.RunIfNeededAsync(null, Token)).ShouldBe(ReclassifyOutcome.Completed);
+        (await fixture.Reclassifier.RunIfNeededAsync(Token)).ShouldBe(ReclassifyOutcome.Completed);
     }
 
     [Theory]
@@ -152,9 +158,8 @@ public sealed class ReclassifierShould : IDisposable
         return await fixture.AddFilesAsync(paths);
     }
 
-    /// <summary>Reports at once, where <see cref="Progress{T}"/> would post.</summary>
-    private sealed class Reports(Action<long> onReport) : IProgress<long>
+    private void AfterEachBatch(Action<long> act) => fixture.Reclassifier.Changed += () =>
     {
-        public void Report(long value) => onReport(value);
-    }
+        if (fixture.Reclassifier is { IsRunning: true, FilesDone: > 0 and var done }) act(done);
+    };
 }

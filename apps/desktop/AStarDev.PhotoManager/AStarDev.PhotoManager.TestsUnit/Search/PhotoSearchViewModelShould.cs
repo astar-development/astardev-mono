@@ -63,6 +63,20 @@ public sealed class PhotoSearchViewModelShould : IDisposable
     }
 
     [Fact]
+    public async Task survive_an_order_changed_again_before_the_first_change_has_finished()
+    {
+        await SeedAsync(new Photo { ItemId = Id(1), AccountName = "work@example.com", RelativePath = "a/1.jpg", LocalPath = "/p/a/1.jpg" });
+        var search = await OpenedAsync(source: new SlowSearch(new IndexFileSearch(temporary.Database, English)));
+        await search.SearchCommand.ExecuteAsync(null);
+
+        var first = search.ReorderCommand.ExecuteAsync(null);
+        var second = search.ReorderCommand.ExecuteAsync(null);
+        await Task.WhenAll(first, second);
+
+        search.Photos.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task show_results_as_tiles_from_the_photo_index_when_indexed_and_page_on()
     {
         await SeedAsync(new Photo { ItemId = Id(1), AccountName = "work@example.com", RelativePath = "a/1.jpg", LocalPath = "/p/a/1.jpg", DateTaken = new DateTime(2020, 1, 1) });
@@ -273,6 +287,20 @@ public sealed class PhotoSearchViewModelShould : IDisposable
         await search.StartCommand.ExecuteAsync(null);
 
         return search;
+    }
+
+    private sealed class SlowSearch(IFileSearch search) : IFileSearch
+    {
+        public IReadOnlyList<FileSearchSort> Sorts => search.Sorts;
+
+        public Task<AStarDev.FunctionalParadigm.Result<SearchOptions, string>> OptionsAsync(CancellationToken cancellationToken) => search.OptionsAsync(cancellationToken);
+
+        public async Task<AStarDev.FunctionalParadigm.Result<FileSearchPage, string>> SearchAsync(FileSearchCriteria criteria, int skip, int take, CancellationToken cancellationToken)
+        {
+            await Task.Delay(100, cancellationToken);
+
+            return await search.SearchAsync(criteria, skip, take, cancellationToken);
+        }
     }
 
     private sealed class OpenedFolders : IFolderOpener

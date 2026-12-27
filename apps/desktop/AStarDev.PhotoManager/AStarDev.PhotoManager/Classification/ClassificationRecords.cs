@@ -78,6 +78,20 @@ internal sealed record ClassifiableFile(Guid ItemId, string Path)
     public override string ToString() => "ClassifiableFile(redacted)";
 }
 
+/// <summary>A file that has a term.</summary>
+/// <param name="Path">Its path below the sync root, with <c>/</c> separators.</param>
+/// <param name="AccountName">The account that holds it.</param>
+internal sealed record TermFile(string Path, string AccountName)
+{
+    /// <summary>Returns a redacted form, because the path comes from the user's files.</summary>
+    public override string ToString() => "TermFile(redacted)";
+}
+
+/// <summary>One page of the files that have a term.</summary>
+/// <param name="Total">How many files have it in all.</param>
+/// <param name="Files">The files of this page, by file name.</param>
+internal sealed record TermFilesPage(int Total, IReadOnlyList<TermFile> Files);
+
 /// <summary>The terms classification found for a file.</summary>
 /// <param name="File">The file, with the path they were found from.</param>
 /// <param name="TermIds">The terms.</param>
@@ -90,7 +104,7 @@ internal sealed record ReclassifyRun(DateTimeOffset CompletedUtc, string SeedVer
 
 /// <summary>Why a change to categories, terms or tags was refused or failed.</summary>
 /// <param name="Reason">What went wrong.</param>
-/// <param name="Detail">The name or text it was about, or the database's message.</param>
+/// <param name="Detail">The name or text it was about, the database's message, or the localisation key of what is wrong with an import file.</param>
 internal sealed record ClassificationError(ClassificationFailure Reason, string? Detail = null)
 {
     /// <summary>Returns the reason only, because the detail can hold the user's text.</summary>
@@ -108,6 +122,9 @@ internal enum ClassificationFailure
 
     /// <summary>Another category has that name.</summary>
     CategoryNameTaken,
+
+    /// <summary>Nothing is left of the category's name once it is trimmed.</summary>
+    CategoryNameEmpty,
 
     /// <summary>The category still holds terms.</summary>
     CategoryNotEmpty,

@@ -1,6 +1,7 @@
 using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Dashboard;
+using AStarDev.PhotoManager.Classification.Screen;
 using AStarDev.PhotoManager.Cleanup;
 using AStarDev.PhotoManager.Duplicates;
 using AStarDev.PhotoManager.Events;
@@ -46,6 +47,7 @@ namespace AStarDev.PhotoManager.Application;
 /// <param name="memoriesNotification">The daily memories notification; the composition root wires its click to <see cref="ShowMemories"/>.</param>
 /// <param name="people">The people screen.</param>
 /// <param name="tags">The AI tag review.</param>
+/// <param name="classifications">The categories and terms.</param>
 /// <param name="settings">The settings page, with the AI models.</param>
 /// <param name="localisation">The navigation titles and worker-summary text.</param>
 internal sealed partial class MainWindowViewModel(
@@ -72,6 +74,7 @@ internal sealed partial class MainWindowViewModel(
     MemoriesNotificationViewModel memoriesNotification,
     PeopleViewModel people,
     TagReviewViewModel tags,
+    ClassificationsViewModel classifications,
     SettingsViewModel settings,
     LocalisationService localisation) : ObservableObject
 {
@@ -104,6 +107,9 @@ internal sealed partial class MainWindowViewModel(
 
     /// <summary>The tag review tab within Organise.</summary>
     public const int OrganiseTagsTab = 3;
+
+    /// <summary>The Classifications tab within Organise.</summary>
+    public const int OrganiseClassificationsTab = 4;
 
     /// <summary>The duplicate review tab within Review.</summary>
     public const int ReviewDuplicatesTab = 0;
@@ -246,6 +252,9 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The AI tag review.</summary>
     public TagReviewViewModel Tags { get; } = tags;
 
+    /// <summary>The categories and terms.</summary>
+    public ClassificationsViewModel Classifications { get; } = classifications;
+
     /// <summary>The settings page, with the AI models.</summary>
     public SettingsViewModel Settings { get; } = settings;
 
@@ -293,8 +302,15 @@ internal sealed partial class MainWindowViewModel(
         if (value == ReviewStorageTab) Storage.RefreshCommand.Execute(null);
     }
 
+    partial void OnSelectedOrganiseTabChanged(int value)
+    {
+        // Files may have been classified since the terms were last read.
+        if (value == OrganiseClassificationsTab) Classifications.OpenCommand.Execute(null);
+    }
+
     private void OnSelectedDestinationChanged(MainWindowDestination value)
     {
+        if (value.Area == MainWindowArea.Organise && SelectedOrganiseTab == OrganiseClassificationsTab) Classifications.OpenCommand.Execute(null);
         if (value.Area == MainWindowArea.Review && SelectedReviewTab == ReviewStorageTab) Storage.RefreshCommand.Execute(null);
     }
 

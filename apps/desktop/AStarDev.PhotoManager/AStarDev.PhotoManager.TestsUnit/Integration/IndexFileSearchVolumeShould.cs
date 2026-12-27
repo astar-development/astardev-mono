@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using AStarDev.FunctionalParadigm;
+using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
 using AStarDev.PhotoManager.PhotoIndex;
@@ -85,6 +86,26 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         {
             TermIds = [common.Id]
         })).ShouldBeGreaterThan(0);
+
+        var store = new ClassificationStore(database);
+        foreach (var (term, skip) in new[] { (common, 0), (common, 100_000), (rare, 0) })
+        {
+            var fastest = TimeSpan.MaxValue;
+            for (var attempt = 0; attempt < 3 && fastest >= Limit; attempt++)
+            {
+                var started = Stopwatch.StartNew();
+                var page = (await store.FilesOfTermAsync(term.Id, skip, 200, Token)).ShouldBeOfType<Ok<TermFilesPage, ClassificationError>>().Value;
+                if (started.Elapsed < fastest) fastest = started.Elapsed;
+                (page.Total, page.Files.Count).ShouldBe((term.FileCount, 200));
+            }
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"files of a term on {term.FileCount} files from {skip}: {fastest.TotalMilliseconds:F0} ms");
+            if (fastest >= Limit) slow.Add($"files of a term from {skip}: {fastest.TotalMilliseconds:F0} ms");
+        }
+
+        watch.Restart();
+        (await store.FileCountsAsync(Token)).ShouldBeOfType<Ok<IReadOnlyDictionary<Guid, int>, ClassificationError>>().Value.Count.ShouldBe(Terms + 1);
+        Report("file count of every term", watch);
 
         watch.Restart();
         var figures = (await new IndexFileStatistics(database, english, TimeProvider.System).ReadAsync(null, false, 20, Token)).ShouldBeOfType<Ok<DashboardFigures, StatisticsFailure>>().Value;

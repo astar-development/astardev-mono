@@ -18,6 +18,7 @@
         xmlns:wallpaper="using:AStarDev.PhotoManager.Wallpaper"
         xmlns:settings="using:AStarDev.PhotoManager.Settings"
         xmlns:tags="using:AStarDev.PhotoManager.Tags"
+        xmlns:classification="using:AStarDev.PhotoManager.Classification.Screen"
         xmlns:people="using:AStarDev.PhotoManager.People"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="AStarDev.PhotoManager.Application.MainWindow"
@@ -260,6 +261,9 @@
             </TabItem>
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewTitle}}">
                 <tags:TagReviewView DataContext="{Binding Tags}" />
+            </TabItem>
+            <TabItem Header="{loc:Loc {x:Static loc:ClassificationsText.Title}}" IsVisible="{Binding Classifications.IsAvailable}">
+                <classification:ClassificationsView DataContext="{Binding Classifications}" />
             </TabItem>
         </TabControl>
         <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedReviewTab}"
