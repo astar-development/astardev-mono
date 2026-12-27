@@ -218,18 +218,7 @@ internal sealed class ClassificationStore(PhotoDatabase database)
             // Holds the write lock from the start, so no file can leave the index before it is tagged.
             await using var transaction = await context.Database.BeginTransactionAsync(token);
             var (known, tags) = await FindPathsAsync(context, files, token);
-            var terms = JsonSerializer.Serialize(tags.Select(tag => (tag[1], tag[2])).Distinct().Select(term => new[] { Key(Guid.NewGuid()), term.Item1, Key(Guid.NewGuid()), term.Item2 }));
-            var added = await context.Database.ExecuteSqlAsync($"INSERT OR IGNORE INTO Categories (Id, Name) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({terms})", token);
-            added += await context.Database.ExecuteSqlAsync($"""
-                INSERT OR IGNORE INTO Terms (Id, Text, CategoryId, Source, Status)
-                SELECT json_extract(value, '$[2]'), json_extract(value, '$[3]'), Categories.Id, 'External', 'Active' FROM json_each({terms}) JOIN Categories ON Categories.Name = json_extract(value, '$[1]')
-                """, token);
-            _ = await context.Database.ExecuteSqlAsync($"""
-                INSERT INTO FileTags (ItemId, TermId, Origin)
-                SELECT json_extract(value, '$[0]'), Terms.Id, 'User' FROM json_each({JsonSerializer.Serialize(tags)})
-                JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]')
-                WHERE Terms.Status = 'Active' ON CONFLICT (ItemId, TermId) DO UPDATE SET Origin = 'User'
-                """, token);
+            var added = await AddTagsAsync(context, tags, token);
             await transaction.CommitAsync(token);
             if (added > 0) _ = Interlocked.Increment(ref generation);
 
@@ -243,13 +232,24 @@ internal sealed class ClassificationStore(PhotoDatabase database)
         {
             await using var transaction = await context.Database.BeginTransactionAsync(token);
             var (known, tags) = await FindPathsAsync(context, files, token);
-            _ = await context.Database.ExecuteSqlAsync($"""
-                DELETE FROM FileTags WHERE (ItemId, TermId) IN (SELECT json_extract(value, '$[0]'), Terms.Id FROM json_each({JsonSerializer.Serialize(tags)})
-                JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]'))
-                """, token);
+            await RemoveTagsAsync(context, tags, token);
             await transaction.CommitAsync(token);
 
             return known;
+        }, cancellationToken);
+
+    /// <summary>Removes tags from files and then puts others on, all or none, finding terms as <see cref="TagPathsAsync"/> and <see cref="UntagPathsAsync"/> do. A file that left the index is skipped.</summary>
+    public Task<Result<Unit, ClassificationError>> ChangeTagsAsync(IReadOnlyList<ItemTerms> remove, IReadOnlyList<ItemTerms> add, CancellationToken cancellationToken)
+        => RunAsync<Unit>(async (context, token) =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(token);
+            var storedName = await StoredNamesAsync(context, token);
+            await RemoveTagsAsync(context, Rows(remove, storedName), token);
+            var added = await AddTagsAsync(context, Rows(add, storedName), token);
+            await transaction.CommitAsync(token);
+            if (added > 0) _ = Interlocked.Increment(ref generation);
+
+            return Unit.Instance;
         }, cancellationToken);
 
     /// <summary>How many files each term is on; terms on none are left out.</summary>
@@ -298,16 +298,50 @@ internal sealed class ClassificationStore(PhotoDatabase database)
             .Where(photo => photo.LocalPath != null).ToListAsync(cancellationToken))
             // CloudSync builds the path on the sync root as the user gave it, which can hold a "..".
             .Select(photo => (photo.ItemId, Path: Path.GetFullPath(photo.LocalPath!))).Where(photo => paths.Contains(photo.Path)).ToLookup(photo => photo.Path, photo => photo.ItemId);
-        // SQLite ignores the case of ASCII letters only, so É and é are matched here.
+        var tags = Rows([.. files.SelectMany(file => items[file.Path], (file, item) => new ItemTerms(item, file.Terms))], await StoredNamesAsync(context, cancellationToken));
+
+        return ([.. items.Select(item => item.Key)], tags);
+    }
+
+    // A row of item id, category name as stored and compared text for each usable term.
+    private static List<string[]> Rows(IReadOnlyList<ItemTerms> files, Func<string, string> storedName)
+        => [.. files.SelectMany(file => file.Terms.Where(term => !string.IsNullOrWhiteSpace(term.Category)), (file, term) => (Item: Key(file.ItemId), Category: term.Category.Trim(), Text: ClassificationText.NormaliseTerm(term.Text)))
+            .Where(tag => tag.Text is Option<string>.Some).Select(tag => new[] { tag.Item, storedName(tag.Category), ((Option<string>.Some)tag.Text).Value })];
+
+    // SQLite ignores the case of ASCII letters only, so É and é are matched here. The first spelling of a new category is the one kept.
+    private static async Task<Func<string, string>> StoredNamesAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
+    {
         var categories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in await context.Categories.Select(category => category.Name).ToListAsync(cancellationToken)) _ = categories.TryAdd(name, name);
 
-        return ([.. items.Select(item => item.Key)], [.. files.SelectMany(file => items[file.Path], (file, item) => (file.Terms, Item: Key(item)))
-            .SelectMany(file => file.Terms.Where(term => !string.IsNullOrWhiteSpace(term.Category)), (file, term) => (file.Item, Category: term.Category.Trim(), Text: ClassificationText.NormaliseTerm(term.Text)))
-            .Where(tag => tag.Text is Option<string>.Some).Select(tag => new[] { tag.Item, StoredName(tag.Category), ((Option<string>.Some)tag.Text).Value })]);
+        return name => categories.TryAdd(name, name) ? name : categories[name];
+    }
 
-        // The first spelling of a new category is the one kept.
-        string StoredName(string name) => categories.TryAdd(name, name) ? name : categories[name];
+    // Returns how many categories and terms were added.
+    private static async Task<int> AddTagsAsync(PhotoIndexDbContext context, List<string[]> tags, CancellationToken token)
+    {
+        var terms = JsonSerializer.Serialize(tags.Select(tag => (tag[1], tag[2])).Distinct().Select(term => new[] { Key(Guid.NewGuid()), term.Item1, Key(Guid.NewGuid()), term.Item2 }));
+        var added = await context.Database.ExecuteSqlAsync($"INSERT OR IGNORE INTO Categories (Id, Name) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({terms})", token);
+        added += await context.Database.ExecuteSqlAsync($"""
+            INSERT OR IGNORE INTO Terms (Id, Text, CategoryId, Source, Status)
+            SELECT json_extract(value, '$[2]'), json_extract(value, '$[3]'), Categories.Id, 'External', 'Active' FROM json_each({terms}) JOIN Categories ON Categories.Name = json_extract(value, '$[1]')
+            """, token);
+        _ = await context.Database.ExecuteSqlAsync($"""
+            INSERT INTO FileTags (ItemId, TermId, Origin)
+            SELECT json_extract(value, '$[0]'), Terms.Id, 'User' FROM json_each({JsonSerializer.Serialize(tags)})
+            JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]')
+            WHERE Terms.Status = 'Active' ON CONFLICT (ItemId, TermId) DO UPDATE SET Origin = 'User'
+            """, token);
+
+        return added;
+    }
+
+    private static async Task RemoveTagsAsync(PhotoIndexDbContext context, List<string[]> tags, CancellationToken token)
+    {
+        _ = await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM FileTags WHERE (ItemId, TermId) IN (SELECT json_extract(value, '$[0]'), Terms.Id FROM json_each({JsonSerializer.Serialize(tags)})
+            JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]'))
+            """, token);
     }
 
     private static async Task<ClassificationError?> RefusalAsync(PhotoIndexDbContext context, Term term, CancellationToken cancellationToken)

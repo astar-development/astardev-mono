@@ -117,10 +117,11 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ClassificationTransferViewModel>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationsViewModel>(provider, CultureInfo.CurrentCulture, HoldsTerms(provider)))
             .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, HoldsTerms(provider)))
+            .AddSingleton<ClassificationReady>()
             .AddSingleton<SyncedFolders>()
             .AddSingleton<TagRequestHandler>()
             .AddHostedService(provider => ActivatorUtilities.CreateInstance<TagRequestServer>(provider,
-                PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")), HoldsTerms(provider)))
+                PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"))))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())
