@@ -12,6 +12,12 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
     private const int BatchSize = 1000;
     private const int StatementRows = 1000;
 
+    // CROSS JOIN keeps SQLite on the FileLinks primary key, so a page never sorts. Files stored nowhere have a negative size.
+    private const string UserLinksSql = """
+        FROM FileLinks AS l CROSS JOIN FileSearch AS f ON f.ItemId = l.ItemId
+        WHERE l.Origin = 'User' AND f.Size >= 0
+        """;
+
     /// <inheritdoc/>
     public async Task<Result<Unit, ClassificationError>> ReplaceAutoLinksAsync(IReadOnlyList<ItemTermLinks> updates, CancellationToken cancellationToken)
     {
@@ -84,6 +90,19 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
         }, null, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<Result<UserFileLinksPage, ClassificationError>> ListUserLinksAsync(Option<UserFileLink> after, int take, CancellationToken cancellationToken)
+        => ClassificationStore.RunAsync<UserFileLinksPage>(contextFactory, async (context, token) =>
+        {
+            // Ids are stored as upper-case text, so empty strings sort before every link.
+            var (item, term) = after is Option<UserFileLink>.Some some ? (BulkSql.Text(some.Value.ItemId.Value), BulkSql.Text(some.Value.TermId.Value)) : (string.Empty, string.Empty);
+            var total = after is Option<UserFileLink>.Some ? Option.None<long>() : Option.Some(await context.Database.SqlQueryRaw<long>("SELECT count(*) AS Value " + UserLinksSql).SingleAsync(token).ConfigureAwait(false));
+            var rows = await context.Database.SqlQueryRaw<UserLinkRow>("SELECT l.ItemId, l.TermId " + UserLinksSql + " AND (l.ItemId, l.TermId) > ({0}, {1}) ORDER BY l.ItemId, l.TermId LIMIT {2}", item, term, take + 1)
+                .ToListAsync(token).ConfigureAwait(false);
+
+            return new Ok<UserFileLinksPage, ClassificationError>(new UserFileLinksPage([.. rows.Take(take).Select(row => new UserFileLink(new ItemId(row.ItemId), new TermId(row.TermId)))], rows.Count > take, total));
+        }, null, cancellationToken);
+
+    /// <inheritdoc/>
     public Task<Result<IReadOnlyDictionary<TermId, int>, ClassificationError>> GetFileCountsAsync(CancellationToken cancellationToken)
         => ClassificationStore.RunAsync<IReadOnlyDictionary<TermId, int>>(contextFactory, async (context, token) =>
         {
@@ -145,5 +164,13 @@ internal sealed class FileClassificationStore(IDbContextFactory<CloudSyncDbConte
                 [.. rows.SelectMany(row => new object[] { BulkSql.Text(row.ItemId.Value), BulkSql.Text(row.TermId.Value), nameof(FileLinkOrigin.Auto) })]), cancellationToken).ConfigureAwait(false);
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>One user link as SQL returns it.</summary>
+    private sealed class UserLinkRow
+    {
+        public Guid ItemId { get; set; }
+
+        public Guid TermId { get; set; }
     }
 }

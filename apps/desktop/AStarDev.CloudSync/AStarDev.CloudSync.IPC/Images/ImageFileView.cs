@@ -1,6 +1,6 @@
 namespace AStarDev.CloudSync.IPC;
 
-/// <summary>One image file. Its paths come from the user's files, so <see cref="ToString"/> is redacted.</summary>
+/// <summary>One listed file. Its paths come from the user's files, so <see cref="ToString"/> is redacted.</summary>
 /// <param name="ItemId">The daemon's identity for the file.</param>
 /// <param name="AccountId">The account that holds the file.</param>
 /// <param name="AccountName">The display name of that account.</param>
@@ -18,6 +18,9 @@ public sealed record ImageFileView(Guid ItemId, Guid AccountId, string AccountNa
 
     /// <summary>The text of the file's active terms in the <c>Place</c> category, matched from its path, such as <c>paris</c>. Empty from a daemon that does not send them.</summary>
     public IReadOnlyList<string> Places { get; init; } = [];
+
+    /// <summary>Whether the file is an image, a video or another file. <see cref="FileKind.Image"/> from a daemon that does not send it.</summary>
+    public FileKind Kind { get; init; }
 
     /// <summary>Returns a redacted form, because the paths come from the user's files.</summary>
     public override string ToString() => "ImageFileView(redacted)";

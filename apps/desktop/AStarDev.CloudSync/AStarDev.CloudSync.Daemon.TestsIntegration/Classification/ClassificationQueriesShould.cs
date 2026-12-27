@@ -81,6 +81,24 @@ public sealed class ClassificationQueriesShould
     }
 
     [Fact]
+    public async Task list_the_users_tags_a_page_at_a_time_and_leave_out_the_automatic_ones()
+    {
+        await using var host = await SeededHostAsync(Token);
+        await SaveFilesAsync(host, Token, "Photos/a.jpg");
+        var terms = (await host.Services.GetRequiredService<ITermStore>().ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Term>, ClassificationError>>().Value;
+        var links = host.Services.GetRequiredService<IFileClassificationStore>();
+        var item = (await links.GetItemsForTermAsync(terms.Single(term => term.Text == "jpg").Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<ItemId>, ClassificationError>>().Value.ShouldHaveSingleItem();
+        foreach (var term in terms.Where(term => term.Text is "png" or "gif")) _ = await links.AssignUserLinkAsync(item, term.Id, Token);
+        var query = host.Services.GetRequiredService<UserFileTagsQuery>();
+
+        var first = (await query.HandleAsync(new ListUserFileTags(Take: 0), Token)).ShouldBeOfType<Ok<UserFileTagsView, IpcError>>().Value;
+        var second = (await query.HandleAsync(new ListUserFileTags(first.Tags.ShouldHaveSingleItem()), Token)).ShouldBeOfType<Ok<UserFileTagsView, IpcError>>().Value;
+
+        (first.HasMore, first.Total, second.HasMore, second.Total).ShouldBe((true, (long?)2, false, (long?)null));
+        first.Tags.Concat(second.Tags).ShouldBe(terms.Where(term => term.Text is "png" or "gif").Select(term => new UserFileTagView(item.Value, term.Id.Value)), ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task bring_a_page_request_into_range()
     {
         await using var host = await SeededHostAsync(Token);

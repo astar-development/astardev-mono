@@ -18,8 +18,8 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
     // The frame holds 1 MiB; the rest is left for the envelope and the page's own fields.
     private const int MessageBudget = 1_000_000;
 
-    // Property names, two ids, two dates, the size and the JSON punctuation of one file, rounded up; each listed text adds its own bytes and a comma.
-    private const int FileOverhead = 450;
+    // Property names, the kind, two ids, two dates, the size and the JSON punctuation of one file, rounded up; each listed text adds its own bytes and a comma.
+    private const int FileOverhead = 470;
 
     // One quoted id and its comma.
     private const int IdBytes = 40;
@@ -32,8 +32,8 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
         if (databaseState.Mode == DatabaseMode.Recovery) return new Fail<ImageFilePage, IpcError>(new HandlerFailed(RecoveryMessage));
 
         var criteria = new ImageFileCriteria(query.AfterItemId is { } after ? Option.Some(new ItemId(after)) : Option.None<ItemId>(),
-            query.SinceChange is { } since ? Option.Some(since) : Option.None<long>(), query.IncludeVideos ? [.. ImageExtensions.All, .. VideoExtensions.All] : ImageExtensions.All,
-            Math.Clamp(query.Take, 1, MaxTake));
+            query.SinceChange is { } since ? Option.Some(since) : Option.None<long>(), Extensions(query),
+            Math.Clamp(query.Take, 1, MaxTake), query.IncludeOtherFiles);
 
         return await store.ListAsync(criteria, cancellationToken) switch
         {
@@ -42,6 +42,16 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
+
+    // With other files the store lists every file but the ones named, which are the videos when they were not asked for.
+    private static IReadOnlyList<string> Extensions(ListImageFiles query)
+        => (query.IncludeOtherFiles, query.IncludeVideos) switch
+        {
+            (true, true) => [],
+            (true, false) => VideoExtensions.All,
+            (false, true) => [.. ImageExtensions.All, .. VideoExtensions.All],
+            (false, false) => ImageExtensions.All
+        };
 
     private static ImageFilePage Page(ImageFileListing listing)
     {
@@ -67,7 +77,9 @@ internal sealed class ImageFilesQuery(IImageFileStore store, IDatabaseState data
 
     private static ImageFileView View(ItemId itemId, ListedImageFile file)
         => new(itemId.Value, file.AccountId.Value, file.AccountName, file.Path.Value, file.IsOnDisk ? Path.Combine(file.LocalRootPath, file.Path.Value) : null, file.Size, file.LocalHash.ToNullable(), file.ModifiedUtc, file.FirstSeenUtc,
-            [.. file.TermIds.Select(term => term.Value)]) { Categories = file.Categories, Places = file.Places };
+            [.. file.TermIds.Select(term => term.Value)]) { Categories = file.Categories, Places = file.Places, Kind = Kind(file.Path.Value) };
+
+    private static FileKind Kind(string path) => ImageExtensions.IsImage(path) ? FileKind.Image : VideoExtensions.IsVideo(path) ? FileKind.Video : FileKind.Other;
 
     // The IPC encoder writes every character outside printable ASCII, and a few inside it, as a six-byte escape, so this is an upper bound.
     private static int JsonBytes(string? text)

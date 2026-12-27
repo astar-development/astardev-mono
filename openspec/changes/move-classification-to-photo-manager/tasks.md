@@ -4,8 +4,8 @@ Each group is one pull request, merged in order unless it says otherwise. Groups
 
 ## 1. CloudSync daemon: what the photo manager needs
 
-- [ ] 1.1 Add the other-files option and each file's kind to `ListImageFiles`; verify with `ImageFileStoreShould` and the daemon's image query tests
-- [ ] 1.2 Add a temporary query that pages through user tags by item and term id with a total, within one IPC frame; verify with store and handler tests, including a page cut short
+- [x] 1.1 Add the other-files option and each file's kind to `ListImageFiles`; verify with `ImageFileStoreShould` and the daemon's image query tests
+- [x] 1.2 Add a temporary query that pages through user tags by item and term id, with the total on the first page; verify with store and handler tests, including a full page fitting one IPC frame
 
 ## 2. Photo manager: index every file
 

@@ -49,6 +49,30 @@ public sealed class ImageFilesQueryShould
         store.Criteria.Extensions.ShouldContain("mp4");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeaveOutOnlyTheVideosNotAskedForWhenOtherFilesAre(bool includeVideos)
+    {
+        var store = new StubStore([]);
+
+        _ = await PageAsync(Query(store), new ListImageFiles(IncludeVideos: includeVideos, IncludeOtherFiles: true));
+
+        var criteria = store.Criteria.ShouldNotBeNull();
+        criteria.AllExcept.ShouldBeTrue();
+        criteria.Extensions.ShouldBe(includeVideos ? [] : VideoExtensions.All);
+    }
+
+    [Fact]
+    public async Task SayWhetherEachFileIsAnImageAVideoOrAnotherFile()
+    {
+        var store = new StubStore([File("a.JPG", isOnDisk: true), File("b.mp4", isOnDisk: true), File("c.pdf", isOnDisk: true), File("README", isOnDisk: true)]);
+
+        var page = await PageAsync(Query(store), new ListImageFiles(IncludeVideos: true, IncludeOtherFiles: true));
+
+        page.Files.Select(file => file.Kind).ShouldBe([FileKind.Image, FileKind.Video, FileKind.Other, FileKind.Other]);
+    }
+
     [Fact]
     public async Task PassTheItemCursorTheChangeCursorTheImageExtensionsAndABoundedTakeToTheStore()
     {
