@@ -1,8 +1,8 @@
 # 8 Conflict Resolution UX
 
 > **Behaviour lives in the spec.**
-> How a conflict is stored, announced, listed, resolved (keep local, keep remote, keep both, defer, many at once) and journaled is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
-> When reconciliation raises a conflict is in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md).
+> How a conflict is stored, announced, listed, resolved (keep local, keep remote, keep both, defer, many at once) and journaled is specified in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).
+> When reconciliation raises a conflict is in [`cloudsync/reconciliation`](../behaviour/cloudsync/reconciliation.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

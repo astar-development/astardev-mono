@@ -1,7 +1,7 @@
 # Reconciliation Decision Table
 
 > **Behaviour lives in the spec.**
-> The decision table itself is specified, requirement by requirement, in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md).
+> The decision table itself is specified, requirement by requirement, in [`cloudsync/reconciliation`](../behaviour/cloudsync/reconciliation.md).
 > This document keeps the principles the table is built from.
 > Where they disagree, the spec wins.
 

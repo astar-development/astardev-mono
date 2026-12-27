@@ -1,8 +1,8 @@
 # 7 Daemon and UI IPC Contract
 
 > **Behaviour lives in the spec.**
-> The transport, message kinds, framing, failure replies, startup gate and reconnection are specified in [`cloudsync/daemon-ipc`](../../openspec/specs/cloudsync/daemon-ipc/spec.md).
-> This document keeps the reasoning behind them, and a message catalogue for reference; conflict messages are specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+> The transport, message kinds, framing, failure replies, startup gate and reconnection are specified in [`cloudsync/daemon-ipc`](../behaviour/cloudsync/daemon-ipc.md).
+> This document keeps the reasoning behind them, and a message catalogue for reference; conflict messages are specified in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).
 > Where they disagree, the spec wins.
 
 ---
@@ -172,5 +172,5 @@ A client reads the current state with a query when a screen opens, then follows 
 
 ## Conflict Workflow
 
-How conflicts are listed (`GetConflicts`), resolved (`ResolveConflict` with `KeepLocal`, `KeepRemote`, `KeepBoth` or `Defer`) and announced (`ConflictDetected`, `ConflictResolved`) is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
-How a client keeps per-job totals and the tray badge while paging is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+How conflicts are listed (`GetConflicts`), resolved (`ResolveConflict` with `KeepLocal`, `KeepRemote`, `KeepBoth` or `Defer`) and announced (`ConflictDetected`, `ConflictResolved`) is specified in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).
+How a client keeps per-job totals and the tray badge while paging is specified in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).

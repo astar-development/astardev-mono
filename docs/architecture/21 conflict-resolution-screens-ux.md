@@ -1,7 +1,7 @@
 # 21 Conflict Resolution UX
 
 > **Behaviour lives in the spec.**
-> What the conflict screens must guarantee (listing waiting conflicts, the four choices, confirmation before sending, keep both promoted without relying on colour) is specified in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+> What the conflict screens must guarantee (listing waiting conflicts, the four choices, confirmation before sending, keep both promoted without relying on colour) is specified in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).
 > The reasoning is in document 08.
 > This document keeps the intent of the screens.
 > Where they disagree, the spec wins.

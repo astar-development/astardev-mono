@@ -1,8 +1,8 @@
 # 26 Web UI and Shared Presentation
 
 > **Behaviour lives in the specs.**
-> What the web client adds (localhost only, a connection per tab, routes and deep links, browser adapters) is specified in [`cloudsync/web-client`](../../openspec/specs/cloudsync/web-client/spec.md).
-> The behaviour both clients share is in the UX specs, such as [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md).
+> What the web client adds (localhost only, a connection per tab, routes and deep links, browser adapters) is specified in [`cloudsync/web-client`](../behaviour/cloudsync/web-client.md).
+> The behaviour both clients share is in the UX specs, such as [`cloudsync/navigation-and-shell`](../behaviour/cloudsync/navigation-and-shell.md).
 > This document keeps the reasoning and the design constraints behind them.
 > Where they disagree, the specs win.
 

@@ -1,7 +1,7 @@
 # Sync State Model
 
 > **Behaviour lives in the spec.**
-> What CloudSync does with item identity, the known baseline, unobserved local state and local-only files is specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md).
+> What CloudSync does with item identity, the known baseline, unobserved local state and local-only files is specified in [`cloudsync/sync-state`](../behaviour/cloudsync/sync-state.md).
 > This document keeps the rationale and the storage design behind it.
 > Where they disagree, the spec wins.
 
@@ -201,7 +201,7 @@ Used primarily for diagnostics and supportability.
 
 ### SyncScopes
 
-The remote folders a sync job synchronises. Coverage rules are specified in [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md).
+The remote folders a sync job synchronises. Coverage rules are specified in [`cloudsync/sync-scopes`](../behaviour/cloudsync/sync-scopes.md).
 
 | Column | Notes |
 | -------- | -------- |
@@ -241,11 +241,11 @@ OneDrive
 ```
 
 A row with an empty `RemoteItemId` is local-only: it exists on disk but the provider has no item for it.
-When such rows are created is specified in [`cloudsync/sync-state`](../../openspec/specs/cloudsync/sync-state/spec.md) and [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
+When such rows are created is specified in [`cloudsync/sync-state`](../behaviour/cloudsync/sync-state.md) and [`cloudsync/crawl-and-delta`](../behaviour/cloudsync/crawl-and-delta.md).
 
 ### RemovedFolders
 
-Folders a remote delete removed from `Items` whose local folders still have to be dealt with. What happens to them is specified in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
+Folders a remote delete removed from `Items` whose local folders still have to be dealt with. What happens to them is specified in [`cloudsync/crawl-and-delta`](../behaviour/cloudsync/crawl-and-delta.md).
 
 | Column | Notes |
 | -------- | -------- |

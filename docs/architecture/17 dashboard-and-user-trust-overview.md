@@ -1,7 +1,7 @@
 # 17 Dashboard and User Trust Overview
 
 > **Behaviour lives in the spec.**
-> The overall health, progress, pipeline stages, setup and idle states and the attention summary are specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md).
+> The overall health, progress, pipeline stages, setup and idle states and the attention summary are specified in [`cloudsync/trust-status`](../behaviour/cloudsync/trust-status.md).
 > This document keeps the reasoning and intent behind the dashboard.
 > Where they disagree, the spec wins.
 

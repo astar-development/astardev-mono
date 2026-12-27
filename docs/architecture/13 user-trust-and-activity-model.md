@@ -1,8 +1,8 @@
 # 13 User Trust and Activity Model
 
 > **Behaviour lives in the spec.**
-> How the daemon reports each job's activity, how a client picks the overall health, and what the dashboard shows are specified in [`cloudsync/trust-status`](../../openspec/specs/cloudsync/trust-status/spec.md).
-> Which events notify the user is in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
+> How the daemon reports each job's activity, how a client picks the overall health, and what the dashboard shows are specified in [`cloudsync/trust-status`](../behaviour/cloudsync/trust-status.md).
+> Which events notify the user is in [`cloudsync/notifications-and-tray`](../behaviour/cloudsync/notifications-and-tray.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

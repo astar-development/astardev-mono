@@ -1,8 +1,8 @@
 # 5 Operation Execution Pipeline
 
 > **Behaviour lives in the spec.**
-> How operations are queued, claimed, retried, rate-limited, dead-lettered, recovered after a crash, limited per item and per account, paused and pruned is specified in [`cloudsync/operation-execution`](../../openspec/specs/cloudsync/operation-execution/spec.md).
-> What happens on disk after a remote folder delete is in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
+> How operations are queued, claimed, retried, rate-limited, dead-lettered, recovered after a crash, limited per item and per account, paused and pruned is specified in [`cloudsync/operation-execution`](../behaviour/cloudsync/operation-execution.md).
+> What happens on disk after a remote folder delete is in [`cloudsync/crawl-and-delta`](../behaviour/cloudsync/crawl-and-delta.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

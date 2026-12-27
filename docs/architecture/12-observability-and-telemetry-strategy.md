@@ -1,8 +1,8 @@
 # 12 Observability and Telemetry Strategy
 
 > **Behaviour lives in the spec.**
-> Logging, correlation identifiers, OpenTelemetry export, traces, metrics, the event journal, the local telemetry store and progress throttling are specified in [`cloudsync/observability`](../../openspec/specs/cloudsync/observability/spec.md).
-> Health checks are in [`cloudsync/error-recovery`](../../openspec/specs/cloudsync/error-recovery/spec.md).
+> Logging, correlation identifiers, OpenTelemetry export, traces, metrics, the event journal, the local telemetry store and progress throttling are specified in [`cloudsync/observability`](../behaviour/cloudsync/observability.md).
+> Health checks are in [`cloudsync/error-recovery`](../behaviour/cloudsync/error-recovery.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

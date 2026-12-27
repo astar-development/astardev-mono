@@ -1,8 +1,8 @@
 # 22 Activity, History and Audit UX
 
 > **Behaviour lives in the spec.**
-> The Activity, Queue, History and Audit screens, operation details, export and the diagnostics screens are specified in [`cloudsync/activity-and-audit`](../../openspec/specs/cloudsync/activity-and-audit/spec.md).
-> What the event journal records is in [`cloudsync/observability`](../../openspec/specs/cloudsync/observability/spec.md).
+> The Activity, Queue, History and Audit screens, operation details, export and the diagnostics screens are specified in [`cloudsync/activity-and-audit`](../behaviour/cloudsync/activity-and-audit.md).
+> What the event journal records is in [`cloudsync/observability`](../behaviour/cloudsync/observability.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

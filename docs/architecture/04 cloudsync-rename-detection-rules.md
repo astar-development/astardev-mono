@@ -1,7 +1,7 @@
 # Rename Detection Rules
 
 > **Behaviour lives in the spec.**
-> When CloudSync treats a path change as a rename, and what evidence it needs, is specified in [`cloudsync/rename-detection`](../../openspec/specs/cloudsync/rename-detection/spec.md).
+> When CloudSync treats a path change as a rename, and what evidence it needs, is specified in [`cloudsync/rename-detection`](../behaviour/cloudsync/rename-detection.md).
 > This document keeps the reasoning behind those rules.
 > Where they disagree, the spec wins.
 
