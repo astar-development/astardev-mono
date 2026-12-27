@@ -48,6 +48,7 @@ A scope whose path is unknown SHALL cover nothing.
 ## Deselecting keeps files and drops queued work
 Excluding or removing a scope SHALL NOT delete already-synchronised local files.
 Pending operations inside the deselected subtree SHALL be discarded; other pending operations SHALL stay.
+The baseline staged for a discarded operation SHALL be discarded with it.
 
 ### Example: Deselect a folder
 - **GIVEN** pending operations inside and outside `Documents/Archive`

@@ -6,7 +6,7 @@ namespace AStarDev.CloudSync.Ports;
 /// <summary>Removes queued work that no longer belongs to a selected sync scope.</summary>
 public interface IOperationQueuePruner
 {
-    /// <summary>Deletes pending operations for the files at or below a path in one job. Running and completed operations are kept.</summary>
+    /// <summary>Deletes pending operations for the files at or below a path in one job, with their staged baselines, in one transaction. Running and completed operations are kept.</summary>
     /// <param name="jobId">The job whose operations to inspect.</param>
     /// <param name="subtree">The folder path to stop synchronising, including its descendants.</param>
     /// <param name="cancellationToken">Cancelling before the write completes deletes nothing.</param>

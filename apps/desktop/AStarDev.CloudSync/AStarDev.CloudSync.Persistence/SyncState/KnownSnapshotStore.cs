@@ -10,7 +10,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
 {
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAsync(SyncJobId jobId, CancellationToken cancellationToken)
-        => ListWhereAsync(jobId, context => context.KnownSnapshots.Where(row => row.SyncJobId == jobId), cancellationToken);
+        => ListWhereAsync(jobId, context => OfJob(context, jobId), cancellationToken);
 
     /// <inheritdoc/>
     public async Task<Result<IReadOnlyList<ItemId>, StoreError>> ListIdsAsync(SyncJobId jobId, CancellationToken cancellationToken)
@@ -19,7 +19,7 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
 
-            return await context.KnownSnapshots.AsNoTracking().Where(row => row.SyncJobId == jobId).Select(row => row.ItemId).ToListAsync(token).ConfigureAwait(false);
+            return await OfJob(context, jobId).Select(row => row.ItemId).ToListAsync(token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
         return outcome.ToResult(ToStorageFailure);
@@ -32,6 +32,10 @@ internal sealed class KnownSnapshotStore(IDbContextFactory<CloudSyncDbContext> c
     /// <inheritdoc/>
     public Task<Result<IReadOnlyList<KnownEntry>, StoreError>> ListAtPathsAsync(SyncJobId jobId, IReadOnlyCollection<RelativePath> paths, CancellationToken cancellationToken)
         => ListWhereAsync(jobId, context => AtPaths(context, jobId, paths), cancellationToken);
+
+    /// <summary>The baselines of a job, found through the <c>(SyncJobId, Path)</c> index.</summary>
+    internal static IQueryable<KnownSnapshotEntity> OfJob(CloudSyncDbContext context, SyncJobId jobId)
+        => context.KnownSnapshots.AsNoTracking().Where(row => row.SyncJobId == jobId);
 
     /// <summary>The baselines of any of the given items, of every job, filtered in SQL. It leaves the job out of the filter so SQLite looks each item up by primary key instead of reading every baseline of the job; the caller keeps only the baselines of its job.</summary>
     internal static IQueryable<KnownSnapshotEntity> WithIds(CloudSyncDbContext context, IReadOnlyCollection<ItemId> itemIds)
