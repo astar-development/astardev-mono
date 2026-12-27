@@ -160,9 +160,9 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
         // EF stores a Guid as upper-case text.
         var rows = JsonSerializer.Serialize(page.Tags.Select(tag => new[] { tag.ItemId.ToString().ToUpperInvariant(), tag.TermId.ToString().ToUpperInvariant() }));
         var stored = await context.Database.ExecuteSqlAsync($"""
-            INSERT INTO FileTags (ItemId, TermId, Origin)
-            SELECT Photos.ItemId, Terms.Id, 'User' FROM json_each({rows}) JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Terms ON Terms.Id = json_extract(value, '$[1]') WHERE true
-            ON CONFLICT (ItemId, TermId) DO UPDATE SET Origin = 'User'
+            INSERT INTO FileTags (FileKey, TermKey, Origin)
+            SELECT Photos.FileKey, Terms.TermKey, 'User' FROM json_each({rows}) JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Terms ON Terms.Id = json_extract(value, '$[1]') WHERE true
+            ON CONFLICT (FileKey, TermKey) DO UPDATE SET Origin = 'User'
             """, cancellationToken);
         var withoutFile = stored == page.Tags.Count ? 0 : await context.Database.SqlQuery<long>(
             $"SELECT count(*) AS Value FROM json_each({rows}) WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE Photos.ItemId = json_extract(value, '$[0]'))").SingleAsync(cancellationToken);

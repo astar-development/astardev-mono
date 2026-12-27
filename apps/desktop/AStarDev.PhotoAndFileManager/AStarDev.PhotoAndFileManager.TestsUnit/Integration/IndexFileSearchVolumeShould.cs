@@ -160,8 +160,8 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
             """);
         await RunAsync($"""
             WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n < {Files - 1}), tags(t) AS (VALUES (0), (1), (2), (3), (4), (5), (6), (7))
-            INSERT INTO FileTags (ItemId, TermId, Origin)
-            SELECT {string.Format(CultureInfo.InvariantCulture, Hex, "n")}, {string.Format(CultureInfo.InvariantCulture, Hex, $"CASE t WHEN 7 THEN {Terms} ELSE (n * 13 + t * 101) % {Terms} END")}, 'Automatic' FROM numbers, tags
+            INSERT INTO FileTags (FileKey, TermKey, Origin)
+            SELECT n + 1, 1 + CASE t WHEN 7 THEN {Terms} ELSE (n * 13 + t * 101) % {Terms} END, 'Automatic' FROM numbers, tags
             """);
 
         async Task RunAsync(string sql) => _ = await context.Database.ExecuteSqlRawAsync(sql, Token);

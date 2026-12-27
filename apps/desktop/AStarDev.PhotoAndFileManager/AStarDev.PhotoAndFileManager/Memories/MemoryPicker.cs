@@ -176,10 +176,10 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
     public Task<Result<Dictionary<Guid, string>, string>> PlacesAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
         => database.ReadAsync((context, token) =>
             (from tag in context.FileTags
-             join term in context.Terms on tag.TermId equals term.Id
-             join category in context.Categories on term.CategoryId equals category.Id
-             where itemIds.Contains(tag.ItemId) && term.Status == TermStatus.Active && category.Name == PlaceTagSender.Category
-             group term.Text by tag.ItemId into places
+             join file in context.SearchableFiles on tag.FileKey equals file.FileKey
+             join category in context.Categories on tag.Term.CategoryId equals category.Id
+             where itemIds.Contains(file.ItemId) && tag.Term.Status == TermStatus.Active && category.Name == PlaceTagSender.Category
+             group tag.Term.Text by file.ItemId into places
              select new { ItemId = places.Key, Place = places.Min()! }).ToDictionaryAsync(row => row.ItemId, row => row.Place, token), cancellationToken);
 
     /// <summary>Records that the photos were shown now, so they are not picked again within the repeat window.</summary>
@@ -260,10 +260,10 @@ internal sealed class MemoryPicker(PhotoDatabase database, TimeProvider time, Ra
         var names = settings.ExcludedCategories.ToList();
 
         return [.. await (from category in context.Categories
-                          join term in context.Terms on category.Id equals term.CategoryId
-                          join tag in context.FileTags on term.Id equals tag.TermId
-                          where names.Contains(category.Name) && term.Status == TermStatus.Active
-                          select tag.ItemId).ToListAsync(cancellationToken)];
+                          join tag in context.FileTags on category.Id equals tag.Term.CategoryId
+                          join file in context.SearchableFiles on tag.FileKey equals file.FileKey
+                          where names.Contains(category.Name) && tag.Term.Status == TermStatus.Active
+                          select file.ItemId).ToListAsync(cancellationToken)];
     }
 
     private static async Task<List<Guid>> OnThisDayAsync(IQueryable<Photo> eligible, HashSet<Guid> excluded, MemorySettings settings, DateTime today, CancellationToken cancellationToken)

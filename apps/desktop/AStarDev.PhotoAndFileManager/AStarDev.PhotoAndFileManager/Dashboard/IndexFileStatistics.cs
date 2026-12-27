@@ -88,11 +88,10 @@ internal sealed class IndexFileStatistics(PhotoDatabase database, LocalisationSe
     {
         // Working out each file's distinct categories before joining the files is five times faster than counting distinct files per category.
         var tagged = (from tag in context.FileTags
-                      join term in context.Terms on tag.TermId equals term.Id
-                      where term.Status == TermStatus.Active
-                      select new { tag.ItemId, term.CategoryId }).Distinct();
+                      where tag.Term.Status == TermStatus.Active
+                      select new { tag.FileKey, tag.Term.CategoryId }).Distinct();
         var counts = await (from row in tagged
-                            join file in files on row.ItemId equals file.ItemId
+                            join file in files on row.FileKey equals file.FileKey
                             group row by row.CategoryId into category
                             select new { category.Key, Count = category.LongCount() }).ToListAsync(cancellationToken);
         var names = await context.Categories.AsNoTracking().ToDictionaryAsync(category => category.Id, category => category.Name, cancellationToken);

@@ -147,9 +147,9 @@ internal sealed class ClassificationStore(PhotoDatabase database)
     public Task<Result<TermFilesPage, ClassificationError>> FilesOfTermAsync(Guid termId, int skip, int take, CancellationToken cancellationToken)
         => RunAsync<TermFilesPage>(async (context, token) =>
         {
-            var total = await context.FileTags.CountAsync(tag => tag.TermId == termId, token);
+            var total = await context.FileTags.CountAsync(tag => tag.Term.Id == termId, token);
             // Ordered in the narrow search table, whose index holds the names; the wide rows are read for this page only.
-            var ids = await context.SearchableFiles.Where(file => context.FileTags.Where(tag => tag.TermId == termId).Select(tag => tag.ItemId).Contains(file.ItemId))
+            var ids = await context.SearchableFiles.Where(file => context.FileTags.Where(tag => tag.Term.Id == termId).Select(tag => tag.FileKey).Contains(file.FileKey))
                 .OrderBy(file => file.Name).ThenBy(file => file.ItemId).Skip(skip).Take(take).Select(file => file.ItemId).ToListAsync(token);
             var files = await context.Photos.IgnoreQueryFilters().Where(file => ids.Contains(file.ItemId)).Select(file => new { file.ItemId, file.RelativePath, file.AccountName })
                 .ToDictionaryAsync(file => file.ItemId, file => new TermFile(file.RelativePath, file.AccountName), token);
@@ -196,8 +196,12 @@ internal sealed class ClassificationStore(PhotoDatabase database)
             if (!await context.Photos.IgnoreQueryFilters().AnyAsync(file => file.ItemId == itemId, token)) return new ClassificationError(ClassificationFailure.FileNotFound);
             if (!await context.Terms.AnyAsync(term => term.Id == termId, token)) return new ClassificationError(ClassificationFailure.TermNotFound);
 
-            _ = await context.Database.ExecuteSqlAsync(
-                $"INSERT INTO FileTags (ItemId, TermId, Origin) VALUES ({Key(itemId)}, {Key(termId)}, 'User') ON CONFLICT (ItemId, TermId) DO UPDATE SET Origin = 'User'", token);
+            // A file or term that went meanwhile gives NULL, which the table refuses.
+            _ = await context.Database.ExecuteSqlAsync($"""
+                INSERT INTO FileTags (FileKey, TermKey, Origin)
+                VALUES ((SELECT FileKey FROM Photos WHERE ItemId = {Key(itemId)}), (SELECT TermKey FROM Terms WHERE Id = {Key(termId)}), 'User')
+                ON CONFLICT (FileKey, TermKey) DO UPDATE SET Origin = 'User'
+                """, token);
 
             return Unit.Instance;
         }, cancellationToken);
@@ -205,7 +209,9 @@ internal sealed class ClassificationStore(PhotoDatabase database)
     /// <summary>Removes a tag, whoever added it.</summary>
     /// <returns>Whether the file had it.</returns>
     public Task<Result<bool, ClassificationError>> RemoveTagAsync(Guid itemId, Guid termId, CancellationToken cancellationToken)
-        => RunAsync<bool>(async (context, token) => await context.FileTags.Where(tag => tag.ItemId == itemId && tag.TermId == termId).ExecuteDeleteAsync(token) > 0, cancellationToken);
+        => RunAsync<bool>(async (context, token) => await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM FileTags WHERE FileKey = (SELECT FileKey FROM Photos WHERE ItemId = {Key(itemId)}) AND TermKey = (SELECT TermKey FROM Terms WHERE Id = {Key(termId)})
+            """, token) > 0, cancellationToken);
 
     /// <summary>
     /// Tags the files at these paths for the user, all or none. Each term is found by its category's name, ignoring case, and its compared text; a missing one is added as an active external term.
@@ -255,7 +261,7 @@ internal sealed class ClassificationStore(PhotoDatabase database)
     /// <summary>How many files each term is on; terms on none are left out.</summary>
     public Task<Result<IReadOnlyDictionary<Guid, int>, ClassificationError>> FileCountsAsync(CancellationToken cancellationToken)
         => RunAsync<IReadOnlyDictionary<Guid, int>>(async (context, token) =>
-            await context.FileTags.GroupBy(tag => tag.TermId).Select(group => new { TermId = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.TermId, row => row.Count, token), cancellationToken);
+            await context.TermFileCounts().ToDictionaryAsync(row => row.TermId, row => row.Count, token), cancellationToken);
 
     /// <summary>The version of the seed last applied; none when none was.</summary>
     public Task<Result<Option<string>, ClassificationError>> SeedVersionAsync(CancellationToken cancellationToken)
@@ -327,10 +333,10 @@ internal sealed class ClassificationStore(PhotoDatabase database)
             SELECT json_extract(value, '$[2]'), json_extract(value, '$[3]'), Categories.Id, 'External', 'Active' FROM json_each({terms}) JOIN Categories ON Categories.Name = json_extract(value, '$[1]')
             """, token);
         _ = await context.Database.ExecuteSqlAsync($"""
-            INSERT INTO FileTags (ItemId, TermId, Origin)
-            SELECT json_extract(value, '$[0]'), Terms.Id, 'User' FROM json_each({JsonSerializer.Serialize(tags)})
+            INSERT INTO FileTags (FileKey, TermKey, Origin)
+            SELECT Photos.FileKey, Terms.TermKey, 'User' FROM json_each({JsonSerializer.Serialize(tags)})
             JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]')
-            WHERE Terms.Status = 'Active' ON CONFLICT (ItemId, TermId) DO UPDATE SET Origin = 'User'
+            WHERE Terms.Status = 'Active' ON CONFLICT (FileKey, TermKey) DO UPDATE SET Origin = 'User'
             """, token);
 
         return added;
@@ -339,8 +345,8 @@ internal sealed class ClassificationStore(PhotoDatabase database)
     private static async Task RemoveTagsAsync(PhotoIndexDbContext context, List<string[]> tags, CancellationToken token)
     {
         _ = await context.Database.ExecuteSqlAsync($"""
-            DELETE FROM FileTags WHERE (ItemId, TermId) IN (SELECT json_extract(value, '$[0]'), Terms.Id FROM json_each({JsonSerializer.Serialize(tags)})
-            JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]'))
+            DELETE FROM FileTags WHERE (FileKey, TermKey) IN (SELECT Photos.FileKey, Terms.TermKey FROM json_each({JsonSerializer.Serialize(tags)})
+            JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Categories ON Categories.Name = json_extract(value, '$[1]') JOIN Terms ON Terms.CategoryId = Categories.Id AND Terms.Text = json_extract(value, '$[2]'))
             """, token);
     }
 
@@ -361,7 +367,8 @@ internal sealed class ClassificationStore(PhotoDatabase database)
         var paths = await context.Photos.IgnoreQueryFilters().Where(file => ids.Contains(file.ItemId)).Select(file => new { file.ItemId, file.RelativePath })
             .ToDictionaryAsync(file => file.ItemId, file => file.RelativePath, cancellationToken);
         var current = batch.Where(file => paths.GetValueOrDefault(file.File.ItemId) == file.File.Path).ToList();
-        var held = (await context.FileTags.AsNoTracking().Where(tag => ids.Contains(tag.ItemId)).ToListAsync(cancellationToken)).ToLookup(tag => tag.ItemId);
+        var held = (await (from file in context.SearchableFiles where ids.Contains(file.ItemId) join tag in context.FileTags on file.FileKey equals tag.FileKey select new { file.ItemId, TermId = tag.Term.Id, tag.Origin })
+            .ToListAsync(cancellationToken)).ToLookup(tag => tag.ItemId);
         List<string[]> remove = [];
         List<string[]> add = [];
         foreach (var (file, termIds) in current)
@@ -374,7 +381,8 @@ internal sealed class ClassificationStore(PhotoDatabase database)
         if (remove.Count > 0)
         {
             _ = await context.Database.ExecuteSqlAsync($"""
-                DELETE FROM FileTags WHERE Origin = 'Automatic' AND (ItemId, TermId) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({JsonSerializer.Serialize(remove)}))
+                DELETE FROM FileTags WHERE Origin = 'Automatic' AND (FileKey, TermKey) IN (SELECT Photos.FileKey, Terms.TermKey FROM json_each({JsonSerializer.Serialize(remove)})
+                JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Terms ON Terms.Id = json_extract(value, '$[1]'))
                 """, cancellationToken);
         }
 
@@ -382,8 +390,8 @@ internal sealed class ClassificationStore(PhotoDatabase database)
         {
             // The join drops a term the user removed meanwhile.
             _ = await context.Database.ExecuteSqlAsync($"""
-                INSERT OR IGNORE INTO FileTags (ItemId, TermId, Origin)
-                SELECT json_extract(tag.value, '$[0]'), Terms.Id, 'Automatic' FROM json_each({JsonSerializer.Serialize(add)}) AS tag JOIN Terms ON Terms.Id = json_extract(tag.value, '$[1]')
+                INSERT OR IGNORE INTO FileTags (FileKey, TermKey, Origin)
+                SELECT Photos.FileKey, Terms.TermKey, 'Automatic' FROM json_each({JsonSerializer.Serialize(add)}) AS tag JOIN Photos ON Photos.ItemId = json_extract(tag.value, '$[0]') JOIN Terms ON Terms.Id = json_extract(tag.value, '$[1]')
                 """, cancellationToken);
         }
 

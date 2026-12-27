@@ -9,6 +9,7 @@ namespace AStarDev.PhotoAndFileManager.TestsUnit.PhotoIndex;
 public sealed class DropClassificationColumnsShould : IDisposable
 {
     private const string Before = "20261227122606_AddFileSearch";
+    private const string After = "20261227144516_DropClassificationColumns";
 
     private static readonly Guid Beach = new("0000000A-0000-4000-8000-000000000000");
     private static readonly Guid Notes = new("0000000B-0000-4000-8000-000000000000");
@@ -23,7 +24,7 @@ public sealed class DropClassificationColumnsShould : IDisposable
     {
         var (triggers, indexes) = await SeedOldAsync();
 
-        _ = await temporary.MigratedAsync();
+        await MigrateAsync(After);
 
         (await ColumnsAsync()).ShouldBeEmpty();
         (await SchemaAsync("trigger")).ShouldBe(triggers);
@@ -37,7 +38,7 @@ public sealed class DropClassificationColumnsShould : IDisposable
     public async Task put_empty_columns_back_on_a_downgrade_and_list_every_file_again()
     {
         var (triggers, _) = await SeedOldAsync();
-        _ = await temporary.MigratedAsync();
+        await MigrateAsync(After);
         await RunAsync("UPDATE SyncState SET ChangeCursor = 40, RunChangeCursor = 41, RunSinceChange = 40, RunAfterItemId = 'A'");
 
         await MigrateAsync(Before);
@@ -48,7 +49,7 @@ public sealed class DropClassificationColumnsShould : IDisposable
         (await SchemaAsync("trigger")).ShouldBe(triggers);
         await ShouldHoldTheSeedAsync();
 
-        await MigrateAsync(null);
+        await MigrateAsync(After);
 
         (await ColumnsAsync()).ShouldBeEmpty();
         await ShouldHoldTheSeedAsync();
@@ -68,11 +69,12 @@ public sealed class DropClassificationColumnsShould : IDisposable
                 ["TermIds"] = "[\"1\"]", ["Categories"] = "[\"Place\"]", ["Places"] = "[\"paris\"]", ["CameraModel"] = "X100", ["DateTaken"] = "2024-07-14 10:00:00", ["DateTakenEstimated"] = 0
             });
             await TemporaryPhotoDatabase.InsertBeforeUpgradeAsync(context, Notes, "notes.pdf", new() { ["Kind"] = "Other" });
+            await TemporaryPhotoDatabase.TagBeforeUpgradeAsync(context, Beach, "Place", "paris");
+            await TemporaryPhotoDatabase.TagBeforeUpgradeAsync(context, Beach, "Scene", "beach");
+            await TemporaryPhotoDatabase.TagBeforeUpgradeAsync(context, Notes, "Scene", "paper");
         }
 
         await RunAsync("INSERT INTO SyncState (Id, ChangeCursor, RunNumber) VALUES (1, 40, 3)");
-        await temporary.TagAsync(Beach, ("Place", "paris"), ("Scene", "beach"));
-        await temporary.TagAsync(Notes, ("Scene", "paper"));
         await RunAsync($"INSERT INTO PhotoTags (ItemId, Category, Term, Score, Sent) VALUES ('{Beach.ToString().ToUpperInvariant()}', 'Scene', 'beach', 0.9, 1)");
         await RunAsync($"INSERT INTO PersonTags (ItemId, Name) VALUES ('{Beach.ToString().ToUpperInvariant()}', 'Anna')");
 
@@ -82,7 +84,8 @@ public sealed class DropClassificationColumnsShould : IDisposable
     private async Task ShouldHoldTheSeedAsync()
     {
         (await QueryAsync("SELECT RelativePath || '|' || ifnull(CameraModel, '') || '|' || ifnull(TimelineDate, '') AS Value FROM Photos ORDER BY ItemId")).ShouldBe(["Paris/beach.jpg|X100|2024-07-14 10:00:00", "notes.pdf||"]);
-        (await temporary.TagsAsync()).ShouldBe(["Paris/beach.jpg: Place:paris Scene:beach", "notes.pdf: Scene:paper"]);
+        (await QueryAsync("SELECT p.RelativePath || ' ' || t.Text AS Value FROM FileTags g JOIN Photos p ON p.ItemId = g.ItemId JOIN Terms t ON t.Id = g.TermId ORDER BY p.ItemId, t.Text"))
+            .ShouldBe(["Paris/beach.jpg beach", "Paris/beach.jpg paris", "notes.pdf paper"]);
         (await QueryAsync("SELECT Name || '|' || Kind || '|' || Category AS Value FROM FileSearch ORDER BY ItemId")).ShouldBe(["beach.jpg|Image|Place", "notes.pdf|Other|Scene"]);
         (await QueryAsync("SELECT Term || Sent AS Value FROM PhotoTags UNION ALL SELECT Name FROM PersonTags")).ShouldBe(["beach1", "Anna"]);
         (await QueryAsync("SELECT \"table\" AS Value FROM pragma_foreign_key_check")).ShouldBeEmpty();
@@ -94,7 +97,7 @@ public sealed class DropClassificationColumnsShould : IDisposable
         var search = "SELECT Name || '|' || Category AS Value FROM FileSearch ORDER BY ItemId";
         await RunAsync("UPDATE Photos SET RelativePath = 'Paris/sea.jpg' WHERE RelativePath = 'Paris/beach.jpg'");
         (await QueryAsync(search)).ShouldBe(["sea.jpg|Place", "notes.pdf|Scene"]);
-        await temporary.TagAsync(Notes, ("Document", "tax"));
+        await using (var context = temporary.Database.CreateContext()) await TemporaryPhotoDatabase.TagBeforeUpgradeAsync(context, Notes, "Document", "tax");
         (await QueryAsync(search)).ShouldBe(["sea.jpg|Place", "notes.pdf|Document"]);
         await RunAsync("DELETE FROM FileTags WHERE TermId = (SELECT Id FROM Terms WHERE Text = 'tax')");
         (await QueryAsync(search)).ShouldBe(["sea.jpg|Place", "notes.pdf|Scene"]);
@@ -102,11 +105,7 @@ public sealed class DropClassificationColumnsShould : IDisposable
         (await QueryAsync(search)).ShouldBe(["sea.jpg|Scene", "notes.pdf|Scene"]);
         await RunAsync("UPDATE Categories SET Name = 'View' WHERE Name = 'Scene'");
         (await QueryAsync(search)).ShouldBe(["sea.jpg|View", "notes.pdf|View"]);
-        await using (var context = temporary.Database.CreateContext())
-        {
-            _ = context.Photos.Add(new Photo { ItemId = new Guid("0000000C-0000-4000-8000-000000000000"), RelativePath = "new.jpg" });
-            _ = await context.SaveChangesAsync(Token);
-        }
+        await using (var context = temporary.Database.CreateContext()) await TemporaryPhotoDatabase.InsertBeforeUpgradeAsync(context, new Guid("0000000C-0000-4000-8000-000000000000"), "new.jpg", []);
 
         (await QueryAsync(search)).ShouldBe(["sea.jpg|View", "notes.pdf|View", "new.jpg|"]);
         await RunAsync("DELETE FROM Photos WHERE RelativePath = 'Paris/sea.jpg'");

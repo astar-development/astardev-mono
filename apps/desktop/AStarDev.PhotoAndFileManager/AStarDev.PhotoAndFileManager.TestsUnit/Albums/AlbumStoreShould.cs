@@ -195,8 +195,9 @@ public sealed class AlbumStoreShould : IDisposable
         var (place, scene) = (new Category(Guid.NewGuid(), "Place"), new Category(Guid.NewGuid(), "Scene"));
         context.Categories.AddRange(place, scene);
         var (ignored, other) = (new Term(Guid.NewGuid(), "ignored", place.Id, TermSource.User, TermStatus.Ignored), new Term(Guid.NewGuid(), "snow", scene.Id, TermSource.User, TermStatus.Active));
-        context.Terms.AddRange(new Term(Beach, "beach", place.Id, TermSource.User, TermStatus.Active), ignored, other);
-        context.FileTags.AddRange(new FileTag { ItemId = photos["beach"].ItemId, TermId = Beach }, new FileTag { ItemId = photos["ada"].ItemId, TermId = ignored.Id }, new FileTag { ItemId = photos["ada"].ItemId, TermId = other.Id });
+        var beach = new Term(Beach, "beach", place.Id, TermSource.User, TermStatus.Active);
+        context.Terms.AddRange(beach, ignored, other);
+        context.FileTags.AddRange(new FileTag { FileKey = photos["beach"].FileKey, Term = beach }, new FileTag { FileKey = photos["ada"].FileKey, Term = ignored }, new FileTag { FileKey = photos["ada"].FileKey, Term = other });
         _ = await context.SaveChangesAsync(Token);
 
         return photos;

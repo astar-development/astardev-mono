@@ -32,6 +32,11 @@ internal sealed class Photo
     /// <summary>CloudSync's item id.</summary>
     public Guid ItemId { get; set; }
 
+    /// <summary>
+    /// The number the file's tags are stored under, which keeps their table small. A database trigger gives every new row one that no file or tag has; it never changes and means nothing outside this database.
+    /// </summary>
+    public long FileKey { get; private set; }
+
     /// <summary>The account that holds the file.</summary>
     public Guid AccountId { get; set; }
 

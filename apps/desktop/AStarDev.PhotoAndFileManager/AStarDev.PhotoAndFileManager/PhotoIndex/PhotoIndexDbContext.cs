@@ -17,6 +17,9 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>How the database works out <see cref="Photo.TimelineDate"/>; dates are stored as <c>yyyy-MM-dd HH:mm:ss</c> text, so they compare as text.</summary>
     internal const string TimelineDateSql = "COALESCE(DateOverride, CASE WHEN DateTakenEstimated = 0 AND DateTaken >= '1990-01-01' THEN DateTaken END)";
 
+    /// <summary>The column that numbers a term for <see cref="FileTag.TermKey"/>; a database trigger fills it.</summary>
+    internal const string TermKey = "TermKey";
+
     /// <summary>The photos and videos. Other files are in the table too: <c>IgnoreQueryFilters</c> shows them, and raw SQL always sees them.</summary>
     public DbSet<Photo> Photos => Set<Photo>();
 
@@ -66,6 +69,11 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     /// <summary>What search and the statistics read of each file, of every kind. Database triggers write it.</summary>
     public DbSet<SearchableFile> SearchableFiles => Set<SearchableFile>();
 
+    /// <summary>How many files each term is on; terms on none are left out.</summary>
+    internal IQueryable<TermFileCount> TermFileCounts()
+        => FileTags.GroupBy(tag => tag.TermKey).Select(tags => new { tags.Key, Count = tags.Count() })
+            .Join(Terms, tags => tags.Key, term => EF.Property<long>(term, TermKey), (tags, term) => new TermFileCount(term.Id, tags.Count));
+
     /// <inheritdoc/>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -84,8 +92,10 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
     {
         _ = modelBuilder.Entity<Photo>(photo =>
         {
-            _ = photo.ToTable("Photos").HasKey(row => row.ItemId);
+            // A trigger numbers a new row, and RETURNING answers before a trigger has run.
+            _ = photo.ToTable("Photos", table => table.UseSqlReturningClause(false)).HasKey(row => row.ItemId);
             _ = photo.Property(row => row.ItemId).ValueGeneratedNever();
+            _ = photo.Property(row => row.FileKey).HasDefaultValue(0L);
             _ = photo.HasQueryFilter(row => row.Kind != FileKind.Other);
             // The filter is part of every count, so the indexes that answer counts hold the kind; without it each count reads every row.
             _ = photo.HasIndex(row => row.Kind);
@@ -123,18 +133,21 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
         });
         _ = modelBuilder.Entity<Term>(term =>
         {
-            _ = term.ToTable("Terms").HasKey(row => row.Id);
+            _ = term.ToTable("Terms", table => table.UseSqlReturningClause(false)).HasKey(row => row.Id);
             _ = term.Property(row => row.Id).ValueGeneratedNever();
+            // Outside the record, so terms still compare by what the user sees.
+            _ = term.Property<long>(TermKey).HasDefaultValue(0L);
             _ = term.HasIndex(row => new { row.CategoryId, row.Text }).IsUnique();
             _ = term.HasOne<Category>().WithMany().HasForeignKey(row => row.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });
         _ = modelBuilder.Entity<FileTag>(tag =>
         {
-            _ = tag.ToTable("FileTags").HasKey(row => new { row.ItemId, row.TermId });
+            // WITHOUT ROWID, which EF cannot express: a migration that rebuilds the table must say so again.
+            _ = tag.ToTable("FileTags").HasKey(row => new { row.FileKey, row.TermKey });
             // Serves the files of a term and the file counts.
-            _ = tag.HasIndex(row => new { row.TermId, row.ItemId });
-            _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.ItemId).OnDelete(DeleteBehavior.Cascade);
-            _ = tag.HasOne<Term>().WithMany().HasForeignKey(row => row.TermId).OnDelete(DeleteBehavior.Cascade);
+            _ = tag.HasIndex(row => new { row.TermKey, row.FileKey });
+            _ = tag.HasOne<Photo>().WithMany().HasForeignKey(row => row.FileKey).HasPrincipalKey(photo => photo.FileKey).OnDelete(DeleteBehavior.Cascade);
+            _ = tag.HasOne(row => row.Term).WithMany().HasForeignKey(row => row.TermKey).HasPrincipalKey(TermKey).OnDelete(DeleteBehavior.Cascade);
         });
         _ = modelBuilder.Entity<SearchableFile>(file =>
         {
@@ -150,6 +163,7 @@ internal sealed class PhotoIndexDbContext(DbContextOptions<PhotoIndexDbContext> 
             _ = file.HasIndex(row => new { row.Uncategorised, row.Category, row.Name, row.ItemId, row.Kind }, "IX_FileSearch_Category");
             _ = file.HasIndex(row => new { row.Uncategorised, row.Category, row.Name, row.ItemId, row.Kind }, "IX_FileSearch_CategoryDescending").IsDescending(false, true, true, true, false);
             _ = file.HasIndex(row => new { row.AccountId, row.Kind });
+            _ = file.HasIndex(row => row.FileKey);
         });
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.Start);
         _ = modelBuilder.Entity<PhotoEvent>().HasIndex(photoEvent => photoEvent.TripId);
