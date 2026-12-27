@@ -1,4 +1,5 @@
 using AStarDev.Desktop.Theming;
+using AStarDev.Desktop.WindowPlacement;
 using AStarDev.FunctionalParadigm;
 using AStarDev.LoggingOTel;
 using AStarDev.PhotoAndFileManager.Composition;
@@ -17,6 +18,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace AStarDev.PhotoAndFileManager.Application;
 
@@ -69,7 +71,7 @@ public partial class App : Avalonia.Application
         var main = host.Services.GetRequiredService<MainWindowViewModel>();
         if (showsMemories) main.ShowMemories();
         var window = new MainWindow { DataContext = main };
-        var tray = AttachTray(window, desktop, localisation);
+        var tray = AttachTray(window, desktop, localisation, host.Services.GetRequiredService<ILogger<AvaloniaTrayHost>>());
         primary.Instance.ActivationRequested += (_, request) => Dispatcher.UIThread.Post(() =>
         {
             if (request.Target == MemoriesLaunch.ShowTarget) main.ShowMemories();
@@ -89,11 +91,15 @@ public partial class App : Avalonia.Application
         return builder.Build();
     }
 
-    // Closing the window hides it to the tray; only the tray's Quit, or a shutdown, ends the app.
-    private TrayLifecycle AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation)
+    // The window opens where it last was. Closing it hides it to the tray; only the tray's Quit, or a shutdown, ends the app.
+    private TrayLifecycle AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation, ILogger<AvaloniaTrayHost> logger)
     {
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        var tray = new TrayLifecycle(new AvaloniaTrayHost(window, desktop));
+        var placementPath = WindowPlacementMemory.DefaultPath(
+            "astardev-photomanager",
+            Environment.GetEnvironmentVariable("XDG_STATE_HOME"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var tray = new TrayLifecycle(new AvaloniaTrayHost(window, desktop, placementPath, logger));
         window.Closing += (_, args) =>
         {
             if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
