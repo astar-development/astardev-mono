@@ -54,6 +54,10 @@ Synchronising from a database that cannot be trusted could delete or overwrite t
 So a failed integrity check at startup puts the daemon into recovery mode: no sync work starts, the file is left untouched for diagnosis, and the daemon still answers status so the user can see what is wrong.
 Only database corruption is detected this way; there is no per-item quarantine.
 
+The full check reads the whole file many times over, which can take minutes on a large database.
+So it runs only after a stop that was not clean, or when no check has passed in the last 7 days.
+The accepted cost is that damage after a clean stop, such as a disk fault, can go unnoticed for up to 7 days.
+
 ## Why Users See Errors
 
 CloudSync explains errors rather than hiding them.
