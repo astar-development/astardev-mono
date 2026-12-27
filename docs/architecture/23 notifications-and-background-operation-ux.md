@@ -1,8 +1,8 @@
 # 23 Notifications and Background Operation UX
 
 > **Behaviour lives in the specs.**
-> Notification categories, preferences, aggregation, which daemon events notify, the tray icon and its menu are specified in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
-> Closing the window to the tray is in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md).
+> Notification categories, preferences, aggregation, which daemon events notify, the tray icon and its menu are specified in [`cloudsync/notifications-and-tray`](../behaviour/cloudsync/notifications-and-tray.md).
+> Closing the window to the tray is in [`cloudsync/navigation-and-shell`](../behaviour/cloudsync/navigation-and-shell.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the specs win.
 

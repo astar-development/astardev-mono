@@ -1,9 +1,9 @@
 # 6 Initial Crawl and Delta Synchronisation
 
 > **Behaviour lives in the spec.**
-> Which folders a job covers is specified in [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md).
-> The crawl, delta processing, token recovery, remote deletes and remote folder renames are specified in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md).
-> Bootstrap modes are specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md).
+> Which folders a job covers is specified in [`cloudsync/sync-scopes`](../behaviour/cloudsync/sync-scopes.md).
+> The crawl, delta processing, token recovery, remote deletes and remote folder renames are specified in [`cloudsync/crawl-and-delta`](../behaviour/cloudsync/crawl-and-delta.md).
+> Bootstrap modes are specified in [`cloudsync/reconciliation`](../behaviour/cloudsync/reconciliation.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

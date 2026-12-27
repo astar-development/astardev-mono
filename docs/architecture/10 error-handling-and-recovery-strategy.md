@@ -1,10 +1,10 @@
 # 10 Error Handling and Recovery Strategy
 
 > **Behaviour lives in the specs.**
-> Error codes and help links, database recovery mode, expired sign-ins and local file failures are specified in [`cloudsync/error-recovery`](../../openspec/specs/cloudsync/error-recovery/spec.md).
-> Retries, back-off, rate limits, dead letters and crash recovery are in [`cloudsync/operation-execution`](../../openspec/specs/cloudsync/operation-execution/spec.md).
-> Translating provider failures into errors, and cancellation, are in [`cloudsync/cloud-provider`](../../openspec/specs/cloudsync/cloud-provider/spec.md).
-> A spent delta token is in [`cloudsync/crawl-and-delta`](../../openspec/specs/cloudsync/crawl-and-delta/spec.md), and conflicts in [`cloudsync/conflict-resolution`](../../openspec/specs/cloudsync/conflict-resolution/spec.md).
+> Error codes and help links, database recovery mode, expired sign-ins and local file failures are specified in [`cloudsync/error-recovery`](../behaviour/cloudsync/error-recovery.md).
+> Retries, back-off, rate limits, dead letters and crash recovery are in [`cloudsync/operation-execution`](../behaviour/cloudsync/operation-execution.md).
+> Translating provider failures into errors, and cancellation, are in [`cloudsync/cloud-provider`](../behaviour/cloudsync/cloud-provider.md).
+> A spent delta token is in [`cloudsync/crawl-and-delta`](../behaviour/cloudsync/crawl-and-delta.md), and conflicts in [`cloudsync/conflict-resolution`](../behaviour/cloudsync/conflict-resolution.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the specs win.
 

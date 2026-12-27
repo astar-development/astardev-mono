@@ -1,8 +1,8 @@
 # 19 Navigation and Screen Architecture
 
 > **Behaviour lives in the specs.**
-> The destinations, advanced screens, deep links, startup screen, status bar, single instance and window lifecycle are specified in [`cloudsync/navigation-and-shell`](../../openspec/specs/cloudsync/navigation-and-shell/spec.md).
-> The tray menu is in [`cloudsync/notifications-and-tray`](../../openspec/specs/cloudsync/notifications-and-tray/spec.md).
+> The destinations, advanced screens, deep links, startup screen, status bar, single instance and window lifecycle are specified in [`cloudsync/navigation-and-shell`](../behaviour/cloudsync/navigation-and-shell.md).
+> The tray menu is in [`cloudsync/notifications-and-tray`](../behaviour/cloudsync/notifications-and-tray.md).
 > This document keeps the reasoning and each screen's responsibility.
 > Where they disagree, the specs win.
 

@@ -2,7 +2,7 @@
 
 > **History.**
 > This roadmap records how implementation was planned and is no longer maintained.
-> Current behaviour is specified in [`openspec/specs/cloudsync/`](../../openspec/specs/cloudsync/).
+> Current behaviour is specified in [`docs/behaviour/cloudsync/`](../behaviour/cloudsync/).
 
 ## Purpose
 

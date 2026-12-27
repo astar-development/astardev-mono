@@ -71,7 +71,7 @@ AStarDev.CloudSync.AppHost
 
 > **Behaviour lives in the spec.**
 > The stages, their order, what each recovers, which failures stop the daemon and the progress it reports are specified in
-> [`cloudsync/daemon-startup`](../../openspec/specs/cloudsync/daemon-startup/spec.md).
+> [`cloudsync/daemon-startup`](../behaviour/cloudsync/daemon-startup.md).
 > Where this document and the spec disagree, the spec wins.
 
 Why the sequence is shaped this way:

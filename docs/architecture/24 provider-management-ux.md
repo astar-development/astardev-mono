@@ -1,7 +1,7 @@
 # 24 Provider Management UX
 
 > **Behaviour lives in the spec.**
-> Account cards, provider health, card actions, adding an account, renewing a sign-in, removing an account and error display are specified in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md).
+> Account cards, provider health, card actions, adding an account, renewing a sign-in, removing an account and error display are specified in [`cloudsync/provider-management`](../behaviour/cloudsync/provider-management.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 

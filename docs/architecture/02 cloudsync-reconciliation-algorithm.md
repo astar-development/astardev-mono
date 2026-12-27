@@ -1,7 +1,7 @@
 # Reconciliation Algorithm
 
 > **Behaviour lives in the spec.**
-> Every reconciliation rule (change detection, the decision for each combination of local and remote change, merges, conflicts and bootstrap modes) is specified in [`cloudsync/reconciliation`](../../openspec/specs/cloudsync/reconciliation/spec.md).
+> Every reconciliation rule (change detection, the decision for each combination of local and remote change, merges, conflicts and bootstrap modes) is specified in [`cloudsync/reconciliation`](../behaviour/cloudsync/reconciliation.md).
 > This document keeps the reasoning behind those rules.
 > Where they disagree, the spec wins.
 

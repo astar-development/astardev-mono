@@ -1,8 +1,8 @@
 # 20 Configuration and Onboarding UX
 
 > **Behaviour lives in the specs.**
-> First run, the onboarding steps, choosing folders, and what settings can change are specified in [`cloudsync/onboarding-and-settings`](../../openspec/specs/cloudsync/onboarding-and-settings/spec.md).
-> Which folders a sync job covers is in [`cloudsync/sync-scopes`](../../openspec/specs/cloudsync/sync-scopes/spec.md), and adding or removing accounts in [`cloudsync/provider-management`](../../openspec/specs/cloudsync/provider-management/spec.md).
+> First run, the onboarding steps, choosing folders, and what settings can change are specified in [`cloudsync/onboarding-and-settings`](../behaviour/cloudsync/onboarding-and-settings.md).
+> Which folders a sync job covers is in [`cloudsync/sync-scopes`](../behaviour/cloudsync/sync-scopes.md), and adding or removing accounts in [`cloudsync/provider-management`](../behaviour/cloudsync/provider-management.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the specs win.
 

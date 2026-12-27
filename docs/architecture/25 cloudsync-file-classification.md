@@ -2,7 +2,7 @@
 
 > **CloudSync no longer classifies files.**
 > The photo manager holds the categories, terms and tags, and does the searching, the statistics and the duplicate removal.
-> That behaviour is specified in [`photo-manager/classification`](../../openspec/specs/photo-manager/classification/spec.md) and the other `photo-manager` specs.
+> That behaviour is specified in [`photo-manager/classification`](../behaviour/photo-manager/classification.md) and the other `photo-manager` specs.
 > This document keeps the reasoning. Where they disagree, the specs win.
 
 ## Why It Left CloudSync

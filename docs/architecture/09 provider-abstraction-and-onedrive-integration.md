@@ -1,7 +1,7 @@
 # 9 Provider Abstraction and OneDrive Integration
 
 > **Behaviour lives in the spec.**
-> What a provider must offer, how it identifies items, pages results, reports uploads, and translates failures is specified in [`cloudsync/cloud-provider`](../../openspec/specs/cloudsync/cloud-provider/spec.md).
+> What a provider must offer, how it identifies items, pages results, reports uploads, and translates failures is specified in [`cloudsync/cloud-provider`](../behaviour/cloudsync/cloud-provider.md).
 > This document keeps the reasoning behind it.
 > Where they disagree, the spec wins.
 

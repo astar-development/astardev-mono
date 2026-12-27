@@ -1,7 +1,7 @@
 # 18 UI Architecture, Theming and Localisation Strategy
 
 > **Behaviour lives in the spec.**
-> The themes offered, the languages shipped, the fallback rules for missing texts and culture-aware formatting are specified in [`cloudsync/theming-and-localisation`](../../openspec/specs/cloudsync/theming-and-localisation/spec.md).
+> The themes offered, the languages shipped, the fallback rules for missing texts and culture-aware formatting are specified in [`cloudsync/theming-and-localisation`](../behaviour/cloudsync/theming-and-localisation.md).
 > This document keeps the reasoning behind them.
 > Where they disagree, the spec wins.
 
