@@ -125,7 +125,9 @@ public sealed class IpcHostedServiceShould
             typeof(GetAudit),
             typeof(ExportHistory),
             typeof(ExportAudit),
-            typeof(ListImageFiles)
+            typeof(ListImageFiles),
+            typeof(GetClassificationTerms),
+            typeof(ListUserFileTags)
         }.Select(type => type.Name).Order());
     }
 

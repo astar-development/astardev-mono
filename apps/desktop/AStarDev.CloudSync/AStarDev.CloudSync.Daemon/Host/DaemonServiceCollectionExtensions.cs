@@ -124,6 +124,7 @@ internal static class DaemonServiceCollectionExtensions
         services.AddSingleton<MetricsQuery>();
         services.AddSingleton<ProvidersQuery>();
         services.AddSingleton<ImageFilesQuery>();
+        services.AddSingleton<KeptClassificationQuery>();
         return services;
     }
 
@@ -137,7 +138,8 @@ internal static class DaemonServiceCollectionExtensions
             .AddSingleton<IIpcRouteGroup, SettingsRoutes>()
             .AddSingleton<IIpcRouteGroup, AuditRoutes>()
             .AddSingleton<IIpcRouteGroup, ObservabilityRoutes>()
-            .AddSingleton<IIpcRouteGroup, ImageRoutes>();
+            .AddSingleton<IIpcRouteGroup, ImageRoutes>()
+            .AddSingleton<IIpcRouteGroup, KeptClassificationRoutes>();
 
     private static IServiceCollection AddHealthChecksAndHostedServices(this IServiceCollection services)
     {

@@ -1,6 +1,5 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.FunctionalParadigm;
-using AStarDev.PhotoAndFileManager.Classification.Copying;
 
 namespace AStarDev.PhotoAndFileManager.TestsUnit.Daemon;
 

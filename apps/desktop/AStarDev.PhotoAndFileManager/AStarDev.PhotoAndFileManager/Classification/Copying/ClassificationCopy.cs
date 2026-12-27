@@ -10,7 +10,7 @@ namespace AStarDev.PhotoAndFileManager.Classification.Copying;
 
 /// <summary>
 /// Copies CloudSync's categories, terms and user tags into the photo index, once. Terms keep their ids, so album rules that name one still work.
-/// Nothing else may add a term or tag before it has finished (see <see cref="ClassificationReady"/>), so each new attempt starts with none.
+/// Nothing else adds a term or tag before it has finished (see <see cref="ClassificationReady"/>), but it never relies on that: an attempt only adds, or brings up to date what CloudSync sent before, and deletes nothing.
 /// </summary>
 /// <param name="create">Creates a new, unconnected IPC client.</param>
 /// <param name="database">The photo index.</param>
@@ -19,6 +19,15 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
 {
     private const string ProgressKey = "Classification:Copy";
     private const int TermsPerPage = 500;
+
+    // The terms sent, as a table; a category goes by its name, because the user can have one of that name under another id.
+    private const string SentTerms = """
+        (SELECT json_extract(value, '$[0]') AS Id, json_extract(value, '$[1]') AS Text, Categories.Id AS CategoryId, json_extract(value, '$[3]') AS Source, json_extract(value, '$[4]') AS Status
+            FROM json_each({0}) JOIN Categories ON Categories.Name = json_extract(value, '$[2]')) AS sent
+        """;
+
+    // The files and terms of a page of tags, by the keys tags are stored under.
+    private const string SentTags = "json_each({0}) JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Terms ON Terms.Id = json_extract(value, '$[1]')";
 
     // How CloudSync's IPC server answers a request it does not know.
     private const string NotHandled = "No handler is mapped for ";
@@ -100,17 +109,39 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
         return await CheckAsync(client, progress, cancellationToken);
     }
 
-    // Asks for the totals again: a term or tag added behind the page being read was never sent. Counts the stored tags again too: a file that left the index meanwhile took its tags along.
+    // Asks for everything again: a tag added behind the page being read was never sent, and a file that left the index meanwhile took its tags along.
+    // Looks for each tag instead of counting what is stored, because the user's own tags are stored there too.
     private async Task<Result<CopyStatus, IpcError>> CheckAsync(IIpcClient client, CopyStatus progress, CancellationToken cancellationToken)
-        => await (await client.QueryAsync(new GetClassificationTerms(Take: 1), cancellationToken))
-            .BindAsync(async Task<Result<(int Terms, long? Tags), IpcError>> (terms) => (await client.QueryAsync(new ListUserFileTags(Take: 1), cancellationToken)).Map(tags => (terms.Total, tags.Total)))
-            .BindAsync(held => StoreAsync(async (context, token) =>
-            {
-                var stored = await context.FileTags.LongCountAsync(tag => tag.Origin == TagOrigin.User, token);
-                var complete = held.Terms == progress.TermsStored && held.Tags == progress.TagsSent && held.Tags == stored;
+    {
+        var asked = await client.QueryAsync(new GetClassificationTerms(Take: 1), cancellationToken);
+        if (asked is not Ok<ClassificationTermsView, IpcError> { Value.Total: var terms }) return ((Fail<ClassificationTermsView, IpcError>)asked).Error;
 
-                return progress with { State = complete ? CopyState.Complete : CopyState.Incomplete, TagsStored = stored, After = null };
-            }, cancellationToken));
+        var (held, stored) = (0L, 0L);
+        UserFileTagView? after = null;
+        for (var more = true; more;)
+        {
+            var listed = await client.QueryAsync(new ListUserFileTags(after), cancellationToken);
+            if (listed is not Ok<UserFileTagsView, IpcError> { Value: var page }) return ((Fail<UserFileTagsView, IpcError>)listed).Error;
+
+            var found = (await database.ReadAsync((context, token) => CountStoredAsync(context, page, token), cancellationToken)).MapError(IpcError (reason) => new HandlerFailed(reason));
+            if (found is not Ok<int, IpcError> { Value: var count }) return ((Fail<int, IpcError>)found).Error;
+
+            (held, stored, after, more) = (held + page.Tags.Count, stored + count, page.Tags.Count == 0 ? after : page.Tags[^1], page.HasMore);
+        }
+
+        var complete = terms == progress.TermsStored && held == progress.TagsSent && held == stored;
+
+        return await StoreAsync((_, _) => Task.FromResult(progress with { State = complete ? CopyState.Complete : CopyState.Incomplete, TagsStored = stored, After = null }), cancellationToken);
+    }
+
+    private static Task<int> CountStoredAsync(PhotoIndexDbContext context, UserFileTagsView page, CancellationToken cancellationToken)
+        => context.Database.SqlQueryRaw<int>($"SELECT count(*) AS Value FROM {SentTags} JOIN FileTags ON FileTags.FileKey = Photos.FileKey AND FileTags.TermKey = Terms.TermKey WHERE FileTags.Origin = 'User'", Rows(page))
+            .SingleAsync(cancellationToken);
+
+    // EF stores a Guid as upper-case text.
+    private static string Key(Guid id) => id.ToString().ToUpperInvariant();
+
+    private static string Rows(UserFileTagsView page) => JsonSerializer.Serialize(page.Tags.Select(tag => new[] { Key(tag.ItemId), Key(tag.TermId) }));
 
     // CloudSync holds no classifications any more, so waiting for the rest would never end. What it had sent stays.
     private static async Task<CopyStatus> StopAsync(PhotoIndexDbContext context, CancellationToken cancellationToken)
@@ -142,28 +173,41 @@ internal sealed class ClassificationCopy(Func<IIpcClient> create, PhotoDatabase 
 
     private static async Task<CopyStatus> StoreTermsAsync(PhotoIndexDbContext context, ClassificationTermsView sent, CancellationToken cancellationToken)
     {
-        _ = await context.Database.ExecuteSqlAsync($"DELETE FROM FileTags", cancellationToken);
-        _ = await context.Database.ExecuteSqlAsync($"DELETE FROM Terms", cancellationToken);
-        _ = await context.Database.ExecuteSqlAsync($"DELETE FROM Categories", cancellationToken);
-        context.Categories.AddRange(sent.Categories.Select(category => new Category(category.Id, category.Name)));
-        // Read a page at a time by position, so a change meanwhile can send one twice.
-        var terms = sent.Terms.DistinctBy(term => term.Id).Select(term => new Term(term.Id, term.Text, term.CategoryId,
-            Enum.TryParse<TermSource>(term.Source, true, out var source) ? source : TermSource.External, term.Ignored ? TermStatus.Ignored : TermStatus.Active)).ToList();
-        context.Terms.AddRange(terms);
-        _ = await context.SaveChangesAsync(cancellationToken);
+        var categories = JsonSerializer.Serialize(sent.Categories.Select(category => new[] { Key(category.Id), category.Name }));
+        _ = await context.Database.ExecuteSqlAsync($"INSERT OR IGNORE INTO Categories (Id, Name) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each({categories})", cancellationToken);
+        _ = await context.Database.ExecuteSqlAsync($"""
+            UPDATE OR IGNORE Categories SET Name = json_extract(value, '$[1]') FROM json_each({categories}) WHERE Categories.Id = json_extract(value, '$[0]') AND Categories.Name <> json_extract(value, '$[1]')
+            """, cancellationToken);
 
-        return new CopyStatus(CopyState.Copying, sent.Total, terms.Count);
+        var names = sent.Categories.ToDictionary(category => category.Id, category => category.Name);
+        // Read a page at a time by position, so a change meanwhile can send one twice.
+        var terms = JsonSerializer.Serialize(sent.Terms.DistinctBy(term => term.Id).Select(term => new[]
+        {
+            Key(term.Id), term.Text, names[term.CategoryId],
+            (Enum.TryParse<TermSource>(term.Source, true, out var source) ? source : TermSource.External).ToString(), (term.Ignored ? TermStatus.Ignored : TermStatus.Active).ToString()
+        }));
+        // The user's own term of that name keeps its tags and becomes CloudSync's term, whose id album rules name and the tags still to come carry.
+        _ = await context.Database.ExecuteSqlRawAsync(
+            $"UPDATE OR IGNORE Terms SET Id = sent.Id FROM {SentTerms} WHERE Terms.CategoryId = sent.CategoryId AND Terms.Text = sent.Text AND Terms.Id <> sent.Id", [terms], cancellationToken);
+        _ = await context.Database.ExecuteSqlRawAsync($"""
+            UPDATE OR IGNORE Terms SET Text = sent.Text, CategoryId = sent.CategoryId, Source = sent.Source, Status = sent.Status FROM {SentTerms}
+            WHERE Terms.Id = sent.Id AND (Terms.Text, Terms.CategoryId, Terms.Source, Terms.Status) <> (sent.Text, sent.CategoryId, sent.Source, sent.Status)
+            """, [terms], cancellationToken);
+        _ = await context.Database.ExecuteSqlRawAsync(
+            $"INSERT OR IGNORE INTO Terms (Id, Text, CategoryId, Source, Status) SELECT Id, Text, CategoryId, Source, Status FROM {SentTerms}", [terms], cancellationToken);
+        var stored = await context.Database.SqlQueryRaw<int>(
+            $"SELECT count(*) AS Value FROM {SentTerms} JOIN Terms ON Terms.Id = sent.Id AND Terms.Text = sent.Text AND Terms.CategoryId = sent.CategoryId", terms).SingleAsync(cancellationToken);
+
+        return new CopyStatus(CopyState.Copying, sent.Total, stored);
     }
 
     private static async Task<CopyStatus> StoreTagsAsync(PhotoIndexDbContext context, CopyStatus progress, UserFileTagsView page, CancellationToken cancellationToken)
     {
-        // EF stores a Guid as upper-case text.
-        var rows = JsonSerializer.Serialize(page.Tags.Select(tag => new[] { tag.ItemId.ToString().ToUpperInvariant(), tag.TermId.ToString().ToUpperInvariant() }));
-        var stored = await context.Database.ExecuteSqlAsync($"""
-            INSERT INTO FileTags (FileKey, TermKey, Origin)
-            SELECT Photos.FileKey, Terms.TermKey, 'User' FROM json_each({rows}) JOIN Photos ON Photos.ItemId = json_extract(value, '$[0]') JOIN Terms ON Terms.Id = json_extract(value, '$[1]') WHERE true
+        var rows = Rows(page);
+        var stored = await context.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO FileTags (FileKey, TermKey, Origin) SELECT Photos.FileKey, Terms.TermKey, 'User' FROM {SentTags} WHERE true
             ON CONFLICT (FileKey, TermKey) DO UPDATE SET Origin = 'User'
-            """, cancellationToken);
+            """, [rows], cancellationToken);
         var withoutFile = stored == page.Tags.Count ? 0 : await context.Database.SqlQuery<long>(
             $"SELECT count(*) AS Value FROM json_each({rows}) WHERE NOT EXISTS (SELECT 1 FROM Photos WHERE Photos.ItemId = json_extract(value, '$[0]'))").SingleAsync(cancellationToken);
 

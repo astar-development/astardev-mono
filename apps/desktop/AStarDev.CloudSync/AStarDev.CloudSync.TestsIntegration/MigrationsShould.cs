@@ -21,11 +21,13 @@ public sealed class MigrationsShould
         host.Services.GetRequiredService<IDatabaseState>().Mode.ShouldBe(DatabaseMode.Normal);
         tables.ShouldBe([
             "Accounts",
+            "Categories",
             "ChangeCounter",
             "Conflicts",
             "CrawlCheckpoints",
             "DeltaStates",
             "EventJournal",
+            "FileLinks",
             "FileSearch",
             "ItemSnapshots",
             "Items",
@@ -38,7 +40,8 @@ public sealed class MigrationsShould
             "Settings",
             "StagedKnownSnapshots",
             "SyncJobs",
-            "SyncScopes"]);
+            "SyncScopes",
+            "Terms"]);
     }
 
     [Fact]
@@ -63,7 +66,7 @@ public sealed class MigrationsShould
         var second = await initialiser.InitialiseAsync(Token);
 
         second.ShouldBeOfType<Ok<Unit, DatabaseError>>();
-        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(19);
+        (await TableNamesAsync(host.DatabasePath)).Count.ShouldBe(22);
     }
 
     [Fact]

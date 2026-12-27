@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AStarDev.CloudSync.Persistence.Migrations;
 
 /// <summary>
-/// Drops the terms, tags and search values, which the photo and file manager now holds, and leaves <c>FileSearch</c> with only what the file listing reads.
+/// Drops the classification triggers and search values, and leaves <c>FileSearch</c> with only what the file listing reads.
+/// <c>Categories</c>, <c>Terms</c> and <c>FileLinks</c> stay with every row: they hold what the user made, and only the user deletes them, by hand.
 /// Written in SQL because EF would rebuild <c>FileSearch</c> outside the migration's transaction, and its triggers on <c>Items</c> and <c>ItemSnapshots</c> forbid that.
 /// </summary>
 internal sealed partial class DropClassification : Migration
@@ -21,7 +22,8 @@ internal sealed partial class DropClassification : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         foreach (var trigger in triggers) migrationBuilder.Sql($"DROP TRIGGER {trigger}");
-        foreach (var table in new[] { "FileLinks", "Terms", "Categories", "ClassificationState" }) migrationBuilder.Sql($"DROP TABLE {table}");
+        // Holds only the version of the shipped seed and when the last run finished, nothing the user made.
+        migrationBuilder.Sql("DROP TABLE ClassificationState");
         migrationBuilder.Sql("DROP INDEX IX_ItemSnapshots_Size_Hash");
         migrationBuilder.Sql("DELETE FROM Settings WHERE Name IN ('search.thumbnails', 'search.thumbnail-size', 'duplicates.thumbnail-size')");
 
@@ -37,6 +39,7 @@ internal sealed partial class DropClassification : Migration
         migrationBuilder.Sql("ALTER TABLE FileSearchKept RENAME TO FileSearch");
 
         // A later migration that rebuilds Items or ItemSnapshots drops that table's triggers, so it must create them again.
+        // Rebuilding Items with foreign keys on would also delete every FileLinks row.
         var add = $"INSERT INTO FileSearch (ItemId, Name, Size) SELECT NEW.Id, {AddFileSearch.NameOf("NEW.LocalPath")}, {AddFileSearch.SizeOf("NEW.Id")} WHERE NEW.ItemType = 'File';";
         migrationBuilder.Sql($"CREATE TRIGGER FileSearch_ItemAdded AFTER INSERT ON Items BEGIN {add} END");
         migrationBuilder.Sql($"CREATE TRIGGER FileSearch_ItemChanged AFTER UPDATE OF LocalPath, ItemType ON Items WHEN OLD.LocalPath <> NEW.LocalPath OR OLD.ItemType <> NEW.ItemType BEGIN DELETE FROM FileSearch WHERE ItemId = NEW.Id; {add} END");
@@ -46,5 +49,5 @@ internal sealed partial class DropClassification : Migration
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
-        => throw new NotSupportedException("The dropped terms and tags cannot be brought back. Restore a copy of the database from before this migration instead.");
+        => throw new NotSupportedException("The dropped search values and triggers cannot be brought back. Restore a copy of the database from before this migration instead.");
 }
