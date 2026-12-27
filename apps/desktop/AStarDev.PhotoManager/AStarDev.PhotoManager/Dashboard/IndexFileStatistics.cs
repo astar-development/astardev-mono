@@ -20,16 +20,17 @@ internal sealed class IndexFileStatistics(PhotoDatabase database, LocalisationSe
     private static readonly long[] BandFloors = [1_000_000_000, 100_000_000, 10_000_000, 1_000_000, 100_000, 0];
 
     /// <inheritdoc/>
-    public async Task<Result<DashboardFigures, StatisticsFailure>> ReadAsync(Guid? accountId, bool photosOnly, int largestCount, CancellationToken cancellationToken)
-        => (await database.ReadAsync(async (context, token) =>
+    public async Task<Result<DashboardFigures, string>> ReadAsync(Guid? accountId, bool photosOnly, int largestCount, CancellationToken cancellationToken)
+        // SQLite blocks the thread it runs on, and the screen asks from the UI thread.
+        => (await Task.Run(() => database.ReadAsync(async (context, token) =>
             {
                 var files = context.SearchableFiles.AsNoTracking();
                 if (accountId is { } account) files = files.Where(file => file.AccountId == account);
                 if (photosOnly) files = files.Where(file => file.Kind == FileKind.Image);
 
                 return new DashboardFigures(await IndexFileSearch.AccountsAsync(context, token), await StatisticsAsync(context, files, largestCount, token));
-            }, cancellationToken))
-            .MapError(reason => new StatisticsFailure(localisation.Format(PhotoManagerText.StatisticsFailed, ("reason", reason)), false));
+            }, cancellationToken), cancellationToken))
+            .MapError(reason => localisation.Format(PhotoManagerText.StatisticsFailed, ("reason", reason)));
 
     private async Task<FileStatisticsView> StatisticsAsync(PhotoIndexDbContext context, IQueryable<SearchableFile> files, int largestCount, CancellationToken cancellationToken)
     {

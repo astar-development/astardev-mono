@@ -55,7 +55,6 @@ public sealed class PhotoIndexSyncShould : IDisposable
             .ShouldBe((listed.AccountId, listed.AccountName, listed.RelativePath, listed.LocalPath, listed.Size, listed.LocalHash, listed.ModifiedUtc, listed.FirstSeenUtc));
         first.TermIds.ShouldBe(listed.TermIds);
         (first.MetadataState, first.PerceptualHashState).ShouldBe((ProcessingState.Pending, ProcessingState.Pending));
-        daemon.StatisticsAsked.ShouldBeEmpty();
     }
 
     [Fact]
@@ -301,17 +300,6 @@ public sealed class PhotoIndexSyncShould : IDisposable
         reported.ShouldBe(status);
         sync.Status.ShouldBe(status);
         (await temporary.PhotosAsync()).Count.ShouldBe(1);
-    }
-
-    [Fact]
-    public async Task show_the_indexed_count_only_when_the_daemon_cannot_count_the_images()
-    {
-        _ = Images.Add("Pictures/a.jpg");
-        daemon.StatisticsFailure = "No statistics.";
-
-        var status = await (await SyncAsync()).RunAsync(Token);
-
-        status.ShouldBe(new PhotoIndexStatus(PhotoIndexState.UpToDate, 1, null));
     }
 
     [Fact]

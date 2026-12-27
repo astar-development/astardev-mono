@@ -33,26 +33,8 @@ internal sealed class FakeDaemon : IIpcClient
     /// <summary>When set, <see cref="GetSyncScopes"/> fails with this message.</summary>
     public string? ScopesFailure { get; set; }
 
-    /// <summary>What <see cref="GetFileStatistics"/> answers.</summary>
-    public FileStatisticsView Statistics { get; set; } = new(0, 0, new NewFilesView(0, 0, 0), [], [], [], [], 0);
-
-    /// <summary>When set, <see cref="GetFileStatistics"/> fails with this message.</summary>
-    public string? StatisticsFailure { get; set; }
-
-    /// <summary>Every statistics query asked, oldest first.</summary>
-    public List<GetFileStatistics> StatisticsAsked { get; } = [];
-
-    /// <summary>What <see cref="GetSearchCategories"/> answers.</summary>
-    public SearchCategoriesView SearchCategories { get; set; } = new([]);
-
-    /// <summary>The files <see cref="SearchFiles"/> pages through, in order; the filters are only recorded.</summary>
-    public List<FileSearchResultView> SearchResults { get; } = [];
-
-    /// <summary>When set, <see cref="SearchFiles"/> fails with this message.</summary>
-    public string? SearchFailure { get; set; }
-
-    /// <summary>Every search asked, oldest first.</summary>
-    public List<SearchFiles> SearchAsked { get; } = [];
+    /// <summary>The terms and user tags to copy, when the daemon is asked for them.</summary>
+    public FakeClassifications? Classifications { get; init; }
 
     /// <summary>The classification terms <see cref="GetClassificationTerms"/> pages through: category name, text and whether the user ignored it.</summary>
     public List<(string Category, string Text, bool Ignored)> Terms { get; } = [];
@@ -101,19 +83,7 @@ internal sealed class FakeDaemon : IIpcClient
 
         if (query is GetSyncScopes && ScopesFailure is { } unscoped) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(unscoped)));
 
-        if (query is GetFileStatistics statistics)
-        {
-            StatisticsAsked.Add(statistics);
-            if (StatisticsFailure is { } failure) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failure)));
-        }
-
-        if (query is SearchFiles search)
-        {
-            SearchAsked.Add(search);
-            if (SearchFailure is { } failed) return Task.FromResult<Result<TResult, IpcError>>(new Fail<TResult, IpcError>(new HandlerFailed(failed)));
-
-            return Task.FromResult<Result<TResult, IpcError>>(new Ok<TResult, IpcError>((TResult)(object)new FileSearchView(SearchResults.Count, [.. SearchResults.Skip(search.Skip).Take(search.Take)])));
-        }
+        if (query is GetClassificationTerms or ListUserFileTags && Classifications is { } held) return Task.FromResult(held.Answer(query));
 
         if (query is GetClassificationTerms terms)
         {
@@ -136,8 +106,6 @@ internal sealed class FakeDaemon : IIpcClient
             GetAccounts => new AccountsView([.. Accounts]),
             GetSyncJobs => new SyncJobsView([.. Jobs.Select(job => job.Job)]),
             GetSyncScopes scopes => new SyncScopesView(Jobs.Single(job => job.Job.Id == scopes.SyncJobId).Scopes, []),
-            GetFileStatistics => Statistics,
-            GetSearchCategories => SearchCategories,
             GetProviders => new ProvidersView([], [.. Insights]),
             _ => throw new NotSupportedException(query.GetType().Name)
         };

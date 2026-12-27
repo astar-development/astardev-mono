@@ -151,7 +151,7 @@ internal sealed partial class PhotoSearchViewModel(
     public partial DateTime? ModifiedTo { get; set; }
 
     /// <summary>The orders to choose from.</summary>
-    public IReadOnlyList<SearchOrderOption> Orders { get; } = [.. source.Sorts.Select(sort => new SearchOrderOption(sort, localisation.Get(sort switch
+    public IReadOnlyList<SearchOrderOption> Orders { get; } = [.. Enum.GetValues<FileSearchSort>().Select(sort => new SearchOrderOption(sort, localisation.Get(sort switch
     {
         FileSearchSort.Size => PhotoManagerText.SearchOrderSize,
         FileSearchSort.Modified => PhotoManagerText.SearchOrderModified,
@@ -311,7 +311,7 @@ internal sealed partial class PhotoSearchViewModel(
         nextSkip = page.NextSkip;
         foreach (var file in page.Files) Photos.Add(Tile(file));
         HasMore = page.HasMore;
-        SummaryText = page.Total is { } total ? Localisation.Format(PhotoManagerText.SearchSummary, ("count", total.ToString("N0", Culture))) : Localisation.Get(PhotoManagerText.SearchSummaryTaken);
+        SummaryText = Localisation.Format(PhotoManagerText.SearchSummary, ("count", page.Total.ToString("N0", Culture)));
         MessageText = Photos.Count == 0 && !HasMore ? Localisation.Get(PhotoManagerText.SearchEmpty) : string.Empty;
         NextCommand.NotifyCanExecuteChanged();
     }

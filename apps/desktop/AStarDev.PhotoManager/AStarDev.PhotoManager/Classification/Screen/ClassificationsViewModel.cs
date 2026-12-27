@@ -31,7 +31,7 @@ internal enum TermOrder
 /// <param name="transfer">Exports and imports the vocabulary.</param>
 /// <param name="localisation">The texts.</param>
 /// <param name="culture">Orders the terms and formats the counts.</param>
-/// <param name="available">Whether the photo manager holds the terms itself; the screen is hidden until it does.</param>
+/// <param name="copy">The copy of CloudSync's terms; nothing else is shown until the photo manager holds the terms itself.</param>
 /// <param name="pageSize">How many terms or files one page holds.</param>
 internal sealed partial class ClassificationsViewModel(
     ClassificationStore store,
@@ -41,7 +41,7 @@ internal sealed partial class ClassificationsViewModel(
     ClassificationTransferViewModel transfer,
     LocalisationService localisation,
     CultureInfo culture,
-    bool available,
+    ClassificationCopyViewModel copy,
     int pageSize = 200) : ObservableObject
 {
     // Reads take no token: starting a command again would cancel the one before, which then throws on the UI thread. The counters drop a stale result instead.
@@ -54,12 +54,13 @@ internal sealed partial class ClassificationsViewModel(
     private int fileReads;
     private bool showing;
     private bool following;
+    private bool waiting;
     private TermRow? selectedTerm;
     // Whose files and edit form are shown; stays when a filter or the order takes its row off the list.
     private TermRow? chosen;
 
-    /// <summary>Whether the photo manager holds the terms itself.</summary>
-    public bool IsAvailable { get; } = available;
+    /// <summary>The copy of CloudSync's terms.</summary>
+    public ClassificationCopyViewModel Copy { get; } = copy;
 
     /// <summary>The forms that change categories and terms.</summary>
     public ClassificationEditorViewModel Editor { get; } = editor;
@@ -139,10 +140,25 @@ internal sealed partial class ClassificationsViewModel(
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task OpenAsync()
     {
-        if (!IsAvailable) return;
+        if (!Copy.IsReady)
+        {
+            OpenOnceReady();
+            return;
+        }
 
         Follow();
         await Task.WhenAll(RefreshAsync(), Reclassify.LoadStatusCommand.ExecuteAsync(null), ShowsSuggestions ? Suggestions.RefreshCommand.ExecuteAsync(null) : Task.CompletedTask);
+    }
+
+    private void OpenOnceReady()
+    {
+        if (waiting) return;
+
+        waiting = true;
+        Copy.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ClassificationCopyViewModel.IsReady)) OpenCommand.Execute(null);
+        };
     }
 
     // Each of these changes the terms or their file counts.

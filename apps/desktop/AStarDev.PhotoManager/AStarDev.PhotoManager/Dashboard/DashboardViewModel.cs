@@ -114,7 +114,7 @@ internal sealed partial class DashboardViewModel(IFileStatistics source, Localis
     [ObservableProperty]
     public partial BarChart CategoryChart { get; private set; } = BarChart.Empty(true, ChartPalette.Light);
 
-    /// <summary>Refreshes now and then every <see cref="Interval"/>, or every <see cref="DaemonConnection.RetryInterval"/> while CloudSync is not running, until <paramref name="cancellationToken"/> is cancelled.</summary>
+    /// <summary>Refreshes now and then every <see cref="Interval"/>, until <paramref name="cancellationToken"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(Interval, time);
@@ -122,7 +122,7 @@ internal sealed partial class DashboardViewModel(IFileStatistics source, Localis
         {
             do
             {
-                timer.Period = await ReadAsync(cancellationToken) ? Interval : DaemonConnection.RetryInterval;
+                await RefreshAsync(cancellationToken);
             }
             while (await timer.WaitForNextTickAsync(cancellationToken));
         }
@@ -134,10 +134,7 @@ internal sealed partial class DashboardViewModel(IFileStatistics source, Localis
 
     /// <summary>Reads the accounts and the statistics for the chosen filters and shows them; an answer that arrives after a newer refresh started is dropped.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    public Task RefreshAsync(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
-
-    // False when it is worth trying again soon, because CloudSync is not running.
-    private async Task<bool> ReadAsync(CancellationToken cancellationToken)
+    public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         var request = Interlocked.Increment(ref latestRequest);
         var read = await source.ReadAsync(SelectedAccount?.Id, ImagesOnly, LargestCount, cancellationToken);
@@ -149,10 +146,8 @@ internal sealed partial class DashboardViewModel(IFileStatistics source, Localis
             {
                 ShowAccounts(figures.Accounts);
                 Show(figures.Statistics);
-            }, failure => Fail(failure.Message));
+            }, Fail);
         });
-
-        return read is not Fail<DashboardFigures, StatisticsFailure> { Error.RetrySoon: true };
     }
 
     partial void OnSelectedAccountChanged(AccountOption? oldValue, AccountOption? newValue)

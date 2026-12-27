@@ -11,7 +11,8 @@
         </DataTemplate>
     </UserControl.DataTemplates>
     <DockPanel Margin="0,8,0,0">
-        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Text="{Binding Copy.StatusText}" AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding Copy.IsReady}" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">
             <ToggleButton IsChecked="{Binding ShowsSuggestions}" Content="{loc:Loc {x:Static loc:ClassificationsText.TabSuggestions}}" />
             <Button Command="{Binding Transfer.ExportCommand}" Content="{loc:Loc {x:Static loc:ClassificationsText.Export}}" />
             <Button Command="{Binding Transfer.ImportCommand}" Content="{loc:Loc {x:Static loc:ClassificationsText.Import}}" />
@@ -20,7 +21,7 @@
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Transfer.MessageText}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding Transfer.MessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </WrapPanel>
-        <Panel>
+        <Panel IsVisible="{Binding Copy.IsReady}">
             <Panel IsVisible="{Binding ShowsSuggestions}">
                 <DockPanel DataContext="{Binding Suggestions}" x:DataType="screen:ClassificationSuggestionsViewModel">
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="12" LineSpacing="8">

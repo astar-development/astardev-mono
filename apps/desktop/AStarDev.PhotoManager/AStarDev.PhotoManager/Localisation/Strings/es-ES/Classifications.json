@@ -79,5 +79,15 @@
   "Classifications.InvalidCategoryName": "una categoría no tiene nombre",
   "Classifications.InvalidTermText": "un término no tiene texto",
   "Classifications.InvalidTermCategory": "un término nombra una categoría que el archivo no incluye",
-  "Classifications.InvalidTermState": "un término tiene un origen o estado desconocido"
+  "Classifications.InvalidTermState": "un término tiene un origen o estado desconocido",
+  "Classifications.CopyWaitingForCloudSync": "CloudSync no se está ejecutando. Sus términos y etiquetas se copiarán aquí cuando lo haga.",
+  "Classifications.CopyWaitingForIndex": "Esperando a que se listen todos los archivos. Después se copiarán los términos y las etiquetas de CloudSync.",
+  "Classifications.CopyRunning": "Copiando las etiquetas de CloudSync: {sent} de {total}…",
+  "Classifications.CopyFailed": "No se pudieron copiar los términos y las etiquetas de CloudSync: {reason} Se volverá a intentar la copia.",
+  "Classifications.CopyIncomplete": "La copia de CloudSync no está completa. {counts} {reason} La copia volverá a empezar en unos minutos.",
+  "Classifications.CopyReasonFiles": "Etiquetas cuyo archivo aún no está en la lista: {count}.",
+  "Classifications.CopyReasonChanged": "Los términos o las etiquetas cambiaron en CloudSync durante la copia.",
+  "Classifications.CopyComplete": "Copiado de CloudSync. {counts}",
+  "Classifications.CopyCounts": "Términos enviados: {termsSent}, guardados: {termsStored}. Etiquetas enviadas: {tagsSent}, guardadas: {tagsStored}.",
+  "Classifications.CopyNotNeeded": "CloudSync ya no guarda clasificaciones, así que no se copió nada y se usan los términos incluidos."
 }

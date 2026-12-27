@@ -178,7 +178,6 @@
   "PhotoManager.SearchTakenTo": "Tomada hasta",
   "PhotoManager.SearchRun": "Buscar",
   "PhotoManager.SearchSummary": "Coincidencias: {count}",
-  "PhotoManager.SearchSummaryTaken": "Se muestran las coincidencias tomadas en las fechas elegidas.",
   "PhotoManager.SearchEmpty": "Ningún archivo coincide.",
   "PhotoManager.SearchFailed": "La búsqueda ha fallado: {reason}",
   "PhotoManager.SearchSmallestSize": "Tamaño mínimo",

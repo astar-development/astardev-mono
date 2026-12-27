@@ -1,7 +1,6 @@
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoManager.Dashboard;
 using AStarDev.PhotoManager.Localisation;
-using AStarDev.PhotoManager.TestsUnit.Daemon;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
@@ -17,7 +16,7 @@ public sealed class DashboardChartsShould
     [Fact]
     public void start_out_with_empty_charts()
     {
-        var dashboard = Dashboard(new FakeDaemon());
+        var dashboard = Dashboard(new FakeStatistics());
 
         dashboard.DailyChart.Bars.ShouldBeEmpty();
         dashboard.SizeChart.Bars.ShouldBeEmpty();
@@ -128,12 +127,12 @@ public sealed class DashboardChartsShould
 
     private static async Task<DashboardViewModel> LoadedAsync(FileStatisticsView statistics)
     {
-        var dashboard = Dashboard(new FakeDaemon { Statistics = statistics });
+        var dashboard = Dashboard(new FakeStatistics { Statistics = statistics });
         await dashboard.RefreshAsync(Token);
 
         return dashboard;
     }
 
-    private static DashboardViewModel Dashboard(FakeDaemon daemon)
-        => new(new CloudSyncFileStatistics(() => daemon, English), English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), TimeProvider.System, action => action());
+    private static DashboardViewModel Dashboard(FakeStatistics source)
+        => new(source, English, System.Globalization.CultureInfo.GetCultureInfo("en-GB"), TimeProvider.System, action => action());
 }

@@ -52,7 +52,7 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
                 for (var attempt = 0; attempt < 3 && fastest >= Limit; attempt++)
                 {
                     var started = Stopwatch.StartNew();
-                    total = (await search.SearchAsync(criteria, skip, 100, Token)).ShouldBeOfType<Ok<FileSearchPage, string>>().Value.Total!.Value;
+                    total = (await search.SearchAsync(criteria, skip, 100, Token)).ShouldBeOfType<Ok<FileSearchPage, string>>().Value.Total;
                     if (started.Elapsed < fastest) fastest = started.Elapsed;
                 }
 
@@ -126,7 +126,7 @@ public sealed class IndexFileSearchVolumeShould : IDisposable
         if (fastestRequest >= Limit) slow.Add($"tag request: {fastestRequest.TotalMilliseconds:F0} ms");
 
         watch.Restart();
-        var figures = (await new IndexFileStatistics(database, english, TimeProvider.System).ReadAsync(null, false, 20, Token)).ShouldBeOfType<Ok<DashboardFigures, StatisticsFailure>>().Value;
+        var figures = (await new IndexFileStatistics(database, english, TimeProvider.System).ReadAsync(null, false, 20, Token)).ShouldBeOfType<Ok<DashboardFigures, string>>().Value;
         Report("statistics", watch);
         (figures.Statistics.FileCount, figures.Statistics.UncategorisedCount).ShouldBe((Files, 0));
 

@@ -67,10 +67,10 @@ internal sealed record FoundFile(Photo Photo, PhotoMark? Mark, IReadOnlyList<str
 
 /// <summary>One page of a search.</summary>
 /// <param name="Files">The files, in the chosen order.</param>
-/// <param name="Total">How many files match in all; <see langword="null"/> when that is not known.</param>
+/// <param name="Total">How many files match in all.</param>
 /// <param name="NextSkip">What to skip to read the next page.</param>
 /// <param name="HasMore">Whether more files may follow.</param>
-internal sealed record FileSearchPage(IReadOnlyList<FoundFile> Files, int? Total, int NextSkip, bool HasMore);
+internal sealed record FileSearchPage(IReadOnlyList<FoundFile> Files, int Total, int NextSkip, bool HasMore);
 
 /// <summary>The accounts and terms a search can filter by.</summary>
 /// <param name="Accounts">Every account, by name.</param>
@@ -80,9 +80,6 @@ internal sealed record SearchOptions(IReadOnlyList<AccountOption> Accounts, IRea
 /// <summary>Finds files. A failure is a message ready to show to the user.</summary>
 internal interface IFileSearch
 {
-    /// <summary>The orders it can put the files in.</summary>
-    IReadOnlyList<FileSearchSort> Sorts { get; }
-
     /// <summary>Reads the accounts and terms to filter by.</summary>
     Task<Result<SearchOptions, string>> OptionsAsync(CancellationToken cancellationToken);
 

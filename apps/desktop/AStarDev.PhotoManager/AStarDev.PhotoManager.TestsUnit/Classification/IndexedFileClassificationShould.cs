@@ -112,18 +112,18 @@ public sealed class IndexedFileClassificationShould : IDisposable
         var place = Ok(await fixture.Store.CategoriesAsync(Token)).Single(category => category.Name == "Place");
         var classifier = new FileClassifier([new DictionaryTermSignal(), new FirstCallSignal(() => fixture.AddTermAsync("beach", place.Id).GetAwaiter().GetResult())]);
 
-        await new PendingFileClassifier(fixture.Store, fixture.Vocabulary, classifier, NullLogger<PendingFileClassifier>.Instance, true).RunAsync(Token);
+        await new PendingFileClassifier(fixture.Store, fixture.Vocabulary, classifier, NullLogger<PendingFileClassifier>.Instance, fixture.Ready).RunAsync(Token);
 
         (await fixture.TagsAsync()).ShouldBe([Auto("Work/beach.jpg", "beach")]);
     }
 
     [Fact]
-    public async Task leave_files_pending_while_switched_off()
+    public async Task leave_files_pending_until_the_terms_are_copied()
     {
         await SeedAsync();
         _ = Images.Add("Work/beach.jpg");
 
-        await SyncAsync(enabled: false);
+        await SyncAsync(new ClassificationReady());
 
         (await fixture.TagsAsync()).ShouldBeEmpty();
         Ok(await fixture.Store.PendingFilesAsync(10, Token)).Select(file => file.Path).ShouldBe(["Work/beach.jpg"]);
@@ -152,9 +152,9 @@ public sealed class IndexedFileClassificationShould : IDisposable
         _ = Ok(await fixture.Store.AddUserTagAsync(file.ItemId, term.Id, Token));
     }
 
-    private async Task SyncAsync(bool enabled = true)
+    private async Task SyncAsync(ClassificationReady? ready = null)
     {
-        var classifier = new PendingFileClassifier(fixture.Store, fixture.Vocabulary, Classifier, NullLogger<PendingFileClassifier>.Instance, enabled);
+        var classifier = new PendingFileClassifier(fixture.Store, fixture.Vocabulary, Classifier, NullLogger<PendingFileClassifier>.Instance, ready ?? fixture.Ready);
         using var sync = new PhotoIndexSync(fixture.Database, () => daemon, PhotoIndexSync.DefaultInterval, TimeProvider.System, NullLogger<PhotoIndexSync>.Instance, classifier);
 
         (await sync.RunAsync(Token)).State.ShouldBe(PhotoIndexState.UpToDate);

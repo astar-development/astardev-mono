@@ -5,6 +5,9 @@ internal sealed class ClassificationReady
 {
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>Raised once, when it becomes ready, on the thread that says so.</summary>
+    public event Action? Changed;
+
     /// <summary>Whether it is ready. Once it is, it stays so.</summary>
     public bool IsReady => ready.Task.IsCompleted;
 
@@ -12,5 +15,8 @@ internal sealed class ClassificationReady
     public Task WaitAsync(CancellationToken cancellationToken) => ready.Task.WaitAsync(cancellationToken);
 
     /// <summary>Lets everything that waits carry on.</summary>
-    public void Set() => ready.TrySetResult();
+    public void Set()
+    {
+        if (ready.TrySetResult()) Changed?.Invoke();
+    }
 }

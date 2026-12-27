@@ -262,7 +262,7 @@
             <TabItem Header="{loc:Loc {x:Static loc:PhotoManagerText.TagReviewTitle}}">
                 <tags:TagReviewView DataContext="{Binding Tags}" />
             </TabItem>
-            <TabItem Header="{loc:Loc {x:Static loc:ClassificationsText.Title}}" IsVisible="{Binding Classifications.IsAvailable}">
+            <TabItem Header="{loc:Loc {x:Static loc:ClassificationsText.Title}}">
                 <classification:ClassificationsView DataContext="{Binding Classifications}" />
             </TabItem>
         </TabControl>

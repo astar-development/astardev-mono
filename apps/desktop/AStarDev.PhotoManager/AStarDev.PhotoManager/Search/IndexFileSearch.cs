@@ -17,11 +17,9 @@ internal sealed class IndexFileSearch(PhotoDatabase database, LocalisationServic
     private const string NameMatches = "name_matches";
 
     /// <inheritdoc/>
-    public IReadOnlyList<FileSearchSort> Sorts { get; } = Enum.GetValues<FileSearchSort>();
-
-    /// <inheritdoc/>
     public async Task<Result<SearchOptions, string>> OptionsAsync(CancellationToken cancellationToken)
-        => (await database.ReadAsync(async (context, token) =>
+        // SQLite blocks the thread it runs on, and the screen asks from the UI thread.
+        => (await Task.Run(() => database.ReadAsync(async (context, token) =>
         {
             var counts = await context.FileTags.GroupBy(tag => tag.TermId).Select(tags => new { tags.Key, Count = tags.Count() }).ToDictionaryAsync(row => row.Key, row => row.Count, token);
             var terms = (await context.Terms.AsNoTracking().Where(term => term.Status == TermStatus.Active).OrderBy(term => term.Text).ToListAsync(token))
@@ -29,20 +27,20 @@ internal sealed class IndexFileSearch(PhotoDatabase database, LocalisationServic
             var categories = await context.Categories.AsNoTracking().OrderBy(category => category.Name).ToListAsync(token);
 
             return new SearchOptions(await AccountsAsync(context, token), [.. categories.Where(category => terms.Contains(category.Id)).Select(category => new SearchCategoryView(category.Id, category.Name, [.. terms[category.Id]]))]);
-        }, cancellationToken)).MapError(Failed);
+        }, cancellationToken), cancellationToken)).MapError(Failed);
 
     /// <inheritdoc/>
     public async Task<Result<FileSearchPage, string>> SearchAsync(FileSearchCriteria criteria, int skip, int take, CancellationToken cancellationToken)
     {
-        // Counted while the page is read, as each can take over half a second; SQLite blocks the thread it runs on, so the count needs its own.
+        // Counted while the page is read, as each can take over half a second; SQLite blocks the thread it runs on, so each needs its own.
         var counting = Task.Run(() => database.ReadAsync(async (context, token) => await (await MatchesAsync(context, criteria, token)).CountAsync(token), cancellationToken), cancellationToken);
-        var page = await database.ReadAsync(async (context, token) =>
+        var page = await Task.Run(() => database.ReadAsync(async (context, token) =>
         {
             var ids = await Order(await MatchesAsync(context, criteria, token), criteria).Skip(skip).Take(take).Select(file => file.ItemId).ToListAsync(token);
             var categories = await CategoriesAsync(context, ids, token);
 
             return (Next: skip + ids.Count, Files: await FoundAsync(context, ids, id => [.. categories[id]], token));
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
         var counted = await counting;
 
         return counted.Bind(total => page.Map(found => new FileSearchPage(found.Files, total, found.Next, found.Next > skip && found.Next < total))).MapError(Failed);

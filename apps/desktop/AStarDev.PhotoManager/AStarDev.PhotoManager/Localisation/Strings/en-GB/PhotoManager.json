@@ -178,7 +178,6 @@
   "PhotoManager.SearchTakenTo": "Taken to",
   "PhotoManager.SearchRun": "Search",
   "PhotoManager.SearchSummary": "Matches: {count}",
-  "PhotoManager.SearchSummaryTaken": "Showing the matches taken on the chosen dates.",
   "PhotoManager.SearchEmpty": "No files match.",
   "PhotoManager.SearchFailed": "The search failed: {reason}",
   "PhotoManager.SearchSmallestSize": "Smallest size",

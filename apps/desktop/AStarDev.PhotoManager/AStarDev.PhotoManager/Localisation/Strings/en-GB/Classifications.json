@@ -79,5 +79,15 @@
   "Classifications.InvalidCategoryName": "a category has no name",
   "Classifications.InvalidTermText": "a term has no text",
   "Classifications.InvalidTermCategory": "a term names a category the file does not list",
-  "Classifications.InvalidTermState": "a term has an unknown source or status"
+  "Classifications.InvalidTermState": "a term has an unknown source or status",
+  "Classifications.CopyWaitingForCloudSync": "CloudSync is not running. Its terms and tags will be copied here once it is.",
+  "Classifications.CopyWaitingForIndex": "Waiting until every file is listed. CloudSync's terms and tags will be copied after that.",
+  "Classifications.CopyRunning": "Copying the tags from CloudSync: {sent} of {total}…",
+  "Classifications.CopyFailed": "The terms and tags could not be copied from CloudSync: {reason} The copy will be tried again.",
+  "Classifications.CopyIncomplete": "The copy from CloudSync is not complete. {counts} {reason} The copy will start over in a few minutes.",
+  "Classifications.CopyReasonFiles": "Tags whose file is not listed here yet: {count}.",
+  "Classifications.CopyReasonChanged": "Terms or tags changed in CloudSync during the copy.",
+  "Classifications.CopyComplete": "Copied from CloudSync. {counts}",
+  "Classifications.CopyCounts": "Terms sent: {termsSent}, stored: {termsStored}. Tags sent: {tagsSent}, stored: {tagsStored}.",
+  "Classifications.CopyNotNeeded": "CloudSync no longer holds classifications, so nothing was copied and the shipped terms are used."
 }
