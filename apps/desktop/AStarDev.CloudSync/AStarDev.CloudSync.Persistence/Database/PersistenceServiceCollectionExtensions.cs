@@ -74,6 +74,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IProviderStateStore, ProviderStateStore>();
         services.AddSingleton<ImageFileStore>();
         services.AddSingleton<IImageFileStore>(provider => provider.GetRequiredService<ImageFileStore>());
+        services.AddSingleton<IKeptClassificationStore, KeptClassificationStore>();
 
         return services;
     }

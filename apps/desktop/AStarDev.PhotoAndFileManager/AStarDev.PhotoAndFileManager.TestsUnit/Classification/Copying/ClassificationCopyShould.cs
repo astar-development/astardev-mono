@@ -41,6 +41,79 @@ public sealed class ClassificationCopyShould : IDisposable
     }
 
     [Fact]
+    public async Task keep_the_users_own_terms_and_tags_when_it_starts_and_when_it_starts_over()
+    {
+        var files = await SeedAsync();
+        var (mine, colour) = (await fixture.AddCategoryAsync("Mine"), await fixture.AddCategoryAsync("colour"));
+        // "red" is in CloudSync too, under another id and in a category of another id.
+        var (own, red) = (await fixture.AddTermAsync("holiday", mine.Id), await fixture.AddTermAsync("red", colour.Id));
+        _ = Ok(await fixture.Store.AddUserTagAsync(files[0].ItemId, own.Id, Token));
+        _ = Ok(await fixture.Store.AddUserTagAsync(files[1].ItemId, red.Id, Token));
+        // The files' tags are sent, but one file is not there, so the copy starts over.
+        var late = new UserFileTagView(Guid.NewGuid(), Held.Terms[0].Id);
+        Held.Tags.Add(late);
+        var copy = Copy();
+
+        (await copy.RunAsync(Token)).ShouldBeFalse();
+
+        copy.Status.State.ShouldBe(CopyState.Incomplete);
+        await CheckAsync();
+        var again = await fixture.AddTermAsync("winter", mine.Id);
+        _ = Ok(await fixture.Store.AddUserTagAsync(files[1].ItemId, again.Id, Token));
+        (await copy.RunAsync(Token)).ShouldBeFalse();
+        await CheckAsync(("b.pdf", "winter", TagOrigin.User));
+
+        _ = Held.Tags.Remove(late);
+        (await copy.RunAsync(Token)).ShouldBeTrue();
+
+        (copy.Status.State, copy.Status.TermsStored, copy.Status.TagsSent, copy.Status.TagsStored).ShouldBe((CopyState.Complete, 3, 3, 3));
+        await CheckAsync(("b.pdf", "winter", TagOrigin.User));
+
+        async Task CheckAsync(params (string, string, TagOrigin)[] added)
+        {
+            (await fixture.TagsAsync()).ShouldBe(
+                [("a.jpg", "beach", TagOrigin.User), ("a.jpg", "holiday", TagOrigin.User), ("a.jpg", "red", TagOrigin.User), ("b.pdf", "beach", TagOrigin.User), ("b.pdf", "red", TagOrigin.User), .. added]);
+            // The user's "red" goes on as the one term of that name, as CloudSync's, whose id album rules may name.
+            var terms = Ok(await fixture.Store.TermsAsync(Token));
+            var one = terms.Single(term => term.Text == "red");
+            (one.Id, one.Source).ShouldBe((Held.Terms[0].Id, TermSource.Seed));
+            terms.Single(term => term.Text == "holiday").ShouldBe(own);
+            Ok(await fixture.Store.CategoriesAsync(Token)).Select(category => category.Name).ShouldBe(["colour", "Mine", "Place"]);
+        }
+    }
+
+    [Fact]
+    public async Task take_over_what_changed_in_cloudsync_when_it_starts_over()
+    {
+        _ = await SeedAsync();
+        Held.Tags.Add(new UserFileTagView(Guid.NewGuid(), Held.Terms[0].Id));
+        var copy = Copy();
+        (await copy.RunAsync(Token)).ShouldBeFalse();
+        Held.Tags.RemoveAt(3);
+        Held.Terms[1] = Held.Terms[1] with { Text = "shore", Ignored = true };
+        Held.Categories[0] = Held.Categories[0] with { Name = "Shade" };
+
+        (await copy.RunAsync(Token)).ShouldBeTrue();
+
+        var shore = Ok(await fixture.Store.TermsAsync(Token)).Single(term => term.Id == Held.Terms[1].Id);
+        (shore.Text, shore.Status).ShouldBe(("shore", TermStatus.Ignored));
+        Ok(await fixture.Store.CategoriesAsync(Token)).Select(category => category.Name).ShouldBe(["Place", "Shade"]);
+    }
+
+    [Fact]
+    public async Task finish_with_the_terms_of_a_cloudsync_without_user_tags()
+    {
+        _ = await SeedAsync();
+        Held.Tags.Clear();
+        var copy = Copy();
+
+        (await copy.RunAsync(Token)).ShouldBeTrue();
+
+        (copy.Status.State, copy.Status.TermsStored, copy.Status.TagsSent, copy.Status.TagsStored).ShouldBe((CopyState.Complete, 3, 0L, 0L));
+        (await fixture.TagsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task never_copy_again_once_it_has_finished()
     {
         _ = await SeedAsync();

@@ -77,3 +77,21 @@ Disconnecting a UI SHALL NOT stop synchronisation.
 ### Example: Daemon returns
 - **WHEN** the daemon comes back
 - **THEN** the UI reconnects without a restart
+
+## Old terms and tags stay until the user deletes them
+CloudSync SHALL never delete, change or empty the categories, terms and tags it holds from when it classified files, except that a tag goes with its file when CloudSync stops tracking that file.
+It SHALL answer two read-only requests about them, so the photo and file manager can copy them once: `GetClassificationTerms` for the categories and terms, and `ListUserFileTags` for the tags the user or another program added to files that are stored somewhere.
+Without the tables, or without a single category in them, it SHALL answer as it does a request it does not know, and sync as usual.
+With only some of the tables, or in recovery mode, it SHALL answer with a failure, so the copy waits instead of taking the tags for never there.
+
+### Example: Update from a version that classified files
+- **WHEN** CloudSync updates a database with terms and tags
+- **THEN** every one of them is still there afterwards, automatic tags included
+
+### Example: Tables deleted by the user
+- **WHEN** the user has deleted the old tables and starts the daemon
+- **THEN** it syncs as before, and tells the photo and file manager that it holds no classifications
+
+### Example: File no longer tracked
+- **WHEN** a file is deleted on both sides
+- **THEN** its tags go with it, and every term stays

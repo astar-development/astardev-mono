@@ -139,6 +139,7 @@ The Logs and Traces screens read `telemetry.db`, which keeps a sample so per-ite
 | `Items`, `ItemSnapshots`, `KnownSnapshots`, `FileSearch` | One or a few per file | When the file is no longer tracked |
 | `Operations` | One per upload, download, rename or delete | Completed ones after the retention setting (30 days by default); pending, running and dead-lettered ones are never pruned |
 | `StagedKnownSnapshots` | One per queued change, waiting for its operation to succeed | When the operation succeeds, or when deselecting its folder discards it |
+| `FileLinks`, `Terms`, `Categories` | The tags from when CloudSync classified files; nothing is added any more | A tag when its file is no longer tracked; the rest only when [you delete the tables](#delete-the-old-classification-tables) |
 
 To see the size of each table with its indexes, in MB (it reads the whole file, so a large one takes a while):
 
@@ -151,7 +152,7 @@ sqlite3 -readonly <path to cloudsync.db> \
 
 ## Shrinking cloudsync.db
 
-Deleting rows or dropping tables, as the update that moved classification to the photo and file manager did, does not shrink the file: SQLite keeps the freed pages and new data reuses them.
+Deleting rows or dropping tables does not shrink the file: SQLite keeps the freed pages and new data reuses them.
 CloudSync never runs `VACUUM` on `cloudsync.db` itself, and this step is optional.
 
 `VACUUM` needs free disk space for two copies of the smaller file: one in `/var/tmp` (or the folder in `SQLITE_TMPDIR`), and one in `cloudsync.db-wal` beside the database.
@@ -163,6 +164,81 @@ If you cannot tell how small it will get, allow twice the current size. The copy
 4. Start the daemon again.
 
 A test library of 500,000 files and 4.6 million tags went from 1.9 GB to 370 MB in about 5 seconds.
+
+## Delete the old classification tables
+
+The photo and file manager holds the terms and tags now. CloudSync keeps its old copy, about 1.3 GB in a large library, until you delete it.
+Nothing needs you to: both programs work the same with and without it.
+
+**Deleting cannot be undone, and these tables may be the only place your old tags are.**
+**Any difference in the checks below means stop: delete nothing, and keep the backups.**
+
+### 1. Close both programs and back up both databases
+
+Stop the daemon, and close the photo and file manager with its timers as in [its database runbook](photomanager-database.md#close-the-app-first). Both of these must print nothing:
+
+```bash
+pgrep -af AStarDev.CloudSync.Daemon
+pgrep -af AStarDev.PhotoAndFileManager
+```
+
+Then make the backups, with free space for a copy of both files. Both checks must print `ok`:
+
+```bash
+mkdir ~/before-delete && cd ~/before-delete
+sqlite3 ~/.local/share/astardev-cloudsync/cloudsync.db ".backup cloudsync.db"
+sqlite3 ~/.local/share/astardev-photomanager/photos.db ".backup photos.db"
+sqlite3 -readonly cloudsync.db 'PRAGMA integrity_check;'
+sqlite3 -readonly photos.db 'PRAGMA integrity_check;'
+```
+
+### 2. Check that the copy is complete
+
+```bash
+sqlite3 -readonly photos.db "SELECT json_extract(Value, '$.State') FROM Settings WHERE Key = 'Classification:Copy';"
+```
+
+It must print `Complete`. With `NotNeeded`, nothing or anything else, the tags were not all copied: stop.
+
+### 3. Compare the counts and contents
+
+This reads the backups only. It compares each term and each of your tags by identity, category and text:
+
+```bash
+sqlite3 -readonly -box cloudsync.db <<'SQL'
+ATTACH 'photos.db' AS photos;
+CREATE TEMP TABLE OldTerms AS SELECT t.Id, lower(c.Name) AS Category, t.Text FROM main.Terms t JOIN main.Categories c ON c.Id = t.CategoryId;
+CREATE TEMP TABLE NewTerms AS SELECT t.Id, lower(c.Name) AS Category, t.Text FROM photos.Terms t JOIN photos.Categories c ON c.Id = t.CategoryId;
+CREATE TEMP TABLE OldTags AS SELECT l.ItemId, t.* FROM main.FileLinks l JOIN OldTerms t ON t.Id = l.TermId WHERE l.Origin = 'User';
+CREATE TEMP TABLE NewTags AS SELECT p.ItemId, n.* FROM photos.FileTags f JOIN photos.Photos p ON p.FileKey = f.FileKey JOIN photos.Terms t ON t.TermKey = f.TermKey JOIN NewTerms n ON n.Id = t.Id WHERE f.Origin = 'User';
+CREATE TEMP TABLE MissingTerms AS SELECT * FROM OldTerms EXCEPT SELECT * FROM NewTerms;
+CREATE TEMP TABLE MissingTags AS SELECT * FROM OldTags EXCEPT SELECT * FROM NewTags;
+SELECT 'terms' AS What, (SELECT count(*) FROM OldTerms) AS CloudSync, (SELECT count(*) FROM NewTerms) AS Photos, (SELECT count(*) FROM MissingTerms) AS Missing
+UNION ALL SELECT 'user tags', (SELECT count(*) FROM OldTags), (SELECT count(*) FROM NewTags), (SELECT count(*) FROM MissingTags);
+SELECT * FROM MissingTerms LIMIT 20;
+SELECT i.LocalPath, m.Category, m.Text FROM MissingTags m JOIN main.Items i ON i.Id = m.ItemId LIMIT 20;
+SQL
+```
+
+- `Missing` must be 0 in both rows, and nothing may be listed below them. Anything else means stop.
+  A term or tag is missing when CloudSync has it and the photo and file manager does not, or has it with another text or category.
+- `Photos` may only be higher than `CloudSync` by what was added in the photo and file manager since the copy: the shipped terms, and tags from you, the scraper, places, people and AI. If it is lower, or higher by more than that explains, stop.
+
+A stop does not always mean that something was lost.
+A term or tag you changed or removed in the photo and file manager after the copy shows as missing, and so does a tag on a file that is stored nowhere any more.
+The lists show at most 20 rows; raise both limits to see every one. Go on only when you know the cause of every row and can do without it.
+
+### 4. Delete the tables
+
+With both programs still closed:
+
+```bash
+sqlite3 -bail ~/.local/share/astardev-cloudsync/cloudsync.db "BEGIN; DROP TABLE FileLinks; DROP TABLE Terms; DROP TABLE Categories; COMMIT;"
+```
+
+Shrink the file with `VACUUM` as described in [Shrinking cloudsync.db](#shrinking-cloudsyncdb); step 2 there is already done.
+Start both programs, and check that a few of your tags are still on their photos.
+Keep the backups until you are sure. To go back, stop the daemon, delete `cloudsync.db`, `cloudsync.db-wal` and `cloudsync.db-shm`, and copy the backup to `cloudsync.db`.
 
 ## Adding telemetry
 

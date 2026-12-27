@@ -60,6 +60,11 @@ sqlite3 -readonly photos.db "SELECT * FROM FileTags WHERE ItemId NOT IN (SELECT 
 `Origin` says who added each tag: `User` or `Automatic`. The app shows none of them, because their file or term does not exist.
 If you can do without them, delete them with the same condition (`DELETE FROM FileTags WHERE ...`) and start the app again.
 
+## Tags that came from CloudSync
+
+The app copies your terms and tags from CloudSync once, and CloudSync keeps its old ones until you delete them.
+Before you do, compare both databases as in [the CloudSync runbook](cloudsync-observability.md#delete-the-old-classification-tables).
+
 ## Shrink photos.db
 
 Dropping a table does not shrink the file: SQLite keeps the freed pages and new data reuses them. The app never runs `VACUUM` itself, and this step is optional.

@@ -442,7 +442,7 @@ Says why CloudSync no longer classifies files, and keeps the reasoning that stil
 
 Key Decisions:
 
-- CloudSync only syncs accounts; it holds no categories, terms or tags.
+- CloudSync only syncs accounts; it keeps its old categories, terms and tags unused until the user deletes them.
 - The photo and file manager copies CloudSync's terms and user tags once, then owns them.
 
 ---

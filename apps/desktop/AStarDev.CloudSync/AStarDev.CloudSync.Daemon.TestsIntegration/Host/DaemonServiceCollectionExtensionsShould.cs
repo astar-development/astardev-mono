@@ -109,7 +109,8 @@ public sealed class DaemonServiceCollectionExtensionsShould
             typeof(SettingsRoutes),
             typeof(AuditRoutes),
             typeof(ObservabilityRoutes),
-            typeof(ImageRoutes)
+            typeof(ImageRoutes),
+            typeof(KeptClassificationRoutes)
         ]);
     }
 

@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AStarDev.PhotoAndFileManager\AStarDev.PhotoAndFileManager.csproj" />
+    <!-- Only for the test that copies from a real CloudSync database; the app itself reaches CloudSync through IPC only. -->
+    <ProjectReference Include="..\..\AStarDev.CloudSync\AStarDev.CloudSync.Daemon\AStarDev.CloudSync.Daemon.csproj" />
   </ItemGroup>
 
 </Project>

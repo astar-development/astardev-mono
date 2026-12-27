@@ -27,7 +27,8 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
             "SyncJobNotFound", "UploadRequest",
             "Page`1", "IPlanInputVersion", "OperationCounts", "PlanBatch", "PlannedConflict", "PlannedWork", "SyncScopeAlreadyExists", "SyncScopeNotFound", "TelemetryEntry", "TelemetryKind", "TelemetryQuery",
             "Transient", "UnknownSetting",
-            "IImageFileStore", "ImageFileCriteria", "ImageFileListing", "ImageFileEntry", "ListedImageFile");
+            "IImageFileStore", "ImageFileCriteria", "ImageFileListing", "ImageFileEntry", "ListedImageFile",
+            "IKeptClassificationStore", "KeptCategory", "KeptTerm", "KeptTermsPage", "KeptTag", "KeptTagsPage");
 
     [Fact]
     public void ipc_exposes_only_its_approved_public_types_and_no_transport()
@@ -45,6 +46,7 @@ public sealed class PublicSurfaceArchitectureTestsShouldEnsure
              "RemoveSyncScope", "ResolveConflict", "RetryOperation", "SetAccountConcurrency", "SetSetting", "SetSyncScopeSelection", "SettingsView", "SpanView", "StartSync", "StartupStep", "StopDaemon", "StopSync", "PauseSync", "SyncPaused", "ResumeSync",
              "SyncResumed", "SyncBootstrapMode", "SyncJobView", "SyncJobsView", "SyncScopeView", "SyncScopesView", "SyncStatusChanged", "SyncStatusView",
              "ListImageFiles", "ImageFilePage", "ImageFileView", "VideoExtensions", "FileKind",
+             "GetClassificationTerms", "ClassificationTermsView", "ClassificationCategoryView", "ClassificationTermView", "ListUserFileTags", "UserFileTagsView", "UserFileTagView",
              "TracesView", "UnixSocketIpc"]);
 
     [Fact]

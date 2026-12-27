@@ -126,6 +126,9 @@ A blank or taken name, or removing a category that holds terms, SHALL be refused
 ## Copying CloudSync's terms and tags
 On first use the photo and file manager SHALL copy every category, every term with its identity, source and status, and every user tag from CloudSync, then never copy them again.
 The copy SHALL carry on where it stopped after an interruption, and no seed or classification SHALL run before it has finished.
+Starting or restarting it SHALL never delete a category, term or tag the user made in the photo and file manager.
+A term the user made with the same category and text as one of CloudSync's SHALL become one term with it, with CloudSync's identity, source and status, and SHALL keep its tags.
+It SHALL be reported as complete only when every term and every user tag CloudSync holds is found stored.
 When it finishes, the photo and file manager SHALL show how many terms and tags CloudSync sent and how many it stored.
 
 ### Example: Interrupted
@@ -140,14 +143,23 @@ When it finishes, the photo and file manager SHALL show how many terms and tags 
 - **WHEN** an album rule names a CloudSync term
 - **THEN** the rule still finds the same files after the copy
 
+### Example: Own tag before the copy
+- **WHEN** a file has a tag the user made in the photo and file manager, and the copy starts, or starts over after it was incomplete
+- **THEN** the tag is still there, next to those from CloudSync
+
 ### Example: Counts differ
 - **WHEN** fewer tags were stored than CloudSync sent
 - **THEN** the difference is shown with its reason and the copy is not reported as complete
 
 ## CloudSync without classification
-When CloudSync answers that it no longer holds classifications, the photo and file manager SHALL record the copy as not needed, say so, and start from the shipped seed.
+CloudSync keeps its old terms and tags until the user deletes them by hand; the CloudSync observability runbook says how to check the copy first.
+When CloudSync answers that it holds no classifications, the photo and file manager SHALL record the copy as not needed, say so, and start from the shipped seed.
 Terms and tags that an interrupted copy had already stored SHALL be kept, and the photo and file manager SHALL say that the copy was stopped, with its counts.
 
 ### Example: New machine
 - **WHEN** the photo and file manager first starts beside a CloudSync that only syncs
 - **THEN** the shipped seed is applied and every file is classified
+
+### Example: Old tables deleted after the copy
+- **WHEN** the user deletes CloudSync's old tables once the copy is complete
+- **THEN** every term and tag in the photo and file manager stays, and nothing is copied again

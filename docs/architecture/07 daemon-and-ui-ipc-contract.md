@@ -98,11 +98,14 @@ History and audit:   GetHistory, GetAudit, ExportHistory, ExportAudit
 Providers:           GetProviders
 Settings:            GetSettings
 Files:               ListImageFiles
+Old classifications: GetClassificationTerms, ListUserFileTags
 Telemetry:           GetLogs, GetTraces, GetMetrics, GetDiagnostics
 ```
 
 - `GetSettings` returns every known setting with its saved value or its default; `SetSetting` refuses an unknown name or a value the setting does not allow.
 - `ListImageFiles` returns one page of the image files of every account, in item id order, so the photo and file manager can keep its own index. `IncludeVideos` and `IncludeOtherFiles` add the rest.
+- `GetClassificationTerms` and `ListUserFileTags` only read what is left from when CloudSync classified files, for the photo and file manager's one-time copy.
+  When there is nothing left, they fail with the message of a request the daemon does not know, which is how the copy learns it is not needed.
   A file is an image when its extension is in the daemon's `ImageExtensions` list.
   Pages are keyed by item id, never by offset: the client passes the last page's `NextAfterItemId` as `AfterItemId` until it is null, so every page costs the same however deep it is.
   A page holds at most 1,000 entries, and fewer when their estimated JSON size would not fit the 1 MiB frame.
