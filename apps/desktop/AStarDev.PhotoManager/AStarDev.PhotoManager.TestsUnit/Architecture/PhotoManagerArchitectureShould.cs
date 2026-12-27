@@ -21,6 +21,11 @@ public sealed class PhotoManagerArchitectureShould
     }
 
     [Fact]
+    public void keep_the_contracts_free_of_the_app()
+        => typeof(Contracts.TagFiles).Assembly.GetReferencedAssemblies().Select(reference => reference.Name ?? string.Empty)
+            .Where(name => name.StartsWith("AStarDev", StringComparison.Ordinal) || name.StartsWith("Avalonia", StringComparison.Ordinal)).ShouldBe(["AStarDev.CloudSync.IPC"]);
+
+    [Fact]
     public void never_name_the_cloudsync_database_file()
     {
         var source = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, "..", "..", "AStarDev.PhotoManager"));

@@ -8,11 +8,13 @@ using AStarDev.PhotoManager.Albums;
 using AStarDev.PhotoManager.Application;
 using AStarDev.PhotoManager.Classification;
 using AStarDev.PhotoManager.Classification.Engine;
+using AStarDev.PhotoManager.Classification.Requests;
 using AStarDev.PhotoManager.Classification.Screen;
 using AStarDev.PhotoManager.Classification.Seeding;
 using AStarDev.PhotoManager.Classification.Suggestions;
 using AStarDev.PhotoManager.Classification.Transfer;
 using AStarDev.PhotoManager.Cleanup;
+using AStarDev.PhotoManager.Contracts;
 using AStarDev.PhotoManager.Daemon;
 using AStarDev.PhotoManager.Events;
 using AStarDev.PhotoManager.Storage;
@@ -71,6 +73,7 @@ internal static class PhotoManagerServiceCollectionExtensions
     /// the AI models (downloaded on first use under <c>$XDG_DATA_HOME/astardev-photomanager/models</c> and run on the CPU with <c>Ai:Threads</c> threads, a quarter of the processors by default)
     /// the face grouper (faces grouped into people once the face worker is idle), the people screen and the people tag sender (named people as CloudSync <c>People</c> terms),
     /// the AI tagger (photos scored against CloudSync's Object, Colour, Clothing, Car and Scene terms every <c>PhotoIndex:SyncInterval</c>, accepted tags sent to CloudSync) and its review screen
+    /// the socket other programs send tags to (<c>PhotoManager:SocketPath</c>), once classification is switched on
     /// the settings page, and the main window's view model. The photo manager never opens CloudSync's database.
     /// </summary>
     /// <example>
@@ -114,6 +117,10 @@ internal static class PhotoManagerServiceCollectionExtensions
             .AddSingleton<ClassificationTransferViewModel>()
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<ClassificationsViewModel>(provider, CultureInfo.CurrentCulture, HoldsTerms(provider)))
             .AddHostedService(provider => ActivatorUtilities.CreateInstance<ClassificationStartup>(provider, HoldsTerms(provider)))
+            .AddSingleton<SyncedFolders>()
+            .AddSingleton<TagRequestHandler>()
+            .AddHostedService(provider => ActivatorUtilities.CreateInstance<TagRequestServer>(provider,
+                PhotoManagerSocket.PathFor(provider.GetRequiredService<IConfiguration>()[PhotoManagerSocket.PathKey], Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")), HoldsTerms(provider)))
             .AddSingleton(provider => ActivatorUtilities.CreateInstance<PhotoIndexSync>(provider,
                 provider.GetRequiredService<IConfiguration>().GetValue(PhotoIndexSync.IntervalKey, PhotoIndexSync.DefaultInterval)))
             .AddHostedService(provider => provider.GetRequiredService<PhotoIndexSync>())

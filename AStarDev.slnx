@@ -53,6 +53,7 @@
   </Folder>
   <Folder Name="/apps/desktop/AStarDev.PhotoManager/">
     <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager/AStarDev.PhotoManager.csproj" />
+    <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.Contracts/AStarDev.PhotoManager.Contracts.csproj" />
     <Project Path="apps/desktop/AStarDev.PhotoManager/AStarDev.PhotoManager.TestsUnit/AStarDev.PhotoManager.TestsUnit.csproj" />
   </Folder>
   <Folder Name="/apps/desktop/AStarDev.WallhavenScraper/">

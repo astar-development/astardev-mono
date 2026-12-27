@@ -95,6 +95,17 @@ public sealed class PhotoManagerCompositionShould
     }
 
     [Fact]
+    public void listen_for_tag_requests_on_its_own_socket()
+    {
+        using var host = App.CreateHost();
+        host.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["PhotoManager:SocketPath"] = "/run/test/photos.sock";
+
+        host.Services.GetServices<IHostedService>().OfType<AStarDev.PhotoManager.Classification.Requests.TagRequestServer>().ShouldHaveSingleItem().SocketPath.ShouldBe("/run/test/photos.sock");
+        AStarDev.PhotoManager.Contracts.PhotoManagerSocket.PathFor(null, "/run/user/1000").ShouldBe("/run/user/1000/astardev-photomanager/photomanager.sock");
+        AStarDev.PhotoManager.Contracts.PhotoManagerSocket.PathFor("", " ").ShouldBe(Path.Combine(Path.GetTempPath(), Environment.UserName, "astardev-photomanager", "photomanager.sock"));
+    }
+
+    [Fact]
     public void claim_its_own_single_instance_lock_under_the_users_runtime_folder()
     {
         using var host = App.CreateHost();
