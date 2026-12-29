@@ -178,28 +178,32 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
         return await RunStoreResultAsync<Unit>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
-            var changed = await context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.DeadLetter).ExecuteDeleteAsync(token).ConfigureAwait(false);
+            await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+            var changed = await DiscardWithStagedBaselinesAsync(context, context.Operations.Where(row => row.Id == id && row.Status == OperationStatus.DeadLetter), token).ConfigureAwait(false);
+            if (changed == 0) return new Fail<Unit, StoreError>(new OperationNotDeadLettered(id));
 
-            return changed == 0 ? new Fail<Unit, StoreError>(new OperationNotDeadLettered(id)) : new Ok<Unit, StoreError>(Unit.Instance);
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+
+            return new Ok<Unit, StoreError>(Unit.Instance);
         }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> RequeueAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
-        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) =>
+        => ChangeAllDeadLettersAsync(expectedTotal, (_, deadLetters, token) =>
             deadLetters.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, OperationStatus.Pending).SetProperty(row => row.Attempts, 0).SetProperty(row => row.FinishedUtc, (DateTimeOffset?)null), token), cancellationToken);
 
     /// <inheritdoc/>
     public Task<Result<Unit, StoreError>> DiscardAllDeadLettersAsync(int expectedTotal, CancellationToken cancellationToken)
-        => ChangeAllDeadLettersAsync(expectedTotal, (deadLetters, token) => deadLetters.ExecuteDeleteAsync(token), cancellationToken);
+        => ChangeAllDeadLettersAsync(expectedTotal, DiscardWithStagedBaselinesAsync, cancellationToken);
 
-    private async Task<Result<Unit, StoreError>> ChangeAllDeadLettersAsync(int expectedTotal, Func<IQueryable<OperationEntity>, CancellationToken, Task<int>> change, CancellationToken cancellationToken)
+    private async Task<Result<Unit, StoreError>> ChangeAllDeadLettersAsync(int expectedTotal, Func<CloudSyncDbContext, IQueryable<OperationEntity>, CancellationToken, Task<int>> change, CancellationToken cancellationToken)
     {
         return await RunStoreResultAsync<Unit>(async token =>
         {
             await using var context = await contextFactory.CreateDbContextAsync(token).ConfigureAwait(false);
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
-            var changed = await change(context.Operations.Where(row => row.Status == OperationStatus.DeadLetter), token).ConfigureAwait(false);
+            var changed = await change(context, context.Operations.Where(row => row.Status == OperationStatus.DeadLetter), token).ConfigureAwait(false);
             if (changed != expectedTotal) return new Fail<Unit, StoreError>(new DeadLetterCountChanged(expectedTotal, changed));
 
             await transaction.CommitAsync(token).ConfigureAwait(false);
@@ -374,12 +378,19 @@ internal sealed class OperationStore(IDbContextFactory<CloudSyncDbContext> conte
                         AND ({path} = '' OR LocalPath = {path} OR substr(LocalPath, 1, length({descendantPrefix})) = {descendantPrefix})
                   )
                 """);
-            await context.StagedKnownSnapshots.Where(row => discarded.Select(operation => operation.Id).Contains(row.OperationId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
-            var count = await discarded.ExecuteDeleteAsync(token).ConfigureAwait(false);
+            var count = await DiscardWithStagedBaselinesAsync(context, discarded, token).ConfigureAwait(false);
             await transaction.CommitAsync(token).ConfigureAwait(false);
 
             return count;
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The staged baselines go first, because they are found through the operation rows. Call inside a transaction.
+    private static async Task<int> DiscardWithStagedBaselinesAsync(CloudSyncDbContext context, IQueryable<OperationEntity> discarded, CancellationToken cancellationToken)
+    {
+        await context.StagedKnownSnapshots.Where(row => discarded.Select(operation => operation.Id).Contains(row.OperationId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        return await discarded.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<Result<T, StoreError>> RunStoreAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)

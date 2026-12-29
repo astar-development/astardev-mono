@@ -334,6 +334,79 @@ public sealed class OperationStoreShould
         result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.ShouldBe(new OperationNotRunning(id));
     }
 
+    [Fact]
+    public async Task discard_the_staged_baseline_of_a_discarded_dead_letter_only()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var (dead, others) = await StageDeadLettersAndOthersAsync(host);
+
+        var result = await store.DiscardDeadLetterAsync(dead[0].Id, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await StagedAsync(host)).ShouldBe([dead[1].Id, .. others.Select(operation => operation.Id)], ignoreOrder: true);
+        (await CommittedAsync(host)).ShouldBe([dead[0].ItemId]);
+    }
+
+    [Fact]
+    public async Task discard_the_staged_baselines_of_all_discarded_dead_letters_only()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var (dead, others) = await StageDeadLettersAndOthersAsync(host);
+
+        var result = await store.DiscardAllDeadLettersAsync(2, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await StagedAsync(host)).ShouldBe(others.Select(operation => operation.Id), ignoreOrder: true);
+        (await CommittedAsync(host)).ShouldBe([dead[0].ItemId]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task keep_every_operation_and_staged_baseline_when_the_dead_letter_count_differs(int expected)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var (dead, others) = await StageDeadLettersAndOthersAsync(host);
+        var all = dead.Concat(others).Select(operation => operation.Id).ToList();
+
+        var result = await store.DiscardAllDeadLettersAsync(expected, Token);
+
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new DeadLetterCountChanged(expected, 2));
+        (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.Select(operation => operation.Id).ShouldBe(all, ignoreOrder: true);
+        (await StagedAsync(host)).ShouldBe(all, ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task keep_the_staged_baseline_of_an_operation_that_is_not_dead_lettered_when_discarding_it_fails()
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var (dead, others) = await StageDeadLettersAndOthersAsync(host);
+
+        var result = await store.DiscardDeadLetterAsync(others[0].Id, Token);
+
+        result.ShouldBeOfType<Fail<Unit, StoreError>>().Error.Value.ShouldBe(new OperationNotDeadLettered(others[0].Id));
+        (await StagedAsync(host)).ShouldBe(dead.Concat(others).Select(operation => operation.Id), ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task keep_the_staged_baselines_of_retried_dead_letters(bool all)
+    {
+        await using var host = await PersistenceTestHost.CreateInitialisedAsync(Token);
+        var store = host.Services.GetRequiredService<IOperationStore>();
+        var (dead, others) = await StageDeadLettersAndOthersAsync(host);
+
+        var result = all ? await store.RequeueAllDeadLettersAsync(2, Token) : await store.RequeueDeadLetterAsync(dead[0].Id, Token);
+
+        result.ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await StagedAsync(host)).ShouldBe(dead.Concat(others).Select(operation => operation.Id), ignoreOrder: true);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -438,6 +511,36 @@ public sealed class OperationStoreShould
 
     private static async Task<Operation> SingleAsync(IOperationStore store)
         => (await store.ListAsync(Token)).ShouldBeOfType<Ok<IReadOnlyList<Operation>, StoreError>>().Value.ShouldHaveSingleItem();
+
+    // Two dead letters and two other operations, each with a staged baseline; the item of the first dead letter also has a committed one.
+    private static async Task<(Operation[] Dead, Operation[] Others)> StageDeadLettersAndOthersAsync(PersistenceTestHost host)
+    {
+        var job = (await SyncJobStoreShould.AddAccountAndJobAsync(host, BootstrapMode.Merge)).Id;
+        var dead = new[] { NewOperation(job, OperationStatus.DeadLetter, Start), NewOperation(job, OperationStatus.DeadLetter, Start) };
+        var others = new[] { NewOperation(job, OperationStatus.Pending, Start), NewOperation(job, OperationStatus.Running, Start) };
+        var snapshots = host.Services.GetRequiredService<IKnownSnapshotStore>();
+        var earlier = new OperationId(Guid.NewGuid());
+        (await snapshots.StageAsync(job, earlier, dead[0].ItemId, new KnownSnapshot(new RelativePath("a.txt"), 1, Start, null, null), Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        (await snapshots.CommitAsync(earlier, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+        await EnqueueAsync(host.Services.GetRequiredService<IOperationStore>(), [.. dead, .. others]);
+        foreach (var operation in dead.Concat(others)) (await snapshots.StageAsync(job, operation.Id, operation.ItemId, null, Token)).ShouldBeOfType<Ok<Unit, StoreError>>();
+
+        return (dead, others);
+    }
+
+    private static async Task<List<OperationId>> StagedAsync(PersistenceTestHost host)
+    {
+        await using var context = await ContextAsync(host);
+
+        return await context.StagedKnownSnapshots.Select(row => row.OperationId).ToListAsync(Token);
+    }
+
+    private static async Task<List<ItemId>> CommittedAsync(PersistenceTestHost host)
+    {
+        await using var context = await ContextAsync(host);
+
+        return await context.KnownSnapshots.Select(row => row.ItemId).ToListAsync(Token);
+    }
 
     private static async Task EnqueueAsync(IOperationStore store, params Operation[] operations)
     {
