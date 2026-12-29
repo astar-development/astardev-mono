@@ -26,6 +26,7 @@ namespace AStarDev.CloudSync.Presentation.Settings;
 internal sealed partial class SettingsViewModel(ILocalisationService localisation, Func<INavigationService> navigation, AccountSetupViewModels setup, Func<IIpcClient> createClient, IThemeService themes, Func<INotificationService> notifications) : ViewModelBase, IScreen, IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
+    private int loads;
     private readonly FolderTreeViewModel folders = setup.Folders;
     private readonly ScopeSelectionViewModel selection = setup.Selection;
     private readonly AccountsViewModel accounts = setup.Accounts;
@@ -248,11 +249,12 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
 
     /// <summary>Reads every setting from the daemon, shows it and applies the theme and notification preferences. A failure keeps what is shown and lands in <see cref="ErrorMessage"/>.</summary>
     /// <param name="cancellationToken">Cancelling abandons the wait and surfaces as <see cref="OperationCanceledException"/>. <see cref="Dispose"/> also abandons it, but then the load just ends, applying nothing.</param>
-    [RelayCommand]
+    /// <remarks>When loads overlap, only the latest one is shown. Exposed to the view as <c>LoadCommand</c>, which has no cancellation of its own, so a screen opened while a load is in flight never ends it with an exception nobody catches.</remarks>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         if (lifetime.IsCancellationRequested) return;
 
+        var load = Interlocked.Increment(ref loads);
         var notifier = notifications();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
 
@@ -261,6 +263,7 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             await using var client = createClient();
             var fetched = await FetchAsync(client, linked.Token);
             linked.Token.ThrowIfCancellationRequested();
+            if (load != Volatile.Read(ref loads)) return;
 
             ErrorMessage = fetched.Match(view => Show(view, notifier), fail => Option.Some(fail.Message)).ToNullable();
         }
@@ -269,6 +272,9 @@ internal sealed partial class SettingsViewModel(ILocalisationService localisatio
             // The UI is shutting down; a command's rethrow of this on a thread pool thread would end the process.
         }
     }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task Load() => LoadAsync(CancellationToken.None);
 
     /// <summary>Abandons every load in flight and makes later ones do nothing.</summary>
     public void Dispose() => lifetime.Cancel();

@@ -608,6 +608,21 @@ public sealed class SettingsViewModelShould
     }
 
     [Fact]
+    public async Task let_a_load_still_in_flight_end_quietly_when_another_one_starts()
+    {
+        var client = HeldSettings(answerDespiteCancellation: false);
+        var settings = OperationScreensHost.Create(client).Screen<SettingsViewModel>();
+
+        var first = settings.LoadCommand.ExecuteAsync(null);
+        var second = settings.LoadCommand.ExecuteAsync(null);
+        client.HoldQuery!.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TestContext.Current.CancellationToken);
+
+        settings.Theme.ShouldBe("Light");
+        settings.ErrorMessage.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task load_nothing_once_the_ui_is_disposed()
     {
         var calls = new List<string>();
