@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>Answers <see cref="AddSyncScope"/> by storing the folder as a scope of the job in the <see cref="ISyncScopeStore"/>, then starting the job's crawl and local observation, or waking the crawl when it already runs, so the folder syncs at once.</summary>
+/// <summary>Answers <see cref="AddSyncScope"/> by storing the folder or file as a scope of the job in the <see cref="ISyncScopeStore"/>, then starting the job's crawl and local observation, or waking the crawl when it already runs, so the folder syncs at once.</summary>
 internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jobAccounts, ICloudProvider provider, SyncJobRunners runners, AuditJournal audit, ILogger<AddSyncScopeHandler> logger)
 {
     /// <summary>Stores the folder as a scope of the job.</summary>
@@ -25,10 +25,10 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
         };
 
     private async Task<Result<CommandResult, IpcError>> FindPathAsync(string account, AddSyncScope command, CancellationToken cancellationToken)
-        => await RemoteFolderPaths.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
+        => await ScopeTargets.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
         {
-            Ok<RelativePath, ProviderError> path => await AddAtPathAsync(command, path.Value, cancellationToken),
-            Fail<RelativePath, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
+            Ok<ScopeTarget, ProviderError> target => await AddAsync(command, target.Value, cancellationToken),
+            Fail<ScopeTarget, ProviderError> fail => Reject(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value)),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
@@ -37,8 +37,11 @@ internal sealed class AddSyncScopeHandler(ISyncScopeStore store, IJobAccounts jo
     /// <param name="path">The folder's path from the drive root.</param>
     /// <param name="cancellationToken">Cancelling abandons the request and surfaces as <see cref="OperationCanceledException"/>.</param>
     /// <returns><see cref="CommandOutcome.Accepted"/> as for <see cref="HandleAsync"/>, or <see cref="CommandOutcome.Rejected"/> with a message for the user when the job already holds the folder or the store, crawl or observation start fails.</returns>
-    public async Task<Result<CommandResult, IpcError>> AddAtPathAsync(AddSyncScope command, RelativePath path, CancellationToken cancellationToken)
-        => await store.AddAsync(new SyncScope(new SyncJobId(command.SyncJobId), new RemoteItemId(command.RemoteRootId), path), cancellationToken) switch
+    public Task<Result<CommandResult, IpcError>> AddAtPathAsync(AddSyncScope command, RelativePath path, CancellationToken cancellationToken)
+        => AddAsync(command, new ScopeTarget(path, IsFile: false), cancellationToken);
+
+    private async Task<Result<CommandResult, IpcError>> AddAsync(AddSyncScope command, ScopeTarget target, CancellationToken cancellationToken)
+        => await store.AddAsync(new SyncScope(new SyncJobId(command.SyncJobId), new RemoteItemId(command.RemoteRootId), target.Path) { IsFile = target.IsFile }, cancellationToken) switch
         {
             Ok<Unit, StoreError> => await StartAsync(command, cancellationToken),
             Fail<Unit, StoreError> fail => Reject(StoreErrorMessages.Describe(fail.Error, "saved", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value)),

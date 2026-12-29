@@ -50,7 +50,7 @@
             <ul class="folder-tree">
                 @foreach (var node in ViewModel.Folders.Roots)
                 {
-                    <FolderTreeNode Node="node" />
+                    <FolderTreeNode @key="node" Node="node" />
                 }
             </ul>
             @if (ViewModel.Selection.HasUnsyncedFolders)

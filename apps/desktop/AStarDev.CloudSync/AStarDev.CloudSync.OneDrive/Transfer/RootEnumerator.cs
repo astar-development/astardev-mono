@@ -66,6 +66,16 @@ internal sealed class RootEnumerator(HttpClient client, OneDriveTelemetry teleme
     public Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(RemoteItemId folder, CancellationToken cancellationToken)
         => resolver.FindFolderAsync(folder, cancellationToken);
 
+    /// <summary>Reads one file by id.</summary>
+    /// <returns>As <see cref="PathResolver.FindFileAsync"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<Option<ProviderItem>, ProviderError>> GetFileAsync(RemoteItemId file, CancellationToken cancellationToken)
+        => resolver.FindFileAsync($"items/{Uri.EscapeDataString(file.Value)}", cancellationToken);
+
+    /// <summary>Reads the file at a path.</summary>
+    /// <returns>As <see cref="PathResolver.FindFileAsync"/>. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
+    public Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(RelativePath path, CancellationToken cancellationToken)
+        => resolver.FindFileAsync($"root:/{string.Join('/', path.Value.Split('/').Select(Uri.EscapeDataString))}", cancellationToken);
+
     /// <summary>Reads the drive quota. Graph has no item count, so the estimate is none.</summary>
     /// <returns>The quota as drive info, or the <see cref="ProviderError"/> met. A drive without a quota reports zeros. Cancellation propagates as <see cref="OperationCanceledException"/>.</returns>
     public async Task<Result<ProviderDriveInfo, ProviderError>> GetDriveInfoAsync(CancellationToken cancellationToken)

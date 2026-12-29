@@ -116,6 +116,8 @@ internal sealed class InitialCrawler(CrawlContext context, TimeProvider timeProv
 
     private async Task<Result<ProviderSnapshotPage, ProviderError>> FetchPageAsync(string account, SyncScope scope, CrawlCheckpoint current, int attempt, CancellationToken cancellationToken)
     {
+        if (scope.IsFile) return new Ok<ProviderSnapshotPage, ProviderError>(FileScopePages.Listing);
+
         var page = await context.Provider.GetSnapshotAsync(account, scope.RemoteRootId, current.ResumeToken, cancellationToken);
         if (page is not Fail<ProviderSnapshotPage, ProviderError> fail || attempt == ApplicationConstants.MaxPageAttempts || RetryDelay(fail.Error, attempt) is not Option<TimeSpan>.Some delay) return page;
 

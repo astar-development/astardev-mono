@@ -4,7 +4,7 @@
   "Common.WaitingForSignIn": "Esperando el inicio de sesión en su navegador...",
   "Common.Reconnect": "Reconectar",
   "Common.Disconnect": "Desconectar",
-  "Common.RemoteFolders": "Carpetas remotas",
+  "Common.RemoteFolders": "Carpetas y archivos remotos",
   "Common.LocalFolder": "Carpeta local",
   "Common.LocalFolderExample": "/home/usuario/OneDrive",
   "Common.Browse": "Examinar...",

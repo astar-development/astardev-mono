@@ -86,7 +86,8 @@ internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawle
 
     private async Task<Result<Unit, StoreError>> ProcessScopesAsync(IReadOnlyList<SyncScope> selected, CancellationToken cancellationToken)
     {
-        foreach (var scope in selected.Where(scope => !scope.IsExcluded))
+        // Files last: a folder scope first reports a renamed folder, so a selected file below it is not moved on its own.
+        foreach (var scope in selected.Where(scope => !scope.IsExcluded).OrderBy(scope => scope.IsFile))
         {
             if (await ProcessScopeAsync(scope, cancellationToken) is Fail<int, DeltaError> failed) EngineLog.DeltaProcessingStopped(logger, scope.RemoteRootId.Value, scope.SyncJobId.Value, failed.Error.Value, ErrorInfo.CodeOf(failed.Error.Value));
         }
@@ -129,7 +130,9 @@ internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawle
     }
 
     private async Task<Result<(int Applied, string? Resume), DeltaError>> FetchPageAsync(string account, SyncScope scope, DeltaToken token, string? resume, CancellationToken cancellationToken)
-        => await context.Provider.GetDeltasAsync(account, scope.RemoteRootId, token, resume, cancellationToken) switch
+        => await (scope.IsFile
+            ? FileScopePages.ChangesAsync(context.Provider, account, scope, token, cancellationToken)
+            : context.Provider.GetDeltasAsync(account, scope.RemoteRootId, token, resume, cancellationToken)) switch
         {
             Ok<ProviderDeltaPage, ProviderError> ok => await StorePageAsync(scope, ok.Value, cancellationToken),
             Fail<ProviderDeltaPage, ProviderError> fail => new Fail<(int Applied, string? Resume), DeltaError>(new DeltaProviderFailed(fail.Error)),
@@ -144,10 +147,10 @@ internal sealed class DeltaProcessingService(CrawlContext context, InitialCrawle
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
 
-    // A folder reported in the page may have been renamed, so no local scan may be half way through while the paths are rewritten.
+    // A folder, or a file that is a scope, reported in the page may have been renamed, so no local scan may be half way through while the paths are rewritten.
     private async Task<Result<Unit, StoreError>> ApplyAsync(SyncScope scope, ProviderDeltaPage page, CancellationToken cancellationToken)
     {
-        using var held = page.Changes.Any(change => change.Item?.ItemType == ItemType.Folder) ? await gate.EnterAsync(scope.SyncJobId, cancellationToken) : null;
+        using var held = page.Changes.Any(change => change.Item?.ItemType == ItemType.Folder) || (scope.IsFile && page.Changes.Count > 0) ? await gate.EnterAsync(scope.SyncJobId, cancellationToken) : null;
 
         return await context.Index.ApplyDeltaPageAsync(scope, page.Changes, page.DeltaToken, timeProvider.GetUtcNow(), cancellationToken);
     }

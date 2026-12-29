@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.Daemon;
 
-/// <summary>Changes one folder's effective selection, adding an exclusion when it is covered by a selected ancestor.</summary>
+/// <summary>Changes one folder's or file's effective selection, adding an exclusion when it is covered by a selected ancestor.</summary>
 internal sealed class SetSyncScopeSelectionHandler(
     ISyncScopeUpsertStore store,
     IJobAccounts jobAccounts,
@@ -20,7 +20,7 @@ internal sealed class SetSyncScopeSelectionHandler(
     AuditJournal audit,
     ILogger<SetSyncScopeSelectionHandler> logger)
 {
-    /// <summary>Sets a folder's selection and wakes the job so the change takes effect.</summary>
+    /// <summary>Sets a folder's or file's selection and wakes the job so the change takes effect.</summary>
     public async Task<Result<CommandResult, IpcError>> HandleAsync(SetSyncScopeSelection command, CancellationToken cancellationToken)
         => await jobAccounts.AccountIdentifierAsync(new SyncJobId(command.SyncJobId), cancellationToken) switch
         {
@@ -68,19 +68,19 @@ internal sealed class SetSyncScopeSelectionHandler(
 
     private async Task<Result<ScopeUpdate, SelectionFailure>> UpdateSelectionAsync(string account, SetSyncScopeSelection command, SyncJobId jobId, CancellationToken cancellationToken)
     {
-        return await RemoteFolderPaths.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
+        return await ScopeTargets.FindAsync(provider, account, new RemoteItemId(command.RemoteRootId), cancellationToken) switch
         {
-            Ok<RelativePath, ProviderError> path => await UpdateStoredSelectionAsync(command, jobId, path.Value, cancellationToken),
-            Fail<RelativePath, ProviderError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))),
+            Ok<ScopeTarget, ProviderError> target => await UpdateStoredSelectionAsync(command, jobId, target.Value, cancellationToken),
+            Fail<ScopeTarget, ProviderError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(ProviderErrorMessages.Describe(fail.Error), ErrorInfo.CodeOf(fail.Error.Value))),
             _ => throw new InvalidOperationException("Unexpected result type.")
         };
     }
 
-    private async Task<Result<ScopeUpdate, SelectionFailure>> UpdateStoredSelectionAsync(SetSyncScopeSelection command, SyncJobId jobId, RelativePath path, CancellationToken cancellationToken)
+    private async Task<Result<ScopeUpdate, SelectionFailure>> UpdateStoredSelectionAsync(SetSyncScopeSelection command, SyncJobId jobId, ScopeTarget target, CancellationToken cancellationToken)
     {
         return await store.ListAsync(jobId, cancellationToken) switch
         {
-            Ok<IReadOnlyList<SyncScope>, StoreError> ok => await ApplyAsync(command, path, ok.Value, cancellationToken) switch
+            Ok<IReadOnlyList<SyncScope>, StoreError> ok => await ApplyAsync(command, target, ok.Value, cancellationToken) switch
             {
                 Ok<ScopeUpdate, StoreError> changed => new Ok<ScopeUpdate, SelectionFailure>(changed.Value),
                 Fail<ScopeUpdate, StoreError> fail => new Fail<ScopeUpdate, SelectionFailure>(new SelectionFailure(StoreErrorMessages.Describe(fail.Error, "updated", "folder selection"), ErrorInfo.CodeOf(fail.Error.Value))),
@@ -91,10 +91,12 @@ internal sealed class SetSyncScopeSelectionHandler(
         };
     }
 
-    private async Task<Result<ScopeUpdate, StoreError>> ApplyAsync(SetSyncScopeSelection command, RelativePath path, IReadOnlyList<SyncScope> scopes, CancellationToken cancellationToken)
+    private async Task<Result<ScopeUpdate, StoreError>> ApplyAsync(SetSyncScopeSelection command, ScopeTarget target, IReadOnlyList<SyncScope> scopes, CancellationToken cancellationToken)
     {
         var jobId = new SyncJobId(command.SyncJobId);
-        var folderId = new RemoteItemId(command.RemoteRootId);
+        var path = target.Path;
+        // A replaced file has a new id at the same path, so its stored scope is found by path.
+        var folderId = scopes.FirstOrDefault(scope => scope.IsFile && target.IsFile && scope.Path == path)?.RemoteRootId ?? new RemoteItemId(command.RemoteRootId);
         var selected = ScopeCoverage.Covers(scopes, path);
         if (selected == command.Selected) return new Ok<ScopeUpdate, StoreError>(new ScopeUpdate(false, string.Empty, path));
 
@@ -105,7 +107,7 @@ internal sealed class SetSyncScopeSelectionHandler(
             return await RemoveAsync(new SyncScope(jobId, folderId, path), "SyncScopeRemoved", cancellationToken);
         }
 
-        var desired = new SyncScope(jobId, folderId, path) { IsExcluded = !command.Selected };
+        var desired = new SyncScope(jobId, folderId, path) { IsExcluded = !command.Selected, IsFile = target.IsFile };
         if (!command.Selected && parentSelected)
         {
             return await UpsertAsync(desired, "SyncScopeExcluded", cancellationToken);

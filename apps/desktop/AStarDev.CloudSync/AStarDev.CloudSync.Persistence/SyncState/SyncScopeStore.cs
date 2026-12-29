@@ -39,6 +39,7 @@ internal sealed class SyncScopeStore(IDbContextFactory<CloudSyncDbContext> conte
             {
                 entity.Path = new RelativePath(scope.Path.Value ?? string.Empty);
                 entity.IsExcluded = scope.IsExcluded;
+                entity.IsFile = scope.IsFile;
             }
 
             await context.SaveChangesAsync(token).ConfigureAwait(false);

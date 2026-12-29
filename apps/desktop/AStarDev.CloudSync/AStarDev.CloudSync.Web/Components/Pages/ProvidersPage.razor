@@ -68,7 +68,7 @@
             <ul class="folder-tree">
                 @foreach (var node in add.Folders.Roots)
                 {
-                    <FolderTreeNode Node="node" />
+                    <FolderTreeNode @key="node" Node="node" />
                 }
             </ul>
             <h3>@Localisation.Get(CommonText.LocalFolder)</h3>

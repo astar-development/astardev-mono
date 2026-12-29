@@ -77,9 +77,14 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
 
             await using var transaction = await context.Database.BeginTransactionAsync(token).ConfigureAwait(false);
             context.WritesNoPlanInput = changes.Count == 0;
+            var files = ReportedFiles(changes);
+            if (scope.IsFile && await AnyAwaitsFolderMoveAsync(context, scope.SyncJobId, files, token).ConfigureAwait(false)) return new Ok<Unit, StoreError>(Unit.Instance);
+
+            var followed = await FollowReplacedFileAsync(context, scope, files, token).ConfigureAwait(false);
             await MoveFoldersAsync(context, scope.SyncJobId, changes, token).ConfigureAwait(false);
+            await MoveSelectedFilesAsync(context, scope.SyncJobId, files, token).ConfigureAwait(false);
             var doomed = await ApplyChangesAsync(context, scope.SyncJobId, changes, observedUtc, token).ConfigureAwait(false);
-            if (newToken is { } fresh) await UpsertDeltaStateAsync(context, scope, fresh, observedUtc, token).ConfigureAwait(false);
+            if (newToken is { } fresh) await UpsertDeltaStateAsync(context, followed, fresh, observedUtc, token).ConfigureAwait(false);
             await context.SaveChangesAsync(token).ConfigureAwait(false);
             if (newToken is not null) await LinkLateParentsAsync(context, scope.SyncJobId, token).ConfigureAwait(false);
             await DeleteItemsAsync(context, doomed, token).ConfigureAwait(false);
@@ -179,6 +184,69 @@ internal sealed class ItemIndexStore(IDbContextFactory<CloudSyncDbContext> conte
             var to = reported[folder.RemoteItemId];
             if (from != to) await MoveFolderAsync(context, jobId, folder.Id, FolderPathRewrite.Of(from, to), cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static List<ProviderItem> ReportedFiles(IReadOnlyList<ProviderChange> changes)
+        => [.. changes.Where(change => change.Kind != ChangeKind.Deleted).Select(change => change.Item).OfType<ProviderItem>().Where(item => item.ItemType == ItemType.File)];
+
+    /// <summary>Points a single-file scope at the file that replaced it at its path, so a file deleted and created again is still followed. Any other scope is returned as it is.</summary>
+    private static async Task<SyncScope> FollowReplacedFileAsync(CloudSyncDbContext context, SyncScope scope, List<ProviderItem> files, CancellationToken cancellationToken)
+    {
+        if (!scope.IsFile || files is not [var file] || file.RemoteItemId == scope.RemoteRootId) return scope;
+
+        var job = BulkSql.Text(scope.SyncJobId.Value);
+        var old = scope.RemoteRootId.Value;
+        var current = file.RemoteItemId.Value;
+        await context.Database.ExecuteSqlAsync($"""
+            INSERT OR IGNORE INTO SyncScopes (SyncJobId, RemoteRootId, Path, IsExcluded, IsFile) SELECT SyncJobId, {current}, Path, IsExcluded, IsFile FROM SyncScopes WHERE SyncJobId = {job} AND RemoteRootId = {old};
+            UPDATE OR IGNORE CrawlCheckpoints SET RemoteRootId = {current} WHERE SyncJobId = {job} AND RemoteRootId = {old};
+            UPDATE OR IGNORE DeltaStates SET RemoteRootId = {current} WHERE SyncJobId = {job} AND RemoteRootId = {old};
+            DELETE FROM SyncScopes WHERE SyncJobId = {job} AND RemoteRootId = {old};
+            """, cancellationToken).ConfigureAwait(false);
+
+        return scope with { RemoteRootId = file.RemoteItemId };
+    }
+
+    /// <summary>Moves the scope, item, baseline and local file of every single-file scope reported at a new path, the way a renamed folder is moved: nothing else would look at the new path, so the file would silently leave its scope.</summary>
+    private static async Task MoveSelectedFilesAsync(CloudSyncDbContext context, SyncJobId jobId, List<ProviderItem> files, CancellationToken cancellationToken)
+    {
+        if (files.Count == 0) return;
+
+        var ids = files.Select(file => file.RemoteItemId).Distinct().ToList();
+        var selected = await context.SyncScopes.AsNoTracking().Where(row => row.SyncJobId == jobId && row.IsFile && EF.Parameter(ids).Contains(row.RemoteRootId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var scope in selected)
+        {
+            var file = files.Last(item => item.RemoteItemId == scope.RemoteRootId);
+            if (scope.Path == file.Path || await AwaitsFolderMoveAsync(context, jobId, file, cancellationToken).ConfigureAwait(false)) continue;
+
+            var itemId = await context.Items.Where(row => row.SyncJobId == jobId && row.RemoteItemId == file.RemoteItemId).Select(row => row.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            await MoveFolderAsync(context, jobId, itemId, FolderPathRewrite.Of(scope.Path, file.Path), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<bool> AnyAwaitsFolderMoveAsync(CloudSyncDbContext context, SyncJobId jobId, List<ProviderItem> files, CancellationToken cancellationToken)
+    {
+        foreach (var file in files)
+        {
+            if (await AwaitsFolderMoveAsync(context, jobId, file, cancellationToken).ConfigureAwait(false)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Tells whether a file is at a new path only because a folder above it moved, and a folder scope has yet to report that move. Moving the file first would occupy the folder's target and block the folder's own move for good.</summary>
+    private static async Task<bool> AwaitsFolderMoveAsync(CloudSyncDbContext context, SyncJobId jobId, ProviderItem file, CancellationToken cancellationToken)
+    {
+        if (file.ParentRemoteItemId.ToNullable() is not { } parentId) return false;
+
+        var parents = await context.Items.Where(row => row.SyncJobId == jobId && row.ItemType == ItemType.Folder && row.RemoteItemId == parentId).Select(row => row.LocalPath).Take(1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (parents is not [var indexed] || file.Path.Value == $"{indexed.Value}/{file.Path.Value[(file.Path.Value.LastIndexOf('/') + 1)..]}") return false;
+
+        // An excluded folder below a selected one is still reported by the selected one, so only included scopes count.
+        var folders = await context.SyncScopes.AsNoTracking().Where(row => row.SyncJobId == jobId && !row.IsFile && !row.IsExcluded).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return ScopeCoverage.Covers([.. folders.Select(row => row.ToScope())], indexed);
     }
 
     private static Task MoveFolderAsync(CloudSyncDbContext context, SyncJobId jobId, ItemId folderId, FolderPathRewrite rewrite, CancellationToken cancellationToken)

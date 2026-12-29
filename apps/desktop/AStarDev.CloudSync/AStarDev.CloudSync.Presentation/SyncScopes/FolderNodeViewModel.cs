@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.Presentation.SyncScopes;
 
-/// <summary>One row of the folder tree: a remote folder, a loading placeholder or an error message.</summary>
+/// <summary>One row of the folder tree: a remote folder or file, a loading placeholder or an error message.</summary>
 public sealed partial class FolderNodeViewModel : ViewModelBase
 {
     private readonly FolderTreeViewModel? owner;
@@ -35,10 +35,10 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     /// <summary>Whether this row is a folder, a loading placeholder, an error message or the row that lists more folders.</summary>
     public FolderRowKind Kind { get; }
 
-    /// <summary>The provider's id for the folder. For a more row, the id of the folder whose subfolders it lists, empty at the top of the drive. Empty for loading and error rows.</summary>
+    /// <summary>The provider's id for the folder or file. For a more row, the id of the folder whose subfolders it lists, empty at the top of the drive. Empty for loading and error rows.</summary>
     public string Id { get; }
 
-    /// <summary>The folder's name, or the text of a loading, error or more row.</summary>
+    /// <summary>The folder's or file's name, or the text of a loading, error or more row.</summary>
     public string Text { get; }
 
     /// <summary>The drive-relative folder path used to resolve inherited selections.</summary>
@@ -54,8 +54,11 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     /// <summary>True for the row that lists more folders, so the view shows it as a button.</summary>
     public bool IsMore => Kind == FolderRowKind.More;
 
-    /// <summary>True for a folder row of a tree that can be ticked, so the view shows a checkbox only where ticking does something.</summary>
-    public bool CanSelect => Kind == FolderRowKind.Folder && owner?.Selection is not null;
+    /// <summary>True for a row that stands for something in the drive, a folder or a file.</summary>
+    public bool IsItem => Kind is FolderRowKind.Folder or FolderRowKind.File;
+
+    /// <summary>True for a folder or file row of a tree that can be ticked, so the view shows a checkbox only where ticking does something.</summary>
+    public bool CanSelect => IsItem && owner?.Selection is not null;
 
     /// <summary>True when the folder has a selectable checkbox.</summary>
     public bool CanChangeSelection => CanSelect;
@@ -68,14 +71,14 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     {
         get
         {
-            if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection) return false;
+            if (!IsItem || owner?.Selection is not { } selection) return false;
             var selected = selection.IsSelected(Id) || selection.IsSelectedPath(Path);
 
             return selection.HasPartialSelection(Path) ? null : selected;
         }
         set
         {
-            if (Kind != FolderRowKind.Folder || owner?.Selection is not { } selection || value is null) return;
+            if (!IsItem || owner?.Selection is not { } selection || value is null) return;
 
             selection.SetFolderSelection(Id, Path, parent?.Path ?? string.Empty, value.Value);
             owner.RefreshSelectionStates();
@@ -112,7 +115,7 @@ public sealed partial class FolderNodeViewModel : ViewModelBase
     {
         if (Kind != FolderRowKind.More || owner is null) return;
 
-        var rows = await owner.ListAsync(Id.Length == 0 ? Option.None<string>() : Option.Some(Id), level.Count(row => row.Kind == FolderRowKind.Folder), level, parent, cancellationToken);
+        var rows = await owner.ListAsync(Id.Length == 0 ? Option.None<string>() : Option.Some(Id), level.Count(row => row.IsItem), level, parent, cancellationToken);
         foreach (var stale in level.Where(row => row.Kind is FolderRowKind.Error or FolderRowKind.More).ToList()) level.Remove(stale);
         foreach (var row in rows) level.Add(row);
         if (rows.Any(row => row.Kind == FolderRowKind.Error)) level.Add(this);

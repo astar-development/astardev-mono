@@ -15,7 +15,7 @@
   "Settings.Synchronisation.Heading": "Sincronización",
   "Settings.Synchronisation.NotSynced": "Carpetas locales no sincronizadas",
   "Settings.Synchronisation.AddFolder": "Sincronizar esta carpeta",
-  "Settings.Synchronisation.Description": "Elija qué carpetas remotas se sincronizan y dónde se guardan en este equipo.",
+  "Settings.Synchronisation.Description": "Elija qué carpetas y archivos remotos se sincronizan y dónde se guardan en este equipo.",
   "Settings.Synchronisation.Concurrency": "Operaciones simultáneas",
   "Settings.Synchronisation.ConcurrencyNote": "Cuántas subidas, descargas, eliminaciones y movimientos se ejecutan a la vez para esta cuenta. Redúzcalo si el proveedor sigue ralentizando la cuenta.",
   "Settings.Synchronisation.ConcurrencyValue": "{count} a la vez",

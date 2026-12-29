@@ -4,7 +4,7 @@
   "Common.WaitingForSignIn": "Waiting for sign-in in your browser...",
   "Common.Reconnect": "Reconnect",
   "Common.Disconnect": "Disconnect",
-  "Common.RemoteFolders": "Remote folders",
+  "Common.RemoteFolders": "Remote folders and files",
   "Common.LocalFolder": "Local folder",
   "Common.LocalFolderExample": "/home/your/OneDrive",
   "Common.Browse": "Browse...",

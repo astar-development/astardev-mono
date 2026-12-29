@@ -15,7 +15,7 @@ public interface IFolderMoveStore
     /// <returns>The moves, none when nothing is owed, or <see cref="StorageFailed"/>.</returns>
     Task<Result<PendingFolderMoves, StoreError>> ListAsync(SyncJobId syncJobId, CancellationToken cancellationToken);
 
-    /// <summary>Drops a move once the disk has it, and moves along the rows recorded on disk that are still placed under <see cref="FolderMove.From"/>, such as local-only files, with their baselines.</summary>
+    /// <summary>Drops a move once the disk has it, and moves along the rows recorded on disk that are still placed at or under <see cref="FolderMove.From"/>, such as local-only files, with their baselines.</summary>
     /// <param name="syncJobId">The job the move belongs to.</param>
     /// <param name="move">The move that was carried out. Completing it twice is safe.</param>
     /// <param name="cancellationToken">Cancelling before the write completes changes nothing.</param>

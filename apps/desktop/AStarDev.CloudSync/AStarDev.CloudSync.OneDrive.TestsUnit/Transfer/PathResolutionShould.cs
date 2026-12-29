@@ -180,6 +180,66 @@ public sealed class PathResolutionShould
         result.ShouldBeOfType<Fail<Option<RelativePath>, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
     }
 
+    [Fact]
+    public async Task read_a_file_by_id_with_one_request()
+    {
+        var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("""{ "id": "x", "name": "a.txt", "size": 5, "lastModifiedDateTime": "2026-01-01T00:00:00Z", "file": { "hashes": { "quickXorHash": "h" } }, "parentReference": { "id": "p", "path": "/drive/root:/Docs" } }"""));
+
+        var found = await FileAt(handler, enumerator => enumerator.GetFileAsync(new RemoteItemId("x 1"), TestContext.Current.CancellationToken));
+
+        var file = found.ShouldBeOfType<Ok<Option<ProviderItem>, ProviderError>>().Value.ShouldBeOfType<Option<ProviderItem>.Some>().Value;
+        (file.Path.Value, file.Size, file.ItemType, file.ContentHash).ShouldBe(("Docs/a.txt", 5, ItemType.File, Option.Some("h")));
+        handler.Requests.Single().AbsoluteUri.ShouldStartWith("https://graph.test/v1.0/me/drive/items/x%201?$select=");
+    }
+
+    [Fact]
+    public async Task follow_parent_ids_to_a_file_when_graph_omits_the_path()
+    {
+        var handler = new FakeGraphHandler(request => FakeGraphHandler.Json(request.RequestUri!.AbsolutePath.EndsWith("items/f")
+            ? File("f", "a.txt", "d")
+            : request.RequestUri.AbsolutePath.EndsWith("items/d") ? Folder("d", "docs", "R") : Top("R")));
+
+        var found = await FileAt(handler, enumerator => enumerator.GetFileAsync(new RemoteItemId("f"), TestContext.Current.CancellationToken));
+
+        found.ShouldBeOfType<Ok<Option<ProviderItem>, ProviderError>>().Value.Map(file => file.Path.Value).ShouldBe(Option.Some("docs/a.txt"));
+    }
+
+    [Fact]
+    public async Task read_a_file_by_path_with_each_name_escaped()
+    {
+        var handler = new FakeGraphHandler(_ => FakeGraphHandler.Json("{}", HttpStatusCode.NotFound));
+
+        var found = await FileAt(handler, enumerator => enumerator.FindFileAsync(new RelativePath("Docs/a #1.txt"), TestContext.Current.CancellationToken));
+
+        found.ShouldBeOfType<Ok<Option<ProviderItem>, ProviderError>>().Value.ShouldBe(Option.None<ProviderItem>());
+        handler.Requests.Single().AbsoluteUri.ShouldStartWith("https://graph.test/v1.0/me/drive/root:/Docs/a%20%231.txt?$select=");
+    }
+
+    [Fact]
+    public async Task find_no_file_for_a_folder()
+    {
+        var found = await FileAt(new FakeGraphHandler(_ => FakeGraphHandler.Json(Folder("d", "docs", "R"))), enumerator => enumerator.GetFileAsync(new RemoteItemId("d"), TestContext.Current.CancellationToken));
+
+        found.ShouldBeOfType<Ok<Option<ProviderItem>, ProviderError>>().Value.ShouldBe(Option.None<ProviderItem>());
+    }
+
+    [Fact]
+    public async Task fail_instead_of_reporting_a_file_gone_when_its_folder_cannot_be_found()
+    {
+        var handler = new FakeGraphHandler(request => request.RequestUri!.AbsolutePath.EndsWith("items/f") ? FakeGraphHandler.Json(File("f", "a.txt", "d")) : FakeGraphHandler.Json("{}", HttpStatusCode.NotFound));
+
+        var found = await FileAt(handler, enumerator => enumerator.GetFileAsync(new RemoteItemId("f"), TestContext.Current.CancellationToken));
+
+        found.ShouldBeOfType<Fail<Option<ProviderItem>, ProviderError>>().Error.Value.ShouldBeOfType<Transient>();
+    }
+
+    private static async Task<Result<Option<ProviderItem>, ProviderError>> FileAt(FakeGraphHandler handler, Func<RootEnumerator, Task<Result<Option<ProviderItem>, ProviderError>>> read)
+    {
+        using var telemetry = new OneDriveTelemetry();
+
+        return await read(new RootEnumerator(Client(handler), telemetry));
+    }
+
     private static async Task<Option<RelativePath>> FolderPath(FakeGraphHandler handler, string id)
     {
         using var telemetry = new OneDriveTelemetry();

@@ -51,7 +51,7 @@
   "Providers.Add.Step.VerifyAccess.Text": "Acceso verificado: {items}.",
   "Providers.Add.Step.VerifyAccess.Action": "Continuar",
   "Providers.Add.Step.ChooseSyncRoot.Title": "5. Elegir la raíz de sincronización",
-  "Providers.Add.Step.ChooseSyncRoot.Text": "Marque las carpetas remotas que quiere sincronizar y elija la carpeta local con la que se sincronizarán.",
+  "Providers.Add.Step.ChooseSyncRoot.Text": "Marque las carpetas o los archivos remotos que quiere sincronizar y elija la carpeta local con la que se sincronizarán.",
   "Providers.Add.Step.ChooseSyncRoot.Action": "Continuar",
   "Providers.Add.Step.ReviewConfiguration.Title": "6. Revisar la configuración",
   "Providers.Add.Step.ReviewConfiguration.Text": "{provider} se añadirá con valores seguros: no se elimina nada y no se sincroniza nada hasta que elija carpetas.",

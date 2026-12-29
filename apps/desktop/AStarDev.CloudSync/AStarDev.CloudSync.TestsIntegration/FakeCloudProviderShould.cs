@@ -33,6 +33,20 @@ public sealed class FakeCloudProviderShould
     }
 
     [Fact]
+    public async Task find_a_single_file_by_id_and_by_path_but_never_a_folder()
+    {
+        var provider = new FakeCloudProvider(pageSize: 10);
+        var file = new ProviderItem(new RemoteItemId("a"), new RelativePath("Docs/a.txt"), ItemType.File, 3, DateTimeOffset.UnixEpoch);
+        provider.AddChild(Scope, new ProviderItem(new RemoteItemId("d"), new RelativePath("Docs"), ItemType.Folder, 0, DateTimeOffset.UnixEpoch));
+        provider.AddChild(new RemoteItemId("d"), file);
+
+        (await IdOfAsync(provider.GetFileAsync("account", file.RemoteItemId, TestContext.Current.CancellationToken))).ShouldBe(Option.Some("a"));
+        (await IdOfAsync(provider.FindFileAsync("account", file.Path, TestContext.Current.CancellationToken))).ShouldBe(Option.Some("a"));
+        (await IdOfAsync(provider.GetFileAsync("account", new RemoteItemId("d"), TestContext.Current.CancellationToken))).ShouldBe(Option.None<string>());
+        (await IdOfAsync(provider.FindFileAsync("account", new RelativePath("Docs"), TestContext.Current.CancellationToken))).ShouldBe(Option.None<string>());
+    }
+
+    [Fact]
     public async Task carry_the_quick_xor_hash_of_the_content_it_serves()
     {
         var provider = new FakeCloudProvider(pageSize: 10);
@@ -192,4 +206,7 @@ public sealed class FakeCloudProviderShould
 
         await Should.ThrowAsync<OperationCanceledException>(() => provider.GetDriveInfoAsync("account", cancellation.Token));
     }
+
+    private static async Task<Option<string>> IdOfAsync(Task<Result<Option<ProviderItem>, ProviderError>> lookup)
+        => (await lookup).ShouldBeOfType<Ok<Option<ProviderItem>, ProviderError>>().Value.Map(item => item.RemoteItemId.Value);
 }

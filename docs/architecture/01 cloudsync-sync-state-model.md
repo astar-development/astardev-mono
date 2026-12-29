@@ -201,19 +201,22 @@ Used primarily for diagnostics and supportability.
 
 ### SyncScopes
 
-The remote folders a sync job synchronises. Coverage rules are specified in [`cloudsync/sync-scopes`](../behaviour/cloudsync/sync-scopes.md).
+The remote folders and single files a sync job synchronises. Coverage rules are specified in [`cloudsync/sync-scopes`](../behaviour/cloudsync/sync-scopes.md).
 
 | Column | Notes |
 | -------- | -------- |
 | SyncJobId | FK, part of the PK; deleting the job deletes its scopes |
-| RemoteRootId | Provider id of the included or excluded folder, part of the PK |
-| Path | The folder's path from the drive root, which is also where it sits below the local root. The drive root alias `root` stands for the whole drive |
+| RemoteRootId | Provider id of the included or excluded folder or file, part of the PK |
+| Path | The folder's or file's path from the drive root, which is also where it sits below the local root. The drive root alias `root` stands for the whole drive |
 | IsExcluded | Marks the scope as an exclusion rather than an include |
+| IsFile | Marks the scope as one file rather than a folder |
 
 ```csharp
 public sealed record SyncScope(SyncJobId SyncJobId, RemoteItemId RemoteRootId, RelativePath Path = default)
 {
     public bool IsExcluded { get; init; }
+
+    public bool IsFile { get; init; }
 }
 ```
 

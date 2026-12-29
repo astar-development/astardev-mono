@@ -6,6 +6,10 @@
     {
         <button type="button" class="folder-expand" aria-expanded="@(Node.IsExpanded ? "true" : "false")" aria-label="@Node.Text" @onclick="() => Node.IsExpanded = !Node.IsExpanded">@(Node.IsExpanded ? "▾" : "▸")</button>
     }
+    else if (Node.Kind == FolderRowKind.File)
+    {
+        <span class="folder-expand-space" aria-hidden="true"></span>
+    }
     @if (Node.CanSelect)
     {
         <input type="checkbox" class="folder-select" checked="@(Node.IsSelected == true)" aria-checked="@Checked" aria-label="@Node.Text"
@@ -24,14 +28,14 @@
         <ul>
             @foreach (var child in Node.Children)
             {
-                <FolderTreeNode Node="child" />
+                <FolderTreeNode @key="child" Node="child" />
             }
         </ul>
     }
 </li>
 
 @code {
-    /// <summary>The folder, more, loading or error row to draw with its subfolders.</summary>
+    /// <summary>The folder, file, more, loading or error row to draw with its subfolders.</summary>
     [Parameter, EditorRequired]
     public FolderNodeViewModel Node { get; set; } = null!;
 

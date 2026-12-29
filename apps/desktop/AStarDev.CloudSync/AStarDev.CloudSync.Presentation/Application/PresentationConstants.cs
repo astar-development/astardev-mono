@@ -33,7 +33,7 @@ internal static class PresentationConstants
 
     public static string LoadingFoldersText => "Loading...";
 
-    public static string MoreFoldersText => "Show more folders";
+    public static string MoreFoldersText => "Show more";
 
     public static string ConnectAccountFirstText => "Connect an account first.";
 
