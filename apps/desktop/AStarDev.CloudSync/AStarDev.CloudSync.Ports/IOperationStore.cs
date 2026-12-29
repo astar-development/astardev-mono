@@ -66,7 +66,7 @@ public interface IOperationStore
     /// <returns>Success, <see cref="OperationNotDeadLettered"/> when it is missing or in another status, or <see cref="StorageFailed"/>.</returns>
     Task<Result<Unit, StoreError>> RequeueDeadLetterAsync(OperationId id, CancellationToken cancellationToken);
 
-    /// <summary>Deletes a dead-lettered operation, so it is never run and no longer listed.</summary>
+    /// <summary>Deletes a dead-lettered operation and the baseline staged for it, so it is never run and no longer listed.</summary>
     /// <param name="id">The operation to drop.</param>
     /// <param name="cancellationToken">Cancelling before the write completes leaves the operation dead-lettered.</param>
     /// <returns>Success, <see cref="OperationNotDeadLettered"/> when it is missing or in another status, or <see cref="StorageFailed"/>.</returns>

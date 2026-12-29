@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AStarDev.CloudSync.IPC;
 using AStarDev.PhotoAndFileManager.Daemon;
 using AStarDev.PhotoAndFileManager.PhotoIndex;
@@ -301,11 +302,11 @@ public sealed class PhotoIndexSyncShould : IDisposable
         await sync.StartAsync(Token);
         await WaitForAsync(() => sync.Status.State == PhotoIndexState.Unavailable);
         daemon.Reachable = true;
-        time.Advance(TimeSpan.FromMinutes(5));
-        await WaitForAsync(() => sync.Status.State == PhotoIndexState.UpToDate);
+        await AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(500), () => sync.Status == new PhotoIndexStatus(PhotoIndexState.UpToDate, 1, null));
+        _ = Images.Add("Pictures/b.jpg");
+        await AdvanceUntilAsync(time, TimeSpan.FromMinutes(1), () => sync.Status == new PhotoIndexStatus(PhotoIndexState.UpToDate, 2, null));
         await sync.StopAsync(Token);
 
-        sync.Status.Indexed.ShouldBe(1);
         sync.ExecuteTask.ShouldNotBeNull().IsCompletedSuccessfully.ShouldBeTrue();
     }
 
@@ -315,17 +316,13 @@ public sealed class PhotoIndexSyncShould : IDisposable
         daemon.Reachable = false;
         _ = Images.Add("Pictures/a.jpg");
         var time = new FakeTimeProvider();
-        var sync = new PhotoIndexSync(temporary.Database, () => daemon, TimeSpan.FromMinutes(5), time, NullLogger<PhotoIndexSync>.Instance);
+        var sync = new PhotoIndexSync(temporary.Database, () => daemon, TimeSpan.FromHours(1), time, NullLogger<PhotoIndexSync>.Instance);
 
         await sync.StartAsync(Token);
         await WaitForAsync(() => sync.Status.State == PhotoIndexState.Unavailable);
         daemon.Reachable = true;
-        // The status is reported just before the retry timer is set, so one jump could come too early; these steps never add up to the normal interval.
-        await WaitForAsync(() =>
-        {
-            time.Advance(TimeSpan.FromMilliseconds(500));
-            return sync.Status.State == PhotoIndexState.UpToDate;
-        });
+        // The steps never add up to the normal interval before the wait gives up, so only the retry can end it.
+        await AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(500), () => sync.Status.State == PhotoIndexState.UpToDate);
         await sync.StopAsync(Token);
 
         sync.Status.Indexed.ShouldBe(1);
@@ -386,10 +383,24 @@ public sealed class PhotoIndexSyncShould : IDisposable
         _ = await context.SaveChangesAsync(Token);
     }
 
+    // The status is reported just before the timer is set, so a single jump could come too early and its tick be lost.
+    private static Task AdvanceUntilAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
+        => WaitForAsync(() =>
+        {
+            if (condition()) return true;
+
+            time.Advance(step);
+
+            return condition();
+        });
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
-        for (var attempt = 0; attempt < 500 && !condition(); attempt++) await Task.Delay(10, Token);
-
-        condition().ShouldBeTrue();
+        var waited = Stopwatch.StartNew();
+        while (!condition())
+        {
+            waited.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30), "The awaited state was not reached in time.");
+            await Task.Delay(10, Token);
+        }
     }
 }

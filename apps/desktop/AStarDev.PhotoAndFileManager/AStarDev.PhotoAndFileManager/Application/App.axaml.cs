@@ -71,11 +71,11 @@ public partial class App : Avalonia.Application
         var main = host.Services.GetRequiredService<MainWindowViewModel>();
         if (showsMemories) main.ShowMemories();
         var window = new MainWindow { DataContext = main };
-        var tray = AttachTray(window, desktop, localisation, host.Services.GetRequiredService<ILogger<AvaloniaTrayHost>>());
+        var tray = AttachTray(window, main, desktop, localisation, host.Services.GetRequiredService<ILogger<AvaloniaTrayHost>>());
         primary.Instance.ActivationRequested += (_, request) => Dispatcher.UIThread.Post(() =>
         {
             if (request.Target == MemoriesLaunch.ShowTarget) main.ShowMemories();
-            tray.Show();
+            else tray.Show();
         });
         desktop.MainWindow = window;
         window.Show();
@@ -91,20 +91,34 @@ public partial class App : Avalonia.Application
         return builder.Build();
     }
 
-    // The window opens where it last was. Closing it hides it to the tray; only the tray's Quit, or a shutdown, ends the app.
-    private TrayLifecycle AttachTray(Window window, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation, ILogger<AvaloniaTrayHost> logger)
+    // The window opens where it last was. Only the tray's Quit, or a shutdown, ends the app.
+    private TrayLifecycle AttachTray(
+        Window window, MainWindowViewModel main, IClassicDesktopStyleApplicationLifetime desktop, LocalisationService localisation, ILogger<AvaloniaTrayHost> logger)
     {
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var placementPath = WindowPlacementMemory.DefaultPath(
             "astardev-photomanager",
             Environment.GetEnvironmentVariable("XDG_STATE_HOME"),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        var tray = new TrayLifecycle(new AvaloniaTrayHost(window, desktop, placementPath, logger));
+        var tray = KeepInTray(window, main, new AvaloniaTrayHost(window, desktop, placementPath, logger));
+        TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
+
+        return tray;
+    }
+
+    /// <summary>Hides the window to the tray when the user closes it, and shows it again as the tray does whenever the view model asks for it. Call once per window.</summary>
+    /// <param name="window">The main window.</param>
+    /// <param name="main">The view model that asks for the window, such as when the memories notification is clicked.</param>
+    /// <param name="host">The window and lifetime behind the tray.</param>
+    /// <returns>The rules of the tray.</returns>
+    internal static TrayLifecycle KeepInTray(Window window, MainWindowViewModel main, ITrayHost host)
+    {
+        var tray = new TrayLifecycle(host);
         window.Closing += (_, args) =>
         {
             if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
         };
-        TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
+        main.ShowRequested += (_, _) => tray.Show();
 
         return tray;
     }

@@ -49,6 +49,7 @@ When the provider rate-limits an operation, it SHALL return to pending without u
 ## One failing file never blocks the rest
 A dead-lettered operation SHALL stay set aside, and every other operation SHALL continue to run.
 A dead-lettered operation SHALL be requeued with its attempts reset, or discarded, only when the user asks.
+Discarding a dead-lettered operation SHALL also discard the baseline staged for it, and SHALL leave committed baselines and those staged for other operations unchanged.
 
 ### Example: One bad file
 - **GIVEN** one operation that always fails permanently and others that succeed
@@ -58,6 +59,10 @@ A dead-lettered operation SHALL be requeued with its attempts reset, or discarde
 ### Example: User requeues a dead letter
 - **WHEN** the user requeues a dead-lettered operation
 - **THEN** it is pending with zero attempts
+
+### Example: User discards a dead letter
+- **WHEN** the user discards a dead-lettered operation
+- **THEN** the operation and the baseline staged for it are both gone
 
 ## Interrupted operations run again after restart
 On daemon start, every operation left running SHALL return to pending, keeping the attempt already counted.
