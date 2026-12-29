@@ -258,7 +258,7 @@ internal sealed partial class MainWindowViewModel(
     /// <summary>The settings page, with the AI models.</summary>
     public SettingsViewModel Settings { get; } = settings;
 
-    /// <summary>Raised by <see cref="ShowMemories"/>, so the window comes to the front.</summary>
+    /// <summary>Raised by <see cref="ShowMemories"/>, so the window shows and comes to the front, also from the tray.</summary>
     public event EventHandler? ShowRequested;
 
     /// <summary>Saves a search, or the photos picked on the timeline, as an album and shows it on the albums tab.</summary>

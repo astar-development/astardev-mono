@@ -14,6 +14,18 @@ The tray icon SHALL offer Show and Quit, and a click on the icon SHALL show the 
 - **WHEN** the user chooses Quit from the tray menu
 - **THEN** the app exits
 
+## A click on the memories notification shows the window
+A click on the memories notification that the running app showed SHALL show the window on the memories, as the tray's Show does, whether the window was hidden in the tray, minimised or behind other windows.
+A notification that is dismissed or not clicked SHALL leave the window as it is.
+
+### Example: Clicked while in the tray
+- **WHEN** the window is hidden in the tray and the user clicks the memories notification
+- **THEN** the window opens on the memories, where it last was
+
+### Example: Dismissed
+- **WHEN** the window is hidden in the tray and the user dismisses the memories notification
+- **THEN** the window stays hidden
+
 ## The window reopens where it was
 The app SHALL remember its main window's monitor, position, size and maximised state, and SHALL open the window there each time it shows, also when it is opened on the memories, such as from a memories notification.
 It SHALL save them when the window hides to the tray and when the app exits, and SHALL place the window before it first shows.
