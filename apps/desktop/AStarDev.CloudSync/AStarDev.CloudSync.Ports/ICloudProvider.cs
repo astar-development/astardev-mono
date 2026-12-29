@@ -42,6 +42,20 @@ public interface ICloudProvider
     /// <returns>The folder's path from the drive root; none when no folder below the root has the id, including when it names a file or the root itself; or the <see cref="ProviderError"/> met.</returns>
     Task<Result<Option<RelativePath>, ProviderError>> GetFolderPathAsync(string accountIdentifier, RemoteItemId folder, CancellationToken cancellationToken);
 
+    /// <summary>Reads one remote file by its id, so a file selected on its own can be followed without listing its folder.</summary>
+    /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
+    /// <param name="file">The provider's id of the file.</param>
+    /// <param name="cancellationToken">Cancelling abandons the call and surfaces as <see cref="OperationCanceledException"/>, never as a <see cref="ProviderError"/>.</param>
+    /// <returns>The file as it is now, with its path from the drive root; none only when the provider says no item has the id, or the id names a folder; or the <see cref="ProviderError"/> met. None is taken as a delete, so a file that cannot be placed is a failure, never none.</returns>
+    Task<Result<Option<ProviderItem>, ProviderError>> GetFileAsync(string accountIdentifier, RemoteItemId file, CancellationToken cancellationToken);
+
+    /// <summary>Reads the remote file at a path.</summary>
+    /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
+    /// <param name="path">The file's path from the drive root.</param>
+    /// <param name="cancellationToken">Cancelling abandons the call and surfaces as <see cref="OperationCanceledException"/>, never as a <see cref="ProviderError"/>.</param>
+    /// <returns>The file as it is now; none only when the provider says nothing is at the path, or a folder is; or the <see cref="ProviderError"/> met.</returns>
+    Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken);
+
     /// <summary>Lists the remote items under one remote root as they are now, one page at a time.</summary>
     /// <param name="accountIdentifier">The account whose drive is used, as <see cref="ProviderAccount.AccountIdentifier"/> reported it. An account that is not signed in is <see cref="AuthenticationFailed"/>; one account's call never carries another account's sign-in.</param>
     /// <param name="root">The remote folder to list.</param>

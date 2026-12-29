@@ -34,10 +34,10 @@ internal sealed class FolderMoveStore(IDbContextFactory<CloudSyncDbContext> cont
             var rewrite = FolderPathRewrite.Of(move.From, move.To);
             await context.Database.ExecuteSqlAsync($"""
                 UPDATE KnownSnapshots SET Path = {rewrite.To} || substr(Path, {rewrite.Suffix})
-                WHERE SyncJobId = {job} AND Path >= {rewrite.Below} AND Path < {rewrite.Past}
-                  AND ItemId IN (SELECT Id FROM Items WHERE SyncJobId = {job} AND IsOnDisk AND LocalPath >= {rewrite.Below} AND LocalPath < {rewrite.Past});
+                WHERE SyncJobId = {job} AND (Path = {rewrite.From} OR (Path >= {rewrite.Below} AND Path < {rewrite.Past}))
+                  AND ItemId IN (SELECT Id FROM Items WHERE SyncJobId = {job} AND IsOnDisk AND (LocalPath = {rewrite.From} OR (LocalPath >= {rewrite.Below} AND LocalPath < {rewrite.Past})));
                 UPDATE Items SET LocalPath = {rewrite.To} || substr(LocalPath, {rewrite.Suffix})
-                WHERE SyncJobId = {job} AND IsOnDisk AND LocalPath >= {rewrite.Below} AND LocalPath < {rewrite.Past};
+                WHERE SyncJobId = {job} AND IsOnDisk AND (LocalPath = {rewrite.From} OR (LocalPath >= {rewrite.Below} AND LocalPath < {rewrite.Past}));
                 """, token).ConfigureAwait(false);
             await context.PendingFolderMoves.Where(row => row.Id == move.Id).ExecuteDeleteAsync(token).ConfigureAwait(false);
             await transaction.CommitAsync(token).ConfigureAwait(false);

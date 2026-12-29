@@ -58,6 +58,32 @@ public sealed class PhysicalLocalFileStoreShould : IDisposable
         Directory.GetFileSystemEntries(root).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task move_a_single_file_into_a_folder_that_does_not_exist_yet()
+    {
+        Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, "a.txt"), "data", Token);
+
+        var result = store.MoveFolder(root, new RelativePath("a.txt"), new RelativePath("docs/b.txt"));
+
+        result.ShouldBeOfType<Ok<Unit, ProviderError>>();
+        File.Exists(Path.Combine(root, "a.txt")).ShouldBeFalse();
+        (await File.ReadAllTextAsync(Path.Combine(root, "docs", "b.txt"), Token)).ShouldBe("data");
+    }
+
+    [Fact]
+    public async Task never_move_a_single_file_over_another()
+    {
+        Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, "a.txt"), "data", Token);
+        await File.WriteAllTextAsync(Path.Combine(root, "b.txt"), "other", Token);
+
+        var result = store.MoveFolder(root, new RelativePath("a.txt"), new RelativePath("b.txt"));
+
+        result.ShouldBeOfType<Fail<Unit, ProviderError>>();
+        (await File.ReadAllTextAsync(Path.Combine(root, "b.txt"), Token)).ShouldBe("other");
+    }
+
     private sealed class BrokenStream : Stream
     {
         public override bool CanRead => true;

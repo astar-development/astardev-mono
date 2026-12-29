@@ -230,6 +230,51 @@ public sealed class FolderTreeViewModelShould
         tree.Roots[0].Children.Select(row => row.IsSelected).ShouldBe([false, true]);
     }
 
+    [Fact]
+    public async Task select_a_single_file_of_a_folder_that_is_not_ticked()
+    {
+        var client = new FakeIpcClient([], available: true)
+        {
+            FoldersReply = query => query.ParentId is null
+                ? Folders(("docs", "Documents"))
+                : new Ok<RemoteFoldersView, IpcError>(new RemoteFoldersView(2, [new RemoteFolderView("sub", "Sub"), new RemoteFolderView("a", "a.txt") { IsFile = true }]))
+        };
+        var selection = new ScopeSelectionViewModel(() => client, new FakeFolderPicker(null)) { AccountId = FakeIpcClient.KnownAccount };
+        var tree = new FolderTreeViewModel(() => client, selection);
+        await tree.RefreshAsync(Token);
+        await tree.Roots[0].ExpandAsync(Token);
+        var file = tree.Roots[0].Children[1];
+
+        file.IsSelected = true;
+
+        client.FolderQueries.ShouldAllBe(query => query.IncludeFiles);
+        file.Kind.ShouldBe(FolderRowKind.File);
+        file.CanSelect.ShouldBeTrue();
+        file.Children.ShouldBeEmpty();
+        file.IsSelected.ShouldBe(true);
+        tree.Roots[0].IsSelected.ShouldBeNull();
+        tree.Roots[0].Children[0].IsSelected.ShouldBe(false);
+        selection.Scopes.ShouldHaveSingleItem().Path.ShouldBe("Documents/a.txt");
+    }
+
+    [Fact]
+    public async Task count_the_files_already_listed_when_loading_more()
+    {
+        var client = new FakeIpcClient([], available: true)
+        {
+            FoldersReply = query => new Ok<RemoteFoldersView, IpcError>(new RemoteFoldersView(3, query.Skip == 0
+                ? [new RemoteFolderView("d", "Docs"), new RemoteFolderView("a", "a.txt") { IsFile = true }]
+                : [new RemoteFolderView("b", "b.txt") { IsFile = true }]))
+        };
+        var tree = TreeOf(() => client);
+        await tree.RefreshAsync(Token);
+
+        await tree.Roots[2].LoadMoreAsync(Token);
+
+        client.FolderQueries[1].Skip.ShouldBe(2);
+        tree.Roots.Select(row => row.Text).ShouldBe(["Docs", "a.txt", "b.txt"]);
+    }
+
     private static Ok<RemoteFoldersView, IpcError> Folders(params (string Id, string Name)[] folders)
         => new(new RemoteFoldersView(folders.Length, [.. folders.Select(folder => new RemoteFolderView(folder.Id, folder.Name))]));
 

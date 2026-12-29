@@ -144,12 +144,13 @@ internal sealed class PhysicalLocalFileStore(ILocalIdentityReader identityReader
 
     private static Result<Unit, ProviderError> MoveDirectory(string root, string from, string to)
     {
-        if (!Directory.Exists(from)) return new Ok<Unit, ProviderError>(Unit.Instance);
+        if (!Path.Exists(from)) return new Ok<Unit, ProviderError>(Unit.Instance);
         if (IsReachedThroughLink(root, from) || IsReachedThroughLink(root, to)) return NotMoved(from, "a symbolic link is on the way");
         if (Path.Exists(to)) return NotMoved(from, $"'{to}' already exists");
 
         if (Path.GetDirectoryName(to) is { } parent) Directory.CreateDirectory(parent);
-        Directory.Move(from, to);
+        if (File.Exists(from)) File.Move(from, to, overwrite: false);
+        else Directory.Move(from, to);
 
         return new Ok<Unit, ProviderError>(Unit.Instance);
     }

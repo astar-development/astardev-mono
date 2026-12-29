@@ -118,3 +118,21 @@ While the move is owed, the job SHALL be neither planned nor run.
 ### Example: Folder became a link
 - **WHEN** the local folder has become a symbolic link
 - **THEN** it is not moved
+
+## A single-file scope is read on its own
+Each round, CloudSync SHALL read the file of a single-file scope instead of listing a folder, and SHALL record a change only when the file differs from the last round.
+It SHALL treat the file as deleted only when nothing has its id and no file is at its path.
+A renamed file SHALL be moved locally under the same rules as a renamed folder.
+
+### Example: File unchanged
+- **WHEN** the file is as it was in the last round
+- **THEN** nothing is recorded and the job is not planned again
+
+### Example: Provider unreachable
+- **WHEN** the file cannot be read
+- **THEN** the round keeps the last known state and nothing is deleted
+
+### Example: Folder above the file renamed
+- **GIVEN** a selected file inside a folder that is also synchronised
+- **WHEN** the file is seen at its new path before the folder's rename is reported
+- **THEN** the file waits, and moves with its folder

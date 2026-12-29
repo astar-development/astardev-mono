@@ -31,6 +31,9 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
 
     public bool ServeGeneratedContent { get; set; }
 
+    /// <summary>The files <see cref="GetFileAsync"/> and <see cref="FindFileAsync"/> find, besides the listed children. Change the list to rename, edit, delete or replace one.</summary>
+    public List<ProviderItem> Files { get; } = [];
+
     public Dictionary<RemoteItemId, byte[]> Contents { get; } = [];
 
     public HashSet<RemoteItemId> TransientDownloads { get; } = [];
@@ -161,6 +164,27 @@ internal sealed class FakeCloudProvider(int pageSize) : ICloudProvider
         }
 
         return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.None<RelativePath>()));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Consumes the next scripted failure first, then looks through <see cref="Files"/> and the children added with <see cref="AddChild"/>.</remarks>
+    public Task<Result<Option<ProviderItem>, ProviderError>> GetFileAsync(string accountIdentifier, RemoteItemId file, CancellationToken cancellationToken)
+        => FileWhereAsync(item => item.RemoteItemId == file, cancellationToken);
+
+    /// <inheritdoc/>
+    /// <remarks>As <see cref="GetFileAsync"/>.</remarks>
+    public Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)
+        => FileWhereAsync(item => item.Path == path, cancellationToken);
+
+    private Task<Result<Option<ProviderItem>, ProviderError>> FileWhereAsync(Func<ProviderItem, bool> matches, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (scriptedFailures.TryDequeue(out var failure)) return Task.FromResult<Result<Option<ProviderItem>, ProviderError>>(new Fail<Option<ProviderItem>, ProviderError>(failure));
+
+        var found = Files.Concat(children.Values.SelectMany(items => items)).FirstOrDefault(item => item.ItemType == ItemType.File && matches(item));
+
+        return Task.FromResult<Result<Option<ProviderItem>, ProviderError>>(new Ok<Option<ProviderItem>, ProviderError>(Option.FromNullable(found).Map(Hashed)));
     }
 
     public Task<Result<ProviderSnapshotPage, ProviderError>> GetSnapshotAsync(string accountIdentifier, RemoteItemId root, string? resumeToken, CancellationToken cancellationToken)

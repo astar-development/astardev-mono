@@ -113,6 +113,19 @@ internal sealed class StubCloudProvider : ICloudProvider
         return Task.FromResult<Result<Option<RelativePath>, ProviderError>>(new Ok<Option<RelativePath>, ProviderError>(Option.None<RelativePath>()));
     }
 
+    public Task<Result<Option<ProviderItem>, ProviderError>> GetFileAsync(string accountIdentifier, RemoteItemId file, CancellationToken cancellationToken)
+        => FileWhereAsync(item => item.RemoteItemId == file, cancellationToken);
+
+    public Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)
+        => FileWhereAsync(item => item.Path == path, cancellationToken);
+
+    private Task<Result<Option<ProviderItem>, ProviderError>> FileWhereAsync(Func<ProviderItem, bool> matches, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult((ChildrenByParent?.Invoke(new RemoteItemId("root")) ?? ChildrenResult).Map(items => Option.FromNullable(items.FirstOrDefault(item => item.ItemType == ItemType.File && matches(item)))));
+    }
+
     public Task<Result<Stream, ProviderError>> DownloadAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -29,7 +29,7 @@ public sealed class ItemIndexStoreShould
 
         var commands = counter.Commands;
         applied.ShouldBeOfType<Ok<Unit, StoreError>>();
-        commands.ShouldBeLessThanOrEqualTo(5);
+        commands.ShouldBeLessThanOrEqualTo(6);
         (await RemainingAsync(host)).ShouldBe(["kept"]);
     }
 

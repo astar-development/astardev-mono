@@ -3,7 +3,8 @@
 Defines what a cloud provider must offer CloudSync's sync engine and how it must fail: remote access per account behind one provider contract, a stable remote identity, and every provider failure translated into a small closed set of errors the engine can act on.
 
 ## Providers access, the engine decides
-A provider SHALL only observe remote state and carry out remote actions: connect, reconnect and disconnect accounts, list children, look up a folder's path, list a scope page by page, read deltas, download, upload, create folders, rename, delete and report drive information.
+A provider SHALL only observe remote state and carry out remote actions: connect, reconnect and disconnect accounts, list children, look up a folder's path, read one file by id or path, list a scope page by page, read deltas,
+download, upload, create folders, rename, delete and report drive information.
 It SHALL make no sync decision.
 
 ### Example: Engine runs on a fake provider
@@ -45,6 +46,18 @@ Looking up a folder's path SHALL read that one item, and SHALL return none for a
 ### Example: Folder lookup
 - **WHEN** the path of a folder is looked up
 - **THEN** one request answers it
+
+## Single file lookup
+Reading one file by id or by path SHALL return the file as a listing would, and SHALL return none only when the service says nothing is there or a folder is.
+A file that exists but cannot be placed in the drive SHALL be a failure, because none is taken as a delete.
+
+### Example: File gone
+- **WHEN** the service answers 404 for the file
+- **THEN** the lookup returns none
+
+### Example: Folder of the file not found
+- **WHEN** the file is returned but its parent folder cannot be found
+- **THEN** the call fails as transient
 
 ## Failures are a closed set of errors
 A provider SHALL report every failure as one of: rate limited (with a retry-after time), transient, authentication failed, permanent, or invalid delta token, and SHALL never let a provider exception cross the boundary.

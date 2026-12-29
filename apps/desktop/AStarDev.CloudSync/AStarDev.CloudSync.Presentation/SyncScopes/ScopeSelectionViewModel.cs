@@ -177,7 +177,7 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
         var next = selected
             ? IsSelectedPath(parentPath) ? null : new SyncScopeView(folderId) { Path = path }
             : IsSelectedPath(parentPath) ? new SyncScopeView(folderId) { Path = path, IsExcluded = true } : null;
-        ReplaceScope(folderId, next);
+        ReplaceScope(folderId, next, path);
         if (HasJob) ApplyCommand.Execute(new ScopeChange(folderId, selected) { Path = path });
     }
 
@@ -376,10 +376,10 @@ public sealed partial class ScopeSelectionViewModel(Func<IIpcClient> createClien
 
     internal event EventHandler? SelectionStateChanged;
 
-    private void ReplaceScope(string folderId, SyncScopeView? next)
+    // Matched by path too: a file replaced in the drive has a new id at the same path.
+    private void ReplaceScope(string folderId, SyncScopeView? next, string path = "")
     {
-        var current = Scopes.FirstOrDefault(scope => scope.RemoteRootId == folderId);
-        if (current is not null) Scopes.Remove(current);
+        foreach (var current in Scopes.Where(scope => scope.RemoteRootId == folderId || (path.Length > 0 && scope.Path == path)).ToList()) Scopes.Remove(current);
         if (next is not null) Scopes.Add(next);
 
         RefreshFolderIds();

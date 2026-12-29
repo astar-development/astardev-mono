@@ -32,6 +32,27 @@ public sealed class RemoteFoldersQueryShould
     }
 
     [Fact]
+    public async Task list_the_files_after_the_folders_when_asked_for()
+    {
+        var provider = new StubCloudProvider
+        {
+            ChildrenResult = new Ok<IReadOnlyList<ProviderItem>, ProviderError>([StubCloudProvider.Folder("f2", "Docs/zeta"), new ProviderItem(new RemoteItemId("a1"), new RelativePath("Docs/a.txt"), ItemType.File, 1, DateTimeOffset.UnixEpoch), StubCloudProvider.Folder("f1", "Docs/Alpha")])
+        };
+        await using var host = DaemonTestHost.CreateWith(provider);
+        var account = await host.AddAccountAsync("id", AccountStatus.Connected, Token);
+        await using var client = UnixSocketIpc.CreateClient(host.SocketPath);
+        await host.StartAsync(Token);
+        (await client.ConnectAsync(Token)).ShouldBeOfType<Ok<Unit, IpcError>>();
+
+        var result = await client.QueryAsync(new GetRemoteFolders(account.Id.Value, "docs-id", IncludeFiles: true), Token);
+        await host.StopAsync(Token);
+
+        var page = result.ShouldBeOfType<Ok<RemoteFoldersView, IpcError>>().Value;
+        page.Total.ShouldBe(3);
+        page.Folders.ShouldBe([new RemoteFolderView("f1", "Alpha"), new RemoteFolderView("f2", "zeta"), new RemoteFolderView("a1", "a.txt") { IsFile = true }]);
+    }
+
+    [Fact]
     public async Task list_at_most_one_page_of_folders_with_the_total_so_the_answer_fits_an_ipc_frame()
     {
         var folders = Enumerable.Range(0, ApplicationConstants.ListLimit + 5).Select(index => (ProviderItem)StubCloudProvider.Folder($"f{index}", $"Docs/d{index:D5}")).ToList();

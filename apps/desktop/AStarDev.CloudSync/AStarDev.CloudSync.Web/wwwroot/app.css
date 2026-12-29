@@ -72,6 +72,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
 .folder-tree, .folder-tree ul { list-style: none; padding-left: 1.25rem; margin: 0; }
 .folder-tree { padding-left: 0; max-height: 25rem; overflow: auto; }
 .folder-name.partial { font-style: italic; }
+.folder-expand-space { display: inline-block; width: 1.5rem; }
 .folder-picker { display: grid; gap: 0.5rem; justify-items: start; }
 .folder-picker-current { overflow-wrap: anywhere; color: var(--muted); }
 .folder-picker-folders { list-style: none; padding: 0; margin: 0; max-height: 20rem; overflow: auto; }

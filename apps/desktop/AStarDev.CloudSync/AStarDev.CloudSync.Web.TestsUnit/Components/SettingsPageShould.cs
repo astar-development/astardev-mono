@@ -70,6 +70,33 @@ public sealed class SettingsPageShould : WebComponentContext
     }
 
     [Fact]
+    public async Task follow_a_folder_that_takes_the_place_of_another_row()
+    {
+        UseClient(new FakeIpcClient([], available: true)
+        {
+            FoldersReply = query => new Ok<RemoteFoldersView, IpcError>(query switch
+            {
+                { ParentId: null } => new RemoteFoldersView(2, [new RemoteFolderView("docs", "Documents"), new RemoteFolderView("rep", "Reports")]),
+                _ => new RemoteFoldersView(1, [new RemoteFolderView("a", "a.txt") { IsFile = true }])
+            })
+        });
+        var page = Render<SettingsPage>();
+        Category(page, "Sync").Click();
+        var settings = Services.GetRequiredService<SettingsViewModel>();
+        settings.Selection.AccountId = FakeIpcClient.KnownAccount;
+        var tree = settings.Folders;
+        await page.InvokeAsync(() => tree.RefreshAsync(Xunit.TestContext.Current.CancellationToken));
+        page.WaitForAssertion(() => page.FindAll(".folder-expand").Count.ShouldBe(2));
+        var reports = tree.Roots[1];
+        await page.InvokeAsync(() => tree.Roots.RemoveAt(1));
+        await page.InvokeAsync(() => tree.Roots[0] = reports);
+
+        await page.InvokeAsync(() => reports.IsExpanded = true);
+
+        page.WaitForAssertion(() => page.FindAll(".folder-name").Select(name => name.TextContent).ShouldBe(["Reports", "a.txt"]));
+    }
+
+    [Fact]
     public void fill_the_local_folder_from_the_server_folder_picker()
     {
         var root = Directory.CreateTempSubdirectory("cloudsync-settings-").FullName;

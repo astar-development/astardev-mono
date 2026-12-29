@@ -1,6 +1,6 @@
 # Onboarding and settings
 
-Defines how a user sets CloudSync up and changes it later: the first-run journey from welcome to the first synchronisation, choosing the folders to sync, and the settings the user can change, all without CloudSync moving data before the user has confirmed what it will do.
+Defines how a user sets CloudSync up and changes it later: the first-run journey from welcome to the first synchronisation, choosing the folders and files to sync, and the settings the user can change, all without CloudSync moving data before the user has confirmed what it will do.
 
 ## First run
 The desktop client SHALL show onboarding on first run, when the daemon reports no account; it SHALL stay hidden when an account exists or the daemon cannot be asked.
@@ -20,7 +20,7 @@ The user SHALL NOT leave the connect step before an account is connected, nor th
 Nothing SHALL be confirmed before the review step, and synchronisation SHALL NOT start until the review is confirmed.
 
 ### Example: No scope chosen
-- **WHEN** the user tries to continue from the scope step with no folder ticked
+- **WHEN** the user tries to continue from the scope step with no folder or file ticked
 - **THEN** the step does not advance
 
 ### Example: Before review
@@ -36,21 +36,26 @@ The synchronisation step SHALL show progress, or only the count when the total i
 - **WHEN** the daemon rejects the job on confirmation
 - **THEN** the review stays open and says why
 
-## Choosing folders to sync
-The folder tree SHALL list the top of the drive first and load a folder's children when it is expanded, a page at a time, with a row that loads the next page in its place.
+## Choosing folders and files to sync
+The folder tree SHALL list the top of the drive first and load a folder's children, folders first and then files, when it is expanded, a page at a time, with a row that loads the next page in its place.
 Ticking a folder SHALL select it and its descendants; a parent of a selected folder SHALL show as partly selected; a child SHALL be excludable from an inherited selection.
+Ticking a file SHALL select that file alone; a file inside a selected folder SHALL be excludable in the same way as a child folder.
 A listing failure SHALL show an error row and be retried when the folder is expanded again.
 
 ### Example: Partial parent
 - **WHEN** a folder deep in the tree is selected
 - **THEN** its ancestors show as partly selected
 
+### Example: Single file
+- **WHEN** the user expands a folder that is not selected and ticks one file in it
+- **THEN** only that file is selected and the folder shows as partly selected
+
 ### Example: Exclusion
 - **WHEN** the user unticks a child of a selected folder
 - **THEN** the child is excluded and the parent stays selected
 
-## Creating and changing a sync job's folders
-Until an account has a sync job, ticking folders and giving a local folder SHALL offer to create the job with the chosen mode and every ticked folder, for the chosen account.
+## Creating and changing a sync job's folders and files
+Until an account has a sync job, ticking folders or files and giving a local folder SHALL offer to create the job with the chosen mode and every ticked folder and file, for the chosen account.
 Once the job exists, each tick SHALL add or remove that scope at once, even when ticks follow each other quickly.
 When the daemon rejects a change, the client SHALL show the reason and reload the stored selection.
 

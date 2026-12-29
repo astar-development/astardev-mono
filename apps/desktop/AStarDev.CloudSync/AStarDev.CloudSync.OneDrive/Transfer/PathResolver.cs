@@ -17,6 +17,7 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 {
     private const string RootMarker = "root:";
     private const string DriveRootAlias = "root";
+    private const string FileFields = "id,name,size,lastModifiedDateTime,createdDateTime,parentReference,folder,file,deleted";
     private const int MaxRememberedFolders = 100_000;
 
     private ImmutableDictionary<string, string> folders = [];
@@ -60,6 +61,22 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 
         return located.Map(settled => settled.Path.Map(path => new RelativePath(path)));
     }
+
+    /// <summary>Reads one file afresh, with its path from the drive root, leaving the remembered folders as they were.</summary>
+    /// <param name="address">Where Graph finds the item below <c>me/drive/</c>: <c>items/{id}</c> or <c>root:/{path}</c>.</param>
+    /// <param name="cancellationToken">Cancelling abandons the fetches and propagates as <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The file; none when Graph answers 404, reports the item as deleted, or it is a folder. A file whose parent is gone is <see cref="Transient"/>, because none would be taken as a delete. Otherwise the <see cref="ProviderError"/> of the first fetch that failed.</returns>
+    public async Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(string address, CancellationToken cancellationToken)
+        => await FetchAtAsync($"me/drive/{address}?$select={FileFields}", cancellationToken)
+            .BindAsync(fetched => fetched is Option<GraphDriveItem>.Some { Value: { Folder: null, Deleted: null } file }
+                ? PlacedAsync(file, cancellationToken)
+                : Task.FromResult<Result<Option<ProviderItem>, ProviderError>>(new Ok<Option<ProviderItem>, ProviderError>(Option.None<ProviderItem>())))
+            .ConfigureAwait(false);
+
+    private async Task<Result<Option<ProviderItem>, ProviderError>> PlacedAsync(GraphDriveItem file, CancellationToken cancellationToken)
+        => (await ItemPathAsync(file, [], Lookup.Empty, cancellationToken).ConfigureAwait(false)).Bind(located => located.Path.Match<Result<Option<ProviderItem>, ProviderError>>(
+            path => new Ok<Option<ProviderItem>, ProviderError>(Option.Some(DriveItemMapping.ToProviderItem(file, path))),
+            () => new Fail<Option<ProviderItem>, ProviderError>(new Transient($"The folder of item {file.Id} could not be found."))));
 
     private static bool Moved(Dictionary<string, string> before, Lookup settled) => before.Any(pair => settled.Memo[pair.Key].Match(path => path != pair.Value, () => true));
 
@@ -106,11 +123,14 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
 
     private static Result<Located, ProviderError> Found(string path, Lookup lookup) => new Ok<Located, ProviderError>(new Located(Option.Some(path), lookup));
 
-    private async Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
+    private Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAsync(string id, CancellationToken cancellationToken)
+        => FetchAtAsync($"me/drive/items/{Uri.EscapeDataString(id)}?$select=id,name,parentReference,folder", cancellationToken);
+
+    private async Task<Result<Option<GraphDriveItem>, ProviderError>> FetchAtAsync(string url, CancellationToken cancellationToken)
     {
         using var span = telemetry.StartPage();
         telemetry.RecordRequest();
-        var outcome = await Try.RunAsync(token => GetItemAsync(id, token), cancellationToken).ConfigureAwait(false);
+        var outcome = await Try.RunAsync(token => GetItemAsync(url, token), cancellationToken).ConfigureAwait(false);
         var item = outcome switch
         {
             Success<Result<Option<GraphDriveItem>, ProviderError>> success => success.Value,
@@ -121,9 +141,9 @@ internal sealed class PathResolver(HttpClient client, OneDriveTelemetry telemetr
         return item.TapError(_ => telemetry.RecordFailure());
     }
 
-    private async Task<Result<Option<GraphDriveItem>, ProviderError>> GetItemAsync(string id, CancellationToken cancellationToken)
+    private async Task<Result<Option<GraphDriveItem>, ProviderError>> GetItemAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync($"me/drive/items/{Uri.EscapeDataString(id)}?$select=id,name,parentReference,folder", cancellationToken).ConfigureAwait(false);
+        using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound) return new Ok<Option<GraphDriveItem>, ProviderError>(Option.None<GraphDriveItem>());
         if (!response.IsSuccessStatusCode) return new Fail<Option<GraphDriveItem>, ProviderError>(GraphErrors.From(response));

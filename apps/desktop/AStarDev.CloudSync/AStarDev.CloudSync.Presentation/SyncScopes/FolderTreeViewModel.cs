@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AStarDev.CloudSync.Presentation.SyncScopes;
 
-/// <summary>The remote folder tree: the folders at the top of the drive, each listing its subfolders only when it is first expanded.</summary>
+/// <summary>The remote folder tree: the folders and files at the top of the drive, each folder listing what it holds only when it is first expanded.</summary>
 public sealed partial class FolderTreeViewModel : ViewModelBase
 {
     private readonly Func<IIpcClient> createClient;
@@ -60,13 +60,13 @@ public sealed partial class FolderTreeViewModel : ViewModelBase
     }
 
     private async Task<IReadOnlyList<FolderNodeViewModel>> QueryAsync(IIpcClient client, Guid accountId, FolderPageRequest request, CancellationToken cancellationToken)
-        => (await client.QueryAsync(new GetRemoteFolders(accountId, request.ParentId.ToNullable(), request.Skip), cancellationToken)).Match(page => Rows(page, request), Failed);
+        => (await client.QueryAsync(new GetRemoteFolders(accountId, request.ParentId.ToNullable(), request.Skip, IncludeFiles: true), cancellationToken)).Match(page => Rows(page, request), Failed);
 
     private static IReadOnlyList<FolderNodeViewModel> Failed(IpcError error) => [FolderNodeViewModel.Failure(ConnectFailure.From(error).Message)];
 
     private IReadOnlyList<FolderNodeViewModel> Rows(RemoteFoldersView page, FolderPageRequest request)
     {
-        var rows = page.Folders.Select(folder => new FolderNodeViewModel(FolderRowKind.Folder, folder.Id, folder.Name, this, request.Parent)).ToList();
+        var rows = page.Folders.Select(folder => new FolderNodeViewModel(folder.IsFile ? FolderRowKind.File : FolderRowKind.Folder, folder.Id, folder.Name, this, request.Parent)).ToList();
 
         return request.Skip + rows.Count < page.Total ? [.. rows, FolderNodeViewModel.More(request.ParentId.GetValueOrDefault(string.Empty), this, request.Level, request.Parent)] : rows;
     }

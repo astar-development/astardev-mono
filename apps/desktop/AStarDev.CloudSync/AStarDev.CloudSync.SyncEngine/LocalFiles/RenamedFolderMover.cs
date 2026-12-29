@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AStarDev.CloudSync.SyncEngine;
 
-/// <summary>Moves the local folders of remotely renamed folders. It runs after the changes are applied and before planning. It only ever moves a folder: nothing is deleted, replaced or merged.</summary>
+/// <summary>Moves the local copies of remotely renamed folders, and of remotely renamed files selected on their own. It runs after the changes are applied and before planning. It only ever moves: nothing is deleted, replaced or merged.</summary>
 internal sealed class RenamedFolderMover(ISyncJobStore jobs, IFolderMoveStore moves, ILocalFileStore files, JobDiskGate gate, ILogger<RenamedFolderMover> logger)
 {
     /// <summary>Carries out the moves a job owes, oldest first, stopping at the first the disk refuses, which is tried again next time. Nothing is moved while an operation of the job is still running.</summary>

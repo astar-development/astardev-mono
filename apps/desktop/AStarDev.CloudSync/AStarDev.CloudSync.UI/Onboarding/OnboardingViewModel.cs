@@ -144,7 +144,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
     /// <summary>The local folder the files will be stored in, as typed or picked.</summary>
     public string ReviewLocalPath => selection.LocalRoot.Trim();
 
-    /// <summary>The names of the ticked folders. A folder whose name is not loaded in the tree shows its provider id.</summary>
+    /// <summary>The names of the ticked folders and files. One whose name is not loaded in the tree shows its provider id.</summary>
     public IReadOnlyList<string> ReviewScopes => [.. selection.SelectedFolderIds.Select(NameOf)];
 
     /// <summary>The provider's estimate of the item count, or the localised word for unknown when the provider has none or has not answered.</summary>
@@ -264,7 +264,7 @@ internal sealed partial class OnboardingViewModel : ViewModelBase
     {
         foreach (var row in rows)
         {
-            if (row.Kind == FolderRowKind.Folder && row.Id == folderId) return row.Text;
+            if (row.IsItem && row.Id == folderId) return row.Text;
             if (Find(row.Children, folderId) is { } name) return name;
         }
 

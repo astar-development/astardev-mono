@@ -86,6 +86,16 @@ internal sealed class OneDriveProvider(IOptions<OneDriveSettings> settings, ITok
         => ObserveAuthorisedAsync("GetFolderPath", accountIdentifier, folder.Value, token => accounts.For(accountIdentifier).Enumerator.GetFolderPathAsync(folder, token), cancellationToken);
 
     /// <inheritdoc/>
+    /// <remarks>Reads the one item from Graph; its parents are read one by one only where Graph omits the parent path.</remarks>
+    public Task<Result<Option<ProviderItem>, ProviderError>> GetFileAsync(string accountIdentifier, RemoteItemId file, CancellationToken cancellationToken)
+        => ObserveAuthorisedAsync("GetFile", accountIdentifier, file.Value, token => accounts.For(accountIdentifier).Enumerator.GetFileAsync(file, token), cancellationToken);
+
+    /// <inheritdoc/>
+    /// <remarks>Reads the item through Graph's path addressing, which ignores case, so the file may be reported with other capitals than asked for.</remarks>
+    public Task<Result<Option<ProviderItem>, ProviderError>> FindFileAsync(string accountIdentifier, RelativePath path, CancellationToken cancellationToken)
+        => ObserveAuthorisedAsync("FindFile", accountIdentifier, null, token => accounts.For(accountIdentifier).Enumerator.FindFileAsync(path, token), cancellationToken);
+
+    /// <inheritdoc/>
     /// <remarks>Reads through Graph's content endpoint, which redirects to a pre-authenticated URL. A missing or forbidden item is <see cref="Permanent"/>.</remarks>
     public Task<Result<Stream, ProviderError>> DownloadAsync(string accountIdentifier, RemoteItemId itemId, CancellationToken cancellationToken)
         => ObserveAuthorisedAsync("Download", accountIdentifier, itemId.Value, token => accounts.For(accountIdentifier).Transfer.DownloadAsync(itemId, token), cancellationToken);

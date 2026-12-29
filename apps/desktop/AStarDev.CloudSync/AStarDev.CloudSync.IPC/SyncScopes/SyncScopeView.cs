@@ -1,6 +1,6 @@
 namespace AStarDev.CloudSync.IPC;
 
-/// <summary>One remote folder included in or excluded from a job's synchronisation.</summary>
+/// <summary>One remote folder or file included in or excluded from a job's synchronisation.</summary>
 /// <param name="RemoteRootId">The <see cref="RemoteFolderView.Id"/> of the folder.</param>
 public sealed record SyncScopeView(string RemoteRootId)
 {

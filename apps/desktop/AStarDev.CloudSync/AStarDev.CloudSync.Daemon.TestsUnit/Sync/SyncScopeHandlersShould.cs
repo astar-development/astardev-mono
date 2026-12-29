@@ -210,8 +210,8 @@ public sealed class SyncScopeHandlersShould : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "The folder was not found in the drive.")]
-    [InlineData(true, "The folder could not be listed.")]
+    [InlineData(false, "The folder or file was not found in the drive.")]
+    [InlineData(true, "The folder or file could not be read.")]
     public async Task reject_a_folder_it_cannot_place_in_the_drive(bool unreachable, string reason)
     {
         var provider = new StubCloudProvider { ChildrenResult = unreachable ? new Fail<IReadOnlyList<ProviderItem>, ProviderError>(new Transient("offline")) : ProviderFolders() };
@@ -258,6 +258,61 @@ public sealed class SyncScopeHandlersShould : IDisposable
         includedScopes.ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value.ShouldBe([
             new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs"))
         ]);
+    }
+
+    [Fact]
+    public async Task select_and_deselect_a_single_file_of_an_unsynced_folder()
+    {
+        await using var host = DaemonTestHost.CreateWith(FileProvider());
+        var job = await NewJobAsync(host);
+        var handler = host.Services.GetRequiredService<SetSyncScopeSelectionHandler>();
+
+        var selected = await handler.HandleAsync(new SetSyncScopeSelection(job.Id.Value, "report", true), Token);
+        var scopes = await ScopesAsync(host, job);
+        var deselected = await handler.HandleAsync(new SetSyncScopeSelection(job.Id.Value, "report", false), Token);
+
+        selected.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        scopes.ShouldBe([new SyncScope(job.Id, new RemoteItemId("report"), new RelativePath("docs/report.txt")) { IsFile = true }]);
+        deselected.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        (await ScopesAsync(host, job)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task exclude_a_single_file_of_a_synced_folder()
+    {
+        await using var host = DaemonTestHost.CreateWith(FileProvider());
+        var job = await NewJobAsync(host);
+        await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "docs"), Token);
+
+        await host.Services.GetRequiredService<SetSyncScopeSelectionHandler>().HandleAsync(new SetSyncScopeSelection(job.Id.Value, "report", false), Token);
+
+        (await ScopesAsync(host, job)).ShouldContain(new SyncScope(job.Id, new RemoteItemId("report"), new RelativePath("docs/report.txt")) { IsExcluded = true, IsFile = true });
+    }
+
+    [Fact]
+    public async Task add_a_single_file_when_the_job_is_created()
+    {
+        await using var host = DaemonTestHost.CreateWith(FileProvider());
+        var job = await NewJobAsync(host);
+
+        await host.Services.GetRequiredService<AddSyncScopeHandler>().HandleAsync(new AddSyncScope(job.Id.Value, "report"), Token);
+
+        (await ScopesAsync(host, job)).ShouldBe([new SyncScope(job.Id, new RemoteItemId("report"), new RelativePath("docs/report.txt")) { IsFile = true }]);
+    }
+
+    [Fact]
+    public async Task include_a_file_again_whose_excluded_copy_was_replaced_under_a_new_id()
+    {
+        await using var host = DaemonTestHost.CreateWith(FileProvider());
+        var job = await NewJobAsync(host);
+        var store = host.Services.GetRequiredService<ISyncScopeStore>();
+        await store.AddAsync(new SyncScope(job.Id, new RemoteItemId("docs"), new RelativePath("docs")), Token);
+        await store.AddAsync(new SyncScope(job.Id, new RemoteItemId("old-report"), new RelativePath("docs/report.txt")) { IsExcluded = true, IsFile = true }, Token);
+
+        var result = await host.Services.GetRequiredService<SetSyncScopeSelectionHandler>().HandleAsync(new SetSyncScopeSelection(job.Id.Value, "report", true), Token);
+
+        result.ShouldBeOfType<Ok<CommandResult, IpcError>>().Value.Outcome.ShouldBe(CommandOutcome.Accepted);
+        (await ScopesAsync(host, job)).ShouldHaveSingleItem().RemoteRootId.ShouldBe(new RemoteItemId("docs"));
     }
 
     [Fact]
@@ -315,6 +370,18 @@ public sealed class SyncScopeHandlersShould : IDisposable
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<SyncScopesQuery>().HandleAsync(new GetSyncScopes(Guid.NewGuid()), cancelled.Token));
         await Should.ThrowAsync<OperationCanceledException>(() => host.Services.GetRequiredService<SyncJobsQuery>().HandleAsync(new GetSyncJobs(), cancelled.Token));
     }
+
+    private static async Task<IReadOnlyList<SyncScope>> ScopesAsync(DaemonTestHost host, SyncJob job)
+        => (await host.Services.GetRequiredService<ISyncScopeStore>().ListAsync(job.Id, Token)).ShouldBeOfType<Ok<IReadOnlyList<SyncScope>, StoreError>>().Value;
+
+    private static StubCloudProvider FileProvider() => new()
+    {
+        ChildrenResult = new Ok<IReadOnlyList<ProviderItem>, ProviderError>(
+        [
+            StubCloudProvider.Folder("docs", "docs"),
+            new ProviderItem(new RemoteItemId("report"), new RelativePath("docs/report.txt"), ItemType.File, 1, DateTimeOffset.UnixEpoch)
+        ])
+    };
 
     private static StubCloudProvider Provider() => new() { ChildrenResult = Folders() };
 
