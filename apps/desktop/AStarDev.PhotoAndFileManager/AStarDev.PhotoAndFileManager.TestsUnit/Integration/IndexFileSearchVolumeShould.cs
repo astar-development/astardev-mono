@@ -14,6 +14,7 @@ namespace AStarDev.PhotoAndFileManager.TestsUnit.Integration;
 
 /// <summary>Searches an index the size of a large library: 500,000 files with 8 tags each.</summary>
 [Collection(LargePhotoIndexCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class IndexFileSearchVolumeShould : IDisposable
 {
     private const int Files = 500_000;

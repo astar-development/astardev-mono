@@ -25,6 +25,7 @@ public sealed class LargePhotoIndexCollection
 }
 
 [Collection(LargePhotoIndexCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class ExactDuplicatesVolumeShould : IDisposable
 {
     private const int Photos = 500_000;

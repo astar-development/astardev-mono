@@ -16,6 +16,8 @@ env:
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
   CRAWL_TESTS: "AStarDev.CloudSync.TestsIntegration.InitialCrawlShould"
   DAEMON_TESTS: "AStarDev.CloudSync.Daemon.TestsIntegration*"
+  # Tests over 5 seconds run on Sunday nights instead, in slow-tests.yml.
+  NOT_SLOW: '--filter-not-trait "Speed=Slow"'
   WEB_TESTS: "AStarDev.CloudSync.Web.TestsIntegration*"
   WEB_TESTS_PROJECT: "apps/desktop/AStarDev.CloudSync/AStarDev.CloudSync.Web.TestsIntegration/AStarDev.CloudSync.Web.TestsIntegration.csproj"
 
@@ -87,7 +89,7 @@ jobs:
 
       - name: Run architecture and unit tests
         if: needs.changes.outputs.desktop == 'true'
-        run: dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --no-build --filter-not-namespace "*Integration*"
+        run: dotnet test --solution ${{ env.SOLUTION_FILE }} --configuration Release --no-build --filter-not-namespace "*Integration*" ${{ env.NOT_SLOW }}
 
   integration-tests:
     name: Integration Tests (${{ matrix.name }})
@@ -149,4 +151,4 @@ jobs:
 
       - name: Run integration tests
         if: needs.changes.outputs.desktop == 'true'
-        run: dotnet test ${{ matrix.args }} --configuration ${{ matrix.configuration }}
+        run: dotnet test ${{ matrix.args }} ${{ env.NOT_SLOW }} --configuration ${{ matrix.configuration }} --output Detailed

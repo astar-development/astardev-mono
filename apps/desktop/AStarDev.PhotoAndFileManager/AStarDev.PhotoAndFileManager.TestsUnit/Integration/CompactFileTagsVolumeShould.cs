@@ -10,6 +10,7 @@ namespace AStarDev.PhotoAndFileManager.TestsUnit.Integration;
 
 /// <summary>Moves the tags of a large library to integer keys: 500,000 files with 4.4 million tags.</summary>
 [Collection(LargePhotoIndexCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class CompactFileTagsVolumeShould : IDisposable
 {
     private const string Before = "20261227144516_DropClassificationColumns";

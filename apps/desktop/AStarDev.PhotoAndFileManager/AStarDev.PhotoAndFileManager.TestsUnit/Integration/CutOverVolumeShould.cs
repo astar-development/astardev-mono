@@ -14,6 +14,7 @@ namespace AStarDev.PhotoAndFileManager.TestsUnit.Integration;
 
 /// <summary>Takes over from a CloudSync the size of a large library, over a real socket: 500,000 files and 1 million user tags.</summary>
 [Collection(LargePhotoIndexCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class CutOverVolumeShould : IDisposable
 {
     private const int Files = 500_000;

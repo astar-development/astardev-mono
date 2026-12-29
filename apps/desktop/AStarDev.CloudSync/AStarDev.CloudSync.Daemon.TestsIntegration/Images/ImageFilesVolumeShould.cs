@@ -4,6 +4,7 @@ using AStarDev.CloudSync.IPC;
 namespace AStarDev.CloudSync.Daemon.TestsIntegration.Images;
 
 [Collection(LargeLibraryCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class ImageFilesVolumeShould
 {
     private const int LargeTreeSize = 500_000;
