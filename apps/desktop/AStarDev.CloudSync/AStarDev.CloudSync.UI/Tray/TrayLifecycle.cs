@@ -5,7 +5,7 @@ using AStarDev.FunctionalParadigm;
 namespace AStarDev.CloudSync.UI.Tray;
 
 /// <summary>
-/// The rules of the tray: closing the window hides it, and only <see cref="Exit"/> ends the UI. Slice U7 drives <see cref="SetIconState"/> for icon states;
+/// The rules of the tray: closing the window hides it, and only <see cref="Exit"/>, or a shutdown from outside, ends the UI. Slice U7 drives <see cref="SetIconState"/> for icon states;
 /// notifications call <see cref="Open"/> to deep link.
 /// </summary>
 /// <param name="window">The main window.</param>
@@ -84,7 +84,7 @@ internal sealed class TrayLifecycle(IMainWindowHost window, INavigationService n
     /// <summary>Tray menu: Resume sync. Raises <see cref="ResumeRequested"/>.</summary>
     public void ResumeSync() => ResumeRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Tray menu: Exit CloudSync. The only way the UI ends; later window closes are no longer cancelled.</summary>
+    /// <summary>Tray menu: Exit CloudSync. The only way the user ends the UI; later window closes are no longer cancelled.</summary>
     public void Exit()
     {
         exiting = true;

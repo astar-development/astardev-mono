@@ -28,13 +28,16 @@ public partial class App : Avalonia.Application
 {
     private const string DefaultTheme = "Dark";
 
+    /// <summary>Builds the app's services. Tests swap it to keep the app away from the user's files and daemon.</summary>
+    internal Func<IHost> HostFactory { get; init; } = CreateHost;
+
     /// <summary>Loads the styles and resources declared in <c>App.axaml</c>.</summary>
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
     /// Claims the single running instance first. The running instance starts the <see cref="ConnectionViewModel"/> retry loop against the daemon socket and opens the <see cref="MainWindow"/> bound to it;
     /// a second launch asks it to show its window and exits, and a launch that cannot enforce a single instance exits with a failure code.
-    /// The loop is cancelled when the desktop lifetime exits. Other lifetimes get no window and no connection.
+    /// The loop is cancelled when the desktop lifetime exits, which it also does when the host stops, as on SIGTERM. Other lifetimes get no window and no connection.
     /// A cancellation that reaches the UI thread unhandled is dropped instead of ending the process; any other exception is left as it was.
     /// Telemetry starts before the first connection attempt and is flushed on exit; when it cannot start the UI still connects, just without exporting.
     /// </summary>
@@ -59,13 +62,15 @@ public partial class App : Avalonia.Application
 
     private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var host = CreateHost();
+        var host = HostFactory();
         var shutdown = new CancellationTokenSource();
         desktop.Exit += (_, _) =>
         {
             shutdown.Cancel();
             host.Dispose();
         };
+        // The host takes SIGTERM and Ctrl+C away from the runtime, so end the main loop when the host stops.
+        _ = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() => Dispatcher.UIThread.Post(() => desktop.Shutdown()));
         _ = ClaimAsync(host, desktop, shutdown.Token);
     }
 
@@ -136,8 +141,13 @@ public partial class App : Avalonia.Application
             if (args.CloseReason == WindowCloseReason.WindowClosing && tray.HandleWindowClosing()) args.Cancel = true;
         };
         TrayIcon.SetIcons(this, [TrayIconFactory.Create(tray, localisation)]);
+        // A window hidden in the tray must not end the client; only the tray's exit, or a shutdown, does.
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // The lifetime shows its main window when it starts, so it gets none when the client starts in the tray.
+        if (TrayStart.Hidden(desktop.Args ?? [])) return;
+
         desktop.MainWindow = window;
-        if (!TrayStart.Hidden(desktop.Args ?? [])) shell.Show();
+        shell.Show();
     }
 
     private static async Task RunAsync(IHost host, ConnectionViewModel connection, CancellationToken cancellationToken)

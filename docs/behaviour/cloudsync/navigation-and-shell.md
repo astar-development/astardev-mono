@@ -67,7 +67,8 @@ A second start SHALL hand over to the running instance and exit successfully; if
 
 ## Closing the desktop window keeps CloudSync running
 Closing the desktop client's main window SHALL hide it, not exit, and synchronisation SHALL continue.
-The client SHALL exit only through the tray menu's exit command.
+The client SHALL exit only through the tray menu's exit command, or when it is shut down from outside, such as by SIGTERM or by Ctrl+C in a terminal.
+A shutdown from outside SHALL end the client whether its window is shown, hidden or was never shown, and SHALL NOT hide the window to the tray instead.
 
 ### Example: Window closed
 - **WHEN** the user closes the main window
@@ -75,6 +76,10 @@ The client SHALL exit only through the tray menu's exit command.
 
 ### Example: Exit
 - **WHEN** the user chooses exit from the tray menu
+- **THEN** the client exits
+
+### Example: Shut down from outside
+- **WHEN** the client receives SIGTERM while its window is hidden in the tray
 - **THEN** the client exits
 
 ## The desktop window reopens where it was
