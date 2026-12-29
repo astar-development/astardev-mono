@@ -71,6 +71,7 @@ When the daemon rejects a change, the client SHALL show the reason and reload th
 Settings SHALL have six categories, General, Providers, Synchronisation, Appearance, Notifications and Advanced, starting on General and showing only the selected category.
 The Providers category SHALL open the Providers screen, and Advanced SHALL open the advanced screens.
 Settings SHALL load their values from the daemon and keep the defaults, saying why, when it cannot be reached.
+When loads overlap, such as on opening the screen while the first load is running, the latest one SHALL be shown and no error raised for the others.
 
 ### Example: Daemon unreachable
 - **WHEN** settings open and the daemon cannot be reached
