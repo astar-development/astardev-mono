@@ -190,6 +190,7 @@ public sealed class InitialCrawlShould
     }
 
     [Fact]
+    [Trait("Speed", "Slow")]
     public async Task index_700000_items_with_bounded_memory()
     {
         var provider = new FakeCloudProvider(pageSize: 5000);

@@ -1,0 +1,49 @@
+name: Slow tests
+
+# Runs the tests marked [Trait("Speed", "Slow")], which take over 5 seconds each and which ci.yml leaves out.
+on:
+  schedule:
+    # Sundays at 22:00 UTC (22:00 in the UK in winter, 23:00 in summer).
+    - cron: "0 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: "11.0.x"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  slow-tests:
+    name: Slow tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Cache the photo and file manager's AI models
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/astardev-photomanager-tests/models
+          key: photomanager-models-${{ hashFiles('apps/desktop/AStarDev.PhotoAndFileManager/AStarDev.PhotoAndFileManager/Ai/AiModel.cs') }}
+
+      # The websites build and test in their own workflows.
+      - name: Leave the websites out of the solution
+        run: dotnet sln AStarDev.slnx remove $(git ls-files 'apps/web/*.csproj')
+
+      - name: Run slow tests
+        run: dotnet test --solution AStarDev.slnx --configuration Release --filter-trait "Speed=Slow" --output Detailed

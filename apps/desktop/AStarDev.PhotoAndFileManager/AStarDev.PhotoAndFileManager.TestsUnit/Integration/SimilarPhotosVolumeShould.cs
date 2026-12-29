@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 namespace AStarDev.PhotoAndFileManager.TestsUnit.Integration;
 
 [Collection(LargePhotoIndexCollection.Name)]
+[Trait("Speed", "Slow")]
 public sealed class SimilarPhotosVolumeShould : IDisposable
 {
     private const int Photos = 500_000;

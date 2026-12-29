@@ -31,6 +31,7 @@ dotnet test --solution AStarDev.slnx --filter-not-namespace "*Integration*"   # 
 dotnet test --project <path/to/Tests.csproj>                                   # one test project
 dotnet test --project <path/to/Tests.csproj> --filter-class "<Namespace.ClassName>"
 dotnet test --project <path/to/Tests.csproj> --filter-method "<Namespace.ClassName.MethodName>"
+dotnet test --solution AStarDev.slnx --filter-namespace "*Integration*" --filter-not-trait "Speed=Slow"   # integration tests, as CI runs them on a PR
 ./code-coverage.sh   # clean build, full test run with coverage, opens ReportGenerator HTML report
 ```
 
@@ -81,6 +82,9 @@ Cross-module conventions:
 - In SQLite migrations, never use EF `DropColumn` or `AlterColumn` on a table that has triggers: EF rebuilds the table and drops them.
   Use raw `ALTER TABLE ... DROP COLUMN`, or recreate every trigger in the same migration.
 - Tests: xUnit v3 + Shouldly + NSubstitute (bUnit for Blazor). Name test classes `<Subject>Should` or `GivenA<Subject>`; suffix test projects `.TestsUnit`, `.TestsIntegration`, `.TestsArchitecture`. Integration tests selected by namespace containing `Integration`.
+- Mark a test that takes over 5 seconds in CI with `[Trait("Speed", "Slow")]`.
+  PR and `main` runs leave those out; `.github/workflows/slow-tests.yml` runs them on Sunday nights.
+  Run a slow test yourself only when you change the code it covers.
 - Never advance a `FakeTimeProvider` once and assume the timer is registered.
   Advance in a loop until the awaited task completes, with a real-time limit.
 - Do TDD (`.github/CONTRIBUTING.md`): write failing test first.
