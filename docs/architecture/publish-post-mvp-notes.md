@@ -43,7 +43,9 @@ Notes:
 ### Problems found with reusing them as published
 
 - **Binary incompatible with this repo's `AStarDev.FunctionalParadigm`.** Both packages were built against the published 0.1.4 package (the old `Exceptional<T>` class).
-  This repo's `nuget-packages/AStarDev.FunctionalParadigm` has the same assembly name and a different API.
+  Update: this repo now uses the published `AStarDev.FunctionalParadigm` 0.2.1 package, so the project described below no longer exists here.
+  Recheck this problem against the current Velopack package versions.
+  At the time, this repo's `nuget-packages/AStarDev.FunctionalParadigm` had the same assembly name and a different API.
   Comparing the member references in the package DLLs against this repo's assembly found `Unit.Instance` missing, and the `Try.Run`, `Try.RunAsync`, `Match` and `MatchAsync` signatures differ.
   NuGet would use this repo's project, so a `MissingMemberException` at runtime is expected.
   Not run, so the exact failing code path is unconfirmed.

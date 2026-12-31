@@ -19,9 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../nuget-packages/core/logging/AStarDev.LoggingExtensions/AStarDev.LoggingExtensions.csproj" />
-    <ProjectReference Include="../../../../nuget-packages/core/utilities/AStarDev.Utilities/AStarDev.Utilities.csproj" />
-    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
+    <PackageReference Include="AStarDev.LoggingExtensions" />
+    <PackageReference Include="AStarDev.Utilities" />
+    <PackageReference Include="AStarDev.FunctionalParadigm" />
   </ItemGroup>
 
 </Project>

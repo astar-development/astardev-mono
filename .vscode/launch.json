@@ -151,14 +151,6 @@
             "launchConfigurationId": "AStarDev.CloudSync.UI"
         },
         {
-            "name": "C#: AStarDev.FunctionalParadigm.TestsUnit",
-            "type": "dotnet",
-            "request": "launch",
-            "projectPath": "${workspaceFolder}/nuget-packages/core/functional/AStarDev.FunctionalParadigm.TestsUnit/AStarDev.FunctionalParadigm.TestsUnit.csproj",
-            "launchProfileName": "AStarDev.FunctionalParadigm.TestsUnit",
-            "launchConfigurationId": "AStarDev.FunctionalParadigm.TestsUnit"
-        },
-        {
             "name": "C#: Debug Active File",
             "type": "dotnet",
             "request": "launch",

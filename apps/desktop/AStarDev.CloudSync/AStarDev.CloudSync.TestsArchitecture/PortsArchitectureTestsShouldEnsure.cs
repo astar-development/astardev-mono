@@ -58,8 +58,8 @@ public sealed class PortsArchitectureTestsShouldEnsure
     {
         var project = LoadProject(PortsProject);
 
-        ProjectReferences(project).Order().ShouldBe(["AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors", FunctionalParadigm]);
-        PackageReferences(project).ShouldBeEmpty();
+        ProjectReferences(project).Order().ShouldBe(["AStarDev.CloudSync.Domain", "AStarDev.CloudSync.Errors"]);
+        PackageReferences(project).ShouldBe([FunctionalParadigm]);
     }
 
     [Fact]

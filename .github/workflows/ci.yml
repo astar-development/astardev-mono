@@ -40,7 +40,6 @@ jobs:
             desktop:
               - "apps/desktop/**"
               - "apps/Aspire/**"
-              - "nuget-packages/**"
               - "tests/**"
               - "AStarDev.slnx"
               - "Directory.Build.props"

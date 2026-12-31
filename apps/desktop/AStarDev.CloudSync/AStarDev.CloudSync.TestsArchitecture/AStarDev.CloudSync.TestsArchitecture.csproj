@@ -42,7 +42,7 @@
     <ProjectReference Include="..\..\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming.csproj" />
     <ProjectReference Include="..\..\AStarDev.Desktop.WindowPlacement\AStarDev.Desktop.WindowPlacement\AStarDev.Desktop.WindowPlacement.csproj" />
     <ProjectReference Include="..\..\AStarDev.WallhavenScraper\AStarDev.WallhavenScraper\AStarDev.WallhavenScraper.csproj" />
-    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
+    <PackageReference Include="AStarDev.FunctionalParadigm" />
   </ItemGroup>
 
 </Project>

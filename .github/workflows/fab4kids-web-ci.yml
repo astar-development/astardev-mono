@@ -1,7 +1,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # fab4kids-web-ci.yml
-# Triggers on any push or PR that touches the Fab4Kids.Web Blazor site, its
-# nuget-packages (every package, so a change there runs every C# pipeline), or this workflow.
+# Triggers on any push or PR that touches the Fab4Kids.Web Blazor site, the
+# shared build files (including the central package versions), or this workflow.
 # Restores, builds, and unit-tests the site, then publishes a real artifact and
 # runs a headless-Chrome Playwright smoke test against it — the exact coverage
 # gap that let astar-dev-web ship two prod incidents (#855, #856) that bUnit
@@ -21,7 +21,6 @@ on:
       - "doc/**"
     paths:
       - "apps/web/fab4kids-csharp/**"
-      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"
@@ -35,7 +34,6 @@ on:
       - main
     paths:
       - "apps/web/fab4kids-csharp/**"
-      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"
