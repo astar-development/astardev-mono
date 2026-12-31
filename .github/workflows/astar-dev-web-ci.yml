@@ -1,7 +1,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # astar-dev-web-ci.yml
-# Triggers on any push or PR that touches the AStarDev.Web Blazor site, its
-# nuget-packages (every package, so a change there runs every C# pipeline), or this workflow.
+# Triggers on any push or PR that touches the AStarDev.Web Blazor site, the
+# shared build files (including the central package versions), or this workflow.
 # Restores, builds, and tests the site.
 # A successful run on main triggers astar-dev-web-deploy.yml
 # ════════════════════════════════════════════════════════════════════════════
@@ -18,7 +18,6 @@ on:
       - "doc/**"
     paths:
       - "apps/web/astar-dev-csharp/**"
-      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"
@@ -32,7 +31,6 @@ on:
       - main
     paths:
       - "apps/web/astar-dev-csharp/**"
-      - "nuget-packages/**"
       - "Directory.Build.props"
       - "Directory.Build.targets"
       - "Directory.Packages.props"

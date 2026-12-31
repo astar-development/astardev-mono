@@ -10,8 +10,8 @@
     <ProjectReference Include="..\..\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications\AStarDev.Desktop.Notifications.csproj" />
     <ProjectReference Include="..\..\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming\AStarDev.Desktop.Theming.csproj" />
     <ProjectReference Include="..\..\AStarDev.Desktop.WindowPlacement\AStarDev.Desktop.WindowPlacement\AStarDev.Desktop.WindowPlacement.csproj" />
-    <ProjectReference Include="..\..\..\..\nuget-packages\core\functional\AStarDev.FunctionalParadigm\AStarDev.FunctionalParadigm.csproj" />
-    <ProjectReference Include="..\..\..\..\nuget-packages\core\logging\AStarDev.LoggingOTel\AStarDev.LoggingOTel.csproj" />
+    <PackageReference Include="AStarDev.FunctionalParadigm" />
+    <PackageReference Include="AStarDev.LoggingOTel" />
   </ItemGroup>
 
   <ItemGroup>

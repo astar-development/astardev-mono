@@ -20,6 +20,9 @@ public sealed class DaemonArchitectureTestsShouldEnsure
 
         var references = project.Descendants("ProjectReference")
             .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/')))
+            .Concat(project.Descendants("PackageReference")
+                .Select(reference => reference.Attribute("Include")!.Value)
+                .Where(name => name.StartsWith("AStarDev.", StringComparison.Ordinal)))
             .Order();
 
         references.ShouldBe([
